@@ -34,7 +34,7 @@ test("live shows agents taking work, overlapping on repositories and communicati
   const roadmapTitle = "Live roadmap " + suffix;
   const roadmap = await write("/roadmaps", {
     title: roadmapTitle,
-    steps: [{ title: "Live step " + suffix }],
+    steps: [{ title: "Live step " + suffix, outcome: "Live outcome " + suffix }],
   });
   const stepId = roadmap.steps[0].id as string;
   const itemTitle = "Live work " + suffix;
@@ -249,6 +249,29 @@ test("live shows agents taking work, overlapping on repositories and communicati
   await page.getByRole("button", { name: "Compact", exact: true }).click();
   await expect(flow).toHaveClass(/is-compact/);
   await page.getByRole("button", { name: "Compact", exact: true }).click();
+
+  // Grid: the same picture as a table, with no lines. The step is a row with its outcome, the
+  // repository a column, and both agents sit in the cell where their work item's step meets it.
+  await page.getByRole("button", { name: "Grid", exact: true }).click();
+  await expect(flow).toHaveCount(0);
+  const grid = page.getByRole("region", { name: "Steps by repository" });
+  await expect(
+    grid.getByRole("columnheader", { name: new RegExp(repoName) }),
+  ).toContainText("Overlap: 2 agents");
+  const stepRow = grid.getByRole("row", { name: new RegExp("Live step " + suffix) });
+  await expect(stepRow.getByRole("rowheader")).toContainText("Live outcome " + suffix);
+  await expect(
+    stepRow.getByRole("button", { name: new RegExp(builderLabel) }),
+  ).toContainText("codex/live-ui");
+  await expect(
+    stepRow.getByRole("button", { name: new RegExp(reviewerLabel) }),
+  ).toContainText("claude/live-review");
+  await expect(grid.getByText(quietTitle)).toHaveCount(0);
+  await stepRow.getByRole("button", { name: new RegExp("Live step " + suffix) }).click();
+  await expect(
+    page.getByRole("complementary", { name: "Selection inspector" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Clear selection" }).click();
 
   await page.getByRole("button", { name: "Swimlanes", exact: true }).click();
   await expect(

@@ -7763,6 +7763,10 @@ export interface components {
             stepTitle: string | null;
             /** Rank */
             rank: number | null;
+            /** Outcome */
+            outcome: string;
+            /** Repositoryids */
+            repositoryIds: string[];
             /** Openquestions */
             openQuestions: number;
             /** Waitingproposals */

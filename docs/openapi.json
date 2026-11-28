@@ -24918,6 +24918,17 @@
             ],
             "title": "Rank"
           },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "repositoryIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Repositoryids"
+          },
           "openQuestions": {
             "type": "integer",
             "title": "Openquestions"
@@ -24958,6 +24969,8 @@
           "parentId",
           "stepTitle",
           "rank",
+          "outcome",
+          "repositoryIds",
           "openQuestions",
           "waitingProposals",
           "waitingProposalIds",

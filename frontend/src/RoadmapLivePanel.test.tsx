@@ -25,6 +25,8 @@ function work(
     parentId: null,
     stepTitle: null,
     rank: null,
+    outcome: "",
+    repositoryIds: [],
     openQuestions: 0,
     waitingProposals: 0,
     waitingProposalIds: [],

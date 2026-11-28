@@ -2,8 +2,9 @@
 
 /live loaded every step, work item, run, participation, update and discussion message whole on
 each call, and the page polls it: a pulse carried a message's whole text. Now a Live read selects
-the columns it shows, with no step description or outcome, work item description or roadmap
-overview, and a pulse or an agent's latest note is cut to about 300 characters."""
+the columns it shows, with no step description, work item description or roadmap overview, and a
+pulse or an agent's latest note is cut to about 300 characters. So is a step's outcome, which is
+read for the steps the picture shows and no others."""
 
 import re
 import uuid
@@ -42,7 +43,8 @@ def world(client):
     update, and a 400 KB discussion message."""
     step = str(uuid.uuid4())
     roadmap = call(client, "POST", "/roadmaps", {"title": "Plan", "overview": LONG,
-                                                 "steps": [{"id": step, "title": "Step", "description": LONG}]})
+                                                 "steps": [{"id": step, "title": "Step", "description": LONG,
+                                                            "outcome": "word " * 300}]})
     item = call(client, "POST", "/work-items", {"title": "Work", "description": LONG, "roadmapId": roadmap["id"],
                                                 "stepId": step})
     agent = call(client, "POST", "/credentials", {"label": "Talker"})
@@ -66,6 +68,8 @@ def test_a_live_read_stays_small_with_a_400_kb_message_present(client, world):
     assert answer["pulses"] and all(len(pulse["summary"]) <= live.BRIEF for pulse in answer["pulses"])
     notes = [agent["latestNote"] for agent in answer["agents"] if agent["latestNote"]]
     assert notes and all(len(note) <= live.BRIEF for note in notes)
+    outcomes = [node["outcome"] for node in answer["work"] if node["kind"] == "step"]
+    assert outcomes and all(0 < len(outcome) <= live.BRIEF for outcome in outcomes)
 
 
 def test_a_live_read_reads_no_step_work_or_roadmap_text(client, world, monkeypatch):
@@ -81,6 +85,10 @@ def test_a_live_read_reads_no_step_work_or_roadmap_text(client, world, monkeypat
     assert client.get("/api/v1/live").status_code == 200
     whole = [sql for sql in statements if re.search(r"SELECT (rowid AS _rowid,)?\* FROM (steps|work_items|roadmaps)\b", sql)]
     assert not whole, whole
+    # The one text read: the start of the outcome of the steps the picture shows (live_plans).
+    shown_outcomes = re.compile(rf"SELECT id,substr\(outcome,1,{live.BRIEF * 4}\) AS outcome FROM steps WHERE id IN \(")
     text = [sql for sql in statements if re.search(r"FROM (steps|work_items|roadmaps)\b", sql)
-            and re.search(r"\b(description|outcome|overview)\b", sql.split(" FROM ")[0])]
+            and re.search(r"\b(description|outcome|overview)\b", sql.split(" FROM ")[0])
+            and not shown_outcomes.match(sql)]
     assert not text, text
+    assert any(shown_outcomes.match(sql) for sql in statements)

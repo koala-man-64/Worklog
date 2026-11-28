@@ -8,6 +8,7 @@ from . import responses as out
 from .active_sessions import running_sessions
 from .db import Database
 from .live import LiveService
+from .live_plans import add_step_plans, shown_step_plans
 from .transcripts import TranscriptReader
 
 
@@ -39,14 +40,17 @@ def install_live_routes(
         # nothing shows (audit finding P7).
         found = running_sessions(transcripts.roots.claude_sessions)
         draft = db.snapshot(
-            lambda c: service.snapshot(
+            lambda c: add_step_plans(
                 c,
-                found,
-                roadmap_id=roadmapId,
-                roadmap_ids=roadmapIds,
-                window_minutes=windowMinutes,
-                include_idle=includeIdle,
-                include_revoked=includeRevoked,
+                service.snapshot(
+                    c,
+                    found,
+                    roadmap_id=roadmapId,
+                    roadmap_ids=roadmapIds,
+                    window_minutes=windowMinutes,
+                    include_idle=includeIdle,
+                    include_revoked=includeRevoked,
+                ),
             )
         )
-        return service.enrich(draft)
+        return shown_step_plans(service.enrich(draft))

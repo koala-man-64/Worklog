@@ -3452,6 +3452,10 @@ class LiveWorkNode(Answer):
     parentId: str | None
     stepTitle: str | None
     rank: int | None
+    # A step's own outcome (what its work produces) and the repositories it is planned in, among
+    # those the snapshot shows. Empty for a roadmap and for a work item.
+    outcome: str
+    repositoryIds: list[str]
     openQuestions: int
     waitingProposals: int
     waitingProposalIds: list[str]
