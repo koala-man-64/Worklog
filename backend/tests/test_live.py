@@ -887,6 +887,88 @@ def test_live_ties_a_chat_while_its_transcript_says_it_runs(client, monkeypatch)
     assert closed["summary"]["workingChats"] == 0 and closed["summary"]["activeAgents"] == 0
 
 
+def test_live_draws_a_line_only_for_a_tie_that_holds_to_the_record_it_names(client, monkeypatch):
+    at, old = stamp(), days_ago(3)
+    chatty, poster, former, current = (
+        agent(client, label) for label in ("Chatty", "Poster", "Former", "Current")
+    )
+    with client.app.state.db.transaction() as c:
+        c.execute(
+            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            ("parent", "Programme", "", 1, 0, at, at, None),
+        )
+        c.execute(
+            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            ("child", "Decomposition", "", 1, 0, at, at, "parent"),
+        )
+        for position, identity in enumerate(("one", "two", "three")):
+            c.execute(
+                "INSERT INTO steps VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (identity, "child", identity, "", None, position, "doing", 1, 0, "", ""),
+            )
+        c.execute(
+            "INSERT INTO work_items VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("shared", "Shared", "", "doing", None, "three", 1, 0, 1, at, at, "child"),
+        )
+        # Chatty's chat sits in the child roadmap, which sits in the parent.
+        c.execute(
+            "UPDATE communication_credentials SET chat_id=? WHERE credential_id=?",
+            ("chat-session", chatty["id"]),
+        )
+        c.execute(
+            "INSERT INTO agent_chats VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("chat", "roadmap", "child", "chat-session", "Chat", at[:10], 0, 1, at, at, "codex", "", "[]"),
+        )
+        # A wave thread about two steps, and a thread about one.
+        for discussion, steps in (("wave", ("two", "three")), ("single", ("one",))):
+            c.execute(
+                "INSERT INTO discussions VALUES(?,?,?,?,?,?,?)",
+                (discussion, discussion, 0, 1, at, at, None),
+            )
+            for step in steps:
+                c.execute(
+                    "INSERT INTO discussion_contexts VALUES(?,?,?,?,?,?,?)",
+                    (discussion, "step", step, 0, "local-user", "human", at),
+                )
+        for number, (author, discussion) in enumerate(
+            ((poster, "wave"), (poster, "single"), (former, "wave"))
+        ):
+            c.execute(
+                INSERT_MESSAGE,
+                (f"m{number}", discussion, "Note", author["agentId"], "A", "agent", at, None, None, None),
+            )
+        # Former released its participation on the shared item days ago; Current is on it now.
+        reports(c, former, "former", "shared", old, released=True)
+        reports(c, current, "current", "shared", at)
+    monkeypatch.setattr(
+        client.app.state.transcripts,
+        "summary",
+        lambda chat_id: {"state": "working", "lastActivityAt": at},
+    )
+
+    def lines(answer):
+        return {(edge["agentId"], edge["workId"]) for edge in answer["workEdges"]}
+
+    answer = client.get("/api/v1/live").json()
+    drawn = lines(answer)
+    assert {node["id"] for node in answer["agents"]} >= {
+        chatty["agentId"], poster["agentId"], former["agentId"], current["agentId"]
+    }
+    # The chat ties to the roadmap it sits in, not to the one above it.
+    assert {work for agent_id, work in drawn if agent_id == chatty["agentId"]} == {"child"}
+    # The wave thread ties its posters to the roadmap alone; the single-step thread to its step.
+    assert {work for agent_id, work in drawn if agent_id == poster["agentId"]} == {"child", "one"}
+    # Former's tie to the shared item ended: the item shows for Current, with no line from Former.
+    assert {work for agent_id, work in drawn if agent_id == former["agentId"]} == {"child"}
+    assert (current["agentId"], "shared") in drawn
+    shared = next(node for node in answer["work"] if node["id"] == "shared")
+    assert shared["agentCount"] == 1
+
+    # Asking for idle agents asks for every tie they had.
+    with_idle = lines(client.get("/api/v1/live", params={"includeIdle": True}).json())
+    assert (former["agentId"], "shared") in with_idle
+
+
 def test_live_leaves_out_retired_steps_and_archived_roadmaps_without_loose_ends(client):
     at = stamp()
     first, second = agent(client, "On a retired step"), agent(client, "On an archived roadmap")

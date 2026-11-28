@@ -374,7 +374,10 @@ class LiveService:
             targets = [(chat["ownerType"], chat["ownerId"])] + [
                 ("step", step["id"]) for step in chat["steps"]
             ]
-            targets += [("roadmap", r["id"]) for r in chat["roadmaps"]]
+            # `roadmaps` runs from the top level down: a chat ties to the roadmap it sits in, not
+            # to every roadmap above it, which a chosen roadmap's subtree already reaches.
+            if chat["roadmaps"]:
+                targets.append(("roadmap", chat["roadmaps"][-1]["id"]))
             for agent in chat["agents"]:
                 for kind, identity in targets:
                     add_work(
@@ -399,21 +402,27 @@ class LiveService:
                         proposal["updated_at"],
                         proposal["status"] == "submitted",
                     )
+        # A thread about one piece of work, a work item or step (a work item and the step it sits
+        # on count as one), ties whoever posts in it to those records. A thread about several, such
+        # as a wave's coordination thread, says nothing about which of them a poster works on, so
+        # it ties them only to the roadmaps those records sit in.
+        discussion_ties: dict[str, list[tuple[str, str | None]]] = {}
+        for did, contexts_of in discussion_contexts.items():
+            tagged = [(kind, identity) for kind, identity in contexts_of if kind in {"item", "roadmap", "step"}]
+            records = [(kind, identity) for kind, identity in tagged if kind != "roadmap"]
+            under = {items[identity]["step_id"] for kind, identity in records if kind == "item" and identity in items}
+            pieces = [(kind, identity) for kind, identity in records if not (kind == "step" and identity in under)]
+            ties: list[tuple[str, str | None]] = [
+                ("roadmap", roadmap_for(kind, identity)) for kind, identity in tagged
+            ]
+            if len(pieces) == 1:
+                ties += records
+            discussion_ties[did] = ties
         for message in messages:
             if message["author_kind"] != "agent":
                 continue
-            for kind, identity in discussion_contexts.get(message["discussion_id"], []):
-                if kind in {"item", "roadmap", "step"}:
-                    add_work(
-                        message["author_id"], kind, identity, "discussion", message["created_at"]
-                    )
-                    add_work(
-                        message["author_id"],
-                        "roadmap",
-                        roadmap_for(kind, identity),
-                        "discussion",
-                        message["created_at"],
-                    )
+            for kind, tied_id in discussion_ties.get(message["discussion_id"], []):
+                add_work(message["author_id"], kind, tied_id, "discussion", message["created_at"])
 
         request_rows = [
             dict(r)
@@ -1846,7 +1855,14 @@ class LiveService:
             if work["kind"] != "roadmap" and work["id"] in shown and work["roadmapId"] in gathered:
                 shown.add(work["roadmapId"])
         draft["work"] = [work for work in draft["work"] if work["id"] in shown]
-        draft["workEdges"] = [edge for edge in work_edges if edge["workId"] in shown]
+        # A line says the tie still holds. Work that shows for its own reason, or for another
+        # agent, draws no line from an agent whose tie to it has ended; asking for idle agents asks
+        # for every tie they ever had, so then those lines draw too.
+        draft["workEdges"] = [
+            edge
+            for edge in work_edges
+            if edge["workId"] in shown and (draft["_includeIdle"] or tied(edge))
+        ]
         draft["workEdges"].sort(
             key=lambda edge: (agent_index[edge["agentId"]], draft["_workIndex"][edge["workId"]])
         )
@@ -1868,7 +1884,11 @@ class LiveService:
         draft["repositories"] = [
             repository for repository in draft["repositories"] if repository["id"] in shown_repos
         ]
-        draft["repoEdges"] = [edge for edge in repo_edges if edge["repositoryId"] in shown_repos]
+        draft["repoEdges"] = [
+            edge
+            for edge in repo_edges
+            if edge["repositoryId"] in shown_repos and (draft["_includeIdle"] or tied(edge))
+        ]
         for repository in draft["repositories"]:
             edges = [
                 edge for edge in draft["repoEdges"] if edge["repositoryId"] == repository["id"]
