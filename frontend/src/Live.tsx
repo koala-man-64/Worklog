@@ -246,6 +246,7 @@ export function liveAddress(
   windowMinutes: number,
   includeIdle: boolean,
   includeRevoked?: boolean,
+  stepId?: string,
 ) {
   const params = new URLSearchParams({
     windowMinutes: String(windowMinutes),
@@ -264,6 +265,9 @@ export function liveAddress(
     }
   } else if (roadmapId) {
     params.set("roadmapId", roadmapId);
+  }
+  if (stepId) {
+    params.set("stepId", stepId);
   }
   return `/live?${params.toString()}`;
 }

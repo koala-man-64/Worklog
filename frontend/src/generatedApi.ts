@@ -18913,6 +18913,7 @@ export interface operations {
             query?: {
                 roadmapId?: string | null;
                 roadmapIds?: string[] | null;
+                stepId?: string | null;
             };
             header?: never;
             path?: never;
@@ -20663,6 +20664,7 @@ export interface operations {
             query?: {
                 roadmapId?: string | null;
                 roadmapIds?: string[] | null;
+                stepId?: string | null;
                 windowMinutes?: number;
                 includeIdle?: boolean;
                 includeRevoked?: boolean | null;

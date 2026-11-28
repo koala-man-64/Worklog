@@ -1437,6 +1437,8 @@ export function RoadmapDetail({
               <RoadmapLivePanel
                 id={livePanelId}
                 roadmapId={id}
+                stepId={view === "outline" ? selected?.id : undefined}
+                stepTitle={view === "outline" ? selected?.title : undefined}
                 panelRef={livePanelRef}
                 onClose={() => {
                   setLiveOpen(false);

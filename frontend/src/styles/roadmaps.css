@@ -1281,6 +1281,28 @@ section.step-outcome > h3 {
 .roadmap-live-controls a {
   margin-left: auto;
 }
+.roadmap-live-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--teal-wash);
+  font-size: 0.8rem;
+}
+.roadmap-live-scope > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roadmap-live-scope > button {
+  flex: none;
+  min-height: 24px;
+  padding: 2px 8px;
+  font-size: 0.78rem;
+}
 .roadmap-live-panel .panel-body {
   padding: 4px 16px 12px;
 }

@@ -30,6 +30,7 @@ def install_live_routes(
     def live(
         roadmapId: str | None = Query(None, max_length=200),
         roadmapIds: list[str] | None = Query(None),
+        stepId: str | None = Query(None, max_length=200),
         windowMinutes: int = Query(60, ge=5, le=1440),
         includeIdle: bool = False,
         includeRevoked: bool | None = Query(None),
@@ -47,6 +48,7 @@ def install_live_routes(
                     found,
                     roadmap_id=roadmapId,
                     roadmap_ids=roadmapIds,
+                    step_id=stepId,
                     window_minutes=windowMinutes,
                     include_idle=includeIdle,
                     include_revoked=includeRevoked,
