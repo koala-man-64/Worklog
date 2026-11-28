@@ -7,8 +7,8 @@
         "chats": [
           {
             "chatId": "chat-1",
-            "href": "#chats/<id7>",
-            "id": "<id7>",
+            "href": "#chats/<id8>",
+            "id": "<id8>",
             "lastAt": "<time.ffffff+hh:mm>",
             "model": "",
             "provider": "",
@@ -17,8 +17,8 @@
           }
         ],
         "declaredState": "reporting",
-        "href": "#agents/<id6>",
-        "id": "<id6>",
+        "href": "#agents/<id7>",
+        "id": "<id7>",
         "label": "Builder",
         "lastAt": "<time.ffffff+hh:mm>",
         "latestNote": "Parser half done",
@@ -48,7 +48,7 @@
         "lastAt": "<time.ffffff+hh:mm>",
         "messageId": "<id10>",
         "status": "pending",
-        "toId": "<id6>",
+        "toId": "<id7>",
         "toKind": "agent",
         "toLabel": "Builder"
       },
@@ -64,7 +64,7 @@
         "lastAt": "<time.ffffff+hh:mm>",
         "messageId": "<id12>",
         "status": "satisfied",
-        "toId": "<id6>",
+        "toId": "<id7>",
         "toKind": "agent",
         "toLabel": "Builder"
       }
@@ -72,18 +72,18 @@
     "generatedAt": "<time.ffffff+hh:mm>",
     "lanes": [
       {
-        "agentId": "<id6>",
+        "agentId": "<id7>",
         "branch": "",
         "endedAt": null,
-        "href": "#work/<id5>",
+        "href": "#work/<id6>",
         "id": "participation:<id13>:0",
         "label": "Builder",
         "lastSeenAt": "<time.ffffff+hh:mm>",
-        "repositoryId": "<id8>",
+        "repositoryId": "<id5>",
         "repositoryName": "worklog",
         "stale": false,
         "startedAt": "<time.ffffff+hh:mm>",
-        "workId": "<id5>",
+        "workId": "<id6>",
         "workKind": "item"
       }
     ],
@@ -103,11 +103,11 @@
         "summary": "Who reviews the parser?",
         "targetActorId": null,
         "targetActorLabel": null,
-        "workId": "<id5>",
+        "workId": "<id6>",
         "workTitle": "Parser"
       },
       {
-        "actorId": "<id6>",
+        "actorId": "<id7>",
         "actorKind": "agent",
         "actorLabel": "Builder",
         "at": "<time.ffffff+hh:mm>",
@@ -139,11 +139,11 @@
         "summary": "Confirm the table plan",
         "targetActorId": null,
         "targetActorLabel": null,
-        "workId": "<id5>",
+        "workId": "<id6>",
         "workTitle": "Parser"
       },
       {
-        "actorId": "<id6>",
+        "actorId": "<id7>",
         "actorKind": "agent",
         "actorLabel": "Builder",
         "at": "<time.ffffff+hh:mm>",
@@ -157,29 +157,29 @@
         "summary": "Starting with the tables",
         "targetActorId": null,
         "targetActorLabel": null,
-        "workId": "<id5>",
+        "workId": "<id6>",
         "workTitle": "Parser"
       },
       {
-        "actorId": "<id6>",
+        "actorId": "<id7>",
         "actorKind": "agent",
         "actorLabel": "Builder",
         "at": "<time.ffffff+hh:mm>",
         "discussionId": null,
-        "href": "#work/<id5>",
+        "href": "#work/<id6>",
         "id": "update:<id16>",
         "kind": "update",
         "proposalId": null,
-        "repositoryId": "<id8>",
+        "repositoryId": "<id5>",
         "repositoryName": "worklog",
         "summary": "Parser half done",
         "targetActorId": null,
         "targetActorLabel": null,
-        "workId": "<id5>",
+        "workId": "<id6>",
         "workTitle": "Parser"
       },
       {
-        "actorId": "<id6>",
+        "actorId": "<id7>",
         "actorKind": "agent",
         "actorLabel": "Builder",
         "at": "<time.ffffff+hh:mm>",
@@ -197,12 +197,12 @@
         "workTitle": "Plan 2"
       },
       {
-        "actorId": "<id6>",
+        "actorId": "<id7>",
         "actorKind": "agent",
         "actorLabel": "Builder",
         "at": "<time.ffffff+hh:mm>",
         "discussionId": null,
-        "href": "#work/<id5>",
+        "href": "#work/<id6>",
         "id": "participation:<id13>",
         "kind": "participation_started",
         "proposalId": null,
@@ -211,7 +211,7 @@
         "summary": "Participation started",
         "targetActorId": null,
         "targetActorLabel": null,
-        "workId": "<id5>",
+        "workId": "<id6>",
         "workTitle": "Parser"
       },
       {
@@ -229,7 +229,7 @@
         "summary": "Where do we start?",
         "targetActorId": null,
         "targetActorLabel": null,
-        "workId": "<id5>",
+        "workId": "<id6>",
         "workTitle": "Parser"
       },
       {
@@ -262,7 +262,7 @@
         "proposalId": null,
         "repositoryId": null,
         "repositoryName": null,
-        "summary": "Worklog opened this discussion for the repository **worklog** (`<id8>`).",
+        "summary": "Worklog opened this discussion for the repository **worklog** (`<id5>`).",
         "targetActorId": null,
         "targetActorLabel": null,
         "workId": null,
@@ -272,11 +272,11 @@
     "repoEdges": [
       {
         "active": true,
-        "agentId": "<id6>",
+        "agentId": "<id7>",
         "branch": "",
-        "id": "repo:<id6>:<id8>",
+        "id": "repo:<id7>:<id5>",
         "lastAt": "<time.ffffff+hh:mm>",
-        "repositoryId": "<id8>",
+        "repositoryId": "<id5>",
         "stale": false,
         "via": [
           "participation",
@@ -296,8 +296,8 @@
         "doingStepCount": 0,
         "effectiveWipCap": 1,
         "frozenWaveName": "Wave 1",
-        "href": "#repositories/<id8>",
-        "id": "<id8>",
+        "href": "#repositories/<id5>",
+        "id": "<id5>",
         "lastAt": "<time.ffffff+hh:mm>",
         "maxActiveLeases": 2,
         "name": "worklog",
@@ -352,8 +352,10 @@
         "kind": "roadmap",
         "needsYou": true,
         "openQuestions": 2,
+        "outcome": "",
         "parentId": null,
         "rank": null,
+        "repositoryIds": [],
         "roadmapId": "<id1>",
         "roadmapTitle": "Plan 2",
         "status": "open",
@@ -369,8 +371,12 @@
         "kind": "step",
         "needsYou": false,
         "openQuestions": 0,
+        "outcome": "",
         "parentId": "<id4>",
         "rank": 1,
+        "repositoryIds": [
+          "<id5>"
+        ],
         "roadmapId": "<id1>",
         "roadmapTitle": "Plan 2",
         "status": "open",
@@ -381,13 +387,15 @@
       },
       {
         "agentCount": 1,
-        "href": "#work/<id5>",
-        "id": "<id5>",
+        "href": "#work/<id6>",
+        "id": "<id6>",
         "kind": "item",
         "needsYou": false,
         "openQuestions": 0,
+        "outcome": "",
         "parentId": "<id3>",
         "rank": 1,
+        "repositoryIds": [],
         "roadmapId": "<id1>",
         "roadmapTitle": "Plan 2",
         "status": "doing",
@@ -400,8 +408,8 @@
     "workEdges": [
       {
         "active": true,
-        "agentId": "<id6>",
-        "id": "work:<id6>:<id1>",
+        "agentId": "<id7>",
+        "id": "work:<id7>:<id1>",
         "lastAt": "<time.ffffff+hh:mm>",
         "stale": false,
         "via": [
@@ -416,8 +424,8 @@
       },
       {
         "active": true,
-        "agentId": "<id6>",
-        "id": "work:<id6>:<id3>",
+        "agentId": "<id7>",
+        "id": "work:<id7>:<id3>",
         "lastAt": "<time.ffffff+hh:mm>",
         "stale": false,
         "via": [
@@ -429,8 +437,8 @@
       },
       {
         "active": true,
-        "agentId": "<id6>",
-        "id": "work:<id6>:<id5>",
+        "agentId": "<id7>",
+        "id": "work:<id7>:<id6>",
         "lastAt": "<time.ffffff+hh:mm>",
         "stale": false,
         "via": [
@@ -440,7 +448,7 @@
           "proposal",
           "discussion"
         ],
-        "workId": "<id5>",
+        "workId": "<id6>",
         "workKind": "item"
       }
     ]

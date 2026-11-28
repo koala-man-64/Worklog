@@ -45,6 +45,8 @@ const snapshot: LiveSnapshot = {
       parentId: null,
       stepTitle: null,
       rank: 1,
+      outcome: "One picture of who works on what, and where",
+      repositoryIds: ["repo-1"],
       openQuestions: 2,
       waitingProposals: 1,
       waitingProposalIds: ["proposal-1"],
@@ -62,6 +64,8 @@ const snapshot: LiveSnapshot = {
       parentId: "step-1",
       stepTitle: "Visualize agent work",
       rank: 2,
+      outcome: "",
+      repositoryIds: [],
       openQuestions: 0,
       waitingProposals: 0,
       waitingProposalIds: [],
@@ -374,6 +378,93 @@ describe("Live", () => {
     expect(within(lanes).getByTitle("Visualize agent work / Worklog / visualize-live")).toHaveAttribute("href", "#roadmaps/road-1/steps/step-1");
     expect(within(lanes).getByTitle("Visualize agent work / Worklog / visualize-live")).toHaveClass("is-highlighted");
     expect(within(lanes).getAllByTitle("Review requested").length).toBeGreaterThan(0);
+  });
+
+  it("switches to a grid of steps by repository with the agents in its cells", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<Live />);
+    await user.click(screen.getByRole("button", { name: "Grid" }));
+    expect(screen.getByRole("button", { name: "Grid" })).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelector(".live-canvas")).toBeNull();
+    const grid = screen.getByRole("region", { name: "Steps by repository" });
+    expect(within(grid).getByRole("columnheader", { name: /Worklog/ })).toHaveTextContent("Slots 2/2");
+    // Each roadmap's row names the repositories again, for when the header has scrolled away.
+    const roadmapRow = within(grid).getByRole("rowheader", { name: "Ship Worklog" }).closest("tr")!;
+    expect(within(roadmapRow).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+      "Worklog",
+      "No repository",
+    ]);
+    const step = within(grid).getByRole("rowheader", { name: /Visualize agent work/ });
+    expect(step).toHaveTextContent("One picture of who works on what, and where");
+    expect(step).toHaveTextContent("Needs you");
+    // The work item under the step counts into the step's row.
+    expect(within(grid).queryByText("Build the live canvas")).not.toBeInTheDocument();
+    const cells = within(step.closest("tr")!).getAllByRole("cell");
+    expect(within(cells[0]).getByRole("button", { name: /Canvas builder/ })).toHaveTextContent(
+      "Working · visualize-live",
+    );
+    expect(cells[1]).toBeEmptyDOMElement();
+    // An agent tied to no work sits in the last row, under no repository.
+    expect(within(grid).getByRole("columnheader", { name: "No repository" })).toBeInTheDocument();
+    const loose = within(grid).getByRole("rowheader", { name: "No tracked work" }).closest("tr")!;
+    expect(
+      within(within(loose).getAllByRole("cell")[1]).getByRole("button", { name: /Reviewer/ }),
+    ).toBeInTheDocument();
+
+    // Selecting a step opens the inspector, lights who works on it and fades the rest.
+    await user.click(within(step).getByRole("button", { name: /Visualize agent work/ }));
+    expect(screen.getByRole("complementary", { name: "Selection inspector" })).toBeInTheDocument();
+    expect(within(step).getByRole("button", { name: /Visualize agent work/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(step).toHaveClass("is-highlighted");
+    expect(within(grid).getByRole("button", { name: /Canvas builder/ })).toHaveClass("is-highlighted");
+    expect(within(grid).getByRole("button", { name: /Reviewer/ })).toHaveClass("is-dimmed");
+    await user.click(within(grid).getByRole("button", { name: /Reviewer/ }));
+    expect(within(grid).getByRole("button", { name: /Reviewer/ })).toHaveAttribute("aria-pressed", "true");
+
+    // Compact keeps who and where, and drops the outcome and each agent's second line.
+    await user.click(screen.getByRole("button", { name: "Compact" }));
+    expect(within(grid).getByRole("rowheader", { name: /Visualize agent work/ })).not.toHaveTextContent(
+      "One picture",
+    );
+    expect(within(grid).getByRole("button", { name: /Canvas builder/ })).not.toHaveTextContent(
+      "visualize-live",
+    );
+  });
+
+  it("marks a repository a step plans that nobody works in, and tints one over its cap", async () => {
+    const user = userEvent.setup();
+    mocks.useData.mockReturnValue({
+      data: {
+        ...snapshot,
+        work: [{ ...snapshot.work[0], repositoryIds: ["repo-1", "repo-2"] }],
+        repositories: [
+          snapshot.repositories[0],
+          {
+            ...snapshot.repositories[0],
+            id: "repo-2",
+            name: "Contracts",
+            effectiveWipCap: 1,
+            overWipCap: true,
+            overlapCount: 0,
+          },
+        ],
+      },
+      error: null,
+      isPending: false,
+    });
+    render(<Live />);
+    await user.click(screen.getByRole("button", { name: "Grid" }));
+    const grid = screen.getByRole("region", { name: "Steps by repository" });
+    const contracts = within(grid).getByRole("columnheader", { name: /Contracts/ });
+    expect(contracts).toHaveClass("is-over-cap");
+    const step = within(grid).getByRole("rowheader", { name: /Visualize agent work/ });
+    const cells = within(step.closest("tr")!).getAllByRole("cell");
+    expect(cells[1]).toHaveTextContent("Planned");
+    expect(cells[1]).toHaveClass("is-over-cap");
+    expect(cells[0]).not.toHaveTextContent("Planned");
   });
 
   it("filters to specific roadmap trees, toggles old/revoked agents, and updates polling state", async () => {

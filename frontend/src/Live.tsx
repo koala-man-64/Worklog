@@ -25,12 +25,13 @@ import {
   type KpiFilter,
   type LiveFocus as Focus,
 } from "./liveFilter";
+import { LiveGrid } from "./LiveGrid";
+import { RepoChips, STATES } from "./liveParts";
 import { localStore } from "./storage";
 import { Empty, ErrorMessage } from "./ui/Messages";
 import type {
   LiveAgentNode,
   LivePulse,
-  LiveRepoNode,
   LiveRoadmapOption,
   LiveSnapshot,
   LiveSwimlaneSpan,
@@ -41,8 +42,10 @@ import type {
 export const LIVE_REFRESH_MS = 15_000;
 const MAX_CARD_BRANCHES = 3;
 
+export { RepoChips, STATES };
+
 export type WindowMinutes = 15 | 60 | 360 | 1440;
-type Mode = "flow" | "lanes";
+type Mode = "flow" | "lanes" | "grid";
 type Point = { x: number; y: number };
 
 export const WINDOWS: { value: WindowMinutes; label: string }[] = [
@@ -61,14 +64,6 @@ const EDGE_MODES: { value: EdgeMode; label: string }[] = [
   { value: "all", label: "All" },
   { value: "focus", label: "Focus only" },
 ];
-export const STATES: Record<LiveAgentNode["state"], string> = {
-  working: "Working",
-  waiting: "Waiting on you",
-  reporting: "Reporting work",
-  stale: "Stale reports",
-  idle: "Idle",
-  revoked: "Credential revoked",
-};
 const DECLARED: Record<LiveAgentNode["declaredState"], string> = {
   reporting: "reporting",
   stale: "stale report",
@@ -929,6 +924,9 @@ export function Live({
           <button type="button" aria-pressed={mode === "lanes"} onClick={() => setMode("lanes")}>
             Swimlanes
           </button>
+          <button type="button" aria-pressed={mode === "grid"} onClick={() => setMode("grid")}>
+            Grid
+          </button>
         </div>
         <button
           type="button"
@@ -1056,6 +1054,14 @@ export function Live({
                   focus={focus}
                   pulse={pulse}
                   edgeMode={edgeMode}
+                  compact={compact}
+                  onFocus={selectFocus}
+                />
+              ) : mode === "grid" ? (
+                <LiveGrid
+                  snapshot={view}
+                  focus={focus}
+                  pulse={pulse}
                   compact={compact}
                   onFocus={selectFocus}
                 />
@@ -1716,57 +1722,6 @@ function FlowMap({
         </div>
       </section>
     </div>
-  );
-}
-
-/** A repository's slots, execution policy and overlap, as its Live card and a roadmap's Live panel show them. */
-export function RepoChips({ repo }: { repo: LiveRepoNode }) {
-  return (
-    <>
-      {typeof repo.maxActiveLeases === "number" && (
-        <div className="live-chips live-slot-chips">
-          <span className={repo.maxActiveLeases === 0 ? "live-warning" : undefined}>
-            {repo.maxActiveLeases === 0
-              ? "Frozen (0/0)"
-              : `Slots ${repo.activeLeases}/${repo.maxActiveLeases}`}
-          </span>
-          {repo.queuedLeases > 0 && (
-            <span className="live-warning">+{repo.queuedLeases} queued</span>
-          )}
-          {repo.baseReadonly && <span>Base locked</span>}
-          {repo.dirtySlots > 0 && (
-            <span className="live-warning">{repo.dirtySlots} dirty</span>
-          )}
-          {repo.rescuedLeases > 0 && (
-            <span>{repo.rescuedLeases} rescued</span>
-          )}
-        </div>
-      )}
-      {(repo.tier != null ||
-        repo.effectiveWipCap != null ||
-        repo.frozenWaveName ||
-        repo.pendingRepinsCount > 0) && (
-        <div className="live-chips">
-          {repo.tier != null && <span>Tier {repo.tier}</span>}
-          {repo.effectiveWipCap != null && (
-            <span className={repo.overWipCap ? "live-warning" : undefined}>
-              {repo.overWipCap ? "Over cap: " : "WIP "}
-              {repo.agentCount}/{repo.effectiveWipCap}
-            </span>
-          )}
-          {repo.doingStepCount > 0 && <span>{repo.doingStepCount} doing</span>}
-          {repo.frozenWaveName && (
-            <span className="live-warning">Frozen: {repo.frozenWaveName}</span>
-          )}
-          {repo.pendingRepinsCount > 0 && (
-            <span className="live-warning">{repo.pendingRepinsCount} re-pin pending</span>
-          )}
-        </div>
-      )}
-      {repo.overlapCount >= 2 && repo.effectiveWipCap == null && (
-        <strong className="live-warning">Overlap: {repo.overlapCount} agents</strong>
-      )}
-    </>
   );
 }
 

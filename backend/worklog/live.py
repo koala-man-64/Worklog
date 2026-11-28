@@ -26,8 +26,8 @@ STALE_AFTER = timedelta(hours=2)
 # A pulse's summary and an agent's latest note, cut to this many characters (audit finding P7): a
 # message or update can run to megabytes, and the page polls.
 BRIEF = 300
-# The text Live never shows, left unread: a step's description and outcome, a work item's
-# description, a roadmap's overview.
+# The text this read never shows, left unread: a step's description and outcome, a work item's
+# description, a roadmap's overview. live_plans reads the start of a shown step's outcome.
 UNSHOWN = {"steps": {"description", "outcome"}, "work_items": {"description"}, "roadmaps": {"overview"}}
 
 
