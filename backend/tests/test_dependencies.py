@@ -149,6 +149,51 @@ def test_wait_is_scoped_and_owned_by_the_continued_agent(client, agent_http):
     assert ok(write(client, "POST", f"/dependencies/{again['id']}/archive", {"revision": 1}, continued))["archived"]
 
 
+def test_wait_step_scope_includes_nested_steps_items_and_tickets(client, agent_http):
+    sponsor = ok(write(client, "POST", "/credentials", {"label": "Sponsor"}))
+    registered, token = register(agent_http, sponsor["token"], "Waiter")
+    waiter = {**ok(registered), "token": token}
+    other = ok(write(client, "POST", "/credentials", {"label": "Upstream"}))
+    parent_id, child_id, sibling_id = str(uuid4()), str(uuid4()), str(uuid4())
+    roadmap = _roadmap(client, "Plan", [
+        {"id": parent_id, "title": "Parent", "position": 0},
+        {"id": child_id, "title": "Child", "parentId": parent_id, "position": 1},
+        {"id": sibling_id, "title": "Sibling", "position": 2},
+    ])
+    child_item = ok(write(client, "POST", "/work-items", {
+        "title": "Nested item", "roadmapId": roadmap["id"], "stepId": child_id,
+    }))
+    child_ticket = ok(write(client, "POST", "/tickets", {
+        "title": "Nested bug", "itemId": child_item["id"],
+    }))
+    repo = ok(write(client, "POST", "/repositories", {"name": "SharedRepo"}))
+    prerequisite = _ref("agent", other["agentId"])
+
+    def report_wait(context, condition):
+        return ok(write(client, "POST", "/dependencies/waits", {
+            "prerequisite": prerequisite, "context": context, "condition": condition,
+        }, waiter))
+
+    parent_wait = report_wait(_ref("step", parent_id), "Wait on parent")
+    child_wait = report_wait(_ref("step", child_id), "Wait on child")
+    item_wait = report_wait(_ref("item", child_item["id"]), "Wait on item")
+    ticket_wait = report_wait(_ref("ticket", child_ticket["id"]), "Wait on ticket")
+    sibling_wait = report_wait(_ref("step", sibling_id), "Wait on sibling")
+    repo_wait = report_wait(_ref("repository", repo["id"]), "Wait on repo")
+
+    parent_scoped = ok(read(client, f"/dependencies/waits?roadmapId={roadmap['id']}&stepId={parent_id}"))
+    assert [w["id"] for w in parent_scoped["items"]] == [
+        parent_wait["id"], child_wait["id"], item_wait["id"], ticket_wait["id"],
+    ]
+    child_scoped = ok(read(client, f"/dependencies/waits?roadmapId={roadmap['id']}&stepId={child_id}"))
+    assert [w["id"] for w in child_scoped["items"]] == [
+        child_wait["id"], item_wait["id"], ticket_wait["id"],
+    ]
+    assert sibling_wait["id"] not in {w["id"] for w in parent_scoped["items"]}
+    assert repo_wait["id"] not in {w["id"] for w in parent_scoped["items"]}
+    assert ok(read(client, f"/dependencies/waits?roadmapId={roadmap['id']}&stepId=missing")) == {"items": []}
+
+
 def test_concurrent_duplicates_idempotent_retry_and_cross_type_cycle(client):
     ticket = ok(write(client, "POST", "/tickets", {"title": "Publish"}))
     item = ok(write(client, "POST", "/work-items", {"title": "Integrate"}))

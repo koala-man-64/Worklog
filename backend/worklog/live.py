@@ -103,6 +103,7 @@ class LiveService:
         found_sessions: list[dict],
         roadmap_id: str | None = None,
         roadmap_ids: Iterable[str] | None = None,
+        step_id: str | None = None,
         window_minutes: int = 60,
         include_idle: bool = False,
         include_revoked: bool | None = None,
@@ -166,6 +167,42 @@ class LiveService:
         steps = {r["id"]: r for r in steps_list}
         items_list = [dict(r) for r in c.execute(f"SELECT {_shown(c, 'work_items')} FROM work_items")]
         items = {r["id"]: r for r in items_list}
+        scoped_steps: set[str] | None = None
+        scoped_items: set[str] | None = None
+        step_roadmap_id: str | None = None
+        if step_id is not None:
+            if step_id not in steps:
+                raise AppError(404, "not_found", "Step not found")
+            step_roadmap_id = steps[step_id]["roadmap_id"]
+            if scoped is not None and step_roadmap_id not in scoped:
+                raise AppError(404, "not_found", "Step not found")
+            if not selected_roots:
+                selected_roots = [step_roadmap_id]
+                selected_root_set = {step_roadmap_id}
+                scoped = {step_roadmap_id}
+            scoped_steps = set()
+            if not steps[step_id]["retired"]:
+                step_children: dict[str, list[str]] = defaultdict(list)
+                for step_row in steps_list:
+                    if (
+                        not step_row["retired"]
+                        and step_row["roadmap_id"] == step_roadmap_id
+                        and step_row["parent_id"]
+                    ):
+                        step_children[step_row["parent_id"]].append(step_row["id"])
+                scoped_steps.add(step_id)
+                step_queue = deque([step_id])
+                while step_queue:
+                    parent = step_queue.popleft()
+                    for child in step_children.get(parent, []):
+                        if child not in scoped_steps:
+                            scoped_steps.add(child)
+                            step_queue.append(child)
+            scoped_items = {
+                item["id"]
+                for item in items_list
+                if not item["archived"] and item["step_id"] in scoped_steps
+            }
         repos_list = [
             dict(r)
             for r in c.execute(
@@ -181,6 +218,7 @@ class LiveService:
                 "SELECT p.rowid AS _rowid,p.*,ar.agent_id,ar.credential_id FROM participations p JOIN agent_runs ar ON ar.id=p.run_id"
             )
         ]
+        part_steps = {p["id"]: p["step_id"] for p in participations if p["step_id"]}
         contexts: dict[str, list[dict]] = defaultdict(list)
         for row in c.execute(
             "SELECT pc.rowid AS _rowid,pc.*,r.name AS repository_name FROM participation_contexts pc "
@@ -253,7 +291,32 @@ class LiveService:
             return None
 
         def in_scope(kind: str, identity: str) -> bool:
+            if scoped_steps is not None:
+                if kind == "step":
+                    return identity in scoped_steps
+                if kind == "item":
+                    return scoped_items is not None and identity in scoped_items
+                return False
             return scoped is None or roadmap_for(kind, identity) in scoped
+
+        def chat_in_scope(chat: dict) -> bool:
+            if scoped_steps is not None:
+                if (
+                    chat["ownerType"] == "item"
+                    and scoped_items is not None
+                    and chat["ownerId"] in scoped_items
+                ):
+                    return True
+                return any(step["id"] in scoped_steps for step in chat["steps"])
+            return scoped is None or any(roadmap["id"] in scoped for roadmap in chat["roadmaps"])
+
+        def update_in_scope(update: dict) -> bool:
+            if scoped is None:
+                return True
+            if update["item_id"]:
+                return in_scope("item", update["item_id"])
+            part_step = part_steps.get(update["participation_id"])
+            return bool(part_step and in_scope("step", part_step))
 
         submitted_by_target: dict[tuple[str, str], list[str]] = defaultdict(list)
         for proposal in proposals:
@@ -589,22 +652,28 @@ class LiveService:
                 include_steps.add(step["id"])
 
         include_roadmaps: set[str] = set()
-        for roadmap in roadmaps_list:
-            if scoped is not None:
-                if roadmap["id"] in scoped and (
-                    not roadmap["archived"] or roadmap["id"] in selected_root_set
-                ):
+        if scoped_steps is None:
+            for roadmap in roadmaps_list:
+                if scoped is not None:
+                    if roadmap["id"] in scoped and (
+                        not roadmap["archived"] or roadmap["id"] in selected_root_set
+                    ):
+                        include_roadmaps.add(roadmap["id"])
+                elif not roadmap["archived"]:
                     include_roadmaps.add(roadmap["id"])
-            elif not roadmap["archived"]:
-                include_roadmaps.add(roadmap["id"])
 
-        roadmap_order = sorted(
-            include_roadmaps,
-            key=lambda rid: (roadmaps[rid]["title"].casefold(), int(roadmaps[rid]["_rowid"])),
+        roadmap_order = (
+            [step_roadmap_id]
+            if scoped_steps is not None and step_roadmap_id is not None
+            else sorted(
+                include_roadmaps,
+                key=lambda rid: (roadmaps[rid]["title"].casefold(), int(roadmaps[rid]["_rowid"])),
+            )
         )
         included_work_order: list[tuple[str, str]] = []
         for rid in roadmap_order:
-            included_work_order.append(("roadmap", rid))
+            if scoped_steps is None:
+                included_work_order.append(("roadmap", rid))
             included_work_order.extend(
                 ("step", s["id"])
                 for s in sorted(
@@ -709,14 +778,10 @@ class LiveService:
                 if scoped is None or in_scope(role["context_type"], role["context_id"])
             ]
             visible_chats = [
-                chat
-                for chat in chats_by_agent[aid]
-                if scoped is None or any(roadmap["id"] in scoped for roadmap in chat["roadmaps"])
+                chat for chat in chats_by_agent[aid] if chat_in_scope(chat)
             ]
             visible_updates = [
-                update
-                for update in updates_by_agent[aid]
-                if scoped is None or (update["item_id"] and in_scope("item", update["item_id"]))
+                update for update in updates_by_agent[aid] if update_in_scope(update)
             ]
             open_runs = [r for r in runs_by_agent[aid] if r["ended_at"] is None]
             open_parts = [p for p in parts_by_agent[aid] if p["released_at"] is None]
@@ -954,7 +1019,7 @@ class LiveService:
                     context["worktree_path"] or context["checkout_path"],
                 )
         for chat in chats:
-            if scoped is not None and not any(r["id"] in scoped for r in chat["roadmaps"]):
+            if not chat_in_scope(chat):
                 continue
             for agent in chat["agents"]:
                 for repository in chat["repositoryIds"]:
@@ -962,7 +1027,11 @@ class LiveService:
                         agent["id"], repository, "chat", chat["updatedAt"], chat=chat["chatId"]
                     )
         for update in updates:
-            if scoped is not None and update["item_id"] not in included_work_ids:
+            if (
+                scoped is not None
+                and update["item_id"] not in included_work_ids
+                and part_steps.get(update["participation_id"]) not in included_work_ids
+            ):
                 continue
             add_repo(
                 update["agent_id"],
@@ -1015,7 +1084,11 @@ class LiveService:
                 and s["status"] == "doing"
                 and s["id"] not in parent_step_ids
                 and not roadmaps.get(s["roadmap_id"], {}).get("archived")
-                and (scoped is None or s["roadmap_id"] in scoped)
+                and (
+                    s["id"] in scoped_steps
+                    if scoped_steps is not None
+                    else (scoped is None or s["roadmap_id"] in scoped)
+                )
             }
             for row in c.execute("SELECT step_id,repository_id FROM step_repositories"):
                 if row["repository_id"] in include_repo_ids and row["step_id"] in doing_leaf_ids:
@@ -1043,6 +1116,12 @@ class LiveService:
         overlap_by_repo: dict[str, set[str]] = defaultdict(set)
         for participation in participations:
             if participation["released_at"] is not None:
+                continue
+            if (
+                scoped_steps is not None
+                and participation["item_id"] not in included_work_ids
+                and participation["step_id"] not in included_work_ids
+            ):
                 continue
             parsed_seen = _parse(participation["last_seen_at"])
             for context in contexts[participation["id"]]:
@@ -1481,11 +1560,14 @@ class LiveService:
             if update["id"] in seen_updates or not recent(update["created_at"]):
                 continue
             seen_updates.add(update["id"])
-            if not pulse_allowed(update["item_id"]):
+            part_step_id = part_steps.get(update["participation_id"])
+            target_work_id = update["item_id"] or part_step_id
+            if not pulse_allowed(target_work_id):
                 continue
             repository_id = (
                 update["repository_id"] if update["repository_id"] in include_repo_ids else None
             )
+            step_for_update = steps.get(part_step_id) if part_step_id and not update["item_id"] else None
             pulses.append(
                 {
                     "id": f"update:{update['id']}",
@@ -1496,8 +1578,8 @@ class LiveService:
                     "actorLabel": update["author_label"],
                     "targetActorId": None,
                     "targetActorLabel": None,
-                    "workId": update["item_id"],
-                    "workTitle": work_title.get(update["item_id"]),
+                    "workId": target_work_id,
+                    "workTitle": work_title.get(target_work_id),
                     "repositoryId": repository_id,
                     "repositoryName": repos.get(repository_id, {}).get("name"),
                     "discussionId": None,
@@ -1505,7 +1587,11 @@ class LiveService:
                     "summary": update["text"],
                     "href": _href("work", update["item_id"])
                     if update["item_id"]
-                    else _href("agents", update["agent_id"]),
+                    else (
+                        _href("step", part_step_id, step_for_update["roadmap_id"])
+                        if step_for_update
+                        else _href("agents", update["agent_id"])
+                    ),
                     "_rank": PULSE_RANK["update"],
                     "_rowid": int(update["_rowid"]),
                 }
@@ -1758,6 +1844,7 @@ class LiveService:
             "pulses": list(pulses),
             "_scoped": bool(scoped is not None),
             "_scopedRoadmaps": set(scoped) if scoped is not None else None,
+            "_stepScoped": bool(scoped_steps is not None),
             "_includeIdle": bool(include_idle),
             "_cutoff": cutoff,
             "_workIndex": work_index,
@@ -2002,10 +2089,14 @@ class LiveService:
         pending = draft["_pendingRequests"]
         waiting_proposals = draft["_waitingProposals"]
         scoped_roadmaps = draft["_scopedRoadmaps"]
-        open_questions = sum(
-            option["openQuestions"]
-            for option in draft["roadmaps"]
-            if scoped_roadmaps is None or option["id"] in scoped_roadmaps
+        open_questions = (
+            0
+            if draft.get("_stepScoped")
+            else sum(
+                option["openQuestions"]
+                for option in draft["roadmaps"]
+                if scoped_roadmaps is None or option["id"] in scoped_roadmaps
+            )
         )
         draft["summary"] = {
             # A report nobody has renewed is not an agent at work.

@@ -27,9 +27,14 @@ def install_dependency_routes(
     def reportable_waits(
         roadmapId: str | None = None,
         roadmapIds: list[str] | None = Query(None),
+        stepId: str | None = Query(None, max_length=200),
     ) -> dict:
         return db.snapshot(
-            lambda conn: {"items": dependencies.pending_waits(conn, roadmapId, roadmapIds)}
+            lambda conn: {
+                "items": dependencies.pending_waits(
+                    conn, roadmapId, roadmapIds, step_id=stepId
+                )
+            }
         )
 
     @app.get("/api/v1/dependencies/{identity}", response_model=out.DependencyLink)

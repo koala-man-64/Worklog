@@ -1225,6 +1225,142 @@ def test_live_scopes_multiple_roadmap_trees_and_controls_revoked_agents(client):
     assert missing.status_code == 404 and missing.json()["error"]["code"] == "not_found"
 
 
+def test_live_scopes_to_selected_step_and_nested_subtree(client, monkeypatch):
+    at = stamp()
+    direct_agent = agent(client, "Direct step agent")
+    nested_step_agent = agent(client, "Child step agent")
+    nested_item_agent = agent(client, "Grandchild item agent")
+    roadmap_only_agent = agent(client, "Roadmap wide agent")
+    sibling_agent = agent(client, "Sibling step agent")
+    sub_roadmap_agent = agent(client, "Sub roadmap agent")
+
+    with client.app.state.db.transaction() as c:
+        c.execute(
+            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            ("road", "Main plan", "", 1, 0, at, at, None),
+        )
+        c.execute(
+            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            ("sub-road", "Sub plan", "", 1, 0, at, at, "road"),
+        )
+        c.execute(
+            "INSERT INTO roadmap_questions VALUES(?,?,?,?,?,?,?,?,?,?)",
+            ("q-road", "road", "Roadmap question?", "", "", "open", 0, 1, at, at),
+        )
+        for sid, rid, parent_id, pos in (
+            ("root-step", "road", None, 0),
+            ("child-step", "road", "root-step", 1),
+            ("grandchild-step", "road", "child-step", 2),
+            ("sibling-step", "road", None, 3),
+            ("sub-road-step", "sub-road", None, 0),
+        ):
+            c.execute(
+                "INSERT INTO steps VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (sid, rid, sid, "", parent_id, pos, "doing", 1, 0, "", ""),
+            )
+        for iid, rid, sid in (
+            ("grandchild-item", "road", "grandchild-step"),
+            ("sibling-item", "road", "sibling-step"),
+        ):
+            c.execute(
+                "INSERT INTO work_items VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                (iid, iid, "", "doing", None, sid, 1, 0, 1, at, at, rid),
+            )
+        for rep_id, rep_name in (("repo-sub", "SubRepo"), ("repo-sib", "SibRepo")):
+            c.execute(
+                "INSERT INTO repositories(id,name,url,created_at,updated_at) VALUES(?,?,?,?,?)",
+                (rep_id, rep_name, f"https://example.test/{rep_id}", at, at),
+            )
+
+        def wire_chat(issued, chat_pk, ext_id, owner_type, owner_id, title, step_ids=()):
+            c.execute(
+                "UPDATE communication_credentials SET chat_id=? WHERE credential_id=?",
+                (ext_id, issued["id"]),
+            )
+            c.execute(
+                "INSERT INTO agent_chats VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (chat_pk, owner_type, owner_id, ext_id, title, at[:10], 0, 1, at, at, "codex", "", "[]"),
+            )
+            for sid in step_ids:
+                c.execute(
+                    "INSERT INTO chat_steps VALUES(?,?,?)",
+                    (chat_pk, sid, at),
+                )
+
+        wire_chat(direct_agent, "chat-direct", "sess-direct", "roadmap", "road", "Direct chat", ("root-step",))
+        # A second chat for the same agent on an unrelated sibling step must not leak under root-step.
+        c.execute(
+            "INSERT INTO agent_chats VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("chat-direct-sib", "roadmap", "road", "sess-direct", "Unrelated sibling chat", at[:10], 0, 1, at, at, "codex", "", "[]"),
+        )
+        c.execute("INSERT INTO chat_steps VALUES(?,?,?)", ("chat-direct-sib", "sibling-step", at))
+
+        wire_chat(nested_step_agent, "chat-child", "sess-child", "roadmap", "road", "Child chat", ("child-step",))
+        wire_chat(nested_item_agent, "chat-grandchild", "sess-grandchild", "item", "grandchild-item", "Grandchild item chat")
+        wire_chat(roadmap_only_agent, "chat-road", "sess-road", "roadmap", "road", "Roadmap wide chat")
+        wire_chat(sibling_agent, "chat-sib", "sess-sib", "roadmap", "road", "Sibling chat", ("sibling-step",))
+        wire_chat(sub_roadmap_agent, "chat-subroad", "sess-subroad", "roadmap", "sub-road", "Sub roadmap chat", ("sub-road-step",))
+
+        reports(c, nested_item_agent, "sub-part", "grandchild-item", at, repository="repo-sub")
+        c.execute(
+            "UPDATE participation_contexts SET branch=? WHERE participation_id=?",
+            ("feat/sub", "sub-part-part"),
+        )
+        reports(c, sibling_agent, "sib-part", "sibling-item", at, repository="repo-sib")
+        c.execute(
+            "UPDATE participation_contexts SET branch=? WHERE participation_id=?",
+            ("feat/sib", "sib-part-part"),
+        )
+
+    monkeypatch.setattr(
+        client.app.state.transcripts,
+        "summary",
+        lambda chat_id: {"state": "working", "lastActivityAt": at},
+    )
+
+    root = client.get("/api/v1/live", params={"roadmapId": "road", "stepId": "root-step"}).json()
+    assert {node["id"] for node in root["agents"]} == {
+        direct_agent["agentId"],
+        nested_step_agent["agentId"],
+        nested_item_agent["agentId"],
+    }
+    direct_node = next(node for node in root["agents"] if node["id"] == direct_agent["agentId"])
+    assert [chat["id"] for chat in direct_node["chats"]] == ["chat-direct"]
+    assert {node["id"] for node in root["work"]} == {
+        "root-step",
+        "child-step",
+        "grandchild-step",
+        "grandchild-item",
+    }
+    assert [(r["id"], r["branches"]) for r in root["repositories"]] == [("repo-sub", ["feat/sub"])]
+    assert root["summary"]["openQuestions"] == 0
+    assert root["summary"]["workingChats"] == 3
+
+    # Selecting a child step excludes its parent step's agent and includes only its own subtree.
+    child = client.get("/api/v1/live", params={"roadmapId": "road", "stepId": "child-step"}).json()
+    assert {node["id"] for node in child["agents"]} == {
+        nested_step_agent["agentId"],
+        nested_item_agent["agentId"],
+    }
+    assert {node["id"] for node in child["work"]} == {
+        "child-step",
+        "grandchild-step",
+        "grandchild-item",
+    }
+
+    # Passing stepId alone infers its owning roadmap and narrows to that step's subtree.
+    leaf = client.get("/api/v1/live", params={"stepId": "grandchild-step"}).json()
+    assert leaf["roadmapId"] == "road" and leaf["roadmapTitle"] == "Main plan"
+    assert {node["id"] for node in leaf["agents"]} == {nested_item_agent["agentId"]}
+    assert {node["id"] for node in leaf["work"]} == {"grandchild-step", "grandchild-item"}
+
+    # Unknown or mismatched stepId returns 404.
+    missing = client.get("/api/v1/live", params={"roadmapId": "road", "stepId": "no-such-step"})
+    assert missing.status_code == 404 and missing.json()["error"]["code"] == "not_found"
+    wrong_road = client.get("/api/v1/live", params={"roadmapId": "sub-road", "stepId": "root-step"})
+    assert wrong_road.status_code == 404 and wrong_road.json()["error"]["code"] == "not_found"
+
+
 def test_live_is_person_only(client):
     issued = agent(client, "No live access")
     response = client.get("/api/v1/live", headers={"Authorization": "Bearer " + issued["token"]})

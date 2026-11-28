@@ -9529,6 +9529,23 @@
               ],
               "title": "Roadmapids"
             }
+          },
+          {
+            "name": "stepId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stepid"
+            }
           }
         ],
         "responses": {
@@ -12403,6 +12420,23 @@
                 }
               ],
               "title": "Roadmapids"
+            }
+          },
+          {
+            "name": "stepId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stepid"
             }
           },
           {

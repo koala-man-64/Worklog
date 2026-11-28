@@ -372,21 +372,30 @@ export function DependencyCount({ count }: { count: number }) {
 export function LiveDependencyWaits({
   roadmapId,
   roadmapIds,
+  stepId,
   paused,
   refreshMs,
 }: {
   roadmapId?: string;
   roadmapIds?: string[];
+  stepId?: string;
   paused: boolean;
   refreshMs: number;
 }) {
   const ids = roadmapId ? [roadmapId] : (roadmapIds ?? []).filter(Boolean);
-  const suffix =
-    ids.length === 1
-      ? `?roadmapId=${encodeURIComponent(ids[0])}`
-      : ids.length > 1
-        ? `?${ids.map((id) => `roadmapIds=${encodeURIComponent(id)}`).join("&")}`
-        : "";
+  const params = new URLSearchParams();
+  if (ids.length === 1) {
+    params.set("roadmapId", ids[0]);
+  } else {
+    for (const id of ids) {
+      params.append("roadmapIds", id);
+    }
+  }
+  if (stepId) {
+    params.set("stepId", stepId);
+  }
+  const queryString = params.toString();
+  const suffix = queryString ? `?${queryString}` : "";
   const query = useData<Answer<"/api/v1/dependencies/waits">>(
     `/dependencies/waits${suffix}`,
     paused ? undefined : refreshMs,

@@ -34,9 +34,36 @@ test("live shows agents taking work, overlapping on repositories and communicati
   const roadmapTitle = "Live roadmap " + suffix;
   const roadmap = await write("/roadmaps", {
     title: roadmapTitle,
-    steps: [{ title: "Live step " + suffix, outcome: "Live outcome " + suffix }],
+    steps: [
+      { title: "Live step " + suffix, outcome: "Live outcome " + suffix },
+      { title: "Other step " + suffix },
+    ],
   });
   const stepId = roadmap.steps[0].id as string;
+  const otherStepId = roadmap.steps[1].id as string;
+  const otherBuilderLabel = "Other step builder " + suffix;
+  const otherBuilder = await write("/credentials", {
+    label: otherBuilderLabel,
+  });
+  const otherBuilderRun = await write(
+    "/agent-runs",
+    {
+      clientRunKey: "other-builder-" + suffix,
+      displayName: "Other step run",
+      provider: "codex",
+      externalChatId: "other-chat-" + suffix,
+    },
+    otherBuilder.token,
+  );
+  await write(
+    "/participations",
+    {
+      runId: otherBuilderRun.id,
+      stepId: otherStepId,
+      description: "Working on the sibling step",
+    },
+    otherBuilder.token,
+  );
   const itemTitle = "Live work " + suffix;
   const item = await write("/work-items", {
     title: itemTitle,
@@ -341,8 +368,18 @@ test("live shows agents taking work, overlapping on repositories and communicati
       .getByRole("heading", { name: "Live step " + suffix }),
   ).toBeVisible();
   await panel.getByRole("tab", { name: "Live" }).click();
+  await expect(panel.getByText(/Scoped to/)).toContainText(
+    "Live step " + suffix,
+  );
   await expect(
     panel.getByRole("link", { name: builderLabel, exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("link", { name: otherBuilderLabel, exact: true }),
+  ).toHaveCount(0);
+  await panel.getByRole("button", { name: "Show whole roadmap" }).click();
+  await expect(
+    panel.getByRole("link", { name: otherBuilderLabel, exact: true }),
   ).toBeVisible();
 
   // Hidden, it stays hidden, through a reload too, until the header opens it again.

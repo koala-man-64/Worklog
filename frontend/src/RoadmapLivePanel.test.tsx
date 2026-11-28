@@ -540,3 +540,125 @@ it("shows a detail tab beside Live, supports keyboard switching, and only polls 
   expect(liveReads().at(-1)?.[1]).toBeUndefined();
   expect(within(panel()).getByText("Selected step body")).toBeVisible();
 });
+
+it("scopes Live and agent waits to the selected step, toggles to the whole roadmap, and re-scopes on step change", async () => {
+  const { rerender } = render(
+    <RoadmapLivePanel
+      roadmapId={ROAD}
+      stepId="step-1"
+      stepTitle="Show Live beside the plan"
+      onClose={() => undefined}
+    />,
+  );
+  expect(liveReads().at(-1)?.[0]).toBe(
+    `/live?windowMinutes=60&includeIdle=false&roadmapId=${ROAD}&stepId=step-1`,
+  );
+  const waits = () =>
+    mocks.useData.mock.calls.filter(([path]) =>
+      String(path).startsWith("/dependencies/waits"),
+    );
+  expect(waits().at(-1)?.[0]).toBe(
+    `/dependencies/waits?roadmapId=${ROAD}&stepId=step-1`,
+  );
+  expect(within(panel()).getByText(/Scoped to/)).toHaveTextContent(
+    "Scoped to Show Live beside the plan",
+  );
+
+  await userEvent.click(
+    within(panel()).getByRole("button", { name: "Show whole roadmap" }),
+  );
+  expect(liveReads().at(-1)?.[0]).toBe(
+    `/live?windowMinutes=60&includeIdle=false&roadmapId=${ROAD}`,
+  );
+  expect(waits().at(-1)?.[0]).toBe(`/dependencies/waits?roadmapId=${ROAD}`);
+  expect(within(panel()).getByText("Showing whole roadmap")).toBeInTheDocument();
+
+  // Selecting another step automatically returns to step-scoped Live.
+  rerender(
+    <RoadmapLivePanel
+      roadmapId={ROAD}
+      stepId="step-2"
+      stepTitle="Sub step"
+      onClose={() => undefined}
+    />,
+  );
+  expect(liveReads().at(-1)?.[0]).toBe(
+    `/live?windowMinutes=60&includeIdle=false&roadmapId=${ROAD}&stepId=step-2`,
+  );
+  expect(waits().at(-1)?.[0]).toBe(
+    `/dependencies/waits?roadmapId=${ROAD}&stepId=step-2`,
+  );
+  expect(within(panel()).getByText(/Scoped to/)).toHaveTextContent(
+    "Scoped to Sub step",
+  );
+});
+
+it("shows step-scoped empty copy and lists working chats first when an agent has multiple chats", () => {
+  answer.data = snapshot({
+    agents: [
+      agent({
+        id: "agent-1",
+        label: "Panel builder",
+        chats: [
+          {
+            id: "chat-idle",
+            chatId: "session-idle",
+            title: "Alpha idle chat",
+            provider: "claude",
+            model: "opus",
+            working: false,
+            lastAt: null,
+            href: "#chats/chat-idle",
+          },
+          {
+            id: "chat-working",
+            chatId: "session-working",
+            title: "Zulu working chat",
+            provider: "claude",
+            model: "opus",
+            working: true,
+            lastAt: null,
+            href: "#chats/chat-working",
+          },
+        ],
+      }),
+    ],
+  });
+  const { rerender } = render(
+    <RoadmapLivePanel
+      roadmapId={ROAD}
+      stepId="step-1"
+      stepTitle="Show Live beside the plan"
+      onClose={() => undefined}
+    />,
+  );
+  const chatLinks = within(panel())
+    .getByText(/Chats:/)
+    .querySelectorAll("a");
+  expect([...chatLinks].map((link) => link.textContent)).toEqual([
+    "Zulu working chat",
+    "Alpha idle chat",
+  ]);
+
+  answer.data = snapshot({
+    work: [],
+    agents: [],
+    repositories: [],
+    workEdges: [],
+    repoEdges: [],
+    pulses: [],
+  });
+  rerender(
+    <RoadmapLivePanel
+      roadmapId={ROAD}
+      stepId="step-1"
+      stepTitle="Show Live beside the plan"
+      onClose={() => undefined}
+    />,
+  );
+  expect(
+    within(panel()).getByText(
+      "Nothing is moving on this step or its nested work in this window.",
+    ),
+  ).toBeInTheDocument();
+});

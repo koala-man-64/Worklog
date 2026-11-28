@@ -193,6 +193,7 @@ def pending_waits(
     conn: sqlite3.Connection,
     roadmap_id: str | None = None,
     roadmap_ids: Iterable[str] | None = None,
+    step_id: str | None = None,
 ) -> list[dict]:
     edges = conn.execute(
         "SELECT * FROM dependencies WHERE dependent_type='agent' AND reported_by_agent_id IS NOT NULL "
@@ -206,16 +207,46 @@ def pending_waits(
         for rid in roadmap_ids:
             if rid and rid not in roots:
                 roots.append(rid)
-    if not roots:
+    family: set[str] | None = None
+    if roots:
+        placeholders = ",".join("?" for _ in roots)
+        family = {row[0] for row in conn.execute(
+            f"WITH RECURSIVE family(id) AS (SELECT id FROM roadmaps WHERE id IN ({placeholders}) UNION "
+            "SELECT r.id FROM roadmaps r JOIN family f ON r.parent_id=f.id) SELECT id FROM family",
+            tuple(roots),
+        )}
+        if not family:
+            return []
+    if step_id is not None:
+        step = conn.execute("SELECT id,roadmap_id,retired FROM steps WHERE id=?", (step_id,)).fetchone()
+        if step is None or step["retired"]:
+            return []
+        if family is not None and step["roadmap_id"] not in family:
+            return []
+        step_subtree = {row[0] for row in conn.execute(
+            "WITH RECURSIVE tree(id) AS ("
+            "  SELECT id FROM steps WHERE id=? AND retired=0 "
+            "  UNION "
+            "  SELECT s.id FROM steps s JOIN tree t ON s.parent_id=t.id "
+            "  WHERE s.roadmap_id=? AND s.retired=0"
+            ") SELECT id FROM tree",
+            (step_id, step["roadmap_id"]),
+        )}
+        item_ids = {row[0] for row in rows_in(
+            conn, "SELECT id FROM work_items WHERE archived=0 AND step_id IN ({})", step_subtree,
+        )}
+        ticket_ids = {row[0] for row in rows_in(
+            conn, "SELECT id FROM tickets WHERE archived=0 AND item_id IN ({})", item_ids,
+        )} if item_ids else set()
+        return [
+            _link(edge, records)
+            for edge in edges
+            if (edge["context_type"] == "step" and edge["context_id"] in step_subtree)
+            or (edge["context_type"] == "item" and edge["context_id"] in item_ids)
+            or (edge["context_type"] == "ticket" and edge["context_id"] in ticket_ids)
+        ]
+    if family is None:
         return [_link(edge, records) for edge in edges]
-    placeholders = ",".join("?" for _ in roots)
-    family = {row[0] for row in conn.execute(
-        f"WITH RECURSIVE family(id) AS (SELECT id FROM roadmaps WHERE id IN ({placeholders}) UNION "
-        "SELECT r.id FROM roadmaps r JOIN family f ON r.parent_id=f.id) SELECT id FROM family",
-        tuple(roots),
-    )}
-    if not family:
-        return []
     repository_ids = {row[0] for row in rows_in(
         conn, "WITH scope(id) AS (SELECT id FROM roadmaps WHERE id IN ({})) "
               "SELECT sr.repository_id FROM step_repositories sr JOIN steps s ON s.id=sr.step_id "

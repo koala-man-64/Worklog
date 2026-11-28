@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useId,
   useRef,
   useState,
@@ -43,6 +44,8 @@ export type RoadmapPanelDetailTab = {
 export function RoadmapLivePanel({
   id,
   roadmapId,
+  stepId,
+  stepTitle,
   panelRef,
   onClose,
   detailTab,
@@ -51,6 +54,8 @@ export function RoadmapLivePanel({
 }: {
   id?: string;
   roadmapId: string;
+  stepId?: string;
+  stepTitle?: string;
   panelRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
   detailTab?: RoadmapPanelDetailTab;
@@ -60,9 +65,18 @@ export function RoadmapLivePanel({
   const base = useId();
   const [windowMinutes, setWindowMinutes] = useState<WindowMinutes>(60);
   const [paused, setPaused] = useState(false);
+  const [wholeRoadmapForStep, setWholeRoadmapForStep] = useState<string | null>(
+    null,
+  );
   const [internalTab, setInternalTab] = useState<RoadmapPanelTab>(activeTab);
   const liveTabRef = useRef<HTMLButtonElement>(null);
   const detailsTabRef = useRef<HTMLButtonElement>(null);
+  const scopedStepId =
+    stepId && wholeRoadmapForStep !== stepId ? stepId : undefined;
+  const toggleScope = () =>
+    setWholeRoadmapForStep((previous) =>
+      previous === stepId ? null : (stepId ?? null),
+    );
   const currentTab: RoadmapPanelTab = detailTab
     ? onTabChange
       ? activeTab
@@ -169,7 +183,12 @@ export function RoadmapLivePanel({
           >
             {(openedLive || currentTab === "live") && (
               <LiveTabBody
+                key={scopedStepId ?? "roadmap"}
                 roadmapId={roadmapId}
+                selectedStepId={stepId}
+                selectedStepTitle={stepTitle}
+                scopedStepId={scopedStepId}
+                onToggleScope={toggleScope}
                 windowMinutes={windowMinutes}
                 setWindowMinutes={setWindowMinutes}
                 paused={paused}
@@ -192,7 +211,12 @@ export function RoadmapLivePanel({
         </>
       ) : (
         <LiveTabBody
+          key={scopedStepId ?? "roadmap"}
           roadmapId={roadmapId}
+          selectedStepId={stepId}
+          selectedStepTitle={stepTitle}
+          scopedStepId={scopedStepId}
+          onToggleScope={toggleScope}
           windowMinutes={windowMinutes}
           setWindowMinutes={setWindowMinutes}
           paused={paused}
@@ -207,6 +231,10 @@ export function RoadmapLivePanel({
 
 function LiveTabBody({
   roadmapId,
+  selectedStepId,
+  selectedStepTitle,
+  scopedStepId,
+  onToggleScope,
   windowMinutes,
   setWindowMinutes,
   paused,
@@ -215,6 +243,10 @@ function LiveTabBody({
   showBeacon,
 }: {
   roadmapId: string;
+  selectedStepId?: string;
+  selectedStepTitle?: string;
+  scopedStepId?: string;
+  onToggleScope: () => void;
   windowMinutes: WindowMinutes;
   setWindowMinutes: (value: WindowMinutes) => void;
   paused: boolean;
@@ -224,7 +256,7 @@ function LiveTabBody({
 }) {
   const polling = active && !paused;
   const query = useData<LiveSnapshot>(
-    liveAddress(roadmapId, windowMinutes, false),
+    liveAddress(roadmapId, windowMinutes, false, undefined, scopedStepId),
     polling ? LIVE_REFRESH_MS : undefined,
     { keepPrevious: true },
   );
@@ -260,9 +292,26 @@ function LiveTabBody({
         </button>
         <a href={`#roadmaps/${roadmapId}/live`}>Open full Live</a>
       </div>
+      {selectedStepId && (
+        <div className="roadmap-live-scope">
+          <span title={selectedStepTitle}>
+            {scopedStepId ? (
+              <>
+                Scoped to <strong>{selectedStepTitle || "selected step"}</strong>
+              </>
+            ) : (
+              "Showing whole roadmap"
+            )}
+          </span>
+          <button type="button" className="quiet" onClick={onToggleScope}>
+            {scopedStepId ? "Show whole roadmap" : "Scope to step"}
+          </button>
+        </div>
+      )}
       <div className="panel-body">
         <LiveDependencyWaits
           roadmapId={roadmapId}
+          stepId={scopedStepId}
           paused={!polling}
           refreshMs={LIVE_REFRESH_MS}
         />
@@ -270,7 +319,13 @@ function LiveTabBody({
         {!snapshot && query.isPending && (
           <p className="muted">Reading current activity…</p>
         )}
-        {snapshot && <Activity snapshot={snapshot} roadmapId={roadmapId} />}
+        {snapshot && (
+          <Activity
+            snapshot={snapshot}
+            roadmapId={roadmapId}
+            scopedToStep={Boolean(scopedStepId)}
+          />
+        )}
       </div>
     </>
   );
@@ -279,9 +334,11 @@ function LiveTabBody({
 function Activity({
   snapshot,
   roadmapId,
+  scopedToStep = false,
 }: {
   snapshot: LiveSnapshot;
   roadmapId: string;
+  scopedToStep?: boolean;
 }) {
   const summary = snapshot.summary;
   // The page is this roadmap's, and every agent here is tied to it: its own card adds nothing.
@@ -329,11 +386,16 @@ function Activity({
       </dl>
       {quiet && (
         <Empty>
-          <strong>Nothing is moving on this roadmap in this window.</strong>
+          <strong>
+            {scopedToStep
+              ? "Nothing is moving on this step or its nested work in this window."
+              : "Nothing is moving on this roadmap in this window."}
+          </strong>
           <span>
             {" "}
-            Choose a longer Activity window, or open full Live to show idle
-            agents.
+            {scopedToStep
+              ? "Choose a longer Activity window, or switch to the whole roadmap."
+              : "Choose a longer Activity window, or open full Live to show idle agents."}
           </span>
         </Empty>
       )}
@@ -358,7 +420,9 @@ function Activity({
                     : undefined;
                 return repo ? [{ edge, repo }] : [];
               });
-              const chat = agent.chats[0];
+              const chats = [...agent.chats].sort(
+                (a, b) => Number(b.working) - Number(a.working),
+              );
               return (
                 <li key={agent.id} className="roadmap-live-agent">
                   <div className="roadmap-live-row">
@@ -409,9 +473,15 @@ function Activity({
                       ))}
                     </ul>
                   )}
-                  {chat && (
+                  {chats.length > 0 && (
                     <p className="roadmap-live-meta">
-                      Chat: <a href={chat.href}>{chat.title}</a>
+                      {chats.length === 1 ? "Chat: " : "Chats: "}
+                      {chats.map((chat, index) => (
+                        <Fragment key={chat.id}>
+                          {index > 0 && ", "}
+                          <a href={chat.href}>{chat.title}</a>
+                        </Fragment>
+                      ))}
                     </p>
                   )}
                   {agent.latestNote && (
