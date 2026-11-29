@@ -14,10 +14,18 @@ import sqlite3
 
 from .common import now, setting, today, uid
 
-SCHEMA_VERSION = 42
+SCHEMA_VERSION = 43
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41})
+                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42})
+
+# v43: roadmap and step note pinning, categories (kind), and tags.
+NOTES_METADATA_SCHEMA = """
+ALTER TABLE notes ADD COLUMN pinned_at TEXT;
+ALTER TABLE notes ADD COLUMN kind TEXT NOT NULL DEFAULT 'general' CHECK(kind IN('general','context','meeting','handoff','risk','reference'));
+CREATE TABLE note_tags(note_id TEXT NOT NULL REFERENCES notes(id),tag TEXT NOT NULL,PRIMARY KEY(note_id,tag));
+CREATE INDEX note_tags_tag ON note_tags(tag,note_id);
+"""
 
 STEP_BLOCKERS_SCHEMA = """
 CREATE TABLE step_blockers(
@@ -1166,6 +1174,8 @@ def upgrade(conn: sqlite3.Connection) -> None:
         execute_schema(conn, STEP_BLOCKERS_SCHEMA)
     if version < 42:
         upgrade_v42_step_dispatches(conn)
+    if version < 43:
+        execute_schema(conn, NOTES_METADATA_SCHEMA)
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 

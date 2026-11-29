@@ -37,6 +37,107 @@ from .proposals import evidence_file
 from .records import FILE_OWNERS, check_owner, get_item, support_record
 from .repository_links import linked_repositories, replace_repository_associations
 
+NOTE_KINDS = ("general", "context", "meeting", "handoff", "risk", "reference")
+MAX_NOTE_TAGS = 20
+_NOTE_TAG = re.compile(r"^[a-z0-9][a-z0-9._-]{0,49}$")
+NOTE_EXCERPT = 240
+NOTE_ORDER = "pinned_at IS NULL,pinned_at DESC,updated_at DESC,created_at DESC,id"
+
+
+def _note_kind(value: Any) -> str:
+    if not isinstance(value, str) or value not in NOTE_KINDS:
+        raise AppError(422, "validation", "Choose a note category: " + ", ".join(NOTE_KINDS), {"kind": "invalid"})
+    return value
+
+
+def _note_tags(value: Any) -> builtins.list[str]:
+    if not isinstance(value, list) or len(value) > MAX_NOTE_TAGS:
+        raise AppError(422, "validation", f"Use at most {MAX_NOTE_TAGS} tags", {"tags": "invalid"})
+    tags: set[str] = set()
+    for tag in value:
+        normalized = tag.strip().lower() if isinstance(tag, str) else ""
+        if not _NOTE_TAG.fullmatch(normalized):
+            raise AppError(
+                422,
+                "validation",
+                "A tag is up to 50 letters, digits, '.', '_' or '-', starting with a letter or digit",
+                {"tags": "invalid"},
+            )
+        tags.add(normalized)
+    return sorted(tags)
+
+
+def _set_note_tags(c: sqlite3.Connection, note_id: str, tags: builtins.list[str]) -> None:
+    c.execute("DELETE FROM note_tags WHERE note_id=?", (note_id,))
+    if tags:
+        c.executemany("INSERT INTO note_tags(note_id,tag) VALUES(?,?)", [(note_id, tag) for tag in tags])
+
+
+def _note_search_body(note: dict) -> str:
+    extra = ([note["kind"]] if note.get("kind") and note["kind"] != "general" else []) + list(note.get("tags") or [])
+    return "\n\n".join(part for part in (note.get("text", ""), " ".join(extra)) if part)
+
+
+def note_records(c: sqlite3.Connection, rows: builtins.list[Any]) -> builtins.list[dict]:
+    tags: dict[str, builtins.list[str]] = {}
+    if rows:
+        for r in rows_in(c, "SELECT note_id,tag FROM note_tags WHERE note_id IN ({}) ORDER BY tag",
+                         [r["id"] for r in rows]):
+            tags.setdefault(r["note_id"], []).append(r["tag"])
+    result = []
+    for r in rows:
+        rec = support_record(r)
+        rec["tags"] = tags.get(r["id"], [])
+        rec["pinned"] = rec.get("pinnedAt") is not None
+        result.append(rec)
+    return result
+
+
+def note_detail(c: sqlite3.Connection, identity: str) -> dict:
+    row = c.execute("SELECT * FROM notes WHERE id=?", (identity,)).fetchone()
+    if row is None:
+        raise AppError(404, "not_found", "Supporting record not found")
+    record = note_records(c, [row])[0]
+    owner_title, roadmap_id, roadmap_title, owner_archived = "", None, None, False
+    if record["ownerType"] == "roadmap":
+        owner = c.execute("SELECT id,title,archived FROM roadmaps WHERE id=?", (record["ownerId"],)).fetchone()
+        if owner is not None:
+            owner_title, roadmap_id, roadmap_title, owner_archived = (
+                owner["title"], owner["id"], owner["title"], bool(owner["archived"]),
+            )
+    elif record["ownerType"] == "step":
+        owner = c.execute(
+            """SELECT s.title, s.retired, r.id AS roadmap_id, r.title AS roadmap_title, r.archived AS roadmap_archived
+               FROM steps s JOIN roadmaps r ON r.id=s.roadmap_id WHERE s.id=?""",
+            (record["ownerId"],),
+        ).fetchone()
+        if owner is not None:
+            owner_title = owner["title"]
+            roadmap_id = owner["roadmap_id"]
+            roadmap_title = owner["roadmap_title"]
+            owner_archived = bool(owner["retired"] or owner["roadmap_archived"])
+    elif record["ownerType"] == "item":
+        owner = c.execute(
+            """SELECT w.title, w.archived, r.id AS roadmap_id, r.title AS roadmap_title
+               FROM work_items w
+               LEFT JOIN steps s ON s.id=w.step_id
+               LEFT JOIN roadmaps r ON r.id=COALESCE(s.roadmap_id, w.roadmap_id)
+               WHERE w.id=?""",
+            (record["ownerId"],),
+        ).fetchone()
+        if owner is not None:
+            owner_title = owner["title"]
+            roadmap_id = owner["roadmap_id"]
+            roadmap_title = owner["roadmap_title"]
+            owner_archived = bool(owner["archived"])
+    return {
+        **record,
+        "ownerTitle": owner_title,
+        "roadmapId": roadmap_id,
+        "roadmapTitle": roadmap_title,
+        "ownerArchived": owner_archived,
+    }
+
 
 def valid_http_url(raw: Any, field: str = "url") -> str:
     link = text(raw, field, required=True, limit=2048).strip()
@@ -212,7 +313,11 @@ def pull_requests(c: sqlite3.Connection, submitted_by: str, limit: int, offset: 
 
 
 def for_owner(c: sqlite3.Connection, owner_type: str, owner_id: str) -> dict:
-    result = {"notes": [support_record(r) for r in c.execute("SELECT * FROM notes WHERE owner_type=? AND owner_id=? ORDER BY created_at", (owner_type, owner_id))],
+    note_rows = c.execute(
+        f"SELECT * FROM notes WHERE owner_type=? AND owner_id=? ORDER BY {NOTE_ORDER}",
+        (owner_type, owner_id),
+    ).fetchall()
+    result = {"notes": note_records(c, note_rows),
               "attachments": [support_record(r) for r in c.execute("SELECT id,owner_type,owner_id,name,mime,size,sha256,archived,revision,created_at,(size>0 AND length(content)=0) AS removed FROM attachments WHERE owner_type=? AND owner_id=? ORDER BY created_at", (owner_type, owner_id))]}
     if owner_type in {"item", "roadmap"}:
         result["links"] = [support_record(r) for r in c.execute("SELECT * FROM web_links WHERE owner_type=? AND owner_id=? ORDER BY created_at,id", (owner_type, owner_id))]
@@ -237,18 +342,141 @@ def for_owner(c: sqlite3.Connection, owner_type: str, owner_id: str) -> dict:
 
 
 def for_steps(c: sqlite3.Connection, roadmap_id: str) -> dict[str, dict]:
-    """Each step of a roadmap's notes and files, as for_owner gives one step's, in two queries for the
-    whole roadmap. A step with neither is absent."""
+    """Each step of a roadmap's notes and files, as for_owner gives one step's, in bounded queries for
+    the whole roadmap. A step with neither is absent."""
     found: dict[str, dict] = {}
     steps = "SELECT id FROM steps WHERE roadmap_id=?"
-    for r in c.execute(f"SELECT * FROM notes WHERE owner_type='step' AND owner_id IN ({steps}) ORDER BY created_at",
-                       (roadmap_id,)):
-        found.setdefault(r["owner_id"], {"notes": [], "attachments": []})["notes"].append(support_record(r))
+    note_rows = c.execute(
+        f"SELECT * FROM notes WHERE owner_type='step' AND owner_id IN ({steps}) ORDER BY {NOTE_ORDER}",
+        (roadmap_id,),
+    ).fetchall()
+    for note in note_records(c, note_rows):
+        found.setdefault(note["ownerId"], {"notes": [], "attachments": []})["notes"].append(note)
     for r in c.execute("SELECT id,owner_type,owner_id,name,mime,size,sha256,archived,revision,created_at,"
                        "(size>0 AND length(content)=0) AS removed FROM attachments "
                        f"WHERE owner_type='step' AND owner_id IN ({steps}) ORDER BY created_at", (roadmap_id,)):
         found.setdefault(r["owner_id"], {"notes": [], "attachments": []})["attachments"].append(support_record(r))
     return found
+
+
+def roadmap_notes(
+    c: sqlite3.Connection,
+    roadmap_id: str,
+    *,
+    scope: str = "tree",
+    owner_type: str | None = None,
+    kind: str | None = None,
+    tag: str | None = None,
+    pinned: bool | None = None,
+    q: str = "",
+    archived: bool = False,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict:
+    """List roadmap and (in tree scope) step and active sub-roadmap notes, pinned first, with excerpts."""
+    if scope not in {"tree", "own"}:
+        raise AppError(422, "validation", "scope must be tree or own", {"scope": "invalid"})
+    if owner_type is not None and owner_type not in {"roadmap", "step"}:
+        raise AppError(422, "validation", "ownerType must be roadmap or step", {"ownerType": "invalid"})
+    if kind is not None:
+        kind = _note_kind(kind)
+    check_owner(c, "roadmap", roadmap_id)
+    cte = """
+        WITH RECURSIVE family(id, title) AS (
+            SELECT id, title FROM roadmaps WHERE id=?
+            UNION
+            SELECT r.id, r.title
+            FROM roadmaps r JOIN family f ON r.parent_id=f.id
+            WHERE ?='tree' AND r.archived=0
+        ),
+        owners(owner_type, owner_id, owner_title, roadmap_id, roadmap_title) AS (
+            SELECT 'roadmap', id, title, id, title FROM family
+            UNION ALL
+            SELECT 'step', s.id, s.title, f.id, f.title
+            FROM steps s JOIN family f ON s.roadmap_id=f.id
+            WHERE ?='tree' AND (?=1 OR s.retired=0)
+        )
+    """
+    cte_params: builtins.list[Any] = [roadmap_id, scope, scope, int(archived)]
+    available_tags = [
+        r[0]
+        for r in c.execute(
+            cte
+            + """
+            SELECT DISTINCT nt.tag
+            FROM owners o
+            JOIN notes n ON n.owner_type=o.owner_type AND n.owner_id=o.owner_id
+            JOIN note_tags nt ON nt.note_id=n.id
+            WHERE n.archived=?
+            ORDER BY nt.tag
+            """,
+            [*cte_params, int(archived)],
+        )
+    ]
+    clauses = ["n.archived=?"]
+    params: builtins.list[Any] = [*cte_params, int(archived)]
+    if owner_type is not None:
+        clauses.append("o.owner_type=?")
+        params.append(owner_type)
+    if kind is not None:
+        clauses.append("n.kind=?")
+        params.append(kind)
+    if tag is not None and tag.strip():
+        clauses.append("EXISTS(SELECT 1 FROM note_tags nt WHERE nt.note_id=n.id AND nt.tag=?)")
+        params.append(text(tag, "tag", limit=200).strip().lower())
+    if pinned is not None:
+        clauses.append("n.pinned_at IS NOT NULL" if pinned else "n.pinned_at IS NULL")
+    match = search.prefix_match(text(q, "q", limit=500))
+    if match:
+        clauses.append("n.id IN (SELECT entity_id FROM search_index WHERE search_index MATCH ? AND type='note')")
+        params.append(match)
+    where = " AND ".join(clauses)
+    total = c.execute(
+        cte + f" SELECT COUNT(*) FROM owners o JOIN notes n ON n.owner_type=o.owner_type AND n.owner_id=o.owner_id WHERE {where}",
+        params,
+    ).fetchone()[0]
+    rows = c.execute(
+        cte
+        + f"""
+        SELECT n.id, n.owner_type, n.owner_id, o.owner_title, o.roadmap_id, o.roadmap_title,
+               n.title, n.text, n.kind, n.pinned_at, n.archived, n.revision, n.created_at, n.updated_at
+        FROM owners o
+        JOIN notes n ON n.owner_type=o.owner_type AND n.owner_id=o.owner_id
+        WHERE {where}
+        ORDER BY n.pinned_at IS NULL, n.pinned_at DESC, n.updated_at DESC, n.created_at DESC, n.id
+        LIMIT ? OFFSET ?
+        """,
+        [*params, limit, offset],
+    ).fetchall()
+    tags_by_note: dict[str, builtins.list[str]] = {}
+    if rows:
+        for r in rows_in(c, "SELECT note_id,tag FROM note_tags WHERE note_id IN ({}) ORDER BY tag",
+                         [r["id"] for r in rows]):
+            tags_by_note.setdefault(r["note_id"], []).append(r["tag"])
+    items = []
+    for r in rows:
+        body = r["text"]
+        truncated = len(body) > NOTE_EXCERPT
+        items.append({
+            "id": r["id"],
+            "ownerType": r["owner_type"],
+            "ownerId": r["owner_id"],
+            "ownerTitle": r["owner_title"],
+            "roadmapId": r["roadmap_id"],
+            "roadmapTitle": r["roadmap_title"],
+            "title": r["title"],
+            "excerpt": body[:NOTE_EXCERPT],
+            "truncated": truncated,
+            "kind": r["kind"],
+            "tags": tags_by_note.get(r["id"], []),
+            "pinned": r["pinned_at"] is not None,
+            "pinnedAt": r["pinned_at"],
+            "archived": bool(r["archived"]),
+            "revision": r["revision"],
+            "createdAt": r["created_at"],
+            "updatedAt": r["updated_at"],
+        })
+    return {"items": items, "total": total, "limit": limit, "offset": offset, "tags": available_tags}
 
 
 def roadmap_attachments(c: sqlite3.Connection, roadmap_id: str) -> list[dict]:
@@ -312,7 +540,7 @@ def apply(c: sqlite3.Connection, actor: dict, action: str, p: dict, *, moved_to:
     row = None if creating else c.execute(f"SELECT * FROM {table} WHERE id=?", (p.get("id", ""),)).fetchone()
     if not creating:
         require_revision(row, p.get("revision"))
-    before = support_record(row) if row else None
+    before = (note_records(c, [row])[0] if kind == "note" else support_record(row)) if row else None
     if kind == "chat" and before is not None:
         before["repositoryIds"] = linked_repositories(c, "chat", [before["id"]]).get(before["id"], [])
         before["stepIds"] = chat_steps(c, [before["id"]])[before["id"]]
@@ -325,21 +553,64 @@ def apply(c: sqlite3.Connection, actor: dict, action: str, p: dict, *, moved_to:
                 raise AppError(409, "conflict", "This work item already has a scratchpad; copy what you need from this note into it")
         c.execute(f"UPDATE {table} SET archived=?,revision=revision+1 WHERE id=?", (int(verb == "archive"), row["id"]))
     elif kind == "note" and verb in {"create", "update"}:
-        val = before.copy() if before else {"id": uid(), "ownerType": p.get("ownerType"), "ownerId": p.get("ownerId"), "title": "", "text": "", "createdAt": now(), "revision": 0}
+        stamp = now()
+        val = before.copy() if before else {
+            "id": uid(), "ownerType": p.get("ownerType"), "ownerId": p.get("ownerId"),
+            "title": "", "text": "", "kind": "general", "tags": [],
+            "pinned": False, "pinnedAt": None, "createdAt": stamp, "updatedAt": stamp, "revision": 0,
+        }
         check_owner(c, val["ownerType"], val["ownerId"])
         if val["ownerType"] == "proposal":
             raise AppError(422, "validation", "Use proposal rationale for proposed notes")
+        content_changed = creating
         for k in ("title", "text"):
-            if k in p:
-                val[k] = text(p[k], k, limit=2000 if k == "title" else 1_000_000)
+            if k in p and p[k] is not None:
+                next_val = text(p[k], k, limit=2000 if k == "title" else 1_000_000)
+                if next_val != val[k]:
+                    content_changed = True
+                val[k] = next_val
+        if "kind" in p and p["kind"] is not None:
+            next_kind = _note_kind(p["kind"])
+            if next_kind != val["kind"]:
+                content_changed = True
+            val["kind"] = next_kind
+        if "tags" in p and p["tags"] is not None:
+            next_tags = _note_tags(p["tags"])
+            if next_tags != val["tags"]:
+                content_changed = True
+            val["tags"] = next_tags
+        if "pinned" in p and p["pinned"] is not None:
+            if not isinstance(p["pinned"], bool):
+                raise AppError(422, "validation", "pinned must be true or false", {"pinned": "invalid"})
+            if p["pinned"]:
+                val["pinnedAt"] = val["pinnedAt"] or stamp
+                val["pinned"] = True
+            else:
+                val["pinnedAt"] = None
+                val["pinned"] = False
+        if val["ownerType"] == "item" and (val["pinned"] or val["kind"] != "general" or val["tags"]):
+            raise AppError(
+                422,
+                "validation",
+                "Pinning, categories, and tags are only supported on roadmap and step notes",
+            )
         # A scratchpad may be emptied; other notes need something in them.
         if val["ownerType"] != "item" and not val["title"].strip() and not val["text"].strip():
             raise AppError(422, "validation", "A note needs a title or text")
         # A work item has one scratchpad, its only active note (v8).
         if creating and val["ownerType"] == "item" and scratchpad.find(c, val["ownerId"]):
             raise AppError(409, "conflict", "This work item already has a scratchpad; edit it instead")
-        c.execute("INSERT INTO notes(id,owner_type,owner_id,title,text,archived,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,text=excluded.text,updated_at=excluded.updated_at,revision=excluded.revision",
-                  (val["id"], val["ownerType"], val["ownerId"], val["title"], val["text"], 0, val["revision"] + 1, val["createdAt"], now()))
+        updated_at = stamp if content_changed else val["updatedAt"]
+        c.execute(
+            "INSERT INTO notes(id,owner_type,owner_id,title,text,archived,revision,created_at,updated_at,pinned_at,kind) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET title=excluded.title,text=excluded.text,updated_at=excluded.updated_at,"
+            "revision=excluded.revision,pinned_at=excluded.pinned_at,kind=excluded.kind",
+            (val["id"], val["ownerType"], val["ownerId"], val["title"], val["text"], 0, val["revision"] + 1,
+             val["createdAt"], updated_at, val["pinnedAt"], val["kind"]),
+        )
+        if creating or ("tags" in p and p["tags"] is not None):
+            _set_note_tags(c, val["id"], val["tags"])
         p = {**p, "id": val["id"]}
     elif kind == "link" and verb in {"create", "update"}:
         val = before.copy() if before else {"id": uid(), "ownerType": p.get("ownerType"), "ownerId": p.get("ownerId"), "url": "", "title": "", "description": "", "createdAt": now(), "revision": 0}
@@ -497,10 +768,14 @@ def apply(c: sqlite3.Connection, actor: dict, action: str, p: dict, *, moved_to:
         if "repositoryIds" in p:
             replace_repository_associations(c, "chat", p["id"], p["repositoryIds"])
         after = chat_records(c, [c.execute("SELECT * FROM agent_chats WHERE id=?", (p["id"],)).fetchone()])[0]
+    elif kind == "note":
+        after = note_records(c, [c.execute("SELECT * FROM notes WHERE id=?", (p["id"],)).fetchone()])[0]
     else:
         after = support_record(c.execute(f"SELECT * FROM {table} WHERE id=?", (p["id"],)).fetchone())
-    if kind in {"note", "attachment"} and after.get("ownerType") != "proposal":
-        search.put(c, after["id"], kind, after.get("title", after.get("name", "")), after.get("text", ""), after["ownerId"], after["archived"])
+    if kind == "note":
+        search.put(c, after["id"], "note", after["title"], _note_search_body(after), after["ownerId"], after["archived"])
+    elif kind == "attachment" and after.get("ownerType") != "proposal":
+        search.put(c, after["id"], "attachment", after.get("name", ""), "", after["ownerId"], after["archived"])
     elif kind == "link":
         search.put(c, after["id"], "link", after.get("title") or after["url"], (after["url"] + "\n" + after.get("description", "")).strip(), after["ownerId"], after["archived"])
     elif kind == "chat":

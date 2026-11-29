@@ -22,6 +22,12 @@ from worklog.db import Database
 
 ORIGIN = "http://127.0.0.1:8877"
 LEAVES = ("notes", "file_references", "attachments")
+LEAF_COLUMNS = {
+    # v43 added pinned_at and kind to notes; v23 upgrade checks preserve every v23 column and rowid.
+    "notes": "rowid,id,owner_type,owner_id,title,text,archived,revision,created_at,updated_at",
+    "file_references": "rowid,*",
+    "attachments": "rowid,*",
+}
 # From version 23 to version 22, with Worklog stopped and after a manual backup. docs/UPGRADING.md gave this
 # way back while version 23 was the latest; older upgrade tests now build their databases with it.
 WAY_BACK = """\
@@ -90,9 +96,12 @@ def populated(data):
 
 
 def leaves(path):
-    """Every row of the three tables, rowid first, in rowid order."""
+    """Every v23 row and column of the three tables, rowid first, in rowid order."""
     with closing(sqlite3.connect(path)) as conn:
-        return {table: conn.execute(f"SELECT rowid,* FROM {table} ORDER BY rowid").fetchall() for table in LEAVES}
+        return {
+            table: conn.execute(f"SELECT {LEAF_COLUMNS[table]} FROM {table} ORDER BY rowid").fetchall()
+            for table in LEAVES
+        }
 
 
 def test_a_new_database_refuses_what_code_alone_used_to(tmp_path):

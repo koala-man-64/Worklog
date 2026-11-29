@@ -67,6 +67,7 @@ ROLE_CONTEXT_KINDS = ("item", "roadmap", "step")
 TICKET_KINDS = ("bug", "incident", "task")
 TICKET_PRIORITIES = ("low", "normal", "high", "urgent")
 TICKET_STATUSES = ("open", "doing", "blocked", "done")
+NOTE_KINDS = ("general", "context", "meeting", "handoff", "risk", "reference")
 DEPENDENCY_TYPES = ("repository", "step", "item", "ticket", "agent")
 WAIT_CONTEXT_TYPES = ("repository", "step", "item", "ticket")
 # What agents read before their first command; `worklog agent guide` prints it. Resolved like the
@@ -730,9 +731,9 @@ class AgentClient:
             allowed = method in {"GET", "PATCH"} and valid_id(segments[1])
         if len(segments) == 3 and segments[0] == "proposals" and segments[2] in {"submit", "withdraw", "reopen"}:
             allowed = method == "POST" and valid_id(segments[1])
-        if len(segments) == 2 and segments[0] in {"roadmaps", "steps", "resources", "deliverables", "gates", "blockers"}:
+        if len(segments) == 2 and segments[0] in {"roadmaps", "steps", "resources", "deliverables", "gates", "blockers", "notes"}:
             allowed = method == "GET" and valid_id(segments[1])
-        roadmap_reads = {"outline", "deliverables", "deliverable-options", "gates", "blockers"}
+        roadmap_reads = {"outline", "deliverables", "deliverable-options", "gates", "blockers", "notes"}
         if len(segments) == 3 and (
             segments[0] == "roadmaps" and segments[2] in roadmap_reads
             or segments[0] == "steps" and segments[2] in {"deliverables", "gates"}
@@ -1247,6 +1248,24 @@ def agent_command(args: argparse.Namespace, port: int, redact: list[str]) -> Any
         if args.roadmap_action == "gates":
             query = urlencode({"archived": str(args.archived).lower(), "onlyOpen": str(args.open).lower()})
             return client.request("GET", f"/roadmaps/{args.id}/gates?{query}")
+        if args.roadmap_action == "notes":
+            params: dict[str, Any] = {
+                "scope": "own" if args.own else "tree",
+                "archived": str(args.archived).lower(),
+                "limit": args.limit,
+                "offset": args.offset,
+            }
+            if args.ownerType:
+                params["ownerType"] = args.ownerType
+            if args.kind:
+                params["kind"] = args.kind
+            if args.tag:
+                params["tag"] = args.tag
+            if args.pinned:
+                params["pinned"] = "true"
+            if args.q:
+                params["q"] = args.q
+            return client.request("GET", f"/roadmaps/{args.id}/notes?{urlencode(params)}")
         return client.request("GET", "/roadmaps/" + args.id)
     if args.agent_action == "waves":
         if args.wave_action == "list":
@@ -1287,6 +1306,8 @@ def agent_command(args: argparse.Namespace, port: int, redact: list[str]) -> Any
         if args.gate_action == "history":
             route += "/history" + _coordination_query(args, "limit", "offset")
         return client.request("GET", route)
+    if args.agent_action == "note":
+        return client.request("GET", "/notes/" + args.id)
     if args.agent_action == "proposals":
         proposal_query = {**({"status": args.status} if args.status else {}), "limit": args.limit, "offset": args.offset}
         return client.request("GET", "/proposals?" + urlencode(proposal_query))
@@ -2535,6 +2556,18 @@ def parser() -> argparse.ArgumentParser:
     roadmap_gates.add_argument("id")
     roadmap_gates.add_argument("--open", action="store_true", help="List only unsatisfied gates")
     roadmap_gates.add_argument("--archived", action="store_true", help="List archived gates")
+    roadmap_notes = roadmap_actions.add_parser("notes", help="List notes across a roadmap tree, pinned first, with excerpts")
+    roadmap_notes.add_argument("id")
+    roadmap_notes.add_argument("--own", action="store_true", help="List only notes owned directly by this roadmap")
+    roadmap_notes.add_argument("--owner-type", dest="ownerType", choices=("roadmap", "step"),
+                               help="Filter to roadmap-level or step-level notes")
+    roadmap_notes.add_argument("--kind", choices=NOTE_KINDS, help="Filter by note category")
+    roadmap_notes.add_argument("--tag", help="Filter to notes carrying this tag")
+    roadmap_notes.add_argument("--pinned", action="store_true", help="List only pinned notes")
+    roadmap_notes.add_argument("--q", help="Words from a note's title, text, category or tags")
+    roadmap_notes.add_argument("--archived", action="store_true", help="List archived notes")
+    roadmap_notes.add_argument("--limit", type=int, default=50)
+    roadmap_notes.add_argument("--offset", type=int, default=0)
     waves_p = actions.add_parser("waves", help="Inspect synchronized release/contract waves and report consumer re-pins")
     wave_actions = waves_p.add_subparsers(dest="wave_action", required=True)
     wave_list = wave_actions.add_parser("list", help="List waves on a roadmap")
@@ -2582,6 +2615,9 @@ def parser() -> argparse.ArgumentParser:
     gate_history.add_argument("id")
     gate_history.add_argument("--limit", type=int, default=50)
     gate_history.add_argument("--offset", type=int, default=0)
+    note = actions.add_parser("note", help="Read one note in full")
+    note_actions = note.add_subparsers(dest="note_action", required=True)
+    note_actions.add_parser("show", help="Read a note's full Markdown text, category, tags, pin state and owner").add_argument("id")
     proposals = actions.add_parser("proposals", help="Proposals you may see, oldest first, 50 at a time by default")
     proposals.add_argument("--status")
     proposals.add_argument("--limit", type=int, default=50)

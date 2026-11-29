@@ -499,7 +499,11 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
         return git_activity.report(app.state.git_activity.cache, app.state.git_activity.progress(), days=days,
                                    today=date.fromisoformat(today(zone)), timezone=zone, repos=repos, prs=prs)
 
-    @app.get("/api/v1/notes/{identity}", response_model=out.Note)
+    @app.get("/api/v1/notes/{identity}", response_model=out.NoteDetail)
+    def note_detail(identity: str) -> dict:
+        with db.read() as c:
+            return support.note_detail(c, identity)
+
     @app.get("/api/v1/references/{identity}", response_model=out.FileReference)
     @app.get("/api/v1/links/{identity}", response_model=out.WebLink)
     @app.get("/api/v1/chats/{identity}", response_model=out.TrackedChat)
@@ -509,7 +513,6 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     def supporting_detail(identity: str, request: Request) -> dict:
         resource = request.url.path.split("/")[-2]
         table = {
-            "notes": "notes",
             "references": "file_references",
             "links": "web_links",
             "chats": "agent_chats",
@@ -739,6 +742,34 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
         with db.read() as c:
             records = support.roadmap_attachments(c, identity)
         return {"items": records, "total": len(records)}
+
+    @app.get("/api/v1/roadmaps/{identity}/notes", response_model=out.RoadmapNotes)
+    def roadmap_notes(
+        identity: str,
+        scope: Literal["tree", "own"] = "tree",
+        ownerType: Literal["roadmap", "step"] | None = None,
+        kind: m.NoteKind | None = None,
+        tag: str | None = Query(None, max_length=200),
+        pinned: bool | None = None,
+        q: str = Query("", max_length=500),
+        archived: bool = False,
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+    ) -> dict:
+        with db.read() as c:
+            return support.roadmap_notes(
+                c,
+                identity,
+                scope=scope,
+                owner_type=ownerType,
+                kind=kind,
+                tag=tag,
+                pinned=pinned,
+                q=q,
+                archived=archived,
+                limit=limit,
+                offset=offset,
+            )
 
     @app.get("/api/v1/roadmaps/{identity}/board", response_model=out.RoadmapBoard)
     def roadmap_board(identity: str) -> dict:

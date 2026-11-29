@@ -3,9 +3,13 @@
     "archived": false,
     "createdAt": "<time.ffffff+hh:mm>",
     "id": "<id1>",
+    "kind": "general",
     "ownerId": "<id2>",
     "ownerType": "item",
+    "pinned": false,
+    "pinnedAt": null,
     "revision": 1,
+    "tags": [],
     "text": "Notes",
     "title": "Scratch",
     "updatedAt": "<time.ffffff+hh:mm>"

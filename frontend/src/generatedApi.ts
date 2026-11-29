@@ -518,6 +518,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notes/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Note Detail */
+        get: operations["note_detail_api_v1_notes__identity__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Note */
+        patch: operations["update_note_api_v1_notes__identity__patch"];
+        trace?: never;
+    };
     "/api/v1/decisions/{identity}": {
         parameters: {
             query?: never;
@@ -623,24 +641,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/v1/notes/{identity}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Supporting Detail */
-        get: operations["supporting_detail_api_v1_notes__identity__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update Note */
-        patch: operations["update_note_api_v1_notes__identity__patch"];
         trace?: never;
     };
     "/api/v1/notes": {
@@ -1172,6 +1172,23 @@ export interface paths {
         };
         /** Roadmap Attachments */
         get: operations["roadmap_attachments_api_v1_roadmaps__identity__attachments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/roadmaps/{identity}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roadmap Notes */
+        get: operations["roadmap_notes_api_v1_roadmaps__identity__notes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8403,6 +8420,17 @@ export interface components {
             title: string;
             /** Text */
             text: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "general" | "context" | "meeting" | "handoff" | "risk" | "reference";
+            /** Tags */
+            tags: string[];
+            /** Pinned */
+            pinned: boolean;
+            /** Pinnedat */
+            pinnedAt: string | null;
             /** Archived */
             archived: boolean;
             /** Revision */
@@ -8431,6 +8459,65 @@ export interface components {
              * @default
              */
             text: string;
+            /**
+             * Kind
+             * @default general
+             * @enum {string}
+             */
+            kind: "general" | "context" | "meeting" | "handoff" | "risk" | "reference";
+            /** Tags */
+            tags?: string[];
+            /**
+             * Pinned
+             * @default false
+             */
+            pinned: boolean;
+        };
+        /**
+         * NoteDetail
+         * @description A note with resolved owner context for direct reads and the roadmap Notes reader.
+         */
+        NoteDetail: {
+            /** Id */
+            id: string;
+            /**
+             * Ownertype
+             * @enum {string}
+             */
+            ownerType: "item" | "roadmap" | "step";
+            /** Ownerid */
+            ownerId: string;
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "general" | "context" | "meeting" | "handoff" | "risk" | "reference";
+            /** Tags */
+            tags: string[];
+            /** Pinned */
+            pinned: boolean;
+            /** Pinnedat */
+            pinnedAt: string | null;
+            /** Archived */
+            archived: boolean;
+            /** Revision */
+            revision: number;
+            /** Createdat */
+            createdAt: string;
+            /** Updatedat */
+            updatedAt: string;
+            /** Ownertitle */
+            ownerTitle: string;
+            /** Roadmapid */
+            roadmapId: string | null;
+            /** Roadmaptitle */
+            roadmapTitle: string | null;
+            /** Ownerarchived */
+            ownerArchived: boolean;
         };
         /** NoteUpdate */
         NoteUpdate: {
@@ -8440,6 +8527,12 @@ export interface components {
             title?: string | null;
             /** Text */
             text?: string | null;
+            /** Kind */
+            kind?: ("general" | "context" | "meeting" | "handoff" | "risk" | "reference") | null;
+            /** Tags */
+            tags?: string[] | null;
+            /** Pinned */
+            pinned?: boolean | null;
         };
         /**
          * OpenProposal
@@ -10844,6 +10937,65 @@ export interface components {
             revision: number;
             /** Parentid */
             parentId: string | null;
+        };
+        /**
+         * RoadmapNoteListed
+         * @description A roadmap or step note in a roadmap's Notes listing, with a bounded text excerpt.
+         */
+        RoadmapNoteListed: {
+            /** Id */
+            id: string;
+            /**
+             * Ownertype
+             * @enum {string}
+             */
+            ownerType: "roadmap" | "step";
+            /** Ownerid */
+            ownerId: string;
+            /** Ownertitle */
+            ownerTitle: string;
+            /** Roadmapid */
+            roadmapId: string;
+            /** Roadmaptitle */
+            roadmapTitle: string;
+            /** Title */
+            title: string;
+            /** Excerpt */
+            excerpt: string;
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "general" | "context" | "meeting" | "handoff" | "risk" | "reference";
+            /** Tags */
+            tags: string[];
+            /** Pinned */
+            pinned: boolean;
+            /** Pinnedat */
+            pinnedAt: string | null;
+            /** Archived */
+            archived: boolean;
+            /** Revision */
+            revision: number;
+            /** Createdat */
+            createdAt: string;
+            /** Updatedat */
+            updatedAt: string;
+        };
+        /** RoadmapNotes */
+        RoadmapNotes: {
+            /** Items */
+            items: components["schemas"]["RoadmapNoteListed"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Tags */
+            tags: string[];
         };
         /**
          * RoadmapOutline
@@ -14500,6 +14652,72 @@ export interface operations {
             };
         };
     };
+    note_detail_api_v1_notes__identity__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoteDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_note_api_v1_notes__identity__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Note"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     supporting_detail_api_v1_decisions__identity__get: {
         parameters: {
             query?: never;
@@ -14848,72 +15066,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileReference"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    supporting_detail_api_v1_notes__identity__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Note"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_note_api_v1_notes__identity__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NoteUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Note"];
                 };
             };
             /** @description Validation Error */
@@ -16050,6 +16202,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoadmapAttachments"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    roadmap_notes_api_v1_roadmaps__identity__notes_get: {
+        parameters: {
+            query?: {
+                scope?: "tree" | "own";
+                ownerType?: ("roadmap" | "step") | null;
+                kind?: ("general" | "context" | "meeting" | "handoff" | "risk" | "reference") | null;
+                tag?: string | null;
+                pinned?: boolean | null;
+                q?: string;
+                archived?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapNotes"];
                 };
             };
             /** @description Validation Error */

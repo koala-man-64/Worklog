@@ -390,6 +390,8 @@ def _scratchpad_landing(conn, action, payload):
     """
     if action != "note.create" or payload.get("ownerType") != "item":
         return action, payload
+    if payload.get("pinned") or (payload.get("kind") not in (None, "general")) or payload.get("tags"):
+        return action, payload
     owner, title, text = payload.get("ownerId"), payload.get("title", ""), payload.get("text")
     if not (isinstance(owner, str) and isinstance(title, str) and isinstance(text, str)):
         return action, payload
