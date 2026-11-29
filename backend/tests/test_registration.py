@@ -268,3 +268,127 @@ def test_daily_registration_limit_bounds_register_and_retire_loops(client, agent
         assert agent_http.post("/api/v1/agent-registrations/retire", headers=bearer(token)).status_code == 200
     refused, _ = register(agent_http, sponsor["token"])
     assert refused.status_code == 429 and "today" in refused.json()["error"]["message"]
+
+
+OLD = "2026-11-01T00:00:00+00:00"
+CLEANUP_TIME = "2026-11-16T00:00:00+00:00"
+
+
+def cleanup_agent(agent_http, sponsor_token, label):
+    response, token = register(agent_http, sponsor_token, label)
+    assert response.status_code == 200, response.text
+    return response.json(), token
+
+
+def test_inactive_preview_protects_current_activity_and_commitments(client, agent_http, monkeypatch):
+    monkeypatch.setattr(registration, "now", lambda: CLEANUP_TIME)
+    sponsor = issue(client)
+    holder, holder_token = cleanup_agent(agent_http, sponsor["token"], "Sponsor with a child")
+    child, _ = cleanup_agent(agent_http, holder_token, "Inactive child")
+    submitted, submitted_token = cleanup_agent(agent_http, sponsor["token"], "Submitted")
+    fresh, fresh_token = cleanup_agent(agent_http, sponsor["token"], "Participation")
+    messenger, messenger_token = cleanup_agent(agent_http, sponsor["token"], "Message")
+    draft, draft_token = cleanup_agent(agent_http, sponsor["token"], "Draft")
+    enrolled, _ = cleanup_agent(agent_http, sponsor["token"], "Active enrollment")
+    rotated, _ = cleanup_agent(agent_http, sponsor["token"], "Rotated by the person")
+    replacement = write(client, "POST", f"/credentials/{rotated['id']}/rotate", {}).raise_for_status().json()
+    disabled, _ = cleanup_agent(agent_http, sponsor["token"], "Disabled enrollment")
+    leases = [cleanup_agent(agent_http, sponsor["token"], state)[0] for state in ("active", "offered", "queued")]
+
+    repo = write(client, "POST", "/repositories", {"name": "Cleanup tests"}).json()
+    run = write(agent_http, "POST", "/agent-runs", {"clientRunKey": "fresh", "displayName": "Fresh participation"},
+                headers=bearer(fresh_token)).json()
+    participation = write(agent_http, "POST", "/participations",
+                          {"runId": run["id"], "contexts": [{"repositoryId": repo["id"]}]},
+                          headers=bearer(fresh_token)).json()
+    proposal_body = {"title": "Cleanup fixture", "rationale": "Inactive eligibility", "operations": [
+        {"action": "item.create", "payload": {"title": "Proposed fixture"}}]}
+    pending = write(agent_http, "POST", "/proposals", proposal_body, headers=bearer(submitted_token)).raise_for_status().json()
+    submitted_result = write(agent_http, "POST", f"/proposals/{pending['id']}/submit",
+                             {"revision": pending["revision"]}, headers=bearer(submitted_token))
+    assert submitted_result.status_code == 200, submitted_result.text
+    draft_result = write(agent_http, "POST", "/proposals", proposal_body, headers=bearer(draft_token))
+    assert draft_result.status_code == 200, draft_result.text
+    message = write(agent_http, "POST", "/discussions", {"title": "Cleanup", "text": "Still here"},
+                    headers=bearer(messenger_token)).json()["message"]
+
+    with client.app.state.db.transaction() as c:
+        c.execute("UPDATE credentials SET created_at=?", (OLD,))
+        c.execute("UPDATE agent_runs SET created_at=?,updated_at=? WHERE id=?", (OLD, OLD, run["id"]))
+        c.execute("UPDATE participations SET last_seen_at=? WHERE id=?", (CLEANUP_TIME, participation["id"]))
+        c.execute("UPDATE proposals SET created_at=?,updated_at=? WHERE id=?", (OLD, OLD, pending["id"]))
+        c.execute("UPDATE events SET created_at=? WHERE entity_id=?", (OLD, pending["id"]))
+        c.execute("UPDATE proposals SET created_at=?,updated_at=? WHERE id=?",
+                  (CLEANUP_TIME, CLEANUP_TIME, draft_result.json()["id"]))
+        c.execute("UPDATE discussion_messages SET created_at=? WHERE id=?", (CLEANUP_TIME, message["id"]))
+        for agent, disabled_at in ((enrolled, None), (disabled, OLD)):
+            c.execute("INSERT INTO push_enrollments(id,credential_id,provider,chat_id,created_at,updated_at,disabled_at)"
+                      " VALUES(?,?,'codex',?,?,?,?)",
+                      (str(uuid.uuid4()), agent["id"], agent["chatId"], OLD, OLD, disabled_at))
+        for seq, agent in enumerate(leases, 1):
+            c.execute("INSERT INTO repository_leases(id,repository_id,agent_id,credential_id,state,queue_seq,"
+                      "requested_at,last_heartbeat_at) VALUES(?,?,?,?,?,?,?,?)",
+                      (str(uuid.uuid4()), repo["id"], agent["agentId"], agent["id"], agent["label"], seq, OLD, OLD))
+
+    preview = client.get("/api/v1/credentials/inactive")
+    assert preview.status_code == 200, preview.text
+    result = preview.json()
+    assert (result["days"], result["activeCount"], result["activeLimit"]) == (7, 11, 200)
+    assert {row["id"] for row in result["items"]} == {child["id"], disabled["id"]}
+    assert client.get("/api/v1/credentials/inactive?days=30").json()["items"] == []
+    assert client.get("/api/v1/credentials/inactive?days=0").status_code == 422
+    assert agent_http.get("/api/v1/credentials/inactive", headers=bearer(holder_token)).status_code == 403
+    assert write(agent_http, "POST", "/credentials/revoke-inactive", {"credentialIds": [child["id"]]},
+                 headers=bearer(holder_token)).status_code == 403
+    assert replacement["agentId"] == rotated["agentId"]
+    assert replacement["id"] not in {row["id"] for row in result["items"]}
+
+
+def test_inactive_revocation_only_applies_to_confirmed_still_eligible_credentials(client, agent_http, monkeypatch):
+    monkeypatch.setattr(registration, "now", lambda: CLEANUP_TIME)
+    sponsor = issue(client)
+    idle, idle_token = cleanup_agent(agent_http, sponsor["token"], "Idle")
+    resumed, resumed_token = cleanup_agent(agent_http, sponsor["token"], "Resumed")
+    unselected, unselected_token = cleanup_agent(agent_http, sponsor["token"], "Unselected")
+    repo = write(client, "POST", "/repositories", {"name": "Inactive fixture"}).json()
+    run = write(agent_http, "POST", "/agent-runs", {"clientRunKey": "old", "displayName": "Idle run"},
+                headers=bearer(idle_token)).json()
+    participation = write(agent_http, "POST", "/participations",
+                          {"runId": run["id"], "contexts": [{"repositoryId": repo["id"]}]},
+                          headers=bearer(idle_token)).json()
+    with client.app.state.db.transaction() as c:
+        c.execute("UPDATE credentials SET created_at=?", (OLD,))
+        c.execute("UPDATE agent_runs SET created_at=?,updated_at=? WHERE id=?", (OLD, OLD, run["id"]))
+        c.execute("UPDATE participations SET last_seen_at=? WHERE id=?", (OLD, participation["id"]))
+
+    preview = client.get("/api/v1/credentials/inactive").json()
+    assert {row["id"] for row in preview["items"]} == {idle["id"], resumed["id"], unselected["id"]}
+    write(agent_http, "POST", "/agent-runs", {"clientRunKey": "resume", "displayName": "Started after preview"},
+          headers=bearer(resumed_token)).raise_for_status()
+    with client.app.state.db.transaction() as c:
+        c.execute("UPDATE agent_runs SET created_at=? WHERE agent_id=?", (CLEANUP_TIME, resumed["agentId"]))
+
+    reaped = []
+    original_reap = client.app.state.leases.reap_deferred
+
+    def reap_after_commit():
+        with client.app.state.db.read() as c:
+            reaped.append(c.execute("SELECT revoked FROM credentials WHERE id=?", (idle["id"],)).fetchone()[0])
+        return original_reap()
+
+    monkeypatch.setattr(client.app.state.leases, "reap_deferred", reap_after_commit)
+    payload = {"credentialIds": [idle["id"], resumed["id"], sponsor["id"]]}
+    key = {"Idempotency-Key": str(uuid.uuid4())}
+    response = write(client, "POST", "/credentials/revoke-inactive", payload, headers=key)
+    assert response.status_code == 200, response.text
+    assert response.json() == {"revoked": [next(row for row in preview["items"] if row["id"] == idle["id"])],
+                               "activeCount": 2}
+    assert reaped == [1]
+    assert write(client, "POST", "/credentials/revoke-inactive", payload, headers=key).json() == response.json()
+    assert agent_http.get("/api/v1/context", headers=bearer(idle_token)).status_code == 401
+    for token in (resumed_token, unselected_token, sponsor["token"]):
+        assert agent_http.get("/api/v1/context", headers=bearer(token)).status_code == 200
+    assert client.get(f"/api/v1/agent-runs/{run['id']}").json()["endReason"] == "credential_revoked"
+    assert client.get(f"/api/v1/participations/{participation['id']}").json()["releaseReason"] == "credential_revoked"
+    history = client.get("/api/v1/history", params={"entityId": idle["id"], "payloads": "true"}).json()["items"]
+    assert [event["kind"] for event in history].count("credential.revoke") == 1

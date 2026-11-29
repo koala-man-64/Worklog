@@ -1541,6 +1541,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/credentials/inactive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credential Inactive */
+        get: operations["credential_inactive_api_v1_credentials_inactive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credentials/revoke-inactive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Credential Revoke Inactive */
+        post: operations["credential_revoke_inactive_api_v1_credentials_revoke_inactive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/credentials/{identity}/rotate": {
         parameters: {
             query?: never;
@@ -7399,6 +7433,43 @@ export interface components {
             id: string;
             /** Name */
             name: string | null;
+        };
+        /** InactiveCredential */
+        InactiveCredential: {
+            /** Id */
+            id: string;
+            /** Agentid */
+            agentId: string;
+            /** Label */
+            label: string;
+        };
+        /** InactiveCredentials */
+        InactiveCredentials: {
+            /** Days */
+            days: number;
+            /** Activecount */
+            activeCount: number;
+            /** Activelimit */
+            activeLimit: number;
+            /** Items */
+            items: components["schemas"]["InactiveCredential"][];
+        };
+        /** InactiveCredentialsRevoked */
+        InactiveCredentialsRevoked: {
+            /** Revoked */
+            revoked: components["schemas"]["InactiveCredential"][];
+            /** Activecount */
+            activeCount: number;
+        };
+        /** InactiveRevocation */
+        InactiveRevocation: {
+            /**
+             * Days
+             * @default 7
+             */
+            days: number;
+            /** Credentialids */
+            credentialIds: string[];
         };
         /**
          * InboxChange
@@ -16806,6 +16877,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CredentialIssued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    credential_inactive_api_v1_credentials_inactive_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InactiveCredentials"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    credential_revoke_inactive_api_v1_credentials_revoke_inactive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InactiveRevocation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InactiveCredentialsRevoked"];
                 };
             };
             /** @description Validation Error */

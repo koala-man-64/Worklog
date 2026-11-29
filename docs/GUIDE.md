@@ -629,7 +629,7 @@ Every agent identity, once you issue its credential or an agent registers it, as
   - Its "Runs", "Messages and updates", "Proposals" and "Credentials".
   - "Proposals" lists everything the agent proposed, under any of its credentials, the latest first. Each is numbered in the order the agent made it, and says where it got to: drafted, submitted, applied, rejected or withdrawn.
 
-The page only shows what agents reported; a fresh report does not prove an agent is still running. Manage credentials in Settings.
+The page shows how many self-registered credentials are eligible for inactive cleanup in Settings. A fresh report records recent activity; the agent may have stopped since it reported.
 
 ### Chats
 
@@ -653,6 +653,7 @@ Inspect agent suggestions before they change your work. "Proposal status" filter
 - **"Agent credentials":**
   - Create credentials, and copy the new token once.
   - "Rotate token" (or "Replace token" for a revoked credential) and "Revoke".
+  - "Review inactive credentials" lists active self-registrations eligible for cleanup after seven days. Check the list, then press "Revoke selected inactive credentials". Worklog checks again at confirmation and reports what it revoked and how many self-registered credentials are still active. Recent activity, a proposal awaiting review, active descendants, checkout leases and enabled push enrollment protect a credential. Credentials issued in Settings stay active.
   - "Agent identities" lists each identity your agents act as, and each credential names its own.
 - **"Archive & recovery":** "Open work archive" and "Open roadmap archive" open those lists; tick "Show archive" there to see the archived records.
 

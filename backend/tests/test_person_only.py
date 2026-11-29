@@ -15,6 +15,7 @@ ORIGIN = "http://127.0.0.1:8877"
 THE_PERSONS = {
     ("GET", "/settings"), ("PATCH", "/settings"),
     ("POST", "/credentials"), ("POST", "/credentials/{identity}/rotate"), ("POST", "/credentials/{identity}/revoke"),
+    ("GET", "/credentials/inactive"), ("POST", "/credentials/revoke-inactive"),
     ("POST", "/backups"), ("POST", "/backups/pruning"), ("POST", "/backups/{name}/keep"), ("GET", "/export"),
 }
 
@@ -55,6 +56,8 @@ def test_an_agent_the_table_lets_in_by_mistake_is_refused_at_the_route(started, 
     before = person.get("/api/v1/settings").json()
     calls = [("GET", "/settings", None), ("PATCH", "/settings", {"timezone": "UTC"}),
              ("POST", "/credentials", {"label": "Minted"}),
+             ("GET", "/credentials/inactive", None),
+             ("POST", "/credentials/revoke-inactive", {"credentialIds": [credential["id"]]}),
              ("POST", f"/credentials/{credential['id']}/rotate", {}),
              ("POST", f"/credentials/{credential['id']}/revoke", None),
              ("POST", "/backups", None), ("POST", "/backups/pruning", {}),

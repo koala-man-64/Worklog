@@ -22,10 +22,11 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta
 from pathlib import PurePosixPath, PureWindowsPath
 
 from fastapi import FastAPI, Request
-from pydantic import Field
+from pydantic import Field, StrictInt
 
 from . import record_kinds
 from . import responses as out
@@ -46,8 +47,15 @@ from .models import Command
 # continuation counts toward the daily limit too: each one adds a credential.
 ACTIVE_LIMIT = 200
 DAILY_LIMIT = 200
+INACTIVE_DAYS = 7
+MAX_INACTIVE_DAYS = 36500
 # A random token of the minimum length shows dozens; this only refuses a constant or a pattern.
 DISTINCT_TOKEN_CHARACTERS = 10
+
+
+class InactiveRevocation(Command):
+    days: StrictInt = Field(default=INACTIVE_DAYS, ge=1, le=MAX_INACTIVE_DAYS)
+    credentialIds: list[str] = Field(min_length=1, max_length=ACTIVE_LIMIT)
 
 
 class AgentRegistration(Command):
@@ -108,6 +116,79 @@ def active_registrations(c: sqlite3.Connection, agent_ids: Iterable[str]) -> dic
     descendants = _registered(c)
     active = {row[0] for row in c.execute("SELECT DISTINCT cc.agent_id FROM communication_credentials cc JOIN credentials cr ON cr.id=cc.credential_id WHERE cr.revoked=0")}
     return {agent_id: sum(child in active for child in descendants(agent_id)) for agent_id in set(agent_ids)}
+
+
+_ACTIVE_REGISTERED = """SELECT cr.id,cr.label,cc.agent_id AS agentId
+FROM credentials cr JOIN communication_credentials cc ON cc.credential_id=cr.id
+WHERE cr.revoked=0 AND cc.registered_by IS NOT NULL"""
+
+
+def active_registered_count(c: sqlite3.Connection) -> int:
+    return c.execute(f"SELECT count(*) FROM ({_ACTIVE_REGISTERED})").fetchone()[0]
+
+
+def inactive_credentials(c: sqlite3.Connection, days: int) -> list[dict]:
+    """Active self-registrations without recent activity or work to protect.
+
+    Activity follows the identity across credentials, but a replacement token issued in
+    Settings is protected in its own right, just as it is excluded from the registration cap.
+    """
+    cutoff = (datetime.fromisoformat(now()) - timedelta(days=days)).isoformat()
+    rows = c.execute(f"""
+        WITH protected(agent_id) AS (
+            SELECT cc.agent_id FROM communication_credentials cc
+            JOIN credentials cr ON cr.id=cc.credential_id
+            WHERE julianday(cr.created_at)>julianday(:cutoff)
+            UNION
+            SELECT agent_id FROM agent_runs WHERE julianday(created_at)>julianday(:cutoff)
+            UNION
+            SELECT r.agent_id FROM participations p JOIN agent_runs r ON r.id=p.run_id
+            WHERE julianday(p.last_seen_at)>julianday(:cutoff)
+            UNION
+            SELECT agent_id FROM coordination_updates WHERE julianday(created_at)>julianday(:cutoff)
+            UNION
+            SELECT author_id FROM discussion_messages
+            WHERE author_kind='agent' AND julianday(created_at)>julianday(:cutoff)
+            UNION
+            SELECT cc.agent_id FROM proposals p
+            JOIN communication_credentials cc ON cc.credential_id=p.actor_id
+            WHERE p.actor_kind='agent' AND (
+                p.status='submitted' OR julianday(p.created_at)>julianday(:cutoff) OR EXISTS (
+                    SELECT 1 FROM events e WHERE e.entity_id=p.id AND e.actor_kind='agent'
+                    AND e.kind IN ('proposal.create','proposal.update','proposal.submit','proposal.reopen','proposal.withdraw')
+                    AND julianday(e.created_at)>julianday(:cutoff)
+                )
+            )
+            UNION
+            SELECT agent_id FROM repository_leases
+            WHERE agent_id IS NOT NULL AND state IN ('active','offered','queued')
+            UNION
+            SELECT cc.agent_id FROM repository_leases rl
+            JOIN communication_credentials cc ON cc.credential_id=rl.credential_id
+            WHERE rl.state IN ('active','offered','queued')
+            UNION
+            SELECT cc.agent_id FROM push_enrollments pe
+            JOIN communication_credentials cc ON cc.credential_id=pe.credential_id
+            WHERE pe.disabled_at IS NULL
+        )
+        SELECT * FROM ({_ACTIVE_REGISTERED}) candidate
+        WHERE NOT EXISTS (SELECT 1 FROM protected WHERE agent_id=candidate.agentId)
+        ORDER BY label COLLATE NOCASE,id
+    """, {"cutoff": cutoff}).fetchall()
+    descendants = active_registrations(c, (row["agentId"] for row in rows))
+    return [dict(row) for row in rows if not descendants[row["agentId"]]]
+
+
+def revoke_inactive(c: sqlite3.Connection, actor: dict, days: int, confirmed_ids: list[str]) -> dict:
+    """Recheck under the write lock. Only credentials from the confirmed preview can be revoked."""
+    confirmed = set(confirmed_ids)
+    revoked = [row for row in inactive_credentials(c, days) if row["id"] in confirmed]
+    for row in revoked:
+        credential_id = row["id"]
+        c.execute("UPDATE credentials SET revoked=1 WHERE id=?", (credential_id,))
+        close_credential_runs(c, actor, credential_id)
+        event(c, actor, "credential.revoke", credential_id, None, {"revoked": True, "reason": "inactive_cleanup"})
+    return {"revoked": revoked, "activeCount": active_registered_count(c)}
 
 
 def revoke_registered(c: sqlite3.Connection, actor: dict, credential_id: str) -> int:
@@ -189,9 +270,7 @@ def register(c: sqlite3.Connection, actor: dict, p: dict) -> dict:
     label = text(p["label"], "label", required=True, limit=200)
     if label.casefold() == "you":
         raise AppError(422, "validation", "Choose another label; You names the person in discussions", {"label": "invalid"})
-    active = c.execute("SELECT count(*) FROM credentials cr JOIN communication_credentials cc ON cc.credential_id=cr.id "
-                       "WHERE cr.revoked=0 AND cc.registered_by IS NOT NULL").fetchone()[0]
-    if active >= ACTIVE_LIMIT:
+    if active_registered_count(c) >= ACTIVE_LIMIT:
         raise AppError(429, "agent_limit", f"{ACTIVE_LIMIT} registered agents are already active; retire or revoke unused ones first")
     if _added_today(c) >= DAILY_LIMIT:
         raise AppError(429, "agent_limit", f"Agents registered {DAILY_LIMIT} identities today; registering resumes tomorrow")

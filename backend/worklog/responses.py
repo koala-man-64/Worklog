@@ -3546,6 +3546,24 @@ class CredentialRotated(Answer):
     token: str | None
 
 
+class InactiveCredential(Answer):
+    id: str
+    agentId: str
+    label: str
+
+
+class InactiveCredentials(Answer):
+    days: int
+    activeCount: int
+    activeLimit: int
+    items: list[InactiveCredential]
+
+
+class InactiveCredentialsRevoked(Answer):
+    revoked: list[InactiveCredential]
+    activeCount: int
+
+
 class CredentialRevoked(Answer):
     ok: Literal[True]
     # The credentials it had registered, revoked with it.
