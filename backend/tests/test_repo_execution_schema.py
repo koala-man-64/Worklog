@@ -65,10 +65,69 @@ V38_COLUMNS = ("caller_worktree_path", "worktree_claim_key")
 V39_TABLES = ("deliverables", "deliverable_steps", "deliverable_acceptances")
 V40_TABLES = ("step_gates",)
 V41_TABLES = ("step_blockers",)
+V42_DISPATCH_COLUMNS = ("step_id", "launch_mode", "permission_mode", "agent_id", "background_handle")
+
+
+def to_v41(path):
+    """Project a v42 fixture back to v41 when no v42 step/background dispatch fields are populated."""
+    with closing(sqlite3.connect(path)) as conn:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(dispatch_queue)")}
+        if version == 41 and not set(V42_DISPATCH_COLUMNS) & columns:
+            return
+        if version != 42 or not set(V42_DISPATCH_COLUMNS) <= columns:
+            raise ValueError(f"Expected a v41 or v42 schema shape, got version {version}")
+        if conn.execute(
+            "SELECT 1 FROM dispatch_queue WHERE step_id IS NOT NULL "
+            "OR launch_mode<>'prepare' OR permission_mode<>'' "
+            "OR agent_id IS NOT NULL OR background_handle<>'' "
+            "OR status IN('running','stopped') LIMIT 1"
+        ).fetchone():
+            raise ValueError("The v42 step/background dispatch fields must be unused for the v41 fixture")
+        conn.execute("PRAGMA foreign_keys=OFF")
+        conn.execute("BEGIN")
+        conn.execute("ALTER TABLE dispatch_queue RENAME TO dispatch_queue_v42_old")
+        conn.execute(
+            "CREATE TABLE dispatch_queue("
+            "id TEXT PRIMARY KEY,"
+            "item_id TEXT NOT NULL REFERENCES work_items(id),"
+            "repository_id TEXT NOT NULL REFERENCES repositories(id),"
+            "lease_id TEXT NOT NULL UNIQUE REFERENCES repository_leases(id),"
+            "provider TEXT NOT NULL CHECK(provider IN('codex','claude','antigravity')),"
+            "requested_branch TEXT NOT NULL DEFAULT '',"
+            "prompt TEXT NOT NULL,"
+            "status TEXT NOT NULL CHECK(status IN('queued','provisioning','preparing','ready','ready_manual','failed','cancelled')),"
+            "session_id TEXT,"
+            "chat_record_id TEXT REFERENCES agent_chats(id),"
+            "model TEXT NOT NULL DEFAULT '',"
+            "message TEXT NOT NULL DEFAULT '',"
+            "process_token TEXT NOT NULL DEFAULT '',"
+            "revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),"
+            "created_at TEXT NOT NULL,"
+            "updated_at TEXT NOT NULL)"
+        )
+        conn.execute(
+            "INSERT INTO dispatch_queue("
+            "id,item_id,repository_id,lease_id,provider,requested_branch,prompt,status,"
+            "session_id,chat_record_id,model,message,process_token,revision,created_at,updated_at) "
+            "SELECT id,item_id,repository_id,lease_id,provider,requested_branch,prompt,status,"
+            "session_id,chat_record_id,model,message,process_token,revision,created_at,updated_at "
+            "FROM dispatch_queue_v42_old"
+        )
+        conn.execute("DROP TABLE dispatch_queue_v42_old")
+        conn.execute("CREATE INDEX dispatch_queue_repo_status ON dispatch_queue(repository_id,status,created_at)")
+        conn.execute("CREATE INDEX dispatch_queue_item ON dispatch_queue(item_id,created_at)")
+        conn.execute("PRAGMA user_version=41")
+        conn.commit()
+        conn.execute("PRAGMA foreign_keys=ON")
 
 
 def to_v40(path):
     """Project an empty blocker table away to obtain the previous sealed fixture."""
+    with closing(sqlite3.connect(path)) as conn:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version == 42:
+        to_v41(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         if version == 40:
@@ -87,7 +146,7 @@ def to_v39(path):
     """Drop the v40 step_gates table only when empty to recover the v39 fixture shape."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version == 41:
+    if version in {41, 42}:
         to_v40(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -108,7 +167,7 @@ def to_v38(path):
     """Drop the v39 deliverable tables only when empty to recover the v38 fixture shape."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {40, 41}:
+    if version in {40, 41, 42}:
         to_v39(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -129,10 +188,10 @@ def to_v38(path):
 
 
 def to_v37(path):
-    """Project a v41/v40/v39/v38 fixture back to v37 only while its additive records and lease fields are empty."""
+    """Project a v42/v41/v40/v39/v38 fixture back to v37 only while its additive records and lease fields are empty."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {39, 40, 41}:
+    if version in {39, 40, 41, 42}:
         to_v38(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]

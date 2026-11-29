@@ -419,8 +419,10 @@ export function RepositorySlotsSection({ repo }: { repo: Repository }) {
     (item) =>
       item.status === "provisioning" ||
       item.status === "preparing" ||
+      item.status === "running" ||
       item.status === "ready" ||
-      item.status === "ready_manual",
+      item.status === "ready_manual" ||
+      item.status === "stopped",
   );
   const summary: RepositorySlotSummary = {
     maxActiveLeases: policy.maxActiveLeases,
@@ -531,8 +533,17 @@ export function RepositorySlotsSection({ repo }: { repo: Repository }) {
                     <>
                       {" "}
                       ·{" "}
-                      <a href={`#work/${dispatch.itemId}`}>
-                        {dispatch.itemTitle}
+                      <a
+                        href={
+                          dispatch.stepId && dispatch.roadmapId
+                            ? `#roadmaps/${dispatch.roadmapId}/${dispatch.stepId}`
+                            : `#work/${dispatch.itemId ?? ""}`
+                        }
+                      >
+                        {dispatch.stepTitle ??
+                          dispatch.itemTitle ??
+                          dispatch.stepId ??
+                          dispatch.itemId}
                       </a>
                     </>
                   )}
@@ -569,10 +580,17 @@ export function RepositorySlotsSection({ repo }: { repo: Repository }) {
         <>
           <h3>Promoted &amp; ready dispatches</h3>
           <ul className="slot-queue-list">
-            {readyDispatches.map((dq) => (
+            {readyDispatches.map((dq) => {
+              const targetHref =
+                dq.stepId && dq.roadmapId
+                  ? `#roadmaps/${dq.roadmapId}/${dq.stepId}`
+                  : `#work/${dq.itemId ?? ""}`;
+              const targetLabel =
+                dq.stepTitle ?? dq.itemTitle ?? dq.stepId ?? dq.itemId ?? dq.id;
+              return (
               <li className="slot-queue-row" key={dq.id}>
                 <div>
-                  <a href={`#work/${dq.itemId}`}>{dq.itemTitle}</a>{" "}
+                  <a href={targetHref}>{targetLabel}</a>{" "}
                   <span className="badge slot-pill">
                     {providerLabel(dq.provider)}
                   </span>{" "}
@@ -591,7 +609,19 @@ export function RepositorySlotsSection({ repo }: { repo: Repository }) {
                   )}
                 </div>
                 <div className="toolbar">
-                  {dq.status === "ready" && (
+                  {dq.status === "running" && (
+                    <button
+                      type="button"
+                      className="quiet"
+                      disabled={action.isPending}
+                      onClick={() =>
+                        action.mutate(() => commands.stopSessionLaunch(dq.id))
+                      }
+                    >
+                      Stop
+                    </button>
+                  )}
+                  {(dq.status === "ready" || dq.status === "stopped") && (
                     <button
                       type="button"
                       disabled={action.isPending}
@@ -603,13 +633,14 @@ export function RepositorySlotsSection({ repo }: { repo: Repository }) {
                     </button>
                   )}
                   {dq.status === "ready_manual" && (
-                    <a className="button" href={`#work/${dq.itemId}`}>
+                    <a className="button" href={targetHref}>
                       View slot brief
                     </a>
                   )}
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
         </>
       )}

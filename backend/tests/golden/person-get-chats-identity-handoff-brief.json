@@ -1,0 +1,20 @@
+{
+  "body": {
+    "agentId": "<id4>",
+    "agentLabel": "Builder",
+    "agentSlug": null,
+    "branch": "claude/golden",
+    "brief": "# Handoff Brief: Build\n- Previous session: `unknown` / `chat-1`\n- Repository: worklog (slot 1)\n- Branch: `claude/golden`\n- Lease ID: `<id3>`\n\n## Work Item: Parser (doing)\n- Item ID: `<id2>`",
+    "chatId": "chat-1",
+    "chatRecordId": "<id1>",
+    "continueCommand": null,
+    "itemId": "<id2>",
+    "leaseId": "<id3>",
+    "provider": null,
+    "roadmapId": null,
+    "stepIds": [],
+    "title": "Build",
+    "worktreePath": ""
+  },
+  "status": 200
+}

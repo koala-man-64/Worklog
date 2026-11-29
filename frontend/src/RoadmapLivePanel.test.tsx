@@ -662,3 +662,46 @@ it("shows step-scoped empty copy and lists working chats first when an agent has
     ),
   ).toBeInTheDocument();
 });
+
+it("renders Live, Step details, and Sessions tabs with badge, lazy mount, and 3-tab keyboard navigation", async () => {
+  const user = userEvent.setup();
+  const renderDetails = vi.fn(() => <div>Step details body</div>);
+  const renderSessions = vi.fn(() => <div>Step sessions body</div>);
+
+  render(
+    <RoadmapLivePanel
+      roadmapId={ROAD}
+      stepId="step-1"
+      stepTitle="Show Live beside the plan"
+      onClose={() => undefined}
+      detailTab={{ label: "Step details", render: renderDetails }}
+      sessionsTab={{ label: "Sessions", badge: 2, render: renderSessions }}
+      activeTab="details"
+    />,
+  );
+
+  expect(renderDetails).toHaveBeenCalledTimes(1);
+  expect(renderSessions).not.toHaveBeenCalled();
+
+  const liveTab = screen.getByRole("tab", { name: "Live" });
+  const detailsTab = screen.getByRole("tab", { name: "Step details" });
+  const sessionsTab = screen.getByRole("tab", { name: /Sessions/ });
+  expect(sessionsTab).toHaveTextContent("Sessions2");
+  expect(detailsTab).toHaveAttribute("aria-selected", "true");
+
+  // ArrowRight moves from Step details -> Sessions and mounts it lazily.
+  detailsTab.focus();
+  await user.keyboard("{ArrowRight}");
+  expect(sessionsTab).toHaveAttribute("aria-selected", "true");
+  expect(sessionsTab).toHaveFocus();
+  expect(renderSessions).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("Step sessions body")).toBeVisible();
+
+  // ArrowRight wraps from Sessions -> Live; End jumps back to Sessions.
+  await user.keyboard("{ArrowRight}");
+  expect(liveTab).toHaveAttribute("aria-selected", "true");
+  expect(liveTab).toHaveFocus();
+  await user.keyboard("{End}");
+  expect(sessionsTab).toHaveAttribute("aria-selected", "true");
+  expect(sessionsTab).toHaveFocus();
+});

@@ -178,6 +178,6 @@ def test_v40_upgrade_preserves_existing_progress_and_gates(tmp_path):
     Database(path).initialize()
 
     version, signature, after = contents(path)
-    assert (version, signature) == (41, sealed.current())
+    assert (version, signature) == (42, sealed.current())
     assert after.pop("step_blockers") == []
     assert after == before

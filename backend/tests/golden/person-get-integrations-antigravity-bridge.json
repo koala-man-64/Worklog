@@ -1,0 +1,13 @@
+{
+  "body": {
+    "address": null,
+    "configured": false,
+    "defaultModel": "",
+    "defaultProjectId": "",
+    "healthy": false,
+    "message": "Antigravity bridge is not configured. Run `worklog antigravity-bridge register` from an Antigravity shell to enable direct launches.",
+    "projectMap": {},
+    "updatedAt": null
+  },
+  "status": 200
+}

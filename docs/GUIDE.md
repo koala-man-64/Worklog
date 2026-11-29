@@ -511,13 +511,14 @@ Plans broken into steps, with every saved version kept.
   - **"Outline":**
     - "Plan & progress": the outline of steps, with "Collapse done", "Collapse all" and "Expand all", "Show retired steps" once a step is retired, and optional filters by repository, work class, "Multi-repo leaves only", "Open gates only" and "Hide done steps" (remembered across roadmaps). A long title is cut short on its line; hover over it to read it whole, as on "Status".
     - "Agents working here", and each step's progress, gate badge, work-item count, work class, linked repositories and agents.
-    - "Step details" and "Structure editor" sit as a tab beside "Live" in the panel on the right; drag the panel's edge to resize it.
-    - "Edit structure" opens the "Structure editor" tab. Otherwise choosing a step in the outline opens its "Step details" tab:
+    - "Step details", "Sessions" and "Structure editor" sit as tabs beside "Live" in the panel on the right; drag the panel's edge to resize it.
+    - "Edit structure" opens the "Structure editor" tab. Otherwise choosing a step in the outline opens its "Step details" tab (or keeps "Sessions" open if you are already working in it):
       - Its "Outcome" first, in a panel larger than anything else under its title, or "No outcome yet" when it has none. Then its description, with "Edit step" for its title, outcome, description, work class and linked repositories, "Split by repo" to split a leaf into single-repo child steps, and "Add child step" to add a child step without rewriting the full tree.
       - Its "Blockers", including ones inherited from a parent phase.
       - Its "Gates", with "Add gate", "Pass gate", "Waive", "Reopen", "Edit", "Archive" and "Show archived gates" (see [Track completion gates on roadmap steps](#track-completion-gates-on-roadmap-steps)).
       - Its work items, each with its status and "Unlink". "Add work item" creates one on this step, and "Attach work item" puts existing work, found with "Find existing work", on it, moving it from another step.
       - Its agent chats, with "Assign chat", "Add chat to step" and "Unassign". "Messages" opens a chat on the roadmap's "Chats".
+      - Its "Sessions" tab lets you start a background or desktop-prepared Codex, Claude or Antigravity session directly on the step, choose a repository checkout slot and Worklog agent identity, monitor live transcript status, "Stop" or "Open in app", build a "Handoff brief", or "Pair existing session" / "Replace / pair" from local Codex, Claude and Antigravity sessions. To enable direct Antigravity conversation launches, run `worklog antigravity-bridge register` from an Antigravity shell; without it, Worklog generates a copyable slot brief you can pair once started.
       - "Agents": the agents whose work ties them to the step or to the steps under it, as "Status" lists them.
       - Its notes and files, and "Activity history".
   - **"Execution":**

@@ -29,8 +29,12 @@ const TRANSCRIPT_REFRESH_MS = 5_000;
 const PAGE = 200;
 // The server's MESSAGE_LIMIT: the most messages one request returns.
 const MOST = 2_000;
-const SOURCES = { claude: "Claude Code session", codex: "Codex thread" };
-const TOOLS = { claude: "Claude", codex: "Codex" };
+const SOURCES = {
+  claude: "Claude Code session",
+  codex: "Codex thread",
+  antigravity: "Antigravity conversation",
+};
+const TOOLS = { claude: "Claude", codex: "Codex", antigravity: "Antigravity" };
 // The collapsed key of the sessions running on this machine, beside the groups' own.
 const RUNNING = "running";
 
@@ -658,8 +662,8 @@ export function ChatHistory({
       ) : data && !data.found ? (
         <Empty>
           No transcript on this machine has this chat ID. Worklog reads Claude
-          Code sessions, Claude desktop sessions (local_ IDs), and Codex
-          threads.
+          Code sessions, Claude desktop sessions (local_ IDs), Codex threads,
+          and Antigravity conversations.
         </Empty>
       ) : data && !data.messages.length ? (
         <Empty>No messages yet.</Empty>

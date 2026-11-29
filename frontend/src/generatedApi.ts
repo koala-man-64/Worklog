@@ -38,6 +38,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/steps/{identity}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Step Sessions */
+        get: operations["step_sessions_api_v1_steps__identity__sessions_get"];
+        put?: never;
+        /** Start Step Session */
+        post: operations["start_step_session_api_v1_steps__identity__sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/steps/{identity}/sessions/pair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pair Step Session */
+        post: operations["pair_step_session_api_v1_steps__identity__sessions_pair_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats/{identity}/handoff-brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chat Handoff Brief */
+        get: operations["chat_handoff_brief_api_v1_chats__identity__handoff_brief_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/integrations/antigravity/bridge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Antigravity Bridge Status */
+        get: operations["antigravity_bridge_status_api_v1_integrations_antigravity_bridge_get"];
+        put?: never;
+        /** Antigravity Bridge Update */
+        post: operations["antigravity_bridge_update_api_v1_integrations_antigravity_bridge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/session-launches/{identity}": {
         parameters: {
             query?: never;
@@ -66,6 +136,23 @@ export interface paths {
         put?: never;
         /** Open Session */
         post: operations["open_session_api_v1_session_launches__identity__open_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/session-launches/{identity}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Session */
+        post: operations["stop_session_api_v1_session_launches__identity__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -638,6 +725,26 @@ export interface paths {
          *     the agents tied to it, so Chats can suggest the ones nothing tracks yet.
          */
         get: operations["claude_sessions_api_v1_claude_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/local-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Local Sessions
+         * @description Active and recent local Claude Code, Codex, and Antigravity sessions for attachment or pairing.
+         */
+        get: operations["local_sessions_api_v1_local_sessions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4557,6 +4664,56 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /** AntigravityBridgeStatus */
+        AntigravityBridgeStatus: {
+            /** Configured */
+            configured: boolean;
+            /** Healthy */
+            healthy: boolean;
+            /** Address */
+            address?: string | null;
+            /**
+             * Defaultprojectid
+             * @default
+             */
+            defaultProjectId: string;
+            /**
+             * Defaultmodel
+             * @default
+             */
+            defaultModel: string;
+            /** Projectmap */
+            projectMap?: {
+                [key: string]: string;
+            };
+            /** Updatedat */
+            updatedAt?: string | null;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** AntigravityBridgeUpdate */
+        AntigravityBridgeUpdate: {
+            /** Address */
+            address?: string | null;
+            /** Csrftoken */
+            csrfToken?: string | null;
+            /** Defaultprojectid */
+            defaultProjectId?: string | null;
+            /** Defaultmodel */
+            defaultModel?: string | null;
+            /** Projectmap */
+            projectMap?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Clear
+             * @default false
+             */
+            clear: boolean;
+        };
         /**
          * AppliedChange
          * @description One change of an applied proposal that was made to the record, by its number in the proposal.
@@ -5303,6 +5460,24 @@ export interface components {
             items: components["schemas"]["ContextWorkItem"][];
             /** Total */
             total: number;
+        };
+        /** ContinuableAgent */
+        ContinuableAgent: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Avatar */
+            avatar?: string | null;
+            /** Chatid */
+            chatId?: string | null;
+            /** Slug */
+            slug?: string | null;
+            /**
+             * Openruns
+             * @default 0
+             */
+            openRuns: number;
         };
         /**
          * Continuation
@@ -6473,9 +6648,15 @@ export interface components {
             /** Id */
             id: string;
             /** Itemid */
-            itemId: string;
+            itemId: string | null;
             /** Itemtitle */
-            itemTitle: string;
+            itemTitle: string | null;
+            /** Stepid */
+            stepId?: string | null;
+            /** Roadmapid */
+            roadmapId?: string | null;
+            /** Steptitle */
+            stepTitle?: string | null;
             /** Repositoryid */
             repositoryId: string;
             /** Repositoryname */
@@ -6487,6 +6668,24 @@ export interface components {
              * @enum {string}
              */
             provider: "codex" | "claude" | "antigravity";
+            /**
+             * Launchmode
+             * @default prepare
+             * @enum {string}
+             */
+            launchMode: "prepare" | "background";
+            /**
+             * Permissionmode
+             * @default
+             */
+            permissionMode: string;
+            /** Agentid */
+            agentId?: string | null;
+            /**
+             * Backgroundhandle
+             * @default
+             */
+            backgroundHandle: string;
             /** Requestedbranch */
             requestedBranch: string;
             /** Branch */
@@ -6501,7 +6700,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "provisioning" | "preparing" | "ready" | "ready_manual" | "failed" | "cancelled";
+            status: "queued" | "provisioning" | "preparing" | "running" | "ready" | "ready_manual" | "stopped" | "failed" | "cancelled";
             /** Sessionid */
             sessionId: string | null;
             /** Chatrecordid */
@@ -7120,6 +7319,39 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HandoffBrief */
+        HandoffBrief: {
+            /** Chatrecordid */
+            chatRecordId: string;
+            /** Chatid */
+            chatId: string;
+            /** Provider */
+            provider?: string | null;
+            /** Title */
+            title: string;
+            /** Roadmapid */
+            roadmapId?: string | null;
+            /** Itemid */
+            itemId?: string | null;
+            /** Stepids */
+            stepIds: string[];
+            /** Worktreepath */
+            worktreePath: string;
+            /** Branch */
+            branch: string;
+            /** Leaseid */
+            leaseId?: string | null;
+            /** Agentid */
+            agentId?: string | null;
+            /** Agentlabel */
+            agentLabel?: string | null;
+            /** Agentslug */
+            agentSlug?: string | null;
+            /** Continuecommand */
+            continueCommand?: string | null;
+            /** Brief */
+            brief: string;
         };
         /**
          * HashedBackup
@@ -7956,6 +8188,55 @@ export interface components {
             needsYou: boolean;
             /** Href */
             href: string;
+        };
+        /**
+         * LocalSession
+         * @description An active or recent Claude Code, Codex, or Antigravity session on this machine.
+         */
+        LocalSession: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "claude" | "codex" | "antigravity";
+            /** Sessionid */
+            sessionId: string;
+            /** Hostsessionid */
+            hostSessionId: string | null;
+            /** Backgroundhandle */
+            backgroundHandle: string | null;
+            /** Name */
+            name: string;
+            /** Cwd */
+            cwd: string;
+            /** Entrypoint */
+            entrypoint: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "working" | "idle";
+            /** Waitingfor */
+            waitingFor: string;
+            /** Startedat */
+            startedAt: string | null;
+            /** Statusat */
+            statusAt: string | null;
+            /** Chatid */
+            chatId: string;
+            /** Agents */
+            agents: components["schemas"]["ChatAgent"][];
+            /** Tracked */
+            tracked: components["schemas"]["SessionChat"][];
+            /** Model */
+            model: string;
+        };
+        /** LocalSessions */
+        LocalSessions: {
+            /** Items */
+            items: components["schemas"]["LocalSession"][];
         };
         /**
          * MessageActivity
@@ -10965,7 +11246,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "provisioning" | "starting" | "preparing" | "ready" | "ready_manual" | "failed" | "cancelled";
+            status: "queued" | "provisioning" | "starting" | "preparing" | "running" | "ready" | "ready_manual" | "stopped" | "failed" | "cancelled";
             chat: components["schemas"]["TrackedChat"] | null;
             /** Message */
             message: string;
@@ -10977,6 +11258,30 @@ export interface components {
             sessionId?: string | null;
             /** Dispatchid */
             dispatchId?: string | null;
+            /** Stepid */
+            stepId?: string | null;
+            /** Roadmapid */
+            roadmapId?: string | null;
+            /** Launchmode */
+            launchMode?: ("prepare" | "background") | null;
+            /** Permissionmode */
+            permissionMode?: string | null;
+            /** Backgroundhandle */
+            backgroundHandle?: string | null;
+            /** Agentid */
+            agentId?: string | null;
+            /** Agentlabel */
+            agentLabel?: string | null;
+            /** Agentslug */
+            agentSlug?: string | null;
+            /** Sessionstate */
+            sessionState?: ("working" | "waiting" | "idle") | null;
+            /** Cliattachcommand */
+            cliAttachCommand?: string | null;
+            /** Canstop */
+            canStop?: boolean | null;
+            /** Canopeninapp */
+            canOpenInApp?: boolean | null;
             /** Repositoryid */
             repositoryId?: string | null;
             /** Repositoryname */
@@ -10995,6 +11300,14 @@ export interface components {
             activeHolders?: components["schemas"]["ActiveLeaseSummary"][] | null;
             /** Copyableprompt */
             copyablePrompt?: string | null;
+        };
+        /** SessionOpen */
+        SessionOpen: {
+            /**
+             * Stopbackground
+             * @default false
+             */
+            stopBackground: boolean;
         };
         /** SessionStart */
         SessionStart: {
@@ -11030,6 +11343,33 @@ export interface components {
             model?: string | null;
             /** Reasoningeffort */
             reasoningEffort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "ultra" | "persistent") | null;
+            /** Launchmode */
+            launchMode?: ("prepare" | "background") | null;
+            /** Permissionmode */
+            permissionMode?: string | null;
+            /** Agentassignmentmode */
+            agentAssignmentMode?: ("none" | "new" | "continue") | null;
+            /** Agentid */
+            agentId?: string | null;
+            /** Agentlabel */
+            agentLabel?: string | null;
+            /** Antigravityprojectid */
+            antigravityProjectId?: string | null;
+            /** Antigravitymodel */
+            antigravityModel?: string | null;
+        };
+        /** SessionStop */
+        SessionStop: {
+            /**
+             * Releaselease
+             * @default false
+             */
+            releaseLease: boolean;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /** Settings */
         Settings: {
@@ -11255,6 +11595,18 @@ export interface components {
             /** Gates */
             gates: components["schemas"]["StepGate"][];
         };
+        /** StepAdvisory */
+        StepAdvisory: {
+            /** Kind */
+            kind: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "warning";
+            /** Message */
+            message: string;
+        };
         /** StepBlocker */
         StepBlocker: {
             /** Id */
@@ -11415,6 +11767,81 @@ export interface components {
             total: number;
             summary: components["schemas"]["GateSummary"];
         };
+        /** StepLinkedChat */
+        StepLinkedChat: {
+            /** Id */
+            id: string;
+            /**
+             * Ownertype
+             * @enum {string}
+             */
+            ownerType: "item" | "roadmap";
+            /** Ownerid */
+            ownerId: string;
+            /** Chatid */
+            chatId: string;
+            /** Title */
+            title: string;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Archived */
+            archived: boolean;
+            /** Createdat */
+            createdAt: string;
+            /** Updatedat */
+            updatedAt: string;
+            /** Stepids */
+            stepIds: string[];
+            /** Repositoryids */
+            repositoryIds: string[];
+            /** Sessionstate */
+            sessionState?: ("working" | "waiting" | "idle") | null;
+            /** Lastactivityat */
+            lastActivityAt?: string | null;
+            /**
+             * Messagecount
+             * @default 0
+             */
+            messageCount: number;
+            /** Agentid */
+            agentId?: string | null;
+            /** Agentlabel */
+            agentLabel?: string | null;
+            /** Agentslug */
+            agentSlug?: string | null;
+            /** Dispatchid */
+            dispatchId?: string | null;
+            /** Dispatchstatus */
+            dispatchStatus?: string | null;
+            /** Launchmode */
+            launchMode?: ("prepare" | "background") | null;
+            /** Leaseid */
+            leaseId?: string | null;
+            /**
+             * Worktreepath
+             * @default
+             */
+            worktreePath: string;
+            /**
+             * Branch
+             * @default
+             */
+            branch: string;
+            /** Cliattachcommand */
+            cliAttachCommand?: string | null;
+            /**
+             * Canopeninapp
+             * @default false
+             */
+            canOpenInApp: boolean;
+            /**
+             * Canstop
+             * @default false
+             */
+            canStop: boolean;
+        };
         /**
          * StepMove
          * @description revision is the roadmap's own. Moves one step to another parent or position.
@@ -11426,6 +11853,124 @@ export interface components {
             parentId?: string | null;
             /** Position */
             position?: number | null;
+        };
+        /** StepSessionPair */
+        StepSessionPair: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "claude" | "codex" | "antigravity";
+            /** Sessionid */
+            sessionId: string;
+            /**
+             * Mode
+             * @default attach
+             * @enum {string}
+             */
+            mode: "attach" | "replace";
+            /** Replacechatrecordid */
+            replaceChatRecordId?: string | null;
+            /** Dispatchid */
+            dispatchId?: string | null;
+            /** Title */
+            title?: string | null;
+            /**
+             * Transferlease
+             * @default true
+             */
+            transferLease: boolean;
+            /**
+             * Agentassignmentmode
+             * @default none
+             * @enum {string}
+             */
+            agentAssignmentMode: "none" | "new" | "continue";
+            /** Agentid */
+            agentId?: string | null;
+            /** Agentlabel */
+            agentLabel?: string | null;
+        };
+        /** StepSessionPaired */
+        StepSessionPaired: {
+            chat: components["schemas"]["TrackedChat"];
+            dispatch?: components["schemas"]["SessionLaunch"] | null;
+            /** Replacedchatrecordid */
+            replacedChatRecordId?: string | null;
+            /**
+             * Leasetransferred
+             * @default false
+             */
+            leaseTransferred: boolean;
+            /** Agentid */
+            agentId?: string | null;
+            /** Agentlabel */
+            agentLabel?: string | null;
+            /** Agentslug */
+            agentSlug?: string | null;
+            /** Message */
+            message: string;
+        };
+        /** StepSessionRepoOption */
+        StepSessionRepoOption: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Linkedtostep */
+            linkedToStep: boolean;
+            /** Basecheckoutpath */
+            baseCheckoutPath: string;
+            /** Defaultbranch */
+            defaultBranch: string;
+            /** Maxactiveleases */
+            maxActiveLeases: number;
+            /** Activeleases */
+            activeLeases: number;
+            /** Queuedleases */
+            queuedLeases: number;
+            /** Availableslots */
+            availableSlots: number;
+            /** Wipcap */
+            wipCap?: number | null;
+        };
+        /** StepSessionsStep */
+        StepSessionsStep: {
+            /** Id */
+            id: string;
+            /** Roadmapid */
+            roadmapId: string;
+            /** Roadmaptitle */
+            roadmapTitle: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
+            /** Outcome */
+            outcome: string;
+            /** Workclass */
+            workClass: string;
+            /** Repositoryids */
+            repositoryIds: string[];
+        };
+        /** StepSessionsView */
+        StepSessionsView: {
+            step: components["schemas"]["StepSessionsStep"];
+            /** Defaultprompt */
+            defaultPrompt: string;
+            /** Defaultrepositoryid */
+            defaultRepositoryId?: string | null;
+            /** Repositories */
+            repositories: components["schemas"]["StepSessionRepoOption"][];
+            /** Advisories */
+            advisories: components["schemas"]["StepAdvisory"][];
+            /** Availableagents */
+            availableAgents: components["schemas"]["ContinuableAgent"][];
+            antigravityBridge: components["schemas"]["AntigravityBridgeStatus"];
+            /** Launches */
+            launches: components["schemas"]["SessionLaunch"][];
+            /** Linkedchats */
+            linkedChats: components["schemas"]["StepLinkedChat"][];
         };
         /**
          * StepSplit
@@ -11993,7 +12538,7 @@ export interface components {
             /** Found */
             found: boolean;
             /** Source */
-            source: ("claude" | "codex") | null;
+            source: ("claude" | "codex" | "antigravity") | null;
             /** Lastactivityat */
             lastActivityAt: string | null;
             /**
@@ -12019,7 +12564,7 @@ export interface components {
             /** Found */
             found: boolean;
             /** Source */
-            source: ("claude" | "codex") | null;
+            source: ("claude" | "codex" | "antigravity") | null;
             /** Lastactivityat */
             lastActivityAt: string | null;
             /**
@@ -12063,7 +12608,7 @@ export interface components {
             /** Found */
             found: boolean;
             /** Source */
-            source: ("claude" | "codex") | null;
+            source: ("claude" | "codex" | "antigravity") | null;
             /** Lastactivityat */
             lastActivityAt: string | null;
             /**
@@ -12835,6 +13380,191 @@ export interface operations {
             };
         };
     };
+    step_sessions_api_v1_steps__identity__sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepSessionsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_step_session_api_v1_steps__identity__sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionStart"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionLaunch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pair_step_session_api_v1_steps__identity__sessions_pair_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepSessionPair"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepSessionPaired"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_handoff_brief_api_v1_chats__identity__handoff_brief_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffBrief"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    antigravity_bridge_status_api_v1_integrations_antigravity_bridge_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AntigravityBridgeStatus"];
+                };
+            };
+        };
+    };
+    antigravity_bridge_update_api_v1_integrations_antigravity_bridge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AntigravityBridgeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AntigravityBridgeStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     session_launch_api_v1_session_launches__identity__get: {
         parameters: {
             query?: never;
@@ -12875,7 +13605,46 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SessionOpen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionLaunch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_session_api_v1_session_launches__identity__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SessionStop"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -12902,6 +13671,7 @@ export interface operations {
             query?: {
                 repositoryId?: string | null;
                 itemId?: string | null;
+                stepId?: string | null;
                 status?: string | null;
                 limit?: number;
                 offset?: number;
@@ -12976,7 +13746,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SessionOpen"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -14261,6 +15035,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClaudeSessions"];
+                };
+            };
+        };
+    };
+    local_sessions_api_v1_local_sessions_get: {
+        parameters: {
+            query?: {
+                provider?: ("claude" | "codex" | "antigravity") | null;
+                untrackedOnly?: boolean;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalSessions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

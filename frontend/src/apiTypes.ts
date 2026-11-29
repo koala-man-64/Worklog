@@ -233,6 +233,17 @@ export type ChatOverview = Omit<Schema["ChatListed"], "transcript"> & {
   transcript: TranscriptSummary;
 };
 export type RunningSession = Schema["ClaudeSession"];
+export type LocalSession = Schema["LocalSession"];
+export type LocalSessions = Schema["LocalSessions"];
+export type SessionLaunch = Schema["SessionLaunch"];
+export type StepAdvisory = Schema["StepAdvisory"];
+export type StepSessionRepoOption = Schema["StepSessionRepoOption"];
+export type ContinuableAgent = Schema["ContinuableAgent"];
+export type AntigravityBridgeStatus = Schema["AntigravityBridgeStatus"];
+export type StepLinkedChat = Schema["StepLinkedChat"];
+export type StepSessionsView = Schema["StepSessionsView"];
+export type StepSessionPaired = Schema["StepSessionPaired"];
+export type HandoffBrief = Schema["HandoffBrief"];
 /** A transcript message in one shape: what every kind has, and each kind's own fields where it has them. */
 export type ChatMessage = Merged<Schema["Transcript"]["messages"][number]>;
 export type Transcript = Omit<Schema["Transcript"], "messages"> & {

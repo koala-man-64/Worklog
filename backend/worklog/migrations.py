@@ -14,10 +14,10 @@ import sqlite3
 
 from .common import now, setting, today, uid
 
-SCHEMA_VERSION = 41
+SCHEMA_VERSION = 42
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40})
+                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41})
 
 STEP_BLOCKERS_SCHEMA = """
 CREATE TABLE step_blockers(
@@ -1164,7 +1164,54 @@ def upgrade(conn: sqlite3.Connection) -> None:
         execute_schema(conn, STEP_GATES_SCHEMA)
     if version < 41:
         execute_schema(conn, STEP_BLOCKERS_SCHEMA)
+    if version < 42:
+        upgrade_v42_step_dispatches(conn)
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+
+
+def upgrade_v42_step_dispatches(conn: sqlite3.Connection) -> None:
+    """v42: allow dispatch_queue to target either a work item or a roadmap step and track background launches."""
+    conn.execute("ALTER TABLE dispatch_queue RENAME TO dispatch_queue_v41_old")
+    conn.execute("DROP INDEX IF EXISTS dispatch_queue_repo_status")
+    conn.execute("DROP INDEX IF EXISTS dispatch_queue_item")
+    conn.execute(
+        "CREATE TABLE dispatch_queue("
+        "id TEXT PRIMARY KEY,"
+        "item_id TEXT REFERENCES work_items(id),"
+        "step_id TEXT REFERENCES steps(id),"
+        "repository_id TEXT NOT NULL REFERENCES repositories(id),"
+        "lease_id TEXT NOT NULL UNIQUE REFERENCES repository_leases(id),"
+        "provider TEXT NOT NULL CHECK(provider IN('codex','claude','antigravity')),"
+        "launch_mode TEXT NOT NULL DEFAULT 'prepare' CHECK(launch_mode IN('prepare','background')),"
+        "permission_mode TEXT NOT NULL DEFAULT '',"
+        "agent_id TEXT REFERENCES communication_agents(id),"
+        "background_handle TEXT NOT NULL DEFAULT '',"
+        "requested_branch TEXT NOT NULL DEFAULT '',"
+        "prompt TEXT NOT NULL,"
+        "status TEXT NOT NULL CHECK(status IN('queued','provisioning','preparing','running','ready','ready_manual','stopped','failed','cancelled')),"
+        "session_id TEXT,"
+        "chat_record_id TEXT REFERENCES agent_chats(id),"
+        "model TEXT NOT NULL DEFAULT '',"
+        "message TEXT NOT NULL DEFAULT '',"
+        "process_token TEXT NOT NULL DEFAULT '',"
+        "revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),"
+        "created_at TEXT NOT NULL,"
+        "updated_at TEXT NOT NULL,"
+        "CHECK((item_id IS NOT NULL)<>(step_id IS NOT NULL)))"
+    )
+    conn.execute(
+        "INSERT INTO dispatch_queue("
+        "id,item_id,step_id,repository_id,lease_id,provider,launch_mode,permission_mode,agent_id,"
+        "background_handle,requested_branch,prompt,status,session_id,chat_record_id,model,message,"
+        "process_token,revision,created_at,updated_at) "
+        "SELECT id,item_id,NULL,repository_id,lease_id,provider,'prepare','',NULL,'',"
+        "requested_branch,prompt,status,session_id,chat_record_id,model,message,"
+        "process_token,revision,created_at,updated_at FROM dispatch_queue_v41_old"
+    )
+    conn.execute("DROP TABLE dispatch_queue_v41_old")
+    conn.execute("CREATE INDEX dispatch_queue_repo_status ON dispatch_queue(repository_id,status,created_at)")
+    conn.execute("CREATE INDEX dispatch_queue_item ON dispatch_queue(item_id,created_at) WHERE item_id IS NOT NULL")
+    conn.execute("CREATE INDEX dispatch_queue_step ON dispatch_queue(step_id,created_at) WHERE step_id IS NOT NULL")
 
 
 def _upgrade_v1(conn: sqlite3.Connection, tables: set[str]) -> None:
@@ -1197,6 +1244,7 @@ def invalidate_restored_presence(conn: sqlite3.Connection, stamp: str) -> None:
     conn.execute("UPDATE repository_leases SET state='released',released_at=?,release_reason='restore',revision=revision+1 WHERE state IN('offered','active')", (stamp,))
     conn.execute("UPDATE repository_leases SET state='cancelled',released_at=?,release_reason='restore',revision=revision+1 WHERE state='queued'", (stamp,))
     conn.execute("UPDATE dispatch_queue SET status='cancelled',message='Cancelled on restore',updated_at=?,revision=revision+1 WHERE status IN('queued','provisioning','preparing')", (stamp,))
+    conn.execute("UPDATE dispatch_queue SET status='stopped',message='Stopped on restore',updated_at=?,revision=revision+1 WHERE status='running'", (stamp,))
     conn.execute("UPDATE push_enrollments SET disabled_at=COALESCE(disabled_at,?),updated_at=?", (stamp, stamp))
     conn.execute("UPDATE push_deliveries SET state='cancelled',updated_at=?,outcome_at=? WHERE state IN('pending','unavailable')", (stamp, stamp))
     conn.execute("UPDATE push_deliveries SET state='uncertain',updated_at=?,outcome_at=? WHERE state='claimed'", (stamp, stamp))

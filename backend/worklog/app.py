@@ -54,6 +54,7 @@ from .guard import RequestGuard, error_response, read_body
 from .lease_api import install_lease_routes
 from .leases import LeaseService
 from .live_api import install_live_routes
+from .local_session_discovery import discover_local_sessions
 from .maintenance import prune_receipts
 from .plans import PlanService, recently_done, step_family, step_place
 from .proposals import (
@@ -197,7 +198,14 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     app.state.db, app.state.work, app.state.plans, app.state.proposals = db, work, plans, proposals
     app.state.transcripts = transcripts
     app.state.leases = leases
-    app.state.session_launcher = SessionLauncher(db, work, leases)
+    app.state.session_launcher = SessionLauncher(
+        db,
+        work,
+        leases,
+        transcripts=transcripts,
+        data_dir=directory,
+        port=int(os.environ.get("WORKLOG_PORT") or "8877"),
+    )
     leases.on_promote = app.state.session_launcher.drain_promoted
     app.state.request_chats = AgentChats(db, transcripts)
     app.state.sessions = {}
@@ -555,6 +563,20 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
                     or re.split(r"[\\/]", session["cwd"].rstrip("\\/"))[-1])
             items.append({**session, "name": name, "model": model})
         return {"items": items}
+
+    @app.get("/api/v1/local-sessions", response_model=out.LocalSessions)
+    def local_sessions(
+        provider: Literal["claude", "codex", "antigravity"] | None = None,
+        untrackedOnly: bool = False,
+        limit: int = Query(50, ge=1, le=200),
+    ) -> dict:
+        """Active and recent local Claude Code, Codex, and Antigravity sessions for attachment or pairing."""
+        found = discover_local_sessions(transcripts, provider=provider, limit=limit)
+        with db.read() as c:
+            tied = support.session_ties(c, found)
+        if untrackedOnly:
+            tied = [s for s in tied if not any(not t["archived"] for t in s["tracked"])]
+        return {"items": tied}
 
     @app.get("/api/v1/chats/{identity}/transcript", response_model=out.Transcript, response_model_exclude_unset=True)
     def chat_transcript(identity: str, request: Request, response: Response,

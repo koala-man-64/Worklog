@@ -15,7 +15,7 @@ PACKAGE = Path(__file__).resolve().parents[1] / "worklog"
 ORDER = [
     # Nothing of Worklog's below them, where the data lives, the current schema and the route policy
     # among them, then the record kinds discussion tags name.
-    "__init__", "locations", "push_events", "common", "models", "dependency_models", "gate_models", "blocker_models", "responses", "avatars", "transcripts", "active_sessions", "antigravity_sessions", "maintenance", "schema", "policy",
+    "__init__", "locations", "push_events", "common", "antigravity_bridge", "models", "dependency_models", "gate_models", "blocker_models", "responses", "avatars", "transcripts", "active_sessions", "antigravity_sessions", "local_session_discovery", "maintenance", "schema", "policy",
     "record_kinds",
     # Search, scratchpads, repository links, request shapes, the operation registry, the names a
     # proposal gives its new records, and what an applied change counts toward.
@@ -35,7 +35,7 @@ ORDER = [
     "migrations", "proposals", "recovery", "compaction", "doctor",
     # Work: the shapes the domains share, supporting records, work items, people, and the router;
     # then what reached each repository's default branch, counted from its checkout.
-    "records", "support", "deliverables", "items", "people", "services", "session_launches", "live", "live_plans", "git_activity",
+    "records", "support", "deliverables", "items", "people", "services", "session_identities", "session_context", "session_launches", "live", "live_plans", "git_activity",
     # HTTP: the routes of each domain, the request guard in front of them all, the usage counts kept
     # inside it, and the app.
     "coordination_api", "lease_api", "wave_api", "dependency_api", "gate_api", "blocker_api", "discussion_api", "registry_api",

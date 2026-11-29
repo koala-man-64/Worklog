@@ -1389,9 +1389,23 @@ class LeaseService:
             self.write_snapshot()
         return record
 
-    def bind_dispatch_chat(self, lease_id: str, chat_id: str) -> None:
+    def bind_dispatch_chat(
+        self,
+        lease_id: str,
+        chat_id: str,
+        *,
+        agent_id: str | None = None,
+        credential_id: str | None = None,
+    ) -> None:
         with self.db.transaction() as c:
-            c.execute("UPDATE repository_leases SET chat_id=?,last_heartbeat_at=? WHERE id=?", (chat_id, now(), lease_id))
+            if agent_id is not None or credential_id is not None:
+                c.execute(
+                    "UPDATE repository_leases SET chat_id=?,agent_id=COALESCE(?,agent_id),"
+                    "credential_id=COALESCE(?,credential_id),last_heartbeat_at=? WHERE id=?",
+                    (chat_id, agent_id, credential_id, now(), lease_id),
+                )
+            else:
+                c.execute("UPDATE repository_leases SET chat_id=?,last_heartbeat_at=? WHERE id=?", (chat_id, now(), lease_id))
         self.write_snapshot()
 
     def cancel_dispatch_lease(self, lease_id: str, actor: dict[str, Any], reason: str = "cancelled") -> None:
@@ -1724,6 +1738,16 @@ class LeaseService:
                 continue
         return dead
 
+    def _dispatch_session_working(self, row: sqlite3.Row) -> bool:
+        chat_id = (row["chat_id"] or "").strip()
+        if not chat_id:
+            return False
+        provider = (row["provider"] or "").strip().lower()
+        if provider == "antigravity":
+            return antigravity_sessions.session_state(chat_id, brain_root=self.antigravity_brain_root) == "working"
+        summary = self.transcripts.summary(chat_id)
+        return bool(summary.get("found") and summary.get("state") == "working")
+
     def _session_confirmed_dead(self, row: sqlite3.Row, dead_claude: set[str], now_dt: datetime) -> str | None:
         chat_id = (row["chat_id"] or "").strip()
         if not chat_id:
@@ -1793,7 +1817,7 @@ class LeaseService:
             stale_offered = c.execute(
                 "SELECT id,repository_id,worktree_claim_key FROM repository_leases l WHERE state='offered' "
                 "AND COALESCE(offered_at,requested_at)<? "
-                "AND NOT EXISTS(SELECT 1 FROM dispatch_queue dq WHERE dq.lease_id=l.id AND dq.status IN ('queued','provisioning','preparing'))",
+                "AND NOT EXISTS(SELECT 1 FROM dispatch_queue dq WHERE dq.lease_id=l.id AND dq.status IN ('queued','provisioning','preparing','running'))",
                 (offer_cutoff,),
             ).fetchall()
             for row in stale_offered:
@@ -1814,10 +1838,18 @@ class LeaseService:
 
             active_rows = c.execute("SELECT * FROM repository_leases WHERE state='active'").fetchall()
             policies = {r["repository_id"]: policy_record(c, r["repository_id"]) for r in active_rows}
+            dispatch_by_lease = {
+                r["lease_id"]: dict(r)
+                for r in c.execute(
+                    "SELECT lease_id,status,launch_mode,updated_at FROM dispatch_queue WHERE status IN ('running','stopped')"
+                )
+            }
 
         # Phase 2 (outside DB lock): inspect liveness & run Git auto-rescue for overdue/dead active leases.
         dead_claude = self._dead_claude_sessions() if any((r["provider"] or "").lower() == "claude" for r in active_rows) else set()
+        renew_candidates: list[tuple[dict[str, Any], str]] = []
         for row in active_rows:
+            dq_info = dispatch_by_lease.get(row["id"])
             reclaim_reason: str | None = None
             target_state = "expired"
             if row["release_reason"]:
@@ -1826,13 +1858,38 @@ class LeaseService:
             else:
                 exp = _parse_iso(row["expires_at"])
                 if exp is not None and exp <= now_dt:
+                    # Keep actively working background dispatch leases alive up to MAX_TTL_SECONDS.
+                    if dq_info and dq_info["status"] == "running" and self._dispatch_session_working(row):
+                        acquired = _parse_iso(row["acquired_at"]) or _parse_iso(row["requested_at"]) or now_dt
+                        ceiling = acquired + timedelta(seconds=MAX_TTL_SECONDS)
+                        if now_dt < ceiling:
+                            pol = policies[row["repository_id"]]
+                            next_exp = min(ceiling, now_dt + timedelta(seconds=pol["defaultTtlSeconds"]))
+                            renew_candidates.append((dict(row), next_exp.isoformat()))
+                            continue
                     reclaim_reason = "ttl_expired"
                 else:
+                    # Allow a 5-minute handoff grace window after stopping a background runner for Desktop reopen.
+                    if dq_info and dq_info["status"] == "stopped":
+                        stopped_at = _parse_iso(dq_info["updated_at"])
+                        if stopped_at is not None and (now_dt - stopped_at).total_seconds() < 300:
+                            continue
                     dead_reason = self._session_confirmed_dead(row, dead_claude, now_dt)
                     if dead_reason is not None:
                         reclaim_reason = dead_reason
             if reclaim_reason is not None:
                 reclaim_candidates.append((dict(row), policies[row["repository_id"]], reclaim_reason, target_state))
+
+        if renew_candidates:
+            with self.db.transaction() as c:
+                for lease_dict, next_expires in renew_candidates:
+                    updated = c.execute(
+                        "UPDATE repository_leases SET last_heartbeat_at=?,expires_at=? "
+                        "WHERE id=? AND state='active' AND revision=?",
+                        (stamp, next_expires, lease_dict["id"], lease_dict["revision"]),
+                    )
+                    if updated.rowcount:
+                        changed = True
 
         for lease_dict, pol, reclaim_reason, target_state in reclaim_candidates:
             rescue_ref = lease_dict["rescue_ref"]

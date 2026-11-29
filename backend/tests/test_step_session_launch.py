@@ -1,0 +1,426 @@
+"""Step-targeted background session launches, agent identity binding, stop/reopen, and Antigravity bridge."""
+
+from __future__ import annotations
+
+import io
+import json
+import threading
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import Any
+
+from fastapi.testclient import TestClient
+from worklog import cli
+from worklog import session_launches as sessions
+from worklog.app import create_app
+from worklog.transcripts import TranscriptRoots
+
+ORIGIN = "http://127.0.0.1:8877"
+
+
+def _boot(client: TestClient) -> dict[str, str]:
+    client.headers["Origin"] = ORIGIN
+    boot = client.post("/api/v1/session/bootstrap", headers={"X-Worklog-Bootstrap": "1"}, json={})
+    assert boot.status_code == 200, boot.text
+    csrf = boot.json()["csrfToken"]
+    client.headers["X-CSRF-Token"] = csrf
+    return {"X-CSRF-Token": csrf}
+
+
+def _headers(key: str | None = None) -> dict[str, str]:
+    return {"Idempotency-Key": key or f"key-{uuid.uuid4().hex}"}
+
+
+def _wait_for(predicate, *, timeout: float = 5.0) -> Any:
+    deadline = time.monotonic() + timeout
+    last = None
+    while time.monotonic() < deadline:
+        last = predicate()
+        if last:
+            return last
+        time.sleep(0.05)
+    return last
+
+
+class _FakeProcess:
+    """Controllable stand-in for subprocess.Popen in background runner tests."""
+
+    def __init__(
+        self,
+        *,
+        stdout_lines: list[bytes] | None = None,
+        stdout_final: bytes = b"",
+        returncode: int = 0,
+        release_event: threading.Event | None = None,
+    ) -> None:
+        self.pid = 42424
+        self._returncode: int | None = None
+        self._final_rc = returncode
+        self._release = release_event or threading.Event()
+        self.stdin_received = bytearray()
+        self.killed = False
+        self._stdout_final = stdout_final
+
+        parent = self
+
+        class _Stdin:
+            def write(self, data: bytes) -> int:
+                parent.stdin_received.extend(data)
+                return len(data)
+
+            def flush(self) -> None:
+                pass
+
+            def close(self) -> None:
+                pass
+
+        class _Stream:
+            def __init__(self, lines: list[bytes]) -> None:
+                self._lines = list(lines)
+
+            def __iter__(self):
+                yield from self._lines
+                parent._release.wait(timeout=5.0)
+
+            def read(self) -> bytes:
+                return b""
+
+        self.stdin = _Stdin()
+        self.stdout = _Stream(stdout_lines or [])
+        self.stderr = io.BytesIO(b"")
+
+    def poll(self) -> int | None:
+        return self._returncode
+
+    def communicate(self, input: bytes | None = None, timeout: float | None = None) -> tuple[bytes, bytes]:
+        if input:
+            self.stdin_received.extend(input)
+        self._release.wait(timeout=timeout or 5.0)
+        if self._returncode is None:
+            self._returncode = self._final_rc
+        return self._stdout_final, b""
+
+    def wait(self, timeout: float | None = None) -> int:
+        self._release.wait(timeout=timeout or 5.0)
+        if self._returncode is None:
+            self._returncode = self._final_rc
+        return self._returncode
+
+    def kill(self) -> None:
+        self.killed = True
+        self._returncode = -9
+        self._release.set()
+
+
+def _create_roadmap_and_step(client: TestClient) -> tuple[dict, dict]:
+    rm = client.post(
+        "/api/v1/roadmaps",
+        json={
+            "title": "Agentic Launch Plan",
+            "overview": "Ship roadmap session launches",
+            "steps": [
+                {
+                    "title": "Build background runner",
+                    "description": "Launch Codex, Claude, and Antigravity from steps.",
+                    "outcome": "Users can start and monitor step sessions.",
+                    "workClass": "critical_path",
+                }
+            ],
+        },
+        headers=_headers(),
+    )
+    assert rm.status_code == 200, rm.text
+    roadmap = rm.json()
+    return roadmap, roadmap["steps"][0]
+
+
+def test_step_sessions_overview_includes_context_prompt_advisories_and_forbids_agents(tmp_path):
+    app = create_app(tmp_path / "data", testing=True, transcript_roots=TranscriptRoots())
+    with TestClient(app, base_url=ORIGIN) as client:
+        _boot(client)
+        roadmap, step = _create_roadmap_and_step(client)
+
+        # Add an open manual human-only gate to check advisories & default prompt.
+        gate = client.post(
+            f"/api/v1/steps/{step['id']}/gates",
+            json={"title": "Security review", "kind": "manual", "humanOnly": True},
+            headers=_headers(),
+        )
+        assert gate.status_code == 200, gate.text
+
+        res = client.get(f"/api/v1/steps/{step['id']}/sessions")
+        assert res.status_code == 200, res.text
+        data = res.json()
+        assert data["step"]["id"] == step["id"]
+        assert data["step"]["roadmapId"] == roadmap["id"]
+        assert "Build background runner" in data["defaultPrompt"]
+        assert "Security review" in data["defaultPrompt"]
+        assert any(a["kind"] == "open_gates" for a in data["advisories"])
+        assert data["antigravityBridge"]["configured"] is False
+
+        # Agent credentials must be blocked from step sessions, stop, and bridge routes.
+        issued = client.post("/api/v1/credentials", json={"label": "Blocked Agent"}, headers=_headers())
+        assert issued.status_code == 200
+        agent_headers = {"Authorization": f"Bearer {issued.json()['token']}"}
+        with TestClient(app, base_url=ORIGIN) as agent:
+            assert agent.get(f"/api/v1/steps/{step['id']}/sessions", headers=agent_headers).status_code == 403
+            assert agent.post(
+                f"/api/v1/steps/{step['id']}/sessions",
+                json={"provider": "claude", "prompt": "hi", "cwd": str(tmp_path)},
+                headers={**agent_headers, **_headers()},
+            ).status_code == 403
+            assert agent.get("/api/v1/integrations/antigravity/bridge", headers=agent_headers).status_code == 403
+
+
+def test_claude_step_background_launch_provisions_identity_stops_and_reopens(tmp_path, monkeypatch):
+    work_dir = tmp_path / "workspace"
+    work_dir.mkdir()
+    data_dir = tmp_path / "data"
+    release = threading.Event()
+    spawned: list[dict[str, Any]] = []
+    opened: list[tuple[str, str, str]] = []
+
+    def fake_spawn(command: list[str], *, cwd: str, env: dict[str, str]):
+        sid_idx = command.index("--session-id") + 1
+        sid = command[sid_idx]
+        proc = _FakeProcess(
+            stdout_final=json.dumps({"session_id": sid, "model": "claude-opus-4-6"}).encode("utf-8"),
+            returncode=0,
+            release_event=release,
+        )
+        spawned.append({"command": command, "cwd": cwd, "proc": proc, "session_id": sid})
+        return proc
+
+    def fake_kill(proc: Any) -> None:
+        proc.kill()
+
+    monkeypatch.setattr(sessions, "_cli_executable", lambda name: f"C:/fake/{name}.exe")
+    monkeypatch.setattr(sessions, "_spawn_background_process", fake_spawn)
+    monkeypatch.setattr(sessions, "_kill_owned_tree", fake_kill)
+    monkeypatch.setattr(sessions, "_open_desktop", lambda provider, cwd, chat_id: opened.append((provider, cwd, chat_id)))
+
+    app = create_app(data_dir, testing=True, transcript_roots=TranscriptRoots())
+    with TestClient(app, base_url=ORIGIN) as client:
+        _boot(client)
+        _, step = _create_roadmap_and_step(client)
+
+        started = client.post(
+            f"/api/v1/steps/{step['id']}/sessions",
+            json={
+                "provider": "claude",
+                "cwd": str(work_dir),
+                "prompt": "Implement the background launcher",
+                "launchMode": "background",
+                "permissionMode": "acceptEdits",
+                "agentAssignmentMode": "new",
+                "agentLabel": "Claude Builder",
+            },
+            headers=_headers("step-claude-bg-1"),
+        )
+        assert started.status_code == 200, started.text
+        launch_id = started.json()["id"]
+
+        running = _wait_for(
+            lambda: client.get(f"/api/v1/session-launches/{launch_id}").json() if r_ok(client, launch_id, "running") else None
+        )
+        assert running is not None
+        assert running["status"] == "running"
+        assert running["sessionId"] == spawned[0]["session_id"]
+        assert running["chat"]["ownerType"] == "roadmap"
+        assert step["id"] in running["chat"]["stepIds"]
+        assert running["agentId"] is not None
+        assert running["agentSlug"]
+        assert running["canStop"] is True
+        assert "--permission-mode" in spawned[0]["command"]
+        assert "acceptEdits" in spawned[0]["command"]
+
+        # Token file written locally for `--as <slug>`, and raw token never leaked into prompt or response.
+        token_file = data_dir / "agent-tokens" / "8877" / f"{running['agentSlug']}.json"
+        assert token_file.is_file()
+        token_data = json.loads(token_file.read_text(encoding="utf-8"))
+        assert token_data["agentId"] == running["agentId"]
+        raw_token = token_data["token"]
+        assert raw_token not in json.dumps(running)
+        assert raw_token not in spawned[0]["proc"].stdin_received.decode("utf-8", errors="ignore")
+        assert f"--as {running['agentSlug']}" in spawned[0]["proc"].stdin_received.decode("utf-8", errors="ignore")
+
+        # Opening while still running without stopBackground -> 409 conflict!
+        conflict = client.post(f"/api/v1/session-launches/{launch_id}/open", json={})
+        assert conflict.status_code == 409
+
+        # Opening with stopBackground=true stops the process cleanly and opens desktop!
+        reopened = client.post(f"/api/v1/session-launches/{launch_id}/open", json={"stopBackground": True})
+        assert reopened.status_code == 200, reopened.text
+        assert spawned[0]["proc"].killed is True
+        assert opened == [("claude", str(work_dir.resolve()), spawned[0]["session_id"])]
+        assert reopened.json()["status"] == "ready"
+
+
+def r_ok(client: TestClient, launch_id: str, expected_status: str) -> bool:
+    resp = client.get(f"/api/v1/session-launches/{launch_id}")
+    return resp.status_code == 200 and resp.json().get("status") == expected_status
+
+
+def test_codex_step_background_launch_streams_thread_started_and_continues_agent(tmp_path, monkeypatch):
+    work_dir = tmp_path / "codex_ws"
+    work_dir.mkdir()
+    data_dir = tmp_path / "data"
+    codex_tid = str(uuid.uuid4())
+    release = threading.Event()
+    commands: list[list[str]] = []
+
+    def fake_spawn(command: list[str], *, cwd: str, env: dict[str, str]):
+        commands.append(command)
+        lines = [
+            (json.dumps({"type": "thread.started", "thread_id": codex_tid}) + "\n").encode("utf-8"),
+            (json.dumps({"type": "turn.started", "model": "gpt-5.6"}) + "\n").encode("utf-8"),
+        ]
+        return _FakeProcess(stdout_lines=lines, returncode=0, release_event=release)
+
+    monkeypatch.setattr(sessions, "_codex_executable", lambda: ["C:/fake/codex.exe"])
+    monkeypatch.setattr(sessions, "_spawn_background_process", fake_spawn)
+
+    app = create_app(data_dir, testing=True, transcript_roots=TranscriptRoots())
+    with TestClient(app, base_url=ORIGIN) as client:
+        _boot(client)
+        _, step = _create_roadmap_and_step(client)
+
+        # Create an existing agent identity to test R3 continuation on launch.
+        issued = client.post("/api/v1/credentials", json={"label": "Persistent Codex"}, headers=_headers())
+        assert issued.status_code == 200
+        old_agent_id = client.get(f"/api/v1/steps/{step['id']}/sessions").json()["availableAgents"][0]["id"]
+
+        started = client.post(
+            f"/api/v1/steps/{step['id']}/sessions",
+            json={
+                "provider": "codex",
+                "cwd": str(work_dir),
+                "prompt": "Refactor the parser",
+                "launchMode": "background",
+                "permissionMode": "workspace-write",
+                "agentAssignmentMode": "continue",
+                "agentId": old_agent_id,
+            },
+            headers=_headers("step-codex-bg-1"),
+        )
+        assert started.status_code == 200, started.text
+        launch_id = started.json()["id"]
+
+        # Wait until thread.started links sessionId and chat.
+        def _has_codex_session() -> dict[str, Any] | None:
+            data = client.get(f"/api/v1/session-launches/{launch_id}").json()
+            return data if data.get("sessionId") == codex_tid else None
+
+        linked = _wait_for(_has_codex_session)
+        assert linked is not None
+        assert linked["status"] == "running"
+        assert linked["sessionId"] == codex_tid
+        assert linked["chat"]["chatId"] == codex_tid
+        assert step["id"] in linked["chat"]["stepIds"]
+        assert linked["agentId"] == old_agent_id
+        assert "--sandbox" in commands[0] and "workspace-write" in commands[0]
+        assert "--disable" not in commands[0]  # Background run must NOT disable shell_tool!
+
+        # Finish process cleanly -> transitions to ready.
+        release.set()
+        finished = _wait_for(lambda: r_ok(client, launch_id, "ready"))
+        assert finished is True
+
+        # Step sessions view shows the linked chat and launch!
+        overview = client.get(f"/api/v1/steps/{step['id']}/sessions").json()
+        assert any(c["chatId"] == codex_tid for c in overview["linkedChats"])
+
+
+def test_antigravity_bridge_launch_and_offline_fallback(tmp_path, monkeypatch):
+    data_dir = tmp_path / "data"
+    conv_id = str(uuid.uuid4())
+    received: list[dict[str, Any]] = []
+
+    class _Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            pass
+
+        def do_POST(self) -> None:
+            if self.headers.get("x-antigravity-csrf-token") != "secret-csrf-123":
+                self.send_response(403)
+                self.end_headers()
+                return
+            length = int(self.headers.get("Content-Length") or "0")
+            body = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+            received.append({"path": self.path, "body": body})
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            if self.path.endswith("/ListConversations"):
+                self.wfile.write(json.dumps({"conversations": []}).encode("utf-8"))
+            else:
+                self.wfile.write(json.dumps({"conversationId": conv_id}).encode("utf-8"))
+
+    server = HTTPServer(("127.0.0.1", 0), _Handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        app = create_app(data_dir, testing=True, transcript_roots=TranscriptRoots())
+        with TestClient(app, base_url=ORIGIN) as client:
+            _boot(client)
+            _, step = _create_roadmap_and_step(client)
+
+            # Reject non-loopback address!
+            bad = client.post(
+                "/api/v1/integrations/antigravity/bridge",
+                json={"address": "192.168.1.50:9999", "csrfToken": "secret-csrf-123"},
+            )
+            assert bad.status_code == 422
+
+            # Register via CLI command using env vars (must redact token from output).
+            monkeypatch.setenv("ANTIGRAVITY_LS_ADDRESS", f"127.0.0.1:{port}")
+            monkeypatch.setenv("ANTIGRAVITY_CSRF_TOKEN", "secret-csrf-123")
+            rc = cli.main(["--data-dir", str(data_dir), "antigravity-bridge", "register", "--project-id", "proj-demo"])
+            assert rc == 0
+
+            status = client.get("/api/v1/integrations/antigravity/bridge")
+            assert status.status_code == 200
+            assert status.json()["configured"] is True
+            assert status.json()["healthy"] is True
+            assert "secret-csrf-123" not in status.text
+
+            # Launch Antigravity background session -> calls CreateConversation!
+            launched = client.post(
+                f"/api/v1/steps/{step['id']}/sessions",
+                json={
+                    "provider": "antigravity",
+                    "prompt": "Explore the roadmap step",
+                    "launchMode": "background",
+                    "agentAssignmentMode": "new",
+                },
+                headers=_headers("step-ag-bridge-1"),
+            )
+            assert launched.status_code == 200, launched.text
+            body = launched.json()
+            assert body["status"] == "running"
+            assert body["sessionId"] == conv_id
+            assert body["chat"]["provider"] == "antigravity"
+            assert step["id"] in body["chat"]["stepIds"]
+            assert any(r["path"].endswith("/CreateConversation") and r["body"].get("projectId") == "proj-demo" for r in received)
+
+            # Shut down bridge server -> subsequent launch degrades cleanly to ready_manual!
+            server.shutdown()
+            fallback = client.post(
+                f"/api/v1/steps/{step['id']}/sessions",
+                json={
+                    "provider": "antigravity",
+                    "prompt": "Fallback test",
+                    "launchMode": "background",
+                    "agentAssignmentMode": "none",
+                },
+                headers=_headers("step-ag-fallback-1"),
+            )
+            assert fallback.status_code == 200, fallback.text
+            fb = fallback.json()
+            assert fb["status"] == "ready_manual"
+            assert fb["copyablePrompt"] and "Fallback test" in fb["copyablePrompt"]
+    finally:
+        server.shutdown()
+        server.server_close()
