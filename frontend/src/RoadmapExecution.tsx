@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { commands } from "./commands";
 import { DependencyCount } from "./Dependencies";
+import { applicableBlockers, BlockerReasonLink } from "./StepBlockers";
 import { useData, useWrites } from "./hooks";
 import { RepositoryPicker } from "./RepositoryControls";
 import { Empty, ErrorMessage } from "./ui/Messages";
@@ -1344,7 +1345,15 @@ function RepoLaneCard({
   ) => (
     <li className="exec-step-item" key={step.id}>
       <div className="exec-step-main">
-        <span className={"status-dot " + step.status} aria-hidden="true" />
+        <span
+          className={
+            "status-dot " +
+            (step.status === "open" && applicableBlockers(step.blockerSummary)
+              ? "blocked"
+              : step.status)
+          }
+          aria-hidden="true"
+        />
         <div className="exec-step-text">
           <a
             className="item-title"
@@ -1354,6 +1363,11 @@ function RepoLaneCard({
             {step.title}
           </a>
           <DependencyCount count={openByStep[step.id] ?? 0} />
+          <BlockerReasonLink
+            summary={step.blockerSummary}
+            roadmapId={roadmapId}
+            stepId={step.id}
+          />
           {step.phasePath.length > 0 && (
             <small className="muted">
               {step.phasePath.map((p) => p.title).join(" › ")}

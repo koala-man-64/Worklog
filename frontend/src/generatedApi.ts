@@ -1953,6 +1953,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/roadmaps/{identity}/blockers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Roadmap Blockers */
+        get: operations["roadmap_blockers_api_v1_roadmaps__identity__blockers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/steps/{identity}/blockers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Step Blockers */
+        get: operations["step_blockers_api_v1_steps__identity__blockers_get"];
+        put?: never;
+        /** Blocker Report */
+        post: operations["blocker_report_api_v1_steps__identity__blockers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blockers/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blocker Detail */
+        get: operations["blocker_detail_api_v1_blockers__identity__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Blocker Update */
+        patch: operations["blocker_update_api_v1_blockers__identity__patch"];
+        trace?: never;
+    };
+    "/api/v1/blockers/{identity}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blocker History */
+        get: operations["blocker_history_api_v1_blockers__identity__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blockers/{identity}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Blocker Resolve */
+        post: operations["blocker_resolve_api_v1_blockers__identity__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blockers/{identity}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Blocker Reopen */
+        post: operations["blocker_reopen_api_v1_blockers__identity__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roadmaps/{identity}/dispatch": {
         parameters: {
             query?: never;
@@ -4672,6 +4776,77 @@ export interface components {
             detachedAt: string;
             policy: components["schemas"]["SlotPolicy"];
         };
+        /** BlockerCreate */
+        BlockerCreate: {
+            /** Title */
+            title: string;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+            owner?: components["schemas"]["BlockerOwner"] | null;
+        };
+        /** BlockerOwner */
+        BlockerOwner: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "person" | "agent";
+            /** Id */
+            id: string;
+        };
+        /** BlockerOwnerRef */
+        BlockerOwnerRef: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "person" | "agent";
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** BlockerReporter */
+        BlockerReporter: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "human" | "agent";
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** BlockerSummary */
+        BlockerSummary: {
+            /** Directopen */
+            directOpen: number;
+            /** Inheritedopen */
+            inheritedOpen: number;
+            /** Descendantopen */
+            descendantOpen: number;
+        };
+        /** BlockerTransition */
+        BlockerTransition: {
+            /** Revision */
+            revision: number;
+            /** Note */
+            note: string;
+        };
+        /** BlockerUpdate */
+        BlockerUpdate: {
+            /** Revision */
+            revision: number;
+            /** Title */
+            title?: string | null;
+            /** Details */
+            details?: string | null;
+            owner?: components["schemas"]["BlockerOwner"] | null;
+        };
         /** CallUnused */
         CallUnused: {
             /** Call */
@@ -6504,6 +6679,7 @@ export interface components {
             /** Activeagents */
             activeAgents: components["schemas"]["DispatchStepAgent"][];
             gateSummary: components["schemas"]["GateSummary"];
+            blockerSummary: components["schemas"]["BlockerSummary"];
         };
         /** DispatchSummary */
         DispatchSummary: {
@@ -6553,6 +6729,7 @@ export interface components {
             /** Activeagents */
             activeAgents: components["schemas"]["DispatchStepAgent"][];
             gateSummary: components["schemas"]["GateSummary"];
+            blockerSummary: components["schemas"]["BlockerSummary"];
             /** Suggestedrepoids */
             suggestedRepoIds: string[];
         };
@@ -7952,7 +8129,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "repository.create" | "repository.update" | "repository.archive" | "repository.recover" | "dependency.create" | "dependency.confirm" | "dependency.archive" | "item.create" | "item.update" | "item.archive" | "item.recover" | "entry.upsert" | "note.create" | "note.update" | "roadmap.create" | "roadmap.revise" | "roadmap.move" | "progress.set" | "step.update" | "step.create" | "step.split" | "step.move" | "gate.create" | "gate.update" | "gate.pass" | "gate.reopen" | "deliverable.create" | "deliverable.update" | "deliverable.submit" | "deliverable.accept" | "deliverable.reopen" | "wave.create" | "wave.update" | "wave.steps" | "person.create" | "person.update" | "person.archive" | "person.recover" | "person.link" | "person.unlink" | "link.create" | "link.update" | "link.archive" | "link.recover" | "attachment.create" | "chat.create" | "chat.update" | "chat.archive" | "chat.recover" | "github.create" | "github.update" | "github.archive" | "github.recover" | "question.create" | "question.update" | "question.archive" | "question.recover" | "decision.create" | "decision.update" | "decision.archive" | "decision.recover" | "resource.create" | "resource.update" | "resource.archive" | "resource.recover" | "ticket.create" | "ticket.update";
+            action: "repository.create" | "repository.update" | "repository.archive" | "repository.recover" | "dependency.create" | "dependency.confirm" | "dependency.archive" | "item.create" | "item.update" | "item.archive" | "item.recover" | "entry.upsert" | "note.create" | "note.update" | "roadmap.create" | "roadmap.revise" | "roadmap.move" | "progress.set" | "step.update" | "step.create" | "step.split" | "step.move" | "blocker.update" | "blocker.resolve" | "blocker.reopen" | "gate.create" | "gate.update" | "gate.pass" | "gate.reopen" | "deliverable.create" | "deliverable.update" | "deliverable.submit" | "deliverable.accept" | "deliverable.reopen" | "wave.create" | "wave.update" | "wave.steps" | "person.create" | "person.update" | "person.archive" | "person.recover" | "person.link" | "person.unlink" | "link.create" | "link.update" | "link.archive" | "link.recover" | "attachment.create" | "chat.create" | "chat.update" | "chat.archive" | "chat.recover" | "github.create" | "github.update" | "github.archive" | "github.recover" | "question.create" | "question.update" | "question.archive" | "question.recover" | "decision.create" | "decision.update" | "decision.archive" | "decision.recover" | "resource.create" | "resource.update" | "resource.archive" | "resource.recover" | "ticket.create" | "ticket.update";
             /** Payload */
             payload: {
                 [key: string]: unknown;
@@ -7980,6 +8157,7 @@ export interface components {
             /** Waveid */
             waveId: string | null;
             gateSummary: components["schemas"]["GateSummary"];
+            blockerSummary: components["schemas"]["BlockerSummary"];
         };
         /** OutputNamed */
         OutputNamed: {
@@ -9819,6 +9997,7 @@ export interface components {
             waveStatus: string | null;
             /** Multirepo */
             multiRepo: boolean;
+            blockerSummary: components["schemas"]["BlockerSummary"];
         };
         /**
          * RepositoryResolution
@@ -10160,6 +10339,15 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** RoadmapBlockers */
+        RoadmapBlockers: {
+            /** Items */
+            items: components["schemas"]["StepBlocker"][];
+            /** Summaries */
+            summaries: {
+                [key: string]: components["schemas"]["BlockerSummary"];
+            };
+        };
         /**
          * RoadmapBoard
          * @description What a roadmap's status board reads besides the roadmap itself.
@@ -10424,6 +10612,7 @@ export interface components {
             attachments: components["schemas"]["Attachment"][];
             /** Agentactive */
             agentActive: boolean;
+            blockerSummary: components["schemas"]["BlockerSummary"];
         };
         /**
          * RoadmapTie
@@ -11054,6 +11243,7 @@ export interface components {
             attachments: components["schemas"]["Attachment"][];
             /** Agentactive */
             agentActive: boolean;
+            blockerSummary: components["schemas"]["BlockerSummary"];
             /** Roadmapid */
             roadmapId: string;
             /** Ancestors */
@@ -11064,6 +11254,45 @@ export interface components {
             chats: components["schemas"]["TrackedChat"][];
             /** Gates */
             gates: components["schemas"]["StepGate"][];
+        };
+        /** StepBlocker */
+        StepBlocker: {
+            /** Id */
+            id: string;
+            /** Stepid */
+            stepId: string;
+            /** Steptitle */
+            stepTitle: string;
+            /** Roadmapid */
+            roadmapId: string;
+            /** Title */
+            title: string;
+            /** Details */
+            details: string;
+            owner: components["schemas"]["BlockerOwnerRef"] | null;
+            reportedBy: components["schemas"]["BlockerReporter"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "resolved";
+            /** Resolutionnote */
+            resolutionNote: string | null;
+            /** Resolvedat */
+            resolvedAt: string | null;
+            /** Revision */
+            revision: number;
+            /** Createdat */
+            createdAt: string;
+            /** Updatedat */
+            updatedAt: string;
+        };
+        /** StepBlockers */
+        StepBlockers: {
+            /** Items */
+            items: components["schemas"]["StepBlocker"][];
+            /** Inherited */
+            inherited: components["schemas"]["StepBlocker"][];
         };
         /**
          * StepContextTag
@@ -16957,6 +17186,273 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepGate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    roadmap_blockers_api_v1_roadmaps__identity__blockers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapBlockers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    step_blockers_api_v1_steps__identity__blockers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepBlockers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blocker_report_api_v1_steps__identity__blockers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockerCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepBlocker"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blocker_detail_api_v1_blockers__identity__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepBlocker"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blocker_update_api_v1_blockers__identity__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepBlocker"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blocker_history_api_v1_blockers__identity__history_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["History"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blocker_resolve_api_v1_blockers__identity__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockerTransition"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepBlocker"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    blocker_reopen_api_v1_blockers__identity__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlockerTransition"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepBlocker"];
                 };
             };
             /** @description Validation Error */

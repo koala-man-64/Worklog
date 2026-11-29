@@ -1916,3 +1916,42 @@ section.step-outcome > h3 {
 .gate-archived-section h4 {
   margin: 0 0 6px;
 }
+
+.step-blockers {
+  display: grid;
+  gap: 8px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--line);
+}
+.step-blockers > h3,
+.blocker-record > p {
+  margin: 0;
+}
+.step-blockers > button {
+  justify-self: start;
+}
+.blocker-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.blocker-record,
+.blocker-form {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.blocker-form label {
+  display: grid;
+  gap: 4px;
+}
+.blocker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useData, useWrites } from "./hooks";
 import { DependenciesPanel } from "./Dependencies";
 import { commands } from "./commands";
+import { BlockerReasonLink } from "./StepBlockers";
 import { Files } from "./sections/Files";
 import { PeopleLinks } from "./sections/PeopleLinks";
 import { RecoverRecords } from "./sections/RecoverRecords";
@@ -736,6 +737,11 @@ function RepositoryQueueSection({ repo }: { repo: RepositoryDetail }) {
                         <a href={`#roadmaps/${s.roadmapId}/${s.id}`}>
                           {s.title}
                         </a>
+                        <BlockerReasonLink
+                          summary={s.blockerSummary}
+                          roadmapId={s.roadmapId}
+                          stepId={s.id}
+                        />
                         <small className="muted">
                           {s.roadmapTitle}
                           {s.workClass ? ` · ${workClassLabel(s.workClass)}` : ""}
@@ -812,6 +818,11 @@ function RepositoryQueueSection({ repo }: { repo: RepositoryDetail }) {
                         <a href={`#roadmaps/${s.roadmapId}/${s.id}`}>
                           {s.title}
                         </a>
+                        <BlockerReasonLink
+                          summary={s.blockerSummary}
+                          roadmapId={s.roadmapId}
+                          stepId={s.id}
+                        />
                         <small className="muted">{s.roadmapTitle}</small>
                       </div>
                     </div>

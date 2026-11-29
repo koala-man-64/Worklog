@@ -290,6 +290,43 @@
       "revision"
     ]
   },
+  "blocker.update": {
+    "required": [
+      "id",
+      "revision"
+    ],
+    "allowed": [
+      "details",
+      "id",
+      "owner",
+      "revision",
+      "title"
+    ]
+  },
+  "blocker.resolve": {
+    "required": [
+      "id",
+      "note",
+      "revision"
+    ],
+    "allowed": [
+      "id",
+      "note",
+      "revision"
+    ]
+  },
+  "blocker.reopen": {
+    "required": [
+      "id",
+      "note",
+      "revision"
+    ],
+    "allowed": [
+      "id",
+      "note",
+      "revision"
+    ]
+  },
   "gate.create": {
     "required": [
       "stepId",

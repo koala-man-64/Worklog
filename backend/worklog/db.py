@@ -20,6 +20,7 @@ REQUIRED_TABLES = frozenset({"settings", "work_items", "days", "daily_entries", 
                              "roadmap_versions"})
 DELIVERABLE_TABLES = frozenset({"deliverables", "deliverable_steps", "deliverable_acceptances"})
 GATE_TABLES = frozenset({"step_gates"})
+BLOCKER_TABLES = frozenset({"step_blockers"})
 
 
 class Database:
@@ -56,6 +57,7 @@ class Database:
                     REQUIRED_TABLES
                     | (DELIVERABLE_TABLES if version >= 39 else frozenset())
                     | (GATE_TABLES if version >= 40 else frozenset())
+                    | (BLOCKER_TABLES if version >= 41 else frozenset())
                 )
                 actual = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                 if not required <= actual:
@@ -76,7 +78,7 @@ class Database:
                     conn.execute("BEGIN IMMEDIATE")
                     upgrade(conn)
                     actual = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                    if (REQUIRED_TABLES | DELIVERABLE_TABLES | GATE_TABLES) - actual:
+                    if (REQUIRED_TABLES | DELIVERABLE_TABLES | GATE_TABLES | BLOCKER_TABLES) - actual:
                         raise AppError(503, "database_invalid", "Database schema is incomplete")
                     if conn.execute("PRAGMA foreign_key_check").fetchone():
                         raise AppError(503, "database_invalid", "Database has invalid references")
@@ -92,7 +94,7 @@ class Database:
                     conn.execute("INSERT INTO settings(key,value) VALUES(?,?)", (key, json.dumps(value)))
                 conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 actual = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                if (REQUIRED_TABLES | DELIVERABLE_TABLES | GATE_TABLES) - actual:
+                if (REQUIRED_TABLES | DELIVERABLE_TABLES | GATE_TABLES | BLOCKER_TABLES) - actual:
                     raise AppError(503, "database_invalid", "Database schema is incomplete")
                 conn.commit()
             except Exception:

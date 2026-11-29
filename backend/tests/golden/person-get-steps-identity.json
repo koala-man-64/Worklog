@@ -9,6 +9,11 @@
       }
     ],
     "attachments": [],
+    "blockerSummary": {
+      "descendantOpen": 0,
+      "directOpen": 1,
+      "inheritedOpen": 0
+    },
     "chats": [],
     "description": "",
     "gateSummary": {

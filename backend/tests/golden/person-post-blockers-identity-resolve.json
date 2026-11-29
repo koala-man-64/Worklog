@@ -1,0 +1,23 @@
+{
+  "body": {
+    "createdAt": "<time.ffffff+hh:mm>",
+    "details": "Receipt due tomorrow.",
+    "id": "<id1>",
+    "owner": null,
+    "reportedBy": {
+      "id": "<id4>",
+      "kind": "agent",
+      "label": "Builder"
+    },
+    "resolutionNote": "Access received.",
+    "resolvedAt": "<time.ffffff+hh:mm>",
+    "revision": 3,
+    "roadmapId": "<id3>",
+    "state": "resolved",
+    "stepId": "<id2>",
+    "stepTitle": "Child",
+    "title": "Vendor access pending",
+    "updatedAt": "<time.ffffff+hh:mm>"
+  },
+  "status": 200
+}

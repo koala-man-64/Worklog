@@ -52,6 +52,7 @@ export const aStep = (fields: Fields<Step>): Step => ({
   workClass: "",
   repositoryIds: [],
   waveIds: [],
+  blockerSummary: { directOpen: 0, inheritedOpen: 0, descendantOpen: 0 },
   gateSummary: {
     total: 0,
     open: 0,

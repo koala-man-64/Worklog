@@ -441,7 +441,7 @@ it("leaves out phases a plan doesn't have, and says when a list is empty", async
   ).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Phases" })).toBeNull();
   expect(screen.getByText("No step is in progress.")).toBeVisible();
-  expect(screen.getByText("No step is open.")).toBeVisible();
+  expect(screen.getByText("No step is ready.")).toBeVisible();
   expect(screen.getByText("No step marked done yet.")).toBeVisible();
   // The overview, its people and agents follow the board.
   expect(screen.getByRole("heading", { name: "Overview" })).toBeVisible();

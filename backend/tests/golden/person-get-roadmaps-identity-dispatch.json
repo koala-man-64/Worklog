@@ -129,11 +129,11 @@
       "gateSteps": [],
       "phases": [
         {
-          "blockedLeaves": 0,
+          "blockedLeaves": 1,
           "doingLeaves": 0,
           "doneLeaves": 0,
           "id": "<id4>",
-          "openLeaves": 1,
+          "openLeaves": 0,
           "status": "open",
           "title": "Parent",
           "totalLeaves": 1
@@ -144,8 +144,44 @@
     "repoLanes": [
       {
         "activeWriters": 1,
-        "blocked": [],
-        "blockedCount": 0,
+        "blocked": [
+          {
+            "activeAgents": [],
+            "blockerSummary": {
+              "descendantOpen": 0,
+              "directOpen": 1,
+              "inheritedOpen": 0
+            },
+            "gateSummary": {
+              "blocking": 0,
+              "humanOnlyBlocking": 0,
+              "open": 0,
+              "passed": 1,
+              "total": 1,
+              "unavailable": 0,
+              "waived": 0
+            },
+            "id": "<id3>",
+            "inActiveWave": true,
+            "multiRepo": false,
+            "phasePath": [
+              {
+                "id": "<id4>",
+                "title": "Parent"
+              }
+            ],
+            "queuePosition": null,
+            "repositoryIds": [
+              "<id5>"
+            ],
+            "revision": 2,
+            "status": "open",
+            "title": "Child",
+            "waveId": "<id2>",
+            "workClass": "critical_path"
+          }
+        ],
+        "blockedCount": 1,
         "competingWip": [],
         "discussionId": "<id7>",
         "doing": [],
@@ -185,38 +221,7 @@
             "worktreePath": ""
           }
         ],
-        "queued": [
-          {
-            "activeAgents": [],
-            "gateSummary": {
-              "blocking": 0,
-              "humanOnlyBlocking": 0,
-              "open": 0,
-              "passed": 1,
-              "total": 1,
-              "unavailable": 0,
-              "waived": 0
-            },
-            "id": "<id3>",
-            "inActiveWave": true,
-            "multiRepo": false,
-            "phasePath": [
-              {
-                "id": "<id4>",
-                "title": "Parent"
-              }
-            ],
-            "queuePosition": null,
-            "repositoryIds": [
-              "<id5>"
-            ],
-            "revision": 2,
-            "status": "open",
-            "title": "Child",
-            "waveId": "<id2>",
-            "workClass": "critical_path"
-          }
-        ],
+        "queued": [],
         "repins": [
           {
             "commitSha": "",
@@ -322,7 +327,7 @@
       "title": "Plan 2"
     },
     "summary": {
-      "blockedLeaves": 0,
+      "blockedLeaves": 1,
       "competingDoingCount": 0,
       "doingLeaves": 0,
       "doneLeaves": 0,

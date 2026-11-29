@@ -6492,6 +6492,377 @@
         }
       }
     },
+    "/api/v1/roadmaps/{identity}/blockers": {
+      "get": {
+        "summary": "Roadmap Blockers",
+        "operationId": "roadmap_blockers_api_v1_roadmaps__identity__blockers_get",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapBlockers"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/steps/{identity}/blockers": {
+      "get": {
+        "summary": "Step Blockers",
+        "operationId": "step_blockers_api_v1_steps__identity__blockers_get",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepBlockers"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Blocker Report",
+        "operationId": "blocker_report_api_v1_steps__identity__blockers_post",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockerCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepBlocker"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/blockers/{identity}": {
+      "get": {
+        "summary": "Blocker Detail",
+        "operationId": "blocker_detail_api_v1_blockers__identity__get",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepBlocker"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Blocker Update",
+        "operationId": "blocker_update_api_v1_blockers__identity__patch",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockerUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepBlocker"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/blockers/{identity}/history": {
+      "get": {
+        "summary": "Blocker History",
+        "operationId": "blocker_history_api_v1_blockers__identity__history_get",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/blockers/{identity}/resolve": {
+      "post": {
+        "summary": "Blocker Resolve",
+        "operationId": "blocker_resolve_api_v1_blockers__identity__resolve_post",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockerTransition"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepBlocker"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/blockers/{identity}/reopen": {
+      "post": {
+        "summary": "Blocker Reopen",
+        "operationId": "blocker_reopen_api_v1_blockers__identity__reopen_post",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockerTransition"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepBlocker"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roadmaps/{identity}/dispatch": {
       "get": {
         "summary": "Roadmap Dispatch",
@@ -15676,6 +16047,215 @@
         "title": "BaseLockResult",
         "description": "Result of locking or unlocking a repository's canonical base checkout."
       },
+      "BlockerCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "details": {
+            "type": "string",
+            "maxLength": 8000,
+            "title": "Details",
+            "default": ""
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockerOwner"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "BlockerCreate"
+      },
+      "BlockerOwner": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "agent"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "title": "BlockerOwner"
+      },
+      "BlockerOwnerRef": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "person",
+              "agent"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "label"
+        ],
+        "title": "BlockerOwnerRef"
+      },
+      "BlockerReporter": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "label"
+        ],
+        "title": "BlockerReporter"
+      },
+      "BlockerSummary": {
+        "properties": {
+          "directOpen": {
+            "type": "integer",
+            "title": "Directopen"
+          },
+          "inheritedOpen": {
+            "type": "integer",
+            "title": "Inheritedopen"
+          },
+          "descendantOpen": {
+            "type": "integer",
+            "title": "Descendantopen"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "directOpen",
+          "inheritedOpen",
+          "descendantOpen"
+        ],
+        "title": "BlockerSummary"
+      },
+      "BlockerTransition": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "note"
+        ],
+        "title": "BlockerTransition"
+      },
+      "BlockerUpdate": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockerOwner"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "BlockerUpdate"
+      },
       "CallUnused": {
         "properties": {
           "call": {
@@ -21166,6 +21746,9 @@
           },
           "gateSummary": {
             "$ref": "#/components/schemas/GateSummary"
+          },
+          "blockerSummary": {
+            "$ref": "#/components/schemas/BlockerSummary"
           }
         },
         "additionalProperties": false,
@@ -21183,7 +21766,8 @@
           "queuePosition",
           "phasePath",
           "activeAgents",
-          "gateSummary"
+          "gateSummary",
+          "blockerSummary"
         ],
         "title": "DispatchStepCard"
       },
@@ -21317,6 +21901,9 @@
           "gateSummary": {
             "$ref": "#/components/schemas/GateSummary"
           },
+          "blockerSummary": {
+            "$ref": "#/components/schemas/BlockerSummary"
+          },
           "suggestedRepoIds": {
             "items": {
               "type": "string"
@@ -21341,6 +21928,7 @@
           "phasePath",
           "activeAgents",
           "gateSummary",
+          "blockerSummary",
           "suggestedRepoIds"
         ],
         "title": "DispatchUnassignedStepCard"
@@ -25497,6 +26085,9 @@
               "step.create",
               "step.split",
               "step.move",
+              "blocker.update",
+              "blocker.resolve",
+              "blocker.reopen",
               "gate.create",
               "gate.update",
               "gate.pass",
@@ -25612,6 +26203,9 @@
           },
           "gateSummary": {
             "$ref": "#/components/schemas/GateSummary"
+          },
+          "blockerSummary": {
+            "$ref": "#/components/schemas/BlockerSummary"
           }
         },
         "additionalProperties": false,
@@ -25625,7 +26219,8 @@
           "workClass",
           "repositoryIds",
           "waveId",
-          "gateSummary"
+          "gateSummary",
+          "blockerSummary"
         ],
         "title": "OutlineStep",
         "description": "A step as a roadmap's outline gives it: no text."
@@ -30945,6 +31540,9 @@
           "multiRepo": {
             "type": "boolean",
             "title": "Multirepo"
+          },
+          "blockerSummary": {
+            "$ref": "#/components/schemas/BlockerSummary"
           }
         },
         "additionalProperties": false,
@@ -30961,7 +31559,8 @@
           "waveId",
           "waveName",
           "waveStatus",
-          "multiRepo"
+          "multiRepo",
+          "blockerSummary"
         ],
         "title": "RepositoryQueueStep"
       },
@@ -31921,6 +32520,31 @@
         ],
         "title": "RoadmapAttachments"
       },
+      "RoadmapBlockers": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StepBlocker"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "summaries": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BlockerSummary"
+            },
+            "type": "object",
+            "title": "Summaries"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "summaries"
+        ],
+        "title": "RoadmapBlockers"
+      },
       "RoadmapBoard": {
         "properties": {
           "waiting": {
@@ -32611,6 +33235,9 @@
           "agentActive": {
             "type": "boolean",
             "title": "Agentactive"
+          },
+          "blockerSummary": {
+            "$ref": "#/components/schemas/BlockerSummary"
           }
         },
         "additionalProperties": false,
@@ -32631,7 +33258,8 @@
           "gateSummary",
           "notes",
           "attachments",
-          "agentActive"
+          "agentActive",
+          "blockerSummary"
         ],
         "title": "RoadmapStep",
         "description": "A step as its roadmap lists it, with its notes and files."
@@ -34636,6 +35264,9 @@
             "type": "boolean",
             "title": "Agentactive"
           },
+          "blockerSummary": {
+            "$ref": "#/components/schemas/BlockerSummary"
+          },
           "roadmapId": {
             "type": "string",
             "title": "Roadmapid"
@@ -34688,6 +35319,7 @@
           "notes",
           "attachments",
           "agentActive",
+          "blockerSummary",
           "roadmapId",
           "ancestors",
           "siblings",
@@ -34696,6 +35328,133 @@
         ],
         "title": "Step",
         "description": "A step as its own read returns it: with its roadmap, retired or not, where it sits in the plan,\nand the tracked chats on it."
+      },
+      "StepBlocker": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "stepId": {
+            "type": "string",
+            "title": "Stepid"
+          },
+          "stepTitle": {
+            "type": "string",
+            "title": "Steptitle"
+          },
+          "roadmapId": {
+            "type": "string",
+            "title": "Roadmapid"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "details": {
+            "type": "string",
+            "title": "Details"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockerOwnerRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reportedBy": {
+            "$ref": "#/components/schemas/BlockerReporter"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved"
+            ],
+            "title": "State"
+          },
+          "resolutionNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolutionnote"
+          },
+          "resolvedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolvedat"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "createdAt": {
+            "type": "string",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "title": "Updatedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "stepId",
+          "stepTitle",
+          "roadmapId",
+          "title",
+          "details",
+          "owner",
+          "reportedBy",
+          "state",
+          "resolutionNote",
+          "resolvedAt",
+          "revision",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "StepBlocker"
+      },
+      "StepBlockers": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StepBlocker"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "inherited": {
+            "items": {
+              "$ref": "#/components/schemas/StepBlocker"
+            },
+            "type": "array",
+            "title": "Inherited"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "inherited"
+        ],
+        "title": "StepBlockers"
       },
       "StepContextTag": {
         "properties": {

@@ -6,7 +6,7 @@ import json
 import uuid
 from bisect import bisect_left
 
-from . import gates
+from . import blockers, gates
 from .common import AppError, event, now, read_events, require_revision, uid
 from .repository_links import (
     linked_repositories,
@@ -586,6 +586,9 @@ class PlanService:
     def detail(self, identifier):
         with self.db.read() as conn:
             result = self._detail(conn, identifier)
+            summaries = blockers.summaries_for_roadmaps(conn, [identifier])
+            for step in result["steps"]:
+                step["blockerSummary"] = summaries.get(step["id"], blockers.empty_summary())
             result.update(self.family(conn, identifier))
             return result
 
@@ -596,6 +599,7 @@ class PlanService:
         with self.db.read() as conn:
             roadmap = _roadmap(_row(conn, identifier))
             _, active_wave = _roadmap_step_waves(conn, identifier)
+            summaries = blockers.summaries_for_roadmaps(conn, [identifier])
             steps = [{
                 "id": step["id"],
                 "title": step["title"],
@@ -606,6 +610,7 @@ class PlanService:
                 "repositoryIds": step["repositoryIds"],
                 "waveId": active_wave.get(step["id"]),
                 "gateSummary": step["gateSummary"],
+                "blockerSummary": summaries.get(step["id"], blockers.empty_summary()),
             } for step in outline_order(_steps(conn, identifier))]
             return {"id": roadmap["id"], "title": roadmap["title"], "archived": roadmap["archived"],
                     "revision": roadmap["revision"], "steps": steps}

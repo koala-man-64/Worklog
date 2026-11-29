@@ -5,6 +5,11 @@
     "revision": 3,
     "steps": [
       {
+        "blockerSummary": {
+          "descendantOpen": 1,
+          "directOpen": 0,
+          "inheritedOpen": 0
+        },
         "gateSummary": {
           "blocking": 0,
           "humanOnlyBlocking": 0,
@@ -24,6 +29,11 @@
         "workClass": ""
       },
       {
+        "blockerSummary": {
+          "descendantOpen": 0,
+          "directOpen": 1,
+          "inheritedOpen": 0
+        },
         "gateSummary": {
           "blocking": 0,
           "humanOnlyBlocking": 0,

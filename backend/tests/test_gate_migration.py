@@ -40,10 +40,11 @@ def test_v39_upgrade_adds_step_gates_table_and_preserves_existing_records(tmp_pa
     Database(db_path).initialize()
 
     after_version, after_shape, after = contents(db_path)
-    assert (after_version, after_shape) == (40, sealed.current())
-    assert set(after) - set(before) == {"step_gates"}
-    assert after["step_gates"] == []
-    assert {table: rows for table, rows in after.items() if table != "step_gates"} == before
+    assert (after_version, after_shape) == (41, sealed.current())
+    new_tables = {"step_gates", "step_blockers"}
+    assert set(after) - set(before) == new_tables
+    assert all(after[table] == [] for table in new_tables)
+    assert {table: rows for table, rows in after.items() if table not in new_tables} == before
     with closing(sqlite3.connect(db_path)) as conn:
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     validate_database(db_path)

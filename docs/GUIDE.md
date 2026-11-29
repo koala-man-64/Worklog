@@ -243,6 +243,14 @@ For a buildable repository, link the approved design as an input and the reviewe
 
 Agents can propose the same plan and acceptance changes. The "Require my approval for agent proposals" setting determines when those changes apply. To accept a deliverable, the proposal must include an explicit acceptance operation.
 
+### Track roadmap blockers
+
+Open a step or phase in **Outline** and choose "Add blocker" in **Blockers**. Give it a title and optionally add details and an owner. A phase blocker also appears on the steps beneath that phase. **Status** lists each open blocker with a link to the step or phase that owns it.
+
+Open blockers remove affected open steps from **Next** and the execution and repository queues. Work in progress stays visible in its current lane. To clear a blocker, choose "Resolve blocker" on its source step and enter a resolution note. The step returns to its normal queue order once all applicable blockers are resolved. Open "Resolved blockers" to reopen one with a reason, or "Blocker history" to see who changed it.
+
+Agents can report blockers directly. Their edits, resolutions and reopening use **Review** and follow your proposal approval setting.
+
 ### Track completion gates on roadmap steps
 
 A gate tracks something that must happen before a roadmap step or phase can complete. Unlike advisory dependencies (which inform without blocking), deliverables (which bundle proof for an accepted handoff) or the Readiness gate work class (which keeps a cross-repo milestone leaf from being split), completion gates enforce completion rules directly.
@@ -491,6 +499,7 @@ Plans broken into steps, with every saved version kept.
     - "Nested under", the sub-roadmaps and "Add sub-roadmap".
     - Its views, each at its own address: "Status", "Outline", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Live", "Material" and "History".
   - **"Status"**, which the roadmap opens on:
+    - "Open blockers": each unresolved blocker recorded on a step or phase.
     - "Gates": open completion gates across the roadmap when any exist, naming human-only gates awaiting you and linking directly to each gated step.
     - "Phases": each step at the top of the outline, with how many of the steps under it are done, in progress, blocked and open, and a bar filled in those colours.
     - "Now": the steps in progress, Active ones among them, each with its phase and the agents working on it.
@@ -505,6 +514,7 @@ Plans broken into steps, with every saved version kept.
     - "Step details" and "Structure editor" sit as a tab beside "Live" in the panel on the right; drag the panel's edge to resize it.
     - "Edit structure" opens the "Structure editor" tab. Otherwise choosing a step in the outline opens its "Step details" tab:
       - Its "Outcome" first, in a panel larger than anything else under its title, or "No outcome yet" when it has none. Then its description, with "Edit step" for its title, outcome, description, work class and linked repositories, "Split by repo" to split a leaf into single-repo child steps, and "Add child step" to add a child step without rewriting the full tree.
+      - Its "Blockers", including ones inherited from a parent phase.
       - Its "Gates", with "Add gate", "Pass gate", "Waive", "Reopen", "Edit", "Archive" and "Show archived gates" (see [Track completion gates on roadmap steps](#track-completion-gates-on-roadmap-steps)).
       - Its work items, each with its status and "Unlink". "Add work item" creates one on this step, and "Attach work item" puts existing work, found with "Find existing work", on it, moving it from another step.
       - Its agent chats, with "Assign chat", "Add chat to step" and "Unassign". "Messages" opens a chat on the roadmap's "Chats".

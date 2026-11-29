@@ -71,6 +71,11 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/agents/{identity}/activity": {"GET": HUMAN},
     "/agents/{identity}/proposals": {"GET": HUMAN},
 
+    "/blockers/{identity}": {"GET": READ, "PATCH": HUMAN},
+    "/blockers/{identity}/history": {"GET": READ},
+    "/blockers/{identity}/resolve": {"POST": HUMAN},
+    "/blockers/{identity}/reopen": {"POST": HUMAN},
+
     "/attachments": {"GET": READ, "POST": Only(PROPOSE, "ownerType", frozenset({"proposal"}), query=True)},
     "/attachments/{identity}": {"GET": READ},
     "/attachments/{identity}/archive": {"POST": HUMAN},
@@ -265,6 +270,7 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/roadmaps/{identity}": {"GET": READ},
     "/roadmaps/{identity}/agents": {"GET": HUMAN},
     "/roadmaps/{identity}/attachments": {"GET": HUMAN},
+    "/roadmaps/{identity}/blockers": {"GET": READ},
     "/roadmaps/{identity}/board": {"GET": HUMAN},
     "/roadmaps/{identity}/deliverable-options": {"GET": READ},
     "/roadmaps/{identity}/deliverables": {"GET": READ, "POST": HUMAN},
@@ -287,6 +293,7 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/settings": {"GET": HUMAN, "PATCH": HUMAN},
 
     "/steps/{identity}": {"GET": READ, "PATCH": HUMAN},
+    "/steps/{identity}/blockers": {"GET": READ, "POST": COORDINATE},
     "/steps/{identity}/deliverables": {"GET": READ},
     "/steps/{identity}/gates": {"GET": READ, "POST": HUMAN},
     "/steps/{identity}/history": {"GET": READ},
