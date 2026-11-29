@@ -1313,3 +1313,89 @@ test("a long step title takes one line in the outline and on the board, in full 
     title: long,
   });
 });
+
+test("the roadmap outline toggles done steps on and off and remembers the choice", async ({
+  page,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Today", exact: true }),
+  ).toBeVisible();
+  const boot = await page.request.post("/api/v1/session/bootstrap", {
+    headers: { Origin: origin, "X-Worklog-Bootstrap": "1" },
+    data: {},
+  });
+  const { csrfToken } = await boot.json();
+  const donePhase = crypto.randomUUID();
+  const doneLeaf = crypto.randomUUID();
+  const activePhase = crypto.randomUUID();
+  const finishedChild = crypto.randomUUID();
+  const openChild = crypto.randomUUID();
+  const created = await page.request.post("/api/v1/roadmaps", {
+    headers: {
+      Origin: origin,
+      "X-CSRF-Token": csrfToken,
+      "Idempotency-Key": crypto.randomUUID(),
+    },
+    data: {
+      title: "Toggle done outline " + Date.now(),
+      steps: [
+        { id: donePhase, title: "Completed phase" },
+        { id: doneLeaf, title: "Shipped task", parentId: donePhase },
+        { id: activePhase, title: "Active phase" },
+        { id: finishedChild, title: "Finished task", parentId: activePhase },
+        { id: openChild, title: "Remaining task", parentId: activePhase },
+      ],
+    },
+  });
+  expect(created.ok()).toBeTruthy();
+  const { id } = await created.json();
+  await page.goto(`/#roadmaps/${id}/outline`);
+  const outline = page.getByRole("region", { name: "Plan outline" });
+  await expect(outline.getByRole("link", { name: "Shipped task" })).toBeVisible();
+  await outline
+    .getByRole("combobox", { name: "Progress for Shipped task" })
+    .selectOption("done");
+  await outline
+    .getByRole("combobox", { name: "Progress for Finished task" })
+    .selectOption("done");
+  await expect(
+    outline.getByRole("combobox", { name: "Progress for Completed phase" }),
+  ).toHaveValue("done");
+
+  const hideDone = outline.getByRole("checkbox", { name: "Hide done steps" });
+  await expect(hideDone).not.toBeChecked();
+  await hideDone.check();
+  await expect(hideDone).toBeChecked();
+  await expect(outline.getByRole("link", { name: "Completed phase" })).toHaveCount(0);
+  await expect(outline.getByRole("link", { name: "Shipped task" })).toHaveCount(0);
+  await expect(outline.getByRole("link", { name: "Finished task" })).toHaveCount(0);
+  await expect(outline.getByRole("link", { name: "Active phase" })).toBeVisible();
+  await expect(outline.getByRole("link", { name: "Remaining task" })).toBeVisible();
+
+  await page.reload();
+  const reloadedOutline = page.getByRole("region", { name: "Plan outline" });
+  const reloadedToggle = reloadedOutline.getByRole("checkbox", {
+    name: "Hide done steps",
+  });
+  await expect(reloadedToggle).toBeChecked();
+  await expect(
+    reloadedOutline.getByRole("link", { name: "Completed phase" }),
+  ).toHaveCount(0);
+  await expect(
+    reloadedOutline.getByRole("link", { name: "Remaining task" }),
+  ).toBeVisible();
+
+  await reloadedToggle.uncheck();
+  await expect(
+    reloadedOutline.getByRole("link", { name: "Completed phase" }),
+  ).toBeVisible();
+  await expect(
+    reloadedOutline.getByRole("link", { name: "Shipped task" }),
+  ).toBeVisible();
+  await expect(
+    reloadedOutline.getByRole("link", { name: "Finished task" }),
+  ).toBeVisible();
+});
