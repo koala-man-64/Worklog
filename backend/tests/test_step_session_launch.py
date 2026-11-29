@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import io
 import json
+import shlex
 import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
 from worklog import cli
 from worklog import session_launches as sessions
 from worklog.app import create_app
+from worklog.session_context import build_agent_bootstrap_block
 from worklog.transcripts import TranscriptRoots
 
 ORIGIN = "http://127.0.0.1:8877"
@@ -173,6 +176,44 @@ def test_step_sessions_overview_includes_context_prompt_advisories_and_forbids_a
             assert agent.get("/api/v1/integrations/antigravity/bridge", headers=agent_headers).status_code == 403
 
 
+def _identity_commands(prompt: str) -> list[list[str]]:
+    """The `worklog ...` commands the identity block tells a launched agent to run, as argv."""
+    block = prompt.split("Worklog Agent Identity", 1)[1].split("\n\n", 1)[0]
+    return [shlex.split(line.split(": ", 1)[1])[1:] for line in block.splitlines() if ": worklog " in line]
+
+
+def _assert_identity_resolves(prompt: str, child_env: dict[str, str], slug: str, monkeypatch) -> None:
+    """Each command parses with the real CLI and finds the launched identity's token, whether the
+    agent's shell has only the launcher's environment or none of it (a session opened in a desktop
+    app). conftest leaves no user-level WORKLOG_DATA_DIR, as a sandboxed child may not read one."""
+    commands = _identity_commands(prompt)
+    assert [c[c.index("--as") + 2] for c in commands] == ["inbox", "step", "runs", "participation"]
+    for argv in commands:
+        args = cli.parser().parse_args(argv)
+        assert args.as_name == slug
+        for env in ({}, {"WORKLOG_DATA_DIR": child_env["WORKLOG_DATA_DIR"]}):
+            with monkeypatch.context() as m:
+                m.delenv("WORKLOG_DATA_DIR", raising=False)
+                for name, value in env.items():
+                    m.setenv(name, value)
+                store = cli._token_store(args, f"http://127.0.0.1:{child_env['WORKLOG_PORT']}")
+                assert (store / f"{slug}.json").is_file(), (argv, env)
+    # Without the prompt's --data-dir, the launcher's environment alone still finds the token.
+    bare = cli.parser().parse_args(["agent", "--as", slug, "inbox"])
+    with monkeypatch.context() as m:
+        m.setenv("WORKLOG_DATA_DIR", child_env["WORKLOG_DATA_DIR"])
+        assert (cli._token_store(bare, "http://127.0.0.1:8877") / f"{slug}.json").is_file()
+
+
+def test_item_identity_block_commands_parse(tmp_path):
+    block = build_agent_bootstrap_block(agent_slug="agent-x", item_id="item-1", worklog_port=9001, data_dir=tmp_path)
+    commands = _identity_commands(block + "\n\n")
+    assert [c[c.index("--as") + 2] for c in commands] == ["inbox", "context", "runs", "participation"]
+    for argv in commands:
+        args = cli.parser().parse_args(argv)
+        assert (args.as_name, args.port, Path(args.data_dir)) == ("agent-x", 9001, tmp_path)
+
+
 def test_claude_step_background_launch_provisions_identity_stops_and_reopens(tmp_path, monkeypatch):
     work_dir = tmp_path / "workspace"
     work_dir.mkdir()
@@ -189,7 +230,7 @@ def test_claude_step_background_launch_provisions_identity_stops_and_reopens(tmp
             returncode=0,
             release_event=release,
         )
-        spawned.append({"command": command, "cwd": cwd, "proc": proc, "session_id": sid})
+        spawned.append({"command": command, "cwd": cwd, "env": env, "proc": proc, "session_id": sid})
         return proc
 
     def fake_kill(proc: Any) -> None:
@@ -244,6 +285,12 @@ def test_claude_step_background_launch_provisions_identity_stops_and_reopens(tmp
         assert raw_token not in json.dumps(running)
         assert raw_token not in spawned[0]["proc"].stdin_received.decode("utf-8", errors="ignore")
         assert f"--as {running['agentSlug']}" in spawned[0]["proc"].stdin_received.decode("utf-8", errors="ignore")
+        child_env = spawned[0]["env"]
+        assert child_env["WORKLOG_DATA_DIR"] == str(data_dir)
+        assert child_env["WORKLOG_PORT"] == "8877"
+        assert "WORKLOG_AGENT_TOKEN" not in child_env
+        _assert_identity_resolves(spawned[0]["proc"].stdin_received.decode("utf-8"), child_env,
+                                  running["agentSlug"], monkeypatch)
 
         # Opening while still running without stopBackground -> 409 conflict!
         conflict = client.post(f"/api/v1/session-launches/{launch_id}/open", json={})

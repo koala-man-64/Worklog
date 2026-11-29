@@ -234,21 +234,29 @@ def build_agent_bootstrap_block(
     step_id: str | None = None,
     item_id: str | None = None,
     worklog_port: int = 8877,
+    data_dir: Path | None = None,
 ) -> str:
-    """Instructions telling a launched agent how to use its pre-bound Worklog identity without tokens."""
+    """Instructions telling a launched agent how to use its pre-bound Worklog identity without tokens.
+
+    Every command names the data folder that holds the identity's token: a session opened in a desktop
+    app does not get the launcher's environment, and its CLI would otherwise look elsewhere."""
+    folder_flag = f' --data-dir "{data_dir}"' if data_dir is not None else ""
     port_flag = f" --port {worklog_port}" if worklog_port != 8877 else ""
-    prefix = f"worklog{port_flag} agent --as {agent_slug}"
+    prefix = f"worklog agent{folder_flag}{port_flag} --as {agent_slug}"
+    target = f" --step {step_id}" if step_id else f" --item {item_id}" if item_id else ""
     lines = [
         "Worklog Agent Identity (pre-provisioned locally; no token needed):",
         f"- Identity name: --as {agent_slug}",
-        f"- Check inbox / context: {prefix} inbox",
+        f"- Check inbox: {prefix} inbox",
     ]
     if step_id:
-        lines.append(f"- Inspect step: {prefix} roadmaps step {step_id}")
-        lines.append(f"- Report progress / updates: {prefix} participations start --step {step_id} --description \"Working on step\"")
+        lines.append(f"- Inspect step: {prefix} step show {step_id}")
     elif item_id:
-        lines.append(f"- Inspect item: {prefix} items show {item_id}")
-        lines.append(f"- Report progress / updates: {prefix} participations start --item {item_id} --description \"Working on item\"")
+        lines.append(f"- Inspect item: {prefix} context --item {item_id}")
+    lines.append(f"- Start a run (keep its id): {prefix} runs start --client-run-key RUN_KEY "
+                 f"--display-name \"SHORT TITLE\" --request-id run-RUN_KEY")
+    lines.append(f"- Report work on it: {prefix} participation start --run RUN_ID{target} --checkout WORKTREE_PATH "
+                 f"--description \"What you are doing\" --request-id participation-RUN_KEY")
     return "\n".join(lines)
 
 
@@ -261,6 +269,7 @@ def compose_background_prompt(
     step_id: str | None = None,
     item_id: str | None = None,
     worklog_port: int = 8877,
+    data_dir: Path | None = None,
 ) -> str:
     """Compose the full prompt sent to a background provider session."""
     sections: list[str] = [target_label]
@@ -273,6 +282,7 @@ def compose_background_prompt(
                 step_id=step_id,
                 item_id=item_id,
                 worklog_port=worklog_port,
+                data_dir=data_dir,
             )
         )
     sections.append(f"Task instructions:\n{user_prompt.strip()}")
