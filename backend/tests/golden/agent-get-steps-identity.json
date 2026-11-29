@@ -32,7 +32,7 @@
         "createdAt": "<time.ffffff+hh:mm>",
         "criteria": "Confirm auth boundary before marking done.",
         "humanOnly": true,
-        "id": "<id6>",
+        "id": "<id7>",
         "kind": "approval",
         "position": 0,
         "resolution": {
@@ -44,7 +44,7 @@
           "resolvedAt": "<time.ffffff+hh:mm>"
         },
         "revision": 2,
-        "roadmapId": "<id5>",
+        "roadmapId": "<id6>",
         "satisfied": true,
         "state": "passed",
         "stepId": "<id1>",
@@ -56,7 +56,25 @@
       }
     ],
     "id": "<id1>",
-    "notes": [],
+    "notes": [
+      {
+        "archived": false,
+        "createdAt": "<time.ffffff+hh:mm>",
+        "id": "<id5>",
+        "kind": "handoff",
+        "ownerId": "<id1>",
+        "ownerType": "step",
+        "pinned": false,
+        "pinnedAt": null,
+        "revision": 1,
+        "tags": [
+          "qa"
+        ],
+        "text": "Verify edge cases.",
+        "title": "Child checklist",
+        "updatedAt": "<time.ffffff+hh:mm>"
+      }
+    ],
     "outcome": "",
     "parentId": "<id2>",
     "position": 1,
@@ -65,7 +83,7 @@
     ],
     "retired": false,
     "revision": 2,
-    "roadmapId": "<id5>",
+    "roadmapId": "<id6>",
     "siblings": [],
     "status": "open",
     "title": "Child",

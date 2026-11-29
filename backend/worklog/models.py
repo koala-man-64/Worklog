@@ -65,16 +65,25 @@ class Reschedule(Expected):
     targetRevision: Revision = 0
 
 
+NoteKind = Literal["general", "context", "meeting", "handoff", "risk", "reference"]
+
+
 class NoteCreate(Command):
     ownerType: Literal["item", "roadmap", "step"]
     ownerId: str
     title: str = ""
     text: str = ""
+    kind: NoteKind = "general"
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    pinned: StrictBool = False
 
 
 class NoteUpdate(Expected):
     title: str | None = None
     text: str | None = None
+    kind: NoteKind | None = None
+    tags: list[str] | None = Field(default=None, max_length=20)
+    pinned: StrictBool | None = None
 
 
 class ReferenceCreate(Command):

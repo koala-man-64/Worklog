@@ -75,14 +75,14 @@ def test_v8_folds_each_items_active_notes_into_its_oldest_and_archives_the_rest(
     assert after["first"]["title"] == "Scratchpad"
     assert after["first"]["text"] == "First thoughts\n\n## Decisions\n\n- Use SQLite\n- Keep it local\n\nLoose text"
     assert (after["first"]["archived"], after["first"]["revision"]) == (0, 2)
-    # The rest are archived whole, as the archive command leaves them.
+    # The rest are archived whole, as the archive command leaves them (v43 adds default pinned_at/kind).
     for identity in ("second", "third", "tie-b"):
-        assert after[identity] == {**before[identity], "archived": 1, "revision": 2}
+        assert after[identity] == {**before[identity], "archived": 1, "revision": 2, "pinned_at": None, "kind": "general"}
     assert after["tie-a"]["text"] == "First by id\n\nSecond by id"
     # A lone titled note keeps its title as a heading; the rest are as they were.
     assert (after["titled"]["title"], after["titled"]["text"], after["titled"]["revision"]) == ("Scratchpad", "## Design\n\nUse the index", 2)
     for identity in ("old", "untitled", "plan-a", "plan-b"):
-        assert after[identity] == before[identity]
+        assert after[identity] == {**before[identity], "pinned_at": None, "kind": "general"}
     snapshot, = (path.parent / "backups").glob("worklog-pre-migration-*.sqlite3")
     with closing(sqlite3.connect(snapshot)) as conn:
         assert conn.execute("PRAGMA user_version").fetchone()[0] == 7
@@ -120,7 +120,7 @@ def test_a_fold_that_would_pass_the_note_limit_keeps_what_fits_and_the_archive_k
     assert len(pad["text"].encode("utf-8")) <= NOTE_LIMIT
     # Folding stops at the first note that does not fit, so the order stays as written.
     for identity in ("big-2", "big-3"):
-        assert after[identity] == {**before[identity], "archived": 1, "revision": 2}
+        assert after[identity] == {**before[identity], "archived": 1, "revision": 2, "pinned_at": None, "kind": "general"}
 
 
 def test_restoring_a_v7_backup_folds_its_notes(tmp_path):

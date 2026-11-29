@@ -2203,3 +2203,225 @@ section.step-outcome > h3 {
 .step-bridge-banner.is-healthy {
   border-color: var(--teal);
 }
+
+/* Roadmap Notes: split list + Markdown reader/editor, pinned Status rollup, and step notes. */
+@media (min-width: 900px) and (min-height: 560px) {
+  .roadmap-notes-split {
+    grid-template-columns: minmax(280px, 1.05fr) minmax(0, 2.5fr);
+  }
+}
+.roadmap-notes-tools {
+  display: grid;
+  gap: 8px;
+}
+.roadmap-note-add select {
+  flex: 0 1 120px;
+  min-width: 0;
+}
+.roadmap-notes-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.roadmap-notes-filters select {
+  min-width: 0;
+  height: 30px;
+  padding: 2px 8px;
+  font-size: 0.82rem;
+}
+.roadmap-notes-pin-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.roadmap-note-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.roadmap-note-detail-meta {
+  margin: 0 0 14px;
+}
+.roadmap-note-source {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+}
+.roadmap-note-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.note-pin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--teal);
+  border-radius: 999px;
+  background: var(--teal-wash);
+  color: var(--teal);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.note-kind-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--status-open-bg);
+  color: var(--status-open-ink);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.note-kind-pill.kind-risk {
+  border-color: var(--status-blocked-border);
+  background: var(--status-blocked-bg);
+  color: var(--status-blocked-ink);
+}
+.note-kind-pill.kind-handoff {
+  border-color: var(--status-doing-border);
+  background: var(--status-doing-bg);
+  color: var(--status-doing-ink);
+}
+.note-kind-pill.kind-context,
+.note-kind-pill.kind-reference {
+  border-color: var(--status-waiting-border);
+  background: var(--status-waiting-bg);
+  color: var(--status-waiting-ink);
+}
+.note-kind-pill.kind-meeting {
+  border-color: var(--status-done-border);
+  background: var(--status-done-bg);
+  color: var(--status-done-ink);
+}
+.note-source-label {
+  color: var(--muted);
+  font-size: 0.76rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.note-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.note-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+button.note-tag-chip.is-clickable {
+  min-height: 0;
+  cursor: pointer;
+}
+button.note-tag-chip.is-clickable:hover {
+  border-color: var(--teal);
+  color: var(--ink);
+}
+.note-tag-remove {
+  min-height: 0;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.note-tag-remove:hover {
+  color: var(--danger);
+}
+.roadmap-note-edit-meta {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.note-tag-editor {
+  display: grid;
+  gap: 6px;
+}
+.note-tag-editor-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.note-tag-form {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.note-tag-form input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.roadmap-pinned-notes {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.roadmap-pinned-notes .section-heading {
+  margin-bottom: 8px;
+}
+.roadmap-pinned-notes h3 {
+  margin: 0;
+}
+.pinned-note-row {
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.pinned-note-row:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.pinned-note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.pinned-note-excerpt {
+  margin: 3px 0 0;
+  font-size: 0.84rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.step-notes .step-note-card {
+  display: grid;
+  gap: 6px;
+}
+.step-note-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.step-note-form {
+  margin-bottom: 10px;
+}

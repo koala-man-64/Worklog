@@ -1,0 +1,56 @@
+{
+  "body": {
+    "items": [
+      {
+        "archived": false,
+        "createdAt": "<time.ffffff+hh:mm>",
+        "excerpt": "Keep reads bounded.",
+        "id": "<id1>",
+        "kind": "context",
+        "ownerId": "<id2>",
+        "ownerTitle": "Plan 2",
+        "ownerType": "roadmap",
+        "pinned": true,
+        "pinnedAt": "<time.ffffff+hh:mm>",
+        "revision": 1,
+        "roadmapId": "<id2>",
+        "roadmapTitle": "Plan 2",
+        "tags": [
+          "architecture"
+        ],
+        "title": "Architecture",
+        "truncated": false,
+        "updatedAt": "<time.ffffff+hh:mm>"
+      },
+      {
+        "archived": false,
+        "createdAt": "<time.ffffff+hh:mm>",
+        "excerpt": "Verify edge cases.",
+        "id": "<id3>",
+        "kind": "handoff",
+        "ownerId": "<id4>",
+        "ownerTitle": "Child",
+        "ownerType": "step",
+        "pinned": false,
+        "pinnedAt": null,
+        "revision": 1,
+        "roadmapId": "<id2>",
+        "roadmapTitle": "Plan 2",
+        "tags": [
+          "qa"
+        ],
+        "title": "Child checklist",
+        "truncated": false,
+        "updatedAt": "<time.ffffff+hh:mm>"
+      }
+    ],
+    "limit": 50,
+    "offset": 0,
+    "tags": [
+      "architecture",
+      "qa"
+    ],
+    "total": 2
+  },
+  "status": 200
+}

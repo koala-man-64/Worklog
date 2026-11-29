@@ -63,16 +63,32 @@ class DependencyWaits(Answer):
     items: list[DependencyLink]
 
 
+NoteKind = Literal["general", "context", "meeting", "handoff", "risk", "reference"]
+
+
 class Note(Answer):
     id: str
     ownerType: Literal["item", "roadmap", "step"]
     ownerId: str
     title: str
     text: str
+    kind: NoteKind
+    tags: list[str]
+    pinned: bool
+    pinnedAt: str | None
     archived: bool
     revision: int
     createdAt: str
     updatedAt: str
+
+
+class NoteDetail(Note):
+    """A note with resolved owner context for direct reads and the roadmap Notes reader."""
+
+    ownerTitle: str
+    roadmapId: str | None
+    roadmapTitle: str | None
+    ownerArchived: bool
 
 
 class FileReference(Answer):
@@ -1246,6 +1262,36 @@ class RoadmapAttachment(Attachment):
 class RoadmapAttachments(Answer):
     items: list[RoadmapAttachment]
     total: int
+
+
+class RoadmapNoteListed(Answer):
+    """A roadmap or step note in a roadmap's Notes listing, with a bounded text excerpt."""
+
+    id: str
+    ownerType: Literal["roadmap", "step"]
+    ownerId: str
+    ownerTitle: str
+    roadmapId: str
+    roadmapTitle: str
+    title: str
+    excerpt: str
+    truncated: bool
+    kind: NoteKind
+    tags: list[str]
+    pinned: bool
+    pinnedAt: str | None
+    archived: bool
+    revision: int
+    createdAt: str
+    updatedAt: str
+
+
+class RoadmapNotes(Answer):
+    items: list[RoadmapNoteListed]
+    total: int
+    limit: int
+    offset: int
+    tags: list[str]
 
 
 class RoadmapBoard(Answer):

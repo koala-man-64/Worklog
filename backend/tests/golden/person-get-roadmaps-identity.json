@@ -7,7 +7,7 @@
     "children": [
       {
         "archived": false,
-        "id": "<id9>",
+        "id": "<id11>",
         "title": "Sub-plan"
       }
     ],
@@ -17,7 +17,7 @@
         "archived": false,
         "createdAt": "<time.ffffff+hh:mm>",
         "decidedDate": "2026-01-05",
-        "id": "<id8>",
+        "id": "<id10>",
         "rationale": "",
         "revision": 1,
         "roadmapId": "<id1>",
@@ -28,16 +28,34 @@
     "github": [],
     "id": "<id1>",
     "links": [],
-    "notes": [],
+    "notes": [
+      {
+        "archived": false,
+        "createdAt": "<time.ffffff+hh:mm>",
+        "id": "<id7>",
+        "kind": "context",
+        "ownerId": "<id1>",
+        "ownerType": "roadmap",
+        "pinned": true,
+        "pinnedAt": "<time.ffffff+hh:mm>",
+        "revision": 1,
+        "tags": [
+          "architecture"
+        ],
+        "text": "Keep reads bounded.",
+        "title": "Architecture",
+        "updatedAt": "<time.ffffff+hh:mm>"
+      }
+    ],
     "overview": "",
     "parentId": null,
     "people": [
       {
         "archived": false,
         "createdAt": "<time.ffffff+hh:mm>",
-        "id": "<id13>",
+        "id": "<id15>",
         "name": "Ada",
-        "personId": "<id12>",
+        "personId": "<id14>",
         "personTeam": "",
         "personTitle": "Engineer",
         "relationship": "Reviewer"
@@ -49,7 +67,7 @@
         "archived": false,
         "createdAt": "<time.ffffff+hh:mm>",
         "details": "",
-        "id": "<id6>",
+        "id": "<id8>",
         "revision": 1,
         "roadmapId": "<id1>",
         "status": "open",
@@ -61,7 +79,7 @@
         "archived": false,
         "createdAt": "<time.ffffff+hh:mm>",
         "details": "",
-        "id": "<id7>",
+        "id": "<id9>",
         "revision": 1,
         "roadmapId": "<id1>",
         "status": "open",
@@ -121,7 +139,25 @@
           "waived": 0
         },
         "id": "<id3>",
-        "notes": [],
+        "notes": [
+          {
+            "archived": false,
+            "createdAt": "<time.ffffff+hh:mm>",
+            "id": "<id6>",
+            "kind": "handoff",
+            "ownerId": "<id3>",
+            "ownerType": "step",
+            "pinned": false,
+            "pinnedAt": null,
+            "revision": 1,
+            "tags": [
+              "qa"
+            ],
+            "text": "Verify edge cases.",
+            "title": "Child checklist",
+            "updatedAt": "<time.ffffff+hh:mm>"
+          }
+        ],
         "outcome": "",
         "parentId": "<id2>",
         "position": 1,
@@ -160,14 +196,14 @@
         "backlogOrder": 1,
         "createdAt": "<time.ffffff+hh:mm>",
         "description": "Parse the plan",
-        "id": "<id10>",
+        "id": "<id12>",
         "people": [
           {
             "archived": false,
             "createdAt": "<time.ffffff+hh:mm>",
-            "id": "<id11>",
+            "id": "<id13>",
             "name": "Ada",
-            "personId": "<id12>",
+            "personId": "<id14>",
             "personTeam": "",
             "personTitle": "Engineer",
             "relationship": "Reviewer"

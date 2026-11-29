@@ -32,7 +32,7 @@ def support_record(r: Any) -> dict:
             "chat_id": "chatId", "created_date": "createdDate", "chat_title": "chatTitle",
             "roadmap_id": "roadmapId", "decided_date": "decidedDate",
             "created_at": "createdAt", "updated_at": "updatedAt", "submitted_by": "submittedBy",
-            "owner_title": "ownerTitle"}
+            "owner_title": "ownerTitle", "pinned_at": "pinnedAt"}
     # A file's bytes are read on their own. A file with a size and no bytes was emptied by compact.
     row = dict(r)
     record = {keys.get(k, k): bool(v) if k in {"archived", "removed"} else v

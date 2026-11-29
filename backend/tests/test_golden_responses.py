@@ -167,6 +167,15 @@ class World:
                                                                                   "parentId": parent}]})
         # A sub-roadmap, so the roadmap lists a child.
         ids["subroadmap"] = self.write(p, "POST", "/roadmaps", {"title": "Sub-plan", "parentId": roadmap["id"]})["id"]
+        # Roadmap and step notes, so roadmap notes rollup, pinning, categories and tags are pinned.
+        ids["roadmap_note"] = self.write(p, "POST", "/notes", {
+            "ownerType": "roadmap", "ownerId": roadmap["id"], "title": "Architecture",
+            "text": "Keep reads bounded.", "kind": "context", "tags": ["architecture"], "pinned": True,
+        })["id"]
+        ids["step_note"] = self.write(p, "POST", "/notes", {
+            "ownerType": "step", "ownerId": child, "title": "Child checklist",
+            "text": "Verify edge cases.", "kind": "handoff", "tags": ["qa"],
+        })["id"]
         # The work item belongs to the roadmap's child step, so both sides show the link.
         current = self.write(p, "GET", f"/work-items/{item['id']}")
         self.write(p, "PATCH", f"/work-items/{item['id']}", {"revision": current["revision"], "roadmapId": roadmap["id"],

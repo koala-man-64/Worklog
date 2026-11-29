@@ -40,8 +40,8 @@ def test_v39_upgrade_adds_step_gates_table_and_preserves_existing_records(tmp_pa
     Database(db_path).initialize()
 
     after_version, after_shape, after = contents(db_path)
-    assert (after_version, after_shape) == (42, sealed.current())
-    new_tables = {"step_gates", "step_blockers"}
+    assert (after_version, after_shape) == (43, sealed.current())
+    new_tables = {"step_gates", "step_blockers", "note_tags"}
     assert set(after) - set(before) == new_tables
     assert all(after[table] == [] for table in new_tables)
     assert {table: rows for table, rows in after.items() if table not in new_tables} == before

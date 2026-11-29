@@ -319,13 +319,15 @@ function Search({
             className="item-title"
             onClick={onChoose}
             href={
-              r.routeType && r.routeId
-                ? "#" + r.routeType + "/" + r.routeId
-                : r.type === "roadmap"
-                  ? "#roadmaps/" + r.id
-                  : r.type === "person"
-                    ? "#people/" + r.id
-                    : "#work/" + (r.ownerId ?? r.id)
+              r.type === "note" && r.routeType === "roadmaps" && r.routeId
+                ? `#roadmaps/${r.routeId}/notes/${r.id}`
+                : r.routeType && r.routeId
+                  ? "#" + r.routeType + "/" + r.routeId
+                  : r.type === "roadmap"
+                    ? "#roadmaps/" + r.id
+                    : r.type === "person"
+                      ? "#people/" + r.id
+                      : "#work/" + (r.ownerId ?? r.id)
             }
           >
             {r.title || "Untitled"}

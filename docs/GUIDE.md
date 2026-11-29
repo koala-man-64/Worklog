@@ -497,10 +497,11 @@ Plans broken into steps, with every saved version kept.
     - "Edit structure", "Live panel", and "Archive" or "Recover".
     - The progress bar.
     - "Nested under", the sub-roadmaps and "Add sub-roadmap".
-    - Its views, each at its own address: "Status", "Outline", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Live", "Material" and "History".
+    - Its views, each at its own address: "Status", "Outline", "Notes", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Live", "Material" and "History".
   - **"Status"**, which the roadmap opens on:
     - "Open blockers": each unresolved blocker recorded on a step or phase.
     - "Gates": open completion gates across the roadmap when any exist, naming human-only gates awaiting you and linking directly to each gated step.
+    - "Pinned notes": pinned notes across the roadmap tree when any exist, with their category, tags and source, linking directly into "Notes".
     - "Phases": each step at the top of the outline, with how many of the steps under it are done, in progress, blocked and open, and a bar filled in those colours.
     - "Now": the steps in progress, Active ones among them, each with its phase and the agents working on it.
     - "Next": the open steps no agent is working on, in outline order.
@@ -520,7 +521,11 @@ Plans broken into steps, with every saved version kept.
       - Its agent chats, with "Assign chat", "Add chat to step" and "Unassign". "Messages" opens a chat on the roadmap's "Chats".
       - Its "Sessions" tab lets you start a background or desktop-prepared Codex, Claude or Antigravity session directly on the step, choose a repository checkout slot and Worklog agent identity, monitor live transcript status, "Stop" or "Open in app", build a "Handoff brief", or "Pair existing session" / "Replace / pair" from local Codex, Claude and Antigravity sessions. To enable direct Antigravity conversation launches, run `worklog antigravity-bridge register` from an Antigravity shell; without it, Worklog generates a copyable slot brief you can pair once started.
       - "Agents": the agents whose work ties them to the step or to the steps under it, as "Status" lists them.
-      - Its notes and files, and "Activity history".
+      - Its "Notes" (each with "Pin" or "Unpin", "Open in Notes", and "Add note"), its files, and "Activity history".
+  - **"Notes":**
+    - Split list and Markdown reader/editor for this roadmap's notes, rolling up notes on active steps and active sub-roadmaps under "Roadmap tree" (or "This roadmap only" for notes owned directly by this roadmap).
+    - Filter with "Find notes", "All sources", "All categories" ("General", "Context", "Meeting", "Handoff", "Risk", "Reference"), "All tags", "Pinned only" and "Show archive".
+    - "Add note" creates a note and opens it in edit mode; "Edit note" and "Done" switch between reading and editing, with "Pin" / "Unpin", "Category", "Add tag", "Archive" / "Recover" and "Activity history". Pinned notes list first and surface under "Pinned notes" on "Status".
   - **"Execution":**
     - Groups the roadmap's leaf steps into "Repository lanes" with each repository's dependency tier, WIP cap, active writers, competing Doing WIP outside the active wave, queued order and blocked work, while preserving the phase hierarchy on "Outline".
     - "New wave" creates a synchronized release or contract wave across dependency tiers; you control wave status, repository freeze states and "Consumer re-pins" ("Verify" or "Waive").
@@ -544,7 +549,7 @@ Plans broken into steps, with every saved version kept.
     - "Repositories": their slots, caps, overlap and branches. Then the open agent waits and the eight latest "Recent pulses".
     - "Activity window" sets the time range and "Pause live updates" stops refreshing. "Open full Live" opens the "Live" view, with the flow map and swimlanes.
     - "Hide" in the panel, or "Live panel" in the header, closes and opens it. It stays as you leave it, on every roadmap, and reads nothing while closed (opening a step or "Edit structure" on "Outline" still opens its tab without reading Live until you switch to "Live"). Drag its edge to resize it. When the window is too narrow for both, it sits under the view.
-  - **"Material"**: "Work items", the work on the roadmap, each with a link to the step it is on; add and attach work on a step's page. Then notes, links and GitHub references. "Files" lists active attachments from the roadmap, its current steps and active work items, and the same records on nested active sub-roadmaps. Each file links to its source. Uploads here attach to the current roadmap. Archive or recover a file on the record that owns it. Open an archived sub-roadmap directly to see its files.
+  - **"Material"**: "Work items", the work on the roadmap, each with a link to the step it is on; add and attach work on a step's page. Then links and GitHub references. "Files" lists active attachments from the roadmap, its current steps and active work items, and the same records on nested active sub-roadmaps. Each file links to its source. Uploads here attach to the current roadmap. Archive or recover a file on the record that owns it. Open an archived sub-roadmap directly to see its files.
   - **"History"**: "Immutable versions", each with its note and "Restore as new version", then "Applied proposals" and "Activity history".
 
 ### Repositories
