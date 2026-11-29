@@ -265,10 +265,17 @@ const page = <T,>(items: T[]) => ({
   limit: 200,
   offset: 0,
 });
+const inactive = {
+  days: 7,
+  activeCount: 1,
+  activeLimit: 200,
+  items: [{ id: "eligible", agentId: "agent-1", label: "Builder" }],
+};
 /** The registry, as the page reads it: the list, an agent's page and its activity. */
 function serve(agents: AgentSummary[]) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const path = String(input);
+    if (path.endsWith("/credentials/inactive")) return json(inactive);
     if (path.includes("/activity")) return json(page(activity));
     if (path.includes("/proposals")) return json(page([]));
     return json(path.includes("/agents?") ? page(agents) : detail);
@@ -295,6 +302,7 @@ it("shows each agent as a card with the repositories and roadmaps its work ties 
     "/api/v1/agents?limit=200&offset=0",
     expect.anything(),
   );
+  expect(await screen.findByText(/1 inactive credential eligible/)).toBeInTheDocument();
   expect(card).toHaveTextContent("Reporting work");
   expect(card).toHaveTextContent("claude · 1 open of 2 runs · 1 message");
   expect(within(card).getByRole("link", { name: "Builder" })).toHaveAttribute(
@@ -494,8 +502,8 @@ it("opens again the card left open, or the agent whose page was open", async () 
 it("opens the first card, without a flip, when the open agent leaves the list", async () => {
   const user = userEvent.setup();
   let agents = [summary, idle];
-  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
-    json(page(agents)),
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+    json(String(input).endsWith("/credentials/inactive") ? inactive : page(agents)),
   );
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { localStore } from "./storage";
 import { useQueryClient } from "@tanstack/react-query";
 import { download, getDataContext } from "./api";
-import { useData, useWrites } from "./hooks";
+import { useCommand, useData, useWrites } from "./hooks";
 import { commands } from "./commands";
 import {
   AVATAR_COLORS,
@@ -15,7 +15,9 @@ import {
 } from "./Avatar";
 import { ErrorMessage } from "./ui/Messages";
 import { formatBytes } from "./ui/format";
-import type { AvatarCatalog, Settings as SettingsData } from "./apiTypes";
+import type { Answer, AvatarCatalog, Settings as SettingsData } from "./apiTypes";
+
+type InactiveCredentials = Answer<"/api/v1/credentials/inactive">;
 export function Settings() {
   const client = useQueryClient();
   const query = useData<SettingsData>("/settings");
@@ -280,6 +282,7 @@ export function Settings() {
       </section>
       <section>
         <h2>Agent credentials</h2>
+        <InactiveCleanup disabled={action.isPending || !!token} />
         <p>
           Agents can propose changes, and discussion messages keep a stable
           agent identity across token rotation. A new token is shown once; store
@@ -537,5 +540,82 @@ function AvatarPicker({
         </small>
       )}
     </fieldset>
+  );
+}
+
+function InactiveCleanup({ disabled }: { disabled: boolean }) {
+  const query = useData<InactiveCredentials>("/credentials/inactive");
+  const revoke = useCommand(commands.revokeInactiveCredentials);
+  const [preview, setPreview] = useState<InactiveCredentials | null>(null);
+  const [result, setResult] = useState("");
+  const data = query.data;
+  return (
+    <div>
+      <ErrorMessage error={query.error} />
+      <ErrorMessage error={revoke.error} />
+      {data && (
+        <p>
+          {data.items.length} eligible for inactive cleanup.{" "}
+          {data.activeCount} of {data.activeLimit} self-registration slots in use.
+        </p>
+      )}
+      {result && <p role="status">{result}</p>}
+      {data && data.items.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={preview !== null}
+          disabled={disabled || revoke.isPending || query.isError}
+          onClick={() => {
+            revoke.reset();
+            setPreview(preview ? null : data);
+          }}
+        >
+          Review inactive credentials
+        </button>
+      )}
+      {preview && (
+        <div>
+          <p>Revoke these credentials after {preview.days} days of inactivity?</p>
+          <ul aria-label="Credentials selected for revocation">
+            {preview.items.map((item) => (
+              <li key={item.id}>
+                <a href={"#agents/" + item.agentId}>{item.label}</a>
+              </li>
+            ))}
+          </ul>
+          <div className="toolbar">
+            <button
+              type="button"
+              className="danger"
+              disabled={disabled || revoke.isPending}
+              onClick={async () => {
+                const answer = await revoke
+                  .mutateAsync({
+                    days: preview.days,
+                    credentialIds: preview.items.map((item) => item.id),
+                  })
+                  .catch(() => undefined);
+                if (!answer) return;
+                const skipped = preview.items.length - answer.revoked.length;
+                setResult(
+                  `Revoked ${answer.revoked.length} of ${preview.items.length} selected credentials. Cleanup left ${answer.activeCount} of ${preview.activeLimit} self-registration slots in use.` +
+                    (skipped ? " Some selected credentials were no longer eligible." : ""),
+                );
+                setPreview(null);
+              }}
+            >
+              Revoke selected inactive credentials
+            </button>
+            <button
+              type="button"
+              disabled={revoke.isPending}
+              onClick={() => setPreview(null)}
+            >
+              Cancel cleanup
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

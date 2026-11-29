@@ -5156,6 +5156,86 @@
         }
       }
     },
+    "/api/v1/credentials/inactive": {
+      "get": {
+        "summary": "Credential Inactive",
+        "operationId": "credential_inactive_api_v1_credentials_inactive_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 36500,
+              "minimum": 1,
+              "default": 7,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InactiveCredentials"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/credentials/revoke-inactive": {
+      "post": {
+        "summary": "Credential Revoke Inactive",
+        "operationId": "credential_revoke_inactive_api_v1_credentials_revoke_inactive_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InactiveRevocation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InactiveCredentialsRevoked"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/credentials/{identity}/rotate": {
       "post": {
         "summary": "Credential Rotate",
@@ -23954,6 +24034,110 @@
         ],
         "title": "HomeRepository",
         "description": "The repository whose own discussion this is."
+      },
+      "InactiveCredential": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "agentId": {
+            "type": "string",
+            "title": "Agentid"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "agentId",
+          "label"
+        ],
+        "title": "InactiveCredential"
+      },
+      "InactiveCredentials": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "activeCount": {
+            "type": "integer",
+            "title": "Activecount"
+          },
+          "activeLimit": {
+            "type": "integer",
+            "title": "Activelimit"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InactiveCredential"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "days",
+          "activeCount",
+          "activeLimit",
+          "items"
+        ],
+        "title": "InactiveCredentials"
+      },
+      "InactiveCredentialsRevoked": {
+        "properties": {
+          "revoked": {
+            "items": {
+              "$ref": "#/components/schemas/InactiveCredential"
+            },
+            "type": "array",
+            "title": "Revoked"
+          },
+          "activeCount": {
+            "type": "integer",
+            "title": "Activecount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revoked",
+          "activeCount"
+        ],
+        "title": "InactiveCredentialsRevoked"
+      },
+      "InactiveRevocation": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "maximum": 36500.0,
+            "minimum": 1.0,
+            "title": "Days",
+            "default": 7
+          },
+          "credentialIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Credentialids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "credentialIds"
+        ],
+        "title": "InactiveRevocation"
       },
       "InboxChange": {
         "properties": {

@@ -655,6 +655,12 @@ export const commands = {
       "POST",
       body,
     ),
+  revokeInactiveCredentials: (body: Schema["InactiveRevocation"]) =>
+    request<Answer<"/api/v1/credentials/revoke-inactive", "post">>(
+      "/credentials/revoke-inactive",
+      "POST",
+      body,
+    ),
   rotateCredential: (id: string, body: Schema["CredentialRotate"]) =>
     request<Answer<"/api/v1/credentials/{identity}/rotate", "post">>(
       `/credentials/${id}/rotate`,

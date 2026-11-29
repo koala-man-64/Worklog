@@ -53,6 +53,9 @@ const catalog: AvatarCatalog = {
   current: null,
 };
 
+const emptyCleanup = () =>
+  Response.json({ days: 7, activeCount: 0, activeLimit: 200, items: [] });
+
 beforeEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
@@ -67,6 +70,7 @@ it("rotates a credential while retaining its agent identity", async () => {
       "/api/v1",
       "",
     );
+    if (path === "/credentials/inactive") return emptyCleanup();
     const method = init?.method ?? "GET";
     const body =
       typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
@@ -123,6 +127,7 @@ it("issues a credential with the suggested avatar or one the person picks", asyn
       "/api/v1",
       "",
     );
+    if (path === "/credentials/inactive") return emptyCleanup();
     if (init?.method === "POST") posted.push(JSON.parse(String(init.body)));
     const result =
       init?.method === "POST"
@@ -214,6 +219,7 @@ it("leaves the avatar to the server until the person picks one, even when the su
       "/api/v1",
       "",
     );
+    if (path === "/credentials/inactive") return emptyCleanup();
     if (init?.method === "POST") posted.push(JSON.parse(String(init.body)));
     const result =
       init?.method === "POST"
@@ -289,6 +295,7 @@ it("lists what pruning would remove, prunes once confirmed and keeps what the pe
       "/api/v1",
       "",
     );
+    if (path === "/credentials/inactive") return emptyCleanup();
     if (init?.method === "POST")
       posted.push({ path, body: JSON.parse(String(init.body)) });
     const result =
@@ -346,6 +353,7 @@ it("turns proposal approval off and back on", async () => {
   const patches: unknown[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const path = new URL(String(input), "http://worklog.test").pathname;
+    if (path === "/api/v1/credentials/inactive") return emptyCleanup();
     if (init?.method === "PATCH") {
       const body = JSON.parse(String(init.body));
       patches.push(body);
@@ -398,6 +406,7 @@ it("turns agent repository registration off", async () => {
   const patches: unknown[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const path = new URL(String(input), "http://worklog.test").pathname;
+    if (path === "/api/v1/credentials/inactive") return emptyCleanup();
     if (init?.method === "PATCH") {
       const body = JSON.parse(String(init.body));
       patches.push(body);
@@ -460,6 +469,7 @@ it("names the agent that registered a credential and what revoking takes with it
   const calls: string[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const path = new URL(String(input), "http://worklog.test").pathname;
+    if (path === "/api/v1/credentials/inactive") return emptyCleanup();
     if (init?.method === "POST") calls.push(path);
     return new Response(
       JSON.stringify(
@@ -497,4 +507,50 @@ it("names the agent that registered a credential and what revoking takes with it
   await waitFor(() =>
     expect(calls).toEqual(["/api/v1/credentials/credential-old/revoke"]),
   );
+});
+
+
+it("confirms the previewed inactive credentials and reports what was revoked", async () => {
+  const first = { id: "inactive-1", label: "Idle agent", agentId: "profile-1" };
+  const second = { id: "inactive-2", label: "Returned agent", agentId: "profile-2" };
+  const posted: unknown[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const path = String(input);
+    if (path.endsWith("/credentials/inactive")) {
+      return Response.json({
+        days: 7,
+        activeCount: posted.length ? 1 : 2,
+        activeLimit: 200,
+        items: posted.length ? [] : [first, second],
+      });
+    }
+    if (path.endsWith("/credentials/revoke-inactive")) {
+      posted.push(JSON.parse(String(init?.body)));
+      return Response.json({ revoked: [first], activeCount: 1 });
+    }
+    return Response.json(path.endsWith("/discussions/avatars") ? catalog : settings);
+  });
+  const user = userEvent.setup();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <Settings />
+    </QueryClientProvider>,
+  );
+  const review = await screen.findByRole("button", { name: "Review inactive credentials" });
+  await user.click(review);
+  const visible = screen.getByRole("list", { name: "Credentials selected for revocation" });
+  expect(visible).toHaveTextContent("Idle agent");
+  expect(visible).toHaveTextContent("Returned agent");
+  expect(posted).toEqual([]);
+  await user.click(screen.getByRole("button", { name: "Cancel cleanup" }));
+  expect(visible).not.toBeInTheDocument();
+  await user.click(review);
+  await user.click(screen.getByRole("button", { name: "Revoke selected inactive credentials" }));
+  const result = await screen.findByText(/Revoked 1 of 2 selected credentials/);
+  expect(result).toHaveAttribute("role", "status");
+  expect(result).toHaveTextContent(
+    "Cleanup left 1 of 200 self-registration slots in use. Some selected credentials were no longer eligible.",
+  );
+  expect(posted).toEqual([{ days: 7, credentialIds: [first.id, second.id] }]);
 });

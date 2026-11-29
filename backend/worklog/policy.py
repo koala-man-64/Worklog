@@ -126,6 +126,8 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/coordination-updates": {"GET": READ},
 
     "/credentials": {"POST": HUMAN},
+    "/credentials/inactive": {"GET": HUMAN},
+    "/credentials/revoke-inactive": {"POST": HUMAN},
     "/credentials/{identity}/revoke": {"POST": HUMAN},
     "/credentials/{identity}/rotate": {"POST": HUMAN},
 
