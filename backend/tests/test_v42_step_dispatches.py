@@ -61,7 +61,7 @@ def test_v41_upgrade_preserves_item_dispatches_and_sets_v42_defaults(tmp_path):
     Database(db_path).initialize()
 
     after_version, after_shape, _ = contents(db_path)
-    assert (after_version, after_shape) == (42, sealed.current())
+    assert (after_version, after_shape) == (43, sealed.current())
     with closing(sqlite3.connect(db_path)) as conn:
         conn.row_factory = sqlite3.Row
         row = conn.execute("SELECT * FROM dispatch_queue WHERE id='dq-1'").fetchone()

@@ -295,6 +295,8 @@ worklog agent --as NAME retire
 | `roadmap show ID` | - | the roadmap with every step's full text, progress, revision and `retired` flag, its versions, work items, notes, links, tracked chats, GitHub references, questions and decisions; without its history |
 | `roadmap blockers ID` | - | `{items,summaries}`: open blockers with their source step, and nonzero counts by step |
 | `roadmap gates ID` | `[--open] [--archived]` | `{items,total,summary}`: pre-completion gates across a roadmap's steps with live effective state, linked target status and rollup counts; `--open` keeps only unsatisfied gates |
+| `roadmap notes ID` | `[--own] [--owner-type roadmap\|step] [--kind general\|context\|meeting\|handoff\|risk\|reference] [--tag TAG] [--pinned] [--q WORDS] [--archived] [--limit 50] [--offset 0]` | `{items,total,limit,offset,tags}`: notes across the roadmap, its active steps and active sub-roadmaps (unless `--own`), pinned first, each with a 240-character `excerpt`, `truncated`, `kind`, `tags`, `pinned`, `pinnedAt` and owner context; read the whole note with `note show ID` |
+| `note show ID` | - | one note with its full Markdown `text`, `kind`, `tags`, `pinned`, `pinnedAt`, `ownerTitle`, `roadmapId`, `roadmapTitle` and `ownerArchived` |
 | `roadmap deliverables ID` | `[--own] [--archived] [--limit 50] [--offset 0]` | `{items,total,counts}`: deliverables owned by this roadmap and its descendants unless `--own`, with owner path and checklist counts. Use `--archived` to list archived records |
 | `roadmap deliverable ID` | - | the full deliverable with its requirements, linked steps, inputs, outputs and reference availability |
 | `roadmap deliverable-history ID` | `[--limit 50] [--offset 0]` | `{items,total,events}` with paged acceptance snapshots and up to 50 recent lifecycle events |
@@ -330,6 +332,8 @@ worklog agent --as NAME roadmap deliverable-history DELIVERABLE_ID
 worklog agent --as NAME roadmap blockers ROADMAP_ID
 worklog agent --as NAME step blockers STEP_ID
 worklog agent --as NAME roadmap gates ROADMAP_ID --open
+worklog agent --as NAME roadmap notes ROADMAP_ID --kind context --pinned --limit 50
+worklog agent --as NAME note show NOTE_ID
 worklog agent --as NAME step deliverables STEP_ID
 worklog agent --as NAME step gates STEP_ID
 worklog agent --as NAME step show STEP_ID
@@ -852,8 +856,8 @@ A proposal is a JSON file with a title (up to 1,000 bytes), a rationale for the 
 | `item.archive` | `id`, `revision` | - |
 | `item.recover` | `id`, `revision` | - |
 | `entry.upsert` | `date`, `itemId`, `revision` | `planned`, `worked`, `outcome` |
-| `note.create` | `ownerType`, `ownerId`, `text` | `id`, `title` |
-| `note.update` | `id`, `revision` | `title`, `text` |
+| `note.create` | `ownerType`, `ownerId`, `text` | `id`, `title`, `kind`, `tags`, `pinned` |
+| `note.update` | `id`, `revision` | `title`, `text`, `kind`, `tags`, `pinned` |
 | `roadmap.create` | `title` | `id`, `overview`, `steps`, `parentId` |
 | `roadmap.revise` | `id`, `revision`, `title`, `steps` | `overview`, `note` |
 | `roadmap.move` | `id`, `revision`, `parentId` | - |
@@ -931,7 +935,8 @@ Any other field is refused. On a create, `id` is not an ID but a name for the ne
   - `status` on `progress.set` is `open`, `doing`, `blocked` or `done`. `progress.set` takes leaf steps; a parent step's progress follows its children.
   - A question's `status` is `open` or `answered`.
 - **New work items.** On `item.create`, `day` (`YYYY-MM-DD`) plans the item on that day, and `worked: true` records it as worked.
-- **Scratchpads.** A work item has one scratchpad. `note.create` on an item adds its text to the scratchpad as a `## title` section, or starts it.
+- **Scratchpads.** A work item has one scratchpad. `note.create` on an item adds its text to the scratchpad as a `## title` section, or starts it. Pinning, categories (`kind` other than `general`) and `tags` apply only to roadmap and step notes (`422 validation` on a work item).
+- **Roadmap and step notes.** On `note.create` and `note.update` for `ownerType` `roadmap` or `step`, `kind` is `general` (default), `context`, `meeting`, `handoff`, `risk` or `reference`; `tags` is at most 20 lowercase labels matching `[a-z0-9][a-z0-9._-]{0,49}`; and `pinned` pins the note to the top of the roadmap's Notes view and onto its Status board. Read summaries with `roadmap notes ID` and full text with `note show ID`; archiving and recovering notes stay with the person.
 - **Roadmap steps.**
   - `steps` is a list of `{id, title, description, outcome, parentId, position}`; leave out `id` for a new step. At most 5,000 steps, nested at most 100 levels.
   - A step's `outcome` is what its work produces: the result that says the step is done, in a sentence or two (at most 100,000 bytes). The person's step page shows it first, above the description, so give every step you create one, and keep it about the result, not the activity: *Releases ship with generated notes*, not *Work on release notes*.
@@ -1160,7 +1165,7 @@ The following codes reach only the person's browser or a failed startup: `host` 
 |---|---|
 | A JSON request | 8,000,000 bytes |
 | An evidence file or attachment | 25,000,000 bytes |
-| A note or scratchpad, a proposal's rationale, a discussion message | 1,000,000 bytes |
+| A note or scratchpad, a proposal's rationale, a discussion message | 1,000,000 bytes (roadmap/step notes also take up to 20 tags) |
 | A proposal | 500 application operations, including each unique proposal-upload copy per deliverable create/update; 5,000,000 bytes of JSON operations; a title of 1,000 bytes |
 | Your proposals, under any of your credentials | 50 drafts; 100 awaiting review while approval is on; 500,000,000 bytes of evidence on those never approved |
 | A proposal's evidence | 20 files; 100,000,000 bytes in all |
@@ -1254,6 +1259,7 @@ Point the person to the page that matters:
 | step progress | `/steps/{id}/progress` | the progress control beside each step |
 | step gate | `/gates/{id}`, `/steps/{id}/gates`, `/roadmaps/{id}/gates` | "Gates" on a step, the "Gates" rollup on Status, and "Open gates only" on the outline |
 | `roadmap dispatch` | `/roadmaps/{id}/dispatch` | "Execution" on a roadmap, with "Repository lanes" |
+| `roadmap notes` / `note show` | `/roadmaps/{id}/notes`, `/notes/{id}` | "Notes" on a roadmap, and "Pinned notes" on "Status" |
 | `waves` / `waves repin` | `/waves/{id}`, `/waves/{id}/repins` | synchronized waves and "Consumer re-pins" on "Execution" |
 | `repositories queue` | `/repositories/{id}/queue` | "Execution queue" on a repository's page |
 | role | `/discussions/roles` | "Discussion roles" |

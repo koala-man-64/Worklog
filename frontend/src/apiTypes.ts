@@ -161,7 +161,11 @@ export type Day = Schema["Day"];
 /** A work item's entry on a day, with the item. */
 export type Entry = Schema["DayEntry"];
 export type TabCounts = Schema["TabCounts"];
+export type NoteKind = Schema["Note"]["kind"];
 export type Note = Schema["Note"];
+export type NoteDetail = Schema["NoteDetail"];
+export type RoadmapNoteListed = Schema["RoadmapNoteListed"];
+export type RoadmapNotesAnswer = Answer<"/api/v1/roadmaps/{identity}/notes">;
 export type Attachment = Schema["Attachment"];
 export type Reference = Schema["FileReference"];
 export type WebLink = Schema["WebLink"];

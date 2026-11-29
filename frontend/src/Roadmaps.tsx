@@ -24,7 +24,6 @@ import { Files } from "./sections/Files";
 import { GithubRefsSection } from "./sections/GithubRefs";
 import { ChangeHistory } from "./sections/History";
 import { LinksSection } from "./sections/Links";
-import { Notes } from "./sections/Notes";
 import { PeopleLinks, PersonBadges } from "./sections/PeopleLinks";
 import { RecoverRecords } from "./sections/RecoverRecords";
 import { Markdown } from "./ui/Markdown";
@@ -68,6 +67,11 @@ import {
   RoadmapDeliverablesSummary,
   StepDeliverables,
 } from "./RoadmapDeliverables";
+import {
+  RoadmapNotes,
+  RoadmapPinnedNotes,
+  StepNotes,
+} from "./RoadmapNotes";
 import {
   EMPTY_GATE_SUMMARY,
   GateBadge,
@@ -267,6 +271,7 @@ export function Roadmaps({
 const VIEWS = [
   { id: "status", label: "Status" },
   { id: "outline", label: "Outline" },
+  { id: "notes", label: "Notes" },
   { id: "deliverables", label: "Deliverables" },
   { id: "execution", label: "Execution" },
   { id: "questions", label: "Questions and decisions" },
@@ -893,10 +898,11 @@ export function RoadmapDetail({
         }
         empty="No agent has worked on this step yet."
       />
-      <Notes
-        ownerType="step"
-        ownerId={selected.id}
+      <StepNotes
+        roadmapId={id}
+        stepId={selected.id}
         notes={selected.notes ?? []}
+        disabled={road.archived || Boolean(selected.retired)}
       />
       <Files
         ownerType="step"
@@ -922,6 +928,7 @@ export function RoadmapDetail({
       <ErrorMessage error={blockerQuery.error} />
       <RoadmapOpenBlockers items={blockerRead?.items ?? []} />
       <RoadmapGatesSummary roadmapId={id} />
+      <RoadmapPinnedNotes roadmapId={id} />
       <StatusBoard
         id={id}
         road={road}
@@ -998,7 +1005,6 @@ export function RoadmapDetail({
           </p>
         )}
       </section>
-      <Notes ownerType="roadmap" ownerId={id} notes={road.notes} />
       <LinksSection
         ownerType="roadmap"
         ownerId={id}
@@ -1015,7 +1021,6 @@ export function RoadmapDetail({
       <RoadmapFiles road={road} />
       <RecoverRecords
         groups={[
-          { label: "Notes", path: "notes", records: road.notes },
           { label: "Files", path: "attachments", records: road.attachments },
           { label: "Links", path: "links", records: road.links ?? [] },
           {
@@ -1500,6 +1505,12 @@ export function RoadmapDetail({
                   )}
                 </div>
               </div>
+            ) : view === "notes" ? (
+              <RoadmapNotes
+                roadmapId={id}
+                selectedId={chat}
+                archivedRoadmap={road.archived}
+              />
             ) : view === "deliverables" ? (
               <RoadmapDeliverables
                 roadmapId={id}

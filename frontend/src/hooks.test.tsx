@@ -15,7 +15,14 @@ import {
 } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { getDataContext, request } from "./api";
-import { createQueryClient, useCommand, useData, useWrites } from "./hooks";
+import {
+  createQueryClient,
+  serializeRecordWrite,
+  useCommand,
+  useData,
+  useDraft,
+  useWrites,
+} from "./hooks";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -285,4 +292,39 @@ it("reads, and reads again after a write, while the browser reports itself offli
   } finally {
     onlineManager.setOnline(true);
   }
+});
+
+it("serializes sibling record writes behind draft saves on the acknowledged revision", async () => {
+  const seen: Array<{ kind: string; revision: number }> = [];
+  let releaseDraft = () => {};
+  const draftGate = new Promise<void>((resolve) => {
+    releaseDraft = resolve;
+  });
+  const { result } = renderHook(
+    () =>
+      useDraft("note-seq-1", "", 1, async (_text, revision) => {
+        seen.push({ kind: "draft", revision });
+        await draftGate;
+        return { revision: revision + 1 };
+      }),
+    { wrapper: wrapper(newClient()) },
+  );
+
+  act(() => {
+    result.current.set("Body text");
+  });
+  act(() => {
+    result.current.flush();
+  });
+  const metaPromise = serializeRecordWrite("note-seq-1", 1, async (revision) => {
+    seen.push({ kind: "meta", revision });
+    return { revision: revision + 1 };
+  });
+
+  releaseDraft();
+  await expect(metaPromise).resolves.toEqual({ revision: 3 });
+  expect(seen).toEqual([
+    { kind: "draft", revision: 1 },
+    { kind: "meta", revision: 2 },
+  ]);
 });

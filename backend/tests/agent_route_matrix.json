@@ -84,6 +84,7 @@
   "GET /api/v1/roadmaps/{identity}/deliverables": "reaches handler",
   "GET /api/v1/roadmaps/{identity}/dispatch": "reaches handler",
   "GET /api/v1/roadmaps/{identity}/gates": "reaches handler",
+  "GET /api/v1/roadmaps/{identity}/notes": "reaches handler",
   "GET /api/v1/roadmaps/{identity}/outline": "reaches handler",
   "GET /api/v1/roadmaps/{identity}/proposals": "reaches handler",
   "GET /api/v1/roadmaps/{identity}/revisions/{number}": "reaches handler",

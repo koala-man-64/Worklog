@@ -58,8 +58,10 @@ export const commands = {
       "PUT",
       body,
     ),
-  createNote: (body: Schema["NoteCreate"]) =>
-    request<Answer<"/api/v1/notes", "post">>("/notes", "POST", body),
+  createNote: (
+    body: Pick<Schema["NoteCreate"], "ownerType" | "ownerId"> &
+      Partial<Schema["NoteCreate"]>,
+  ) => request<Answer<"/api/v1/notes", "post">>("/notes", "POST", body),
   updateNote: (id: string, body: Schema["NoteUpdate"]) =>
     request<Answer<"/api/v1/notes/{identity}", "patch">>(
       "/notes/" + id,

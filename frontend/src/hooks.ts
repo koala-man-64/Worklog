@@ -189,6 +189,39 @@ function acknowledgedRevision(recordKey: string, base: number) {
   }
   return base;
 }
+/**
+ * Serializes a non-draft write against a record on the same queue and acknowledged revision chain
+ * that `useDraft` uses, so immediate edits to sibling fields (such as tags, category, pin, or
+ * archive right after a draft save) wait for pending draft saves and carry the acknowledged
+ * revision instead of racing the background query refresh.
+ */
+export function serializeRecordWrite<T extends { revision: number }>(
+  recordId: string,
+  baseRevision: number,
+  write: (revision: number) => Promise<T>,
+): Promise<T> {
+  const dataId = getDataContext();
+  const recordKey = contextStorageKey("record", recordId, dataId);
+  const pending = (queues.get(recordKey) ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(async () => {
+      if (getDataContext() !== dataId) {
+        throw new ApiError(
+          409,
+          "The data folder changed; reload before saving.",
+          "data_context",
+        );
+      }
+      const base = acknowledgedRevision(recordKey, baseRevision);
+      const result = await write(base);
+      const chain = transitions.get(recordKey) ?? new Map<number, number>();
+      chain.set(base, result.revision);
+      transitions.set(recordKey, chain);
+      return result;
+    });
+  queues.set(recordKey, pending);
+  return pending;
+}
 export function useDraft(
   key: string,
   initial: string,

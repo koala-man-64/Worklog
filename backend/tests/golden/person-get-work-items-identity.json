@@ -115,9 +115,13 @@
         "archived": false,
         "createdAt": "<time.ffffff+hh:mm>",
         "id": "<id4>",
+        "kind": "general",
         "ownerId": "<id1>",
         "ownerType": "item",
+        "pinned": false,
+        "pinnedAt": null,
         "revision": 1,
+        "tags": [],
         "text": "Notes",
         "title": "Scratch",
         "updatedAt": "<time.ffffff+hh:mm>"

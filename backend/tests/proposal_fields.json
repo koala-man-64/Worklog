@@ -159,8 +159,11 @@
     ],
     "allowed": [
       "id",
+      "kind",
       "ownerId",
       "ownerType",
+      "pinned",
+      "tags",
       "text",
       "title"
     ]
@@ -172,7 +175,10 @@
     ],
     "allowed": [
       "id",
+      "kind",
+      "pinned",
       "revision",
+      "tags",
       "text",
       "title"
     ]
