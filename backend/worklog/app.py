@@ -78,8 +78,15 @@ from .recovery import (
     write_export,
 )
 from .registration import (
+    ACTIVE_LIMIT,
+    INACTIVE_DAYS,
+    MAX_INACTIVE_DAYS,
+    InactiveRevocation,
+    active_registered_count,
     active_registrations,
+    inactive_credentials,
     install_registration_routes,
+    revoke_inactive,
     revoke_registered,
 )
 from .registry_api import install_registry_routes
@@ -964,6 +971,21 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
             event(c, actor, "credential.issue", identity, None, {"label": label, "avatar": agent["avatar"]})
             return {"id": identity, "agentId": agent["id"], "label": label, "avatar": agent["avatar"], "token": token}
         return mutate(request, body.model_dump(), issue, required_key=True, redact=("token",))
+
+    @app.get("/api/v1/credentials/inactive", dependencies=[Depends(person_only)], response_model=out.InactiveCredentials)
+    def credential_inactive(days: int = Query(INACTIVE_DAYS, ge=1, le=MAX_INACTIVE_DAYS)) -> dict:
+        return db.snapshot(lambda c: {
+            "days": days, "activeCount": active_registered_count(c), "activeLimit": ACTIVE_LIMIT,
+            "items": inactive_credentials(c, days),
+        })
+
+    @app.post("/api/v1/credentials/revoke-inactive", dependencies=[Depends(person_only)],
+              response_model=out.InactiveCredentialsRevoked)
+    def credential_revoke_inactive(request: Request, body: InactiveRevocation) -> dict:
+        result = mutate(request, body.model_dump(),
+                        lambda c, actor: revoke_inactive(c, actor, body.days, body.credentialIds))
+        leases.reap_deferred()
+        return result
 
     @app.post("/api/v1/credentials/{identity}/rotate", dependencies=[Depends(person_only)], response_model=out.CredentialRotated)
     def credential_rotate(identity: str, request: Request, body: m.CredentialRotate) -> dict:

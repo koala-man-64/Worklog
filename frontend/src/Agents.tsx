@@ -122,6 +122,10 @@ function Rolodex() {
     `/agents?limit=${CARDS}&offset=${offset}`,
     REFRESH,
   );
+  const inactive = useData<Answer<"/api/v1/credentials/inactive">>(
+    "/credentials/inactive",
+    REFRESH,
+  );
   const all = list.data?.items ?? [];
   const cards = all.filter((agent) => matches(agent, words));
   const found = cards.findIndex((agent) => agent.id === open);
@@ -177,6 +181,13 @@ function Rolodex() {
         </p>
       </header>
       <ErrorMessage error={list.error} />
+      <ErrorMessage error={inactive.error} />
+      {inactive.data && (
+        <p>
+          {count(inactive.data.items.length, "inactive credential")} eligible for
+          cleanup in <a href="#settings">Settings</a>.
+        </p>
+      )}
       {nothingYet ? (
         <Empty>
           No agents yet. Create an agent credential in Settings; each agent gets
