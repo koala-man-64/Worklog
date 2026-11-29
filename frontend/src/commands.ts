@@ -528,11 +528,49 @@ export const commands = {
       "POST",
       body,
     ),
-  openDispatch: (id: string) =>
+  openDispatch: (id: string, body: Partial<Schema["SessionOpen"]> = {}) =>
     request<Answer<"/api/v1/dispatch-queue/{identity}/open", "post">>(
       `/dispatch-queue/${id}/open`,
       "POST",
-      {},
+      body,
+    ),
+  startStepSession: (
+    stepId: string,
+    body: Pick<Schema["SessionStart"], "provider" | "prompt"> &
+      Partial<Schema["SessionStart"]>,
+  ) =>
+    request<Answer<"/api/v1/steps/{identity}/sessions", "post">>(
+      `/steps/${encodeURIComponent(stepId)}/sessions`,
+      "POST",
+      body,
+    ),
+  pairStepSession: (
+    stepId: string,
+    body: Pick<Schema["StepSessionPair"], "provider" | "sessionId"> &
+      Partial<Schema["StepSessionPair"]>,
+  ) =>
+    request<Answer<"/api/v1/steps/{identity}/sessions/pair", "post">>(
+      `/steps/${encodeURIComponent(stepId)}/sessions/pair`,
+      "POST",
+      body,
+    ),
+  openSessionLaunch: (id: string, body: Partial<Schema["SessionOpen"]> = {}) =>
+    request<Answer<"/api/v1/session-launches/{identity}/open", "post">>(
+      `/session-launches/${encodeURIComponent(id)}/open`,
+      "POST",
+      body,
+    ),
+  stopSessionLaunch: (id: string, body: Partial<Schema["SessionStop"]> = {}) =>
+    request<Answer<"/api/v1/session-launches/{identity}/stop", "post">>(
+      `/session-launches/${encodeURIComponent(id)}/stop`,
+      "POST",
+      body,
+    ),
+  updateAntigravityBridge: (body: Partial<Schema["AntigravityBridgeUpdate"]>) =>
+    request<Answer<"/api/v1/integrations/antigravity/bridge", "post">>(
+      "/integrations/antigravity/bridge",
+      "POST",
+      body,
     ),
 
   // Agents, their runs and ties, and chats.

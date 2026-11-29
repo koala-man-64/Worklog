@@ -27,11 +27,13 @@ import type { LiveSnapshot } from "./apiTypes";
 // The panel shows this many of the latest pulses; the Live tab has the whole tape.
 const PULSES = 8;
 
-export type RoadmapPanelTab = "live" | "details";
+export type RoadmapPanelTab = "live" | "details" | "sessions";
 
 export type RoadmapPanelDetailTab = {
-  /** Tab label: "Step details" or "Structure editor" on the Outline view. */
+  /** Tab label: "Step details", "Structure editor", or "Sessions" on the Outline view. */
   label: string;
+  /** Optional count badge shown beside the tab label. */
+  badge?: number;
   /** Drawn when the tab first opens, then kept while switching back to Live. */
   render: () => ReactNode;
 };
@@ -39,7 +41,7 @@ export type RoadmapPanelDetailTab = {
 /**
  * Live beside a roadmap's other views: the agents, work and repositories moving on this roadmap and
  * the roadmaps nested under it, as a column narrow enough to sit next to the outline. On Outline,
- * step details and the structure editor share this panel as a second tab so the outline stays wide.
+ * step details, step sessions, and the structure editor share this panel as tabs so the outline stays wide.
  */
 export function RoadmapLivePanel({
   id,
@@ -49,6 +51,7 @@ export function RoadmapLivePanel({
   panelRef,
   onClose,
   detailTab,
+  sessionsTab,
   activeTab = "live",
   onTabChange,
 }: {
@@ -59,6 +62,7 @@ export function RoadmapLivePanel({
   panelRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
   detailTab?: RoadmapPanelDetailTab;
+  sessionsTab?: RoadmapPanelDetailTab;
   activeTab?: RoadmapPanelTab;
   onTabChange?: (tab: RoadmapPanelTab) => void;
 }) {
@@ -71,57 +75,76 @@ export function RoadmapLivePanel({
   const [internalTab, setInternalTab] = useState<RoadmapPanelTab>(activeTab);
   const liveTabRef = useRef<HTMLButtonElement>(null);
   const detailsTabRef = useRef<HTMLButtonElement>(null);
+  const sessionsTabRef = useRef<HTMLButtonElement>(null);
   const scopedStepId =
     stepId && wholeRoadmapForStep !== stepId ? stepId : undefined;
   const toggleScope = () =>
     setWholeRoadmapForStep((previous) =>
       previous === stepId ? null : (stepId ?? null),
     );
-  const currentTab: RoadmapPanelTab = detailTab
-    ? onTabChange
-      ? activeTab
-      : internalTab
+  const hasTabs = Boolean(detailTab || sessionsTab);
+  const tabOrder: RoadmapPanelTab[] = [
+    "live",
+    ...(detailTab ? (["details"] as const) : []),
+    ...(sessionsTab ? (["sessions"] as const) : []),
+  ];
+  const requestedTab: RoadmapPanelTab = onTabChange ? activeTab : internalTab;
+  const currentTab: RoadmapPanelTab = tabOrder.includes(requestedTab)
+    ? requestedTab
     : "live";
   const [openedLive, setOpenedLive] = useState(() => currentTab === "live");
   const [openedDetails, setOpenedDetails] = useState(
     () => currentTab === "details",
   );
+  const [openedSessions, setOpenedSessions] = useState(
+    () => currentTab === "sessions",
+  );
   if (currentTab === "live" && !openedLive) setOpenedLive(true);
   if (currentTab === "details" && !openedDetails) setOpenedDetails(true);
+  if (currentTab === "sessions" && !openedSessions) setOpenedSessions(true);
 
   const selectTab = (tab: RoadmapPanelTab) => {
     if (tab === "live" && !openedLive) setOpenedLive(true);
     if (tab === "details" && !openedDetails) setOpenedDetails(true);
+    if (tab === "sessions" && !openedSessions) setOpenedSessions(true);
     if (onTabChange) onTabChange(tab);
     else setInternalTab(tab);
   };
 
+  const tabRefFor = (tab: RoadmapPanelTab) =>
+    tab === "live"
+      ? liveTabRef
+      : tab === "details"
+        ? detailsTabRef
+        : sessionsTabRef;
+
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    const next: RoadmapPanelTab | null =
-      event.key === "ArrowRight" || event.key === "ArrowLeft"
-        ? currentTab === "live"
-          ? "details"
-          : "live"
-        : event.key === "Home"
-          ? "live"
-          : event.key === "End"
-            ? "details"
-            : null;
+    const idx = tabOrder.indexOf(currentTab);
+    let next: RoadmapPanelTab | null = null;
+    if (event.key === "ArrowRight") {
+      next = tabOrder[(idx + 1) % tabOrder.length];
+    } else if (event.key === "ArrowLeft") {
+      next = tabOrder[(idx - 1 + tabOrder.length) % tabOrder.length];
+    } else if (event.key === "Home") {
+      next = tabOrder[0];
+    } else if (event.key === "End") {
+      next = tabOrder[tabOrder.length - 1];
+    }
     if (!next) return;
     event.preventDefault();
     selectTab(next);
-    (next === "live" ? liveTabRef : detailsTabRef).current?.focus();
+    tabRefFor(next).current?.focus();
   };
 
   return (
     <aside
       id={id}
       ref={panelRef}
-      className={"panel roadmap-live-panel" + (detailTab ? " has-tabs" : "")}
+      className={"panel roadmap-live-panel" + (hasTabs ? " has-tabs" : "")}
       aria-label="Live activity"
     >
       <div className="panel-head">
-        {detailTab ? (
+        {hasTabs ? (
           <div
             className="tab-list roadmap-live-tabs"
             role="tablist"
@@ -140,19 +163,39 @@ export function RoadmapLivePanel({
             >
               Live
             </button>
-            <button
-              ref={detailsTabRef}
-              type="button"
-              role="tab"
-              id={`${base}-tab-details`}
-              aria-selected={currentTab === "details"}
-              aria-controls={`${base}-panel-details`}
-              tabIndex={currentTab === "details" ? 0 : -1}
-              onClick={() => selectTab("details")}
-              onKeyDown={onTabKeyDown}
-            >
-              {detailTab.label}
-            </button>
+            {detailTab && (
+              <button
+                ref={detailsTabRef}
+                type="button"
+                role="tab"
+                id={`${base}-tab-details`}
+                aria-selected={currentTab === "details"}
+                aria-controls={`${base}-panel-details`}
+                tabIndex={currentTab === "details" ? 0 : -1}
+                onClick={() => selectTab("details")}
+                onKeyDown={onTabKeyDown}
+              >
+                {detailTab.label}
+              </button>
+            )}
+            {sessionsTab && (
+              <button
+                ref={sessionsTabRef}
+                type="button"
+                role="tab"
+                id={`${base}-tab-sessions`}
+                aria-selected={currentTab === "sessions"}
+                aria-controls={`${base}-panel-sessions`}
+                tabIndex={currentTab === "sessions" ? 0 : -1}
+                onClick={() => selectTab("sessions")}
+                onKeyDown={onTabKeyDown}
+              >
+                {sessionsTab.label}
+                {sessionsTab.badge ? (
+                  <span className="tab-badge">{sessionsTab.badge}</span>
+                ) : null}
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -171,7 +214,7 @@ export function RoadmapLivePanel({
           Hide
         </button>
       </div>
-      {detailTab ? (
+      {hasTabs ? (
         <>
           <div
             className="roadmap-live-tab-panel"
@@ -198,16 +241,31 @@ export function RoadmapLivePanel({
               />
             )}
           </div>
-          <div
-            className="roadmap-live-tab-panel"
-            role="tabpanel"
-            id={`${base}-panel-details`}
-            aria-labelledby={`${base}-tab-details`}
-            hidden={currentTab !== "details"}
-            tabIndex={0}
-          >
-            {(openedDetails || currentTab === "details") && detailTab.render()}
-          </div>
+          {detailTab && (
+            <div
+              className="roadmap-live-tab-panel"
+              role="tabpanel"
+              id={`${base}-panel-details`}
+              aria-labelledby={`${base}-tab-details`}
+              hidden={currentTab !== "details"}
+              tabIndex={0}
+            >
+              {(openedDetails || currentTab === "details") && detailTab.render()}
+            </div>
+          )}
+          {sessionsTab && (
+            <div
+              className="roadmap-live-tab-panel"
+              role="tabpanel"
+              id={`${base}-panel-sessions`}
+              aria-labelledby={`${base}-tab-sessions`}
+              hidden={currentTab !== "sessions"}
+              tabIndex={0}
+            >
+              {(openedSessions || currentTab === "sessions") &&
+                sessionsTab.render()}
+            </div>
+          )}
         </>
       ) : (
         <LiveTabBody

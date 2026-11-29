@@ -2306,6 +2306,59 @@ def _repo_parser(commands: Any) -> None:
     status.add_argument("--repo", help="Catalog repository ID (omit for all active repositories)")
 
 
+def antigravity_bridge_command(directory: Path, args: argparse.Namespace, redact: list[str]) -> dict[str, Any]:
+    from worklog import antigravity_bridge
+    from worklog.common import AppError
+
+    action = args.ag_bridge_action
+    if action == "status":
+        return antigravity_bridge.probe_bridge(directory)
+    if action == "clear":
+        antigravity_bridge.clear_bridge_config(directory)
+        return antigravity_bridge.probe_bridge(directory)
+    if action == "register":
+        address = args.address or os.environ.get("ANTIGRAVITY_LS_ADDRESS", "")
+        csrf = args.csrf_token or os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "")
+        if csrf:
+            redact.append(csrf)
+        if not address or not csrf:
+            raise ValueError(
+                "ANTIGRAVITY_LS_ADDRESS and ANTIGRAVITY_CSRF_TOKEN were not found in this shell; "
+                "run `worklog antigravity-bridge register` from an Antigravity terminal or pass --address and --csrf-token"
+            )
+        try:
+            antigravity_bridge.save_bridge_config(
+                directory,
+                address,
+                csrf,
+                default_project_id=args.project_id or "",
+                default_model=args.model or "",
+            )
+        except AppError as exc:
+            raise ValueError(exc.message) from None
+        return antigravity_bridge.probe_bridge(directory)
+    raise ValueError(f"Unknown antigravity-bridge action: {action}")
+
+
+def _antigravity_bridge_parser(commands: Any) -> None:
+    bridge = commands.add_parser(
+        "antigravity-bridge",
+        help="Register or inspect the opt-in local Antigravity ConversationService bridge",
+    )
+    bridge.add_argument("--data-dir", default=argparse.SUPPRESS)
+    actions = bridge.add_subparsers(dest="ag_bridge_action", required=True)
+    reg = actions.add_parser(
+        "register",
+        help="Save the current Antigravity shell's loopback address and CSRF token for direct launches",
+    )
+    reg.add_argument("--address", help="Loopback host:port (default: $ANTIGRAVITY_LS_ADDRESS)")
+    reg.add_argument("--csrf-token", dest="csrf_token", help="CSRF token (default: $ANTIGRAVITY_CSRF_TOKEN)")
+    reg.add_argument("--project-id", dest="project_id", help="Optional default Antigravity projectId")
+    reg.add_argument("--model", help="Optional default Antigravity model name")
+    actions.add_parser("status", help="Check whether the registered Antigravity bridge is reachable")
+    actions.add_parser("clear", help="Remove saved Antigravity bridge credentials")
+
+
 def _report_days(value: str) -> int:
     days = int(value)
     if not 1 <= days <= 3650:
@@ -2371,6 +2424,7 @@ def parser() -> argparse.ArgumentParser:
             sub.add_argument("--days", type=_report_days, default=30,
                              help="How many days to today the report covers (default 30)")
     _repo_parser(commands)
+    _antigravity_bridge_parser(commands)
     agent = commands.add_parser(
         "agent", help="Agent commands; start with `worklog agent guide`",
         description="Commands for AI agents. `worklog agent guide` explains every one, with the rules agents follow.")
@@ -2620,6 +2674,8 @@ def main(argv: list[str] | None = None) -> int:
                 result = doctor_database(database)
             elif args.command == "repo":
                 result = repo_command(directory, args)
+            elif args.command == "antigravity-bridge":
+                result = antigravity_bridge_command(directory, args, redact)
             elif args.command == "usage":
                 # Imported here: the API's modules would slow every other command's start.
                 from worklog.usage import FILE as USAGE_FILE

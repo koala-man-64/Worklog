@@ -6,12 +6,13 @@ restores.
 
 ## Upgrade
 
-For an upgrade, stop Worklog, make a manual backup with the installed version, update the checkout, run `Setup.ps1`, then start and check the application. Use the same data directory and port throughout. The first startup snapshots a supported version 1 to 40 database and upgrades it to version 41 in one transaction.
+For an upgrade, stop Worklog, make a manual backup with the installed version, update the checkout, run `Setup.ps1`, then start and check the application. Use the same data directory and port throughout. The first startup snapshots a supported version 1 to 41 database and upgrades it to version 42 in one transaction.
 
 `./scripts/Run.ps1` does the stop, backup, setup and start in one step after you update the checkout, passing the same `-DataDir` and `-Port` to each. Its backup is taken before the new version first starts, so it is the pre-upgrade backup; if the stop or backup fails, it ends before setup. It runs Setup's shared-folder check first, so a refusal leaves Worklog running. It then asks `check` which checkout last served the data folder, and refuses one another checkout served before it stops anything: run it from the checkout that serves your data. After you move or re-clone that checkout, the first start from the new place needs `-Force` (`./scripts/Run.ps1 -Force`, or `./scripts/Worklog.ps1 start -Force`), which records the new checkout.
 
 ## What each version changes
 
+- **Version 42** extends `dispatch_queue` so sessions can target either a work item or a roadmap step, run in the background (`running` / `stopped` states, `launch_mode`, `permission_mode`, `background_handle`), and bind a Worklog agent identity (`agent_id`). Existing work-item dispatches keep all their data with `launch_mode='prepare'`, empty `permission_mode` and `background_handle`, and null `step_id` and `agent_id`.
 - **Version 41** adds roadmap step and phase blockers. The new table starts empty and existing step progress, dependencies, and gates are preserved.
 - **Version 40** adds roadmap step completion gates (`step_gates`), supporting manual checks and record-linked auto-evaluated gates (`step`, `deliverable`, `ticket`, `question`) with optional `human_only` protection and human waiver reasons. The upgrade starts `step_gates` empty and preserves all existing roadmaps, steps, deliverables and progress.
 - **Version 39** adds roadmap deliverables, their links to roadmap steps, and revision-scoped acceptance records. The upgrade starts the new tables empty and preserves existing roadmaps, steps, and outcomes.
@@ -48,6 +49,10 @@ For an upgrade, stop Worklog, make a manual backup with the installed version, u
 ## Roll back
 
 Keep the previous version and its manual backup until verification succeeds. To roll back, stop Worklog, switch to the previous version and run its setup, then use that version’s `restore` command with the pre-upgrade backup. Start and check Worklog again. Restoring returns the data to the time of the snapshot, creates a new data identity, and revokes the restored credentials.
+
+To return from version 42 to version 41, restore the pre-upgrade backup using version 41. Roadmap step dispatches and background session records added after the upgrade are not in that backup.
+
+To return from version 41 to version 40, restore the pre-upgrade backup using version 40. Roadmap step and phase blockers added after the upgrade are not in that backup.
 
 To return from version 40 to version 39, restore the pre-upgrade backup using version 39. Step gates added after the upgrade are not in that backup.
 

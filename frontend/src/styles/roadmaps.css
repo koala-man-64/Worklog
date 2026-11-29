@@ -1955,3 +1955,251 @@ section.step-outcome > h3 {
   align-items: center;
   gap: 6px;
 }
+
+/* Roadmap step Sessions tab (RoadmapLivePanel). */
+.roadmap-live-tabs .tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.step-sessions {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+.step-sessions-loading {
+  padding: 16px;
+}
+.step-sessions-section {
+  display: grid;
+  gap: 10px;
+}
+.step-sessions-section + .step-sessions-section {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.step-sessions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.step-sessions-head h3,
+.step-sessions-head h4 {
+  margin: 0;
+  font-size: 14px;
+}
+.step-session-notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--teal);
+  background: var(--paper-2, var(--paper));
+  font-size: 12.5px;
+}
+.step-session-list,
+.step-local-list,
+.step-session-advisories {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.step-session-card {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+.step-session-card-head,
+.step-session-meta,
+.step-session-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.step-session-title-row {
+  justify-content: space-between;
+}
+.step-session-title-row code {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.step-session-message {
+  margin: 0;
+  font-size: 12.5px;
+}
+.step-session-actions {
+  margin-top: 2px;
+  gap: 6px;
+}
+.step-session-actions .button,
+.step-session-actions button {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.step-session-status.is-running {
+  background: color-mix(in srgb, var(--teal) 18%, transparent);
+  color: var(--teal);
+}
+.step-session-status.is-failed {
+  background: color-mix(in srgb, var(--danger, #b42318) 15%, transparent);
+  color: var(--danger, #b42318);
+}
+.step-session-status.is-ready_manual,
+.step-session-status.is-queued {
+  background: color-mix(in srgb, var(--amber, #b54708) 16%, transparent);
+  color: var(--amber, #b54708);
+}
+.session-state-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  text-transform: capitalize;
+  color: var(--muted);
+}
+.session-state-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.session-state-dot.is-working {
+  background: var(--teal);
+}
+.session-state-dot.is-waiting {
+  background: var(--amber, #b54708);
+}
+.step-session-brief pre,
+.step-session-handoff pre {
+  margin: 4px 0;
+  padding: 8px 10px;
+  max-height: 180px;
+  overflow: auto;
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg, var(--paper));
+}
+.step-session-handoff,
+.step-session-pair {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--teal);
+  border-radius: 6px;
+  background: var(--paper);
+}
+.step-pair-filters,
+.step-pair-options,
+.step-pair-manual {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+.step-pair-filters label,
+.step-pair-options label,
+.step-pair-manual label {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+}
+.step-pair-filters label.checkbox-inline,
+.step-pair-options label.checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 6px;
+}
+.step-local-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.step-local-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.step-session-form {
+  display: grid;
+  gap: 10px;
+}
+.step-session-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.step-session-form textarea {
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.provider-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.provider-fieldset legend {
+  font-size: 12.5px;
+  padding: 0;
+}
+.provider-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.step-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.step-advisory {
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  border-left: 3px solid var(--line);
+  background: var(--paper-2, var(--paper));
+}
+.step-advisory.is-warning {
+  border-left-color: var(--amber, #b54708);
+}
+.step-advisory.is-info {
+  border-left-color: var(--teal);
+}
+.step-bridge-banner {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  font-size: 12.5px;
+}
+.step-bridge-banner.is-healthy {
+  border-color: var(--teal);
+}

@@ -249,18 +249,27 @@ class DispatchItem(Answer):
     """A durable dispatch-time session queue entry linked 1:1 to a repository lease."""
 
     id: str
-    itemId: str
-    itemTitle: str
+    itemId: str | None
+    itemTitle: str | None
+    stepId: str | None = None
+    roadmapId: str | None = None
+    stepTitle: str | None = None
     repositoryId: str
     repositoryName: str
     leaseId: str
     provider: Literal["codex", "claude", "antigravity"]
+    launchMode: Literal["prepare", "background"] = "prepare"
+    permissionMode: str = ""
+    agentId: str | None = None
+    backgroundHandle: str = ""
     requestedBranch: str
     branch: str
     slotIndex: int | None
     worktreePath: str
     queuePosition: int | None
-    status: Literal["queued", "provisioning", "preparing", "ready", "ready_manual", "failed", "cancelled"]
+    status: Literal[
+        "queued", "provisioning", "preparing", "running", "ready", "ready_manual", "stopped", "failed", "cancelled"
+    ]
     sessionId: str | None
     chatRecordId: str | None
     model: str
@@ -281,7 +290,10 @@ class DispatchQueue(Answer):
 class SessionLaunch(Answer):
     id: str
     provider: Literal["codex", "claude", "antigravity"]
-    status: Literal["queued", "provisioning", "starting", "preparing", "ready", "ready_manual", "failed", "cancelled"]
+    status: Literal[
+        "queued", "provisioning", "starting", "preparing", "running",
+        "ready", "ready_manual", "stopped", "failed", "cancelled",
+    ]
     chat: TrackedChat | None
     message: str
     requestedModel: str | None = None
@@ -289,6 +301,18 @@ class SessionLaunch(Answer):
     # A provider chat can exist before a failed local link is repaired.
     sessionId: str | None = None
     dispatchId: str | None = None
+    stepId: str | None = None
+    roadmapId: str | None = None
+    launchMode: Literal["prepare", "background"] | None = None
+    permissionMode: str | None = None
+    backgroundHandle: str | None = None
+    agentId: str | None = None
+    agentLabel: str | None = None
+    agentSlug: str | None = None
+    sessionState: Literal["working", "waiting", "idle"] | None = None
+    cliAttachCommand: str | None = None
+    canStop: bool | None = None
+    canOpenInApp: bool | None = None
     repositoryId: str | None = None
     repositoryName: str | None = None
     leaseId: str | None = None
@@ -298,6 +322,127 @@ class SessionLaunch(Answer):
     queuePosition: int | None = None
     activeHolders: list[ActiveLeaseSummary] | None = None
     copyablePrompt: str | None = None
+
+
+class StepAdvisory(Answer):
+    kind: str
+    severity: Literal["info", "warning"]
+    message: str
+
+
+class StepSessionRepoOption(Answer):
+    id: str
+    name: str
+    linkedToStep: bool
+    baseCheckoutPath: str
+    defaultBranch: str
+    maxActiveLeases: int
+    activeLeases: int
+    queuedLeases: int
+    availableSlots: int
+    wipCap: int | None = None
+
+
+class ContinuableAgent(Answer):
+    id: str
+    label: str
+    avatar: str | None = None
+    chatId: str | None = None
+    slug: str | None = None
+    openRuns: int = 0
+
+
+class AntigravityBridgeStatus(Answer):
+    configured: bool
+    healthy: bool
+    address: str | None = None
+    defaultProjectId: str = ""
+    defaultModel: str = ""
+    projectMap: dict[str, str] = Field(default_factory=dict)
+    updatedAt: str | None = None
+    message: str = ""
+
+
+class StepLinkedChat(Answer):
+    id: str
+    ownerType: Literal["item", "roadmap"]
+    ownerId: str
+    chatId: str
+    title: str
+    provider: str
+    model: str
+    archived: bool
+    createdAt: str
+    updatedAt: str
+    stepIds: list[str]
+    repositoryIds: list[str]
+    sessionState: Literal["working", "waiting", "idle"] | None = None
+    lastActivityAt: str | None = None
+    messageCount: int = 0
+    agentId: str | None = None
+    agentLabel: str | None = None
+    agentSlug: str | None = None
+    dispatchId: str | None = None
+    dispatchStatus: str | None = None
+    launchMode: Literal["prepare", "background"] | None = None
+    leaseId: str | None = None
+    worktreePath: str = ""
+    branch: str = ""
+    cliAttachCommand: str | None = None
+    canOpenInApp: bool = False
+    canStop: bool = False
+
+
+class StepSessionsStep(Answer):
+    id: str
+    roadmapId: str
+    roadmapTitle: str
+    title: str
+    status: str
+    outcome: str
+    workClass: str
+    repositoryIds: list[str]
+
+
+class StepSessionsView(Answer):
+    step: StepSessionsStep
+    defaultPrompt: str
+    defaultRepositoryId: str | None = None
+    repositories: list[StepSessionRepoOption]
+    advisories: list[StepAdvisory]
+    availableAgents: list[ContinuableAgent]
+    antigravityBridge: AntigravityBridgeStatus
+    launches: list[SessionLaunch]
+    linkedChats: list[StepLinkedChat]
+
+
+class StepSessionPaired(Answer):
+    chat: TrackedChat
+    dispatch: SessionLaunch | None = None
+    replacedChatRecordId: str | None = None
+    leaseTransferred: bool = False
+    agentId: str | None = None
+    agentLabel: str | None = None
+    agentSlug: str | None = None
+    message: str
+
+
+class HandoffBrief(Answer):
+    chatRecordId: str
+    chatId: str
+    provider: str | None = None
+    title: str
+    roadmapId: str | None = None
+    itemId: str | None = None
+    stepIds: list[str]
+    worktreePath: str
+    branch: str
+    leaseId: str | None = None
+    agentId: str | None = None
+    agentLabel: str | None = None
+    agentSlug: str | None = None
+    continueCommand: str | None = None
+    brief: str
 
 
 class AgentChatOpened(Answer):
@@ -2680,7 +2825,7 @@ class TranscriptSummary(Answer):
     # Whether any transcript of the chat was found.
     found: bool
     # Which tool wrote it; null when none was found.
-    source: Literal["claude", "codex"] | None
+    source: Literal["claude", "codex", "antigravity"] | None
     lastActivityAt: str | None
     state: Literal["working", "idle"]
     threads: list[TranscriptThread]
@@ -2749,6 +2894,31 @@ class ClaudeSession(Answer):
 class ClaudeSessions(Answer):
     # Waiting on the person first, then working, then idle, each the most recently changed first.
     items: list[ClaudeSession]
+
+
+class LocalSession(Answer):
+    """An active or recent Claude Code, Codex, or Antigravity session on this machine."""
+
+    provider: Literal["claude", "codex", "antigravity"]
+    sessionId: str
+    hostSessionId: str | None
+    backgroundHandle: str | None
+    name: str
+    cwd: str
+    entrypoint: str
+    kind: str
+    status: Literal["waiting", "working", "idle"]
+    waitingFor: str
+    startedAt: str | None
+    statusAt: str | None
+    chatId: str
+    agents: list[ChatAgent]
+    tracked: list[SessionChat]
+    model: str
+
+
+class LocalSessions(Answer):
+    items: list[LocalSession]
 
 
 class ToolCall(Answer):

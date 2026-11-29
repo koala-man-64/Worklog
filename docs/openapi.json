@@ -103,6 +103,234 @@
         }
       }
     },
+    "/api/v1/steps/{identity}/sessions": {
+      "get": {
+        "summary": "Step Sessions",
+        "operationId": "step_sessions_api_v1_steps__identity__sessions_get",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepSessionsView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Start Step Session",
+        "operationId": "start_step_session_api_v1_steps__identity__sessions_post",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionStart"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionLaunch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/steps/{identity}/sessions/pair": {
+      "post": {
+        "summary": "Pair Step Session",
+        "operationId": "pair_step_session_api_v1_steps__identity__sessions_pair_post",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepSessionPair"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepSessionPaired"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/chats/{identity}/handoff-brief": {
+      "get": {
+        "summary": "Chat Handoff Brief",
+        "operationId": "chat_handoff_brief_api_v1_chats__identity__handoff_brief_get",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffBrief"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integrations/antigravity/bridge": {
+      "get": {
+        "summary": "Antigravity Bridge Status",
+        "operationId": "antigravity_bridge_status_api_v1_integrations_antigravity_bridge_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AntigravityBridgeStatus"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Antigravity Bridge Update",
+        "operationId": "antigravity_bridge_update_api_v1_integrations_antigravity_bridge_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AntigravityBridgeUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AntigravityBridgeStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/session-launches/{identity}": {
       "get": {
         "summary": "Session Launch",
@@ -157,6 +385,63 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionOpen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionLaunch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/session-launches/{identity}/stop": {
+      "post": {
+        "summary": "Stop Session",
+        "operationId": "stop_session_api_v1_session_launches__identity__stop_post",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionStop"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -216,6 +501,22 @@
                 }
               ],
               "title": "Itemid"
+            }
+          },
+          {
+            "name": "stepId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stepid"
             }
           },
           {
@@ -346,6 +647,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionOpen"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2170,6 +2480,80 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClaudeSessions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/local-sessions": {
+      "get": {
+        "summary": "Local Sessions",
+        "description": "Active and recent local Claude Code, Codex, and Antigravity sessions for attachment or pairing.",
+        "operationId": "local_sessions_api_v1_local_sessions_get",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "claude",
+                    "codex",
+                    "antigravity"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Provider"
+            }
+          },
+          {
+            "name": "untrackedOnly",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Untrackedonly"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LocalSessions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -15469,6 +15853,143 @@
         "title": "Announcement",
         "description": "A message someone else posted in a repository's own discussion, the opening one aside."
       },
+      "AntigravityBridgeStatus": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "healthy": {
+            "type": "boolean",
+            "title": "Healthy"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "defaultProjectId": {
+            "type": "string",
+            "title": "Defaultprojectid",
+            "default": ""
+          },
+          "defaultModel": {
+            "type": "string",
+            "title": "Defaultmodel",
+            "default": ""
+          },
+          "projectMap": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Projectmap"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "configured",
+          "healthy"
+        ],
+        "title": "AntigravityBridgeStatus"
+      },
+      "AntigravityBridgeUpdate": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "csrfToken": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csrftoken"
+          },
+          "defaultProjectId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defaultprojectid"
+          },
+          "defaultModel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defaultmodel"
+          },
+          "projectMap": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projectmap"
+          },
+          "clear": {
+            "type": "boolean",
+            "title": "Clear",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AntigravityBridgeUpdate"
+      },
       "AppliedChange": {
         "properties": {
           "number": {
@@ -17526,6 +18047,63 @@
           "total"
         ],
         "title": "ContextWorkItems"
+      },
+      "ContinuableAgent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "avatar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar"
+          },
+          "chatId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chatid"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "openRuns": {
+            "type": "integer",
+            "title": "Openruns",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "ContinuableAgent"
       },
       "Continuation": {
         "properties": {
@@ -21075,12 +21653,59 @@
             "title": "Id"
           },
           "itemId": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Itemid"
           },
           "itemTitle": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Itemtitle"
+          },
+          "stepId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stepid"
+          },
+          "roadmapId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roadmapid"
+          },
+          "stepTitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steptitle"
           },
           "repositoryId": {
             "type": "string",
@@ -21102,6 +21727,36 @@
               "antigravity"
             ],
             "title": "Provider"
+          },
+          "launchMode": {
+            "type": "string",
+            "enum": [
+              "prepare",
+              "background"
+            ],
+            "title": "Launchmode",
+            "default": "prepare"
+          },
+          "permissionMode": {
+            "type": "string",
+            "title": "Permissionmode",
+            "default": ""
+          },
+          "agentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentid"
+          },
+          "backgroundHandle": {
+            "type": "string",
+            "title": "Backgroundhandle",
+            "default": ""
           },
           "requestedBranch": {
             "type": "string",
@@ -21143,8 +21798,10 @@
               "queued",
               "provisioning",
               "preparing",
+              "running",
               "ready",
               "ready_manual",
+              "stopped",
               "failed",
               "cancelled"
             ],
@@ -23041,6 +23698,141 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HandoffBrief": {
+        "properties": {
+          "chatRecordId": {
+            "type": "string",
+            "title": "Chatrecordid"
+          },
+          "chatId": {
+            "type": "string",
+            "title": "Chatid"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "roadmapId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roadmapid"
+          },
+          "itemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itemid"
+          },
+          "stepIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Stepids"
+          },
+          "worktreePath": {
+            "type": "string",
+            "title": "Worktreepath"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch"
+          },
+          "leaseId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leaseid"
+          },
+          "agentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentid"
+          },
+          "agentLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentlabel"
+          },
+          "agentSlug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentslug"
+          },
+          "continueCommand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continuecommand"
+          },
+          "brief": {
+            "type": "string",
+            "title": "Brief"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chatRecordId",
+          "chatId",
+          "title",
+          "stepIds",
+          "worktreePath",
+          "branch",
+          "brief"
+        ],
+        "title": "HandoffBrief"
       },
       "HashedBackup": {
         "properties": {
@@ -25601,6 +26393,157 @@
           "href"
         ],
         "title": "LiveWorkNode"
+      },
+      "LocalSession": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "codex",
+              "antigravity"
+            ],
+            "title": "Provider"
+          },
+          "sessionId": {
+            "type": "string",
+            "title": "Sessionid"
+          },
+          "hostSessionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hostsessionid"
+          },
+          "backgroundHandle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backgroundhandle"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "cwd": {
+            "type": "string",
+            "title": "Cwd"
+          },
+          "entrypoint": {
+            "type": "string",
+            "title": "Entrypoint"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "working",
+              "idle"
+            ],
+            "title": "Status"
+          },
+          "waitingFor": {
+            "type": "string",
+            "title": "Waitingfor"
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startedat"
+          },
+          "statusAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statusat"
+          },
+          "chatId": {
+            "type": "string",
+            "title": "Chatid"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/ChatAgent"
+            },
+            "type": "array",
+            "title": "Agents"
+          },
+          "tracked": {
+            "items": {
+              "$ref": "#/components/schemas/SessionChat"
+            },
+            "type": "array",
+            "title": "Tracked"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "sessionId",
+          "hostSessionId",
+          "backgroundHandle",
+          "name",
+          "cwd",
+          "entrypoint",
+          "kind",
+          "status",
+          "waitingFor",
+          "startedAt",
+          "statusAt",
+          "chatId",
+          "agents",
+          "tracked",
+          "model"
+        ],
+        "title": "LocalSession",
+        "description": "An active or recent Claude Code, Codex, or Antigravity session on this machine."
+      },
+      "LocalSessions": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LocalSession"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "LocalSessions"
       },
       "MessageActivity": {
         "properties": {
@@ -34300,8 +35243,10 @@
               "provisioning",
               "starting",
               "preparing",
+              "running",
               "ready",
               "ready_manual",
+              "stopped",
               "failed",
               "cancelled"
             ],
@@ -34364,6 +35309,147 @@
               }
             ],
             "title": "Dispatchid"
+          },
+          "stepId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stepid"
+          },
+          "roadmapId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roadmapid"
+          },
+          "launchMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "prepare",
+                  "background"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Launchmode"
+          },
+          "permissionMode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permissionmode"
+          },
+          "backgroundHandle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backgroundhandle"
+          },
+          "agentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentid"
+          },
+          "agentLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentlabel"
+          },
+          "agentSlug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentslug"
+          },
+          "sessionState": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "working",
+                  "waiting",
+                  "idle"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessionstate"
+          },
+          "cliAttachCommand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliattachcommand"
+          },
+          "canStop": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canstop"
+          },
+          "canOpenInApp": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canopeninapp"
           },
           "repositoryId": {
             "anyOf": [
@@ -34479,6 +35565,18 @@
         ],
         "title": "SessionLaunch"
       },
+      "SessionOpen": {
+        "properties": {
+          "stopBackground": {
+            "type": "boolean",
+            "title": "Stopbackground",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SessionOpen"
+      },
       "SessionStart": {
         "properties": {
           "provider": {
@@ -34581,6 +35679,99 @@
               }
             ],
             "title": "Reasoningeffort"
+          },
+          "launchMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "prepare",
+                  "background"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Launchmode"
+          },
+          "permissionMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permissionmode"
+          },
+          "agentAssignmentMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "new",
+                  "continue"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentassignmentmode"
+          },
+          "agentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentid"
+          },
+          "agentLabel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentlabel"
+          },
+          "antigravityProjectId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antigravityprojectid"
+          },
+          "antigravityModel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Antigravitymodel"
           }
         },
         "additionalProperties": false,
@@ -34590,6 +35781,24 @@
           "prompt"
         ],
         "title": "SessionStart"
+      },
+      "SessionStop": {
+        "properties": {
+          "releaseLease": {
+            "type": "boolean",
+            "title": "Releaselease",
+            "default": false
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SessionStop"
       },
       "Settings": {
         "properties": {
@@ -35329,6 +36538,34 @@
         "title": "Step",
         "description": "A step as its own read returns it: with its roadmap, retired or not, where it sits in the plan,\nand the tracked chats on it."
       },
+      "StepAdvisory": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning"
+            ],
+            "title": "Severity"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "severity",
+          "message"
+        ],
+        "title": "StepAdvisory"
+      },
       "StepBlocker": {
         "properties": {
           "id": {
@@ -35793,6 +37030,229 @@
         ],
         "title": "StepGates"
       },
+      "StepLinkedChat": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "ownerType": {
+            "type": "string",
+            "enum": [
+              "item",
+              "roadmap"
+            ],
+            "title": "Ownertype"
+          },
+          "ownerId": {
+            "type": "string",
+            "title": "Ownerid"
+          },
+          "chatId": {
+            "type": "string",
+            "title": "Chatid"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "createdAt": {
+            "type": "string",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "title": "Updatedat"
+          },
+          "stepIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Stepids"
+          },
+          "repositoryIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Repositoryids"
+          },
+          "sessionState": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "working",
+                  "waiting",
+                  "idle"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessionstate"
+          },
+          "lastActivityAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastactivityat"
+          },
+          "messageCount": {
+            "type": "integer",
+            "title": "Messagecount",
+            "default": 0
+          },
+          "agentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentid"
+          },
+          "agentLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentlabel"
+          },
+          "agentSlug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentslug"
+          },
+          "dispatchId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispatchid"
+          },
+          "dispatchStatus": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispatchstatus"
+          },
+          "launchMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "prepare",
+                  "background"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Launchmode"
+          },
+          "leaseId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leaseid"
+          },
+          "worktreePath": {
+            "type": "string",
+            "title": "Worktreepath",
+            "default": ""
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch",
+            "default": ""
+          },
+          "cliAttachCommand": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliattachcommand"
+          },
+          "canOpenInApp": {
+            "type": "boolean",
+            "title": "Canopeninapp",
+            "default": false
+          },
+          "canStop": {
+            "type": "boolean",
+            "title": "Canstop",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "ownerType",
+          "ownerId",
+          "chatId",
+          "title",
+          "provider",
+          "model",
+          "archived",
+          "createdAt",
+          "updatedAt",
+          "stepIds",
+          "repositoryIds"
+        ],
+        "title": "StepLinkedChat"
+      },
       "StepMove": {
         "properties": {
           "revision": {
@@ -35831,6 +37291,387 @@
         ],
         "title": "StepMove",
         "description": "revision is the roadmap's own. Moves one step to another parent or position."
+      },
+      "StepSessionPair": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "claude",
+              "codex",
+              "antigravity"
+            ],
+            "title": "Provider"
+          },
+          "sessionId": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Sessionid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "attach",
+              "replace"
+            ],
+            "title": "Mode",
+            "default": "attach"
+          },
+          "replaceChatRecordId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacechatrecordid"
+          },
+          "dispatchId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispatchid"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "transferLease": {
+            "type": "boolean",
+            "title": "Transferlease",
+            "default": true
+          },
+          "agentAssignmentMode": {
+            "type": "string",
+            "enum": [
+              "none",
+              "new",
+              "continue"
+            ],
+            "title": "Agentassignmentmode",
+            "default": "none"
+          },
+          "agentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentid"
+          },
+          "agentLabel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentlabel"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "sessionId"
+        ],
+        "title": "StepSessionPair"
+      },
+      "StepSessionPaired": {
+        "properties": {
+          "chat": {
+            "$ref": "#/components/schemas/TrackedChat"
+          },
+          "dispatch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionLaunch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replacedChatRecordId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replacedchatrecordid"
+          },
+          "leaseTransferred": {
+            "type": "boolean",
+            "title": "Leasetransferred",
+            "default": false
+          },
+          "agentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentid"
+          },
+          "agentLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentlabel"
+          },
+          "agentSlug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agentslug"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "chat",
+          "message"
+        ],
+        "title": "StepSessionPaired"
+      },
+      "StepSessionRepoOption": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "linkedToStep": {
+            "type": "boolean",
+            "title": "Linkedtostep"
+          },
+          "baseCheckoutPath": {
+            "type": "string",
+            "title": "Basecheckoutpath"
+          },
+          "defaultBranch": {
+            "type": "string",
+            "title": "Defaultbranch"
+          },
+          "maxActiveLeases": {
+            "type": "integer",
+            "title": "Maxactiveleases"
+          },
+          "activeLeases": {
+            "type": "integer",
+            "title": "Activeleases"
+          },
+          "queuedLeases": {
+            "type": "integer",
+            "title": "Queuedleases"
+          },
+          "availableSlots": {
+            "type": "integer",
+            "title": "Availableslots"
+          },
+          "wipCap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wipcap"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "linkedToStep",
+          "baseCheckoutPath",
+          "defaultBranch",
+          "maxActiveLeases",
+          "activeLeases",
+          "queuedLeases",
+          "availableSlots"
+        ],
+        "title": "StepSessionRepoOption"
+      },
+      "StepSessionsStep": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "roadmapId": {
+            "type": "string",
+            "title": "Roadmapid"
+          },
+          "roadmapTitle": {
+            "type": "string",
+            "title": "Roadmaptitle"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "workClass": {
+            "type": "string",
+            "title": "Workclass"
+          },
+          "repositoryIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Repositoryids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "roadmapId",
+          "roadmapTitle",
+          "title",
+          "status",
+          "outcome",
+          "workClass",
+          "repositoryIds"
+        ],
+        "title": "StepSessionsStep"
+      },
+      "StepSessionsView": {
+        "properties": {
+          "step": {
+            "$ref": "#/components/schemas/StepSessionsStep"
+          },
+          "defaultPrompt": {
+            "type": "string",
+            "title": "Defaultprompt"
+          },
+          "defaultRepositoryId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defaultrepositoryid"
+          },
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/StepSessionRepoOption"
+            },
+            "type": "array",
+            "title": "Repositories"
+          },
+          "advisories": {
+            "items": {
+              "$ref": "#/components/schemas/StepAdvisory"
+            },
+            "type": "array",
+            "title": "Advisories"
+          },
+          "availableAgents": {
+            "items": {
+              "$ref": "#/components/schemas/ContinuableAgent"
+            },
+            "type": "array",
+            "title": "Availableagents"
+          },
+          "antigravityBridge": {
+            "$ref": "#/components/schemas/AntigravityBridgeStatus"
+          },
+          "launches": {
+            "items": {
+              "$ref": "#/components/schemas/SessionLaunch"
+            },
+            "type": "array",
+            "title": "Launches"
+          },
+          "linkedChats": {
+            "items": {
+              "$ref": "#/components/schemas/StepLinkedChat"
+            },
+            "type": "array",
+            "title": "Linkedchats"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "step",
+          "defaultPrompt",
+          "repositories",
+          "advisories",
+          "availableAgents",
+          "antigravityBridge",
+          "launches",
+          "linkedChats"
+        ],
+        "title": "StepSessionsView"
       },
       "StepSplit": {
         "properties": {
@@ -37570,7 +39411,8 @@
                 "type": "string",
                 "enum": [
                   "claude",
-                  "codex"
+                  "codex",
+                  "antigravity"
                 ]
               },
               {
@@ -37665,7 +39507,8 @@
                 "type": "string",
                 "enum": [
                   "claude",
-                  "codex"
+                  "codex",
+                  "antigravity"
                 ]
               },
               {
@@ -37793,7 +39636,8 @@
                 "type": "string",
                 "enum": [
                   "claude",
-                  "codex"
+                  "codex",
+                  "antigravity"
                 ]
               },
               {

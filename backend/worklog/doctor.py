@@ -312,6 +312,14 @@ def _leases(conn: sqlite3.Connection) -> dict[str, Any]:
             "JOIN repository_leases l ON l.id=dq.lease_id WHERE dq.repository_id<>l.repository_id ORDER BY dq.id"):
         found.add({"dispatchId": dispatch_id, "repositoryId": repo_id, "leaseRepositoryId": lease_repo,
                    "problem": "dispatch queue repository disagrees with its lease"})
+    # Step-targeted dispatches with a tracked chat must link that chat to the step.
+    for dispatch_id, step_id, chat_rec_id in conn.execute(
+            "SELECT dq.id,dq.step_id,dq.chat_record_id FROM dispatch_queue dq "
+            "WHERE dq.step_id IS NOT NULL AND dq.chat_record_id IS NOT NULL "
+            "AND NOT EXISTS(SELECT 1 FROM chat_steps cs WHERE cs.chat_id=dq.chat_record_id AND cs.step_id=dq.step_id) "
+            "ORDER BY dq.id"):
+        found.add({"dispatchId": dispatch_id, "stepId": step_id, "chatRecordId": chat_rec_id,
+                   "problem": "step dispatch chat is not linked to its step in chat_steps"})
     # Active/offered leases bound to a revoked credential.
     for lease_id, cred_id in conn.execute(
             "SELECT l.id,l.credential_id FROM repository_leases l JOIN credentials cr ON cr.id=l.credential_id "

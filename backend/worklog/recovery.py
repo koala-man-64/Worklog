@@ -40,6 +40,7 @@ BLOCKER_TABLES = frozenset({"step_blockers"})
 # digest against it, so a schema change needs a new version, its upgrade, the same change in
 # schema.BASELINE and a new seal.
 SEALED_SCHEMAS: dict[int, frozenset[str]] = {
+    42: frozenset({"b20c39e054e05004bd2937971952a7e296e4718a33d36cee9fa6be958771f562"}),  # step-targeted background session dispatches
     41: frozenset({"5b271f29e569da19d4cc5221f879ba7b785aee5a2bb1c3a3e85a8c5678446105"}),  # roadmap step blockers
     40: frozenset({"c1ee1d4c7267c2083a1fdb7a5fcec90e5c6d3283aa14219a7924cbea01101487"}),  # roadmap step gates
     39: frozenset({"e98f34137635987ea507222fcaf81eedd978c3ca5bb7afce4b30d601b86a755f"}),  # roadmap deliverables and acceptance history

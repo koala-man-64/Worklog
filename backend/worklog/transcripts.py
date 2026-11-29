@@ -1,4 +1,4 @@
-"""Read-only views of the agent chat transcripts Claude Code and Codex keep on this machine.
+"""Read-only views of the agent chat transcripts Claude Code, Codex, and Antigravity keep on this machine.
 
 Worklog never writes these files. A chat ID selects files only once it has the UUID shape
 those tools use, so no request can name a path. Transcripts are append-only logs: each is
@@ -43,6 +43,12 @@ ENVELOPE = re.compile(r"\s*Message Type: *(\w+) *\n(?:.*\n){0,8}?Payload: *(?:\n
 logger = logging.getLogger("worklog")
 COMMAND =re.compile(r"<command-name>(.*?)</command-name>", re.S)
 COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.S)
+AGY_USER_REQUEST = re.compile(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", re.S)
+AGY_STRIP_TAGS = re.compile(
+    r"<(?:ADDITIONAL_METADATA|USER_SETTINGS_CHANGE|SYSTEM_MESSAGE)>.*?</(?:ADDITIONAL_METADATA|USER_SETTINGS_CHANGE|SYSTEM_MESSAGE)>",
+    re.S,
+)
+UUID_EXACT = re.compile(rf"^{UUID}$")
 
 
 @dataclass(frozen=True)
@@ -56,18 +62,22 @@ class TranscriptRoots:
     codex: tuple[Path, ...] = ()
     # Folders where Claude Code keeps a record of each session while its process runs (active_sessions.py).
     claude_sessions: tuple[Path, ...] = ()
+    # Antigravity brain roots, each holding <uuid>/.system_generated/logs/transcript.jsonl.
+    antigravity_brain: tuple[Path, ...] = ()
 
     @classmethod
     def from_environment(cls) -> TranscriptRoots:
         home = Path.home()
         claude = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude")
         codex = Path(os.environ.get("CODEX_HOME") or home / ".codex")
+        ag_env = os.environ.get("ANTIGRAVITY_BRAIN_DIR")
+        ag_brain = Path(ag_env) if ag_env else home / ".gemini" / "antigravity" / "brain"
         desktop = [home / "Library" / "Application Support" / "Claude"]
         if os.environ.get("APPDATA"):
             desktop.append(Path(os.environ["APPDATA"]) / "Claude")
         if os.environ.get("LOCALAPPDATA"):
             desktop.append(Path(os.environ["LOCALAPPDATA"]) / "Claude-Data")
-        return cls((claude / "projects",), tuple(desktop), (codex,), (claude / "sessions",))
+        return cls((claude / "projects",), tuple(desktop), (codex,), (claude / "sessions",), (ag_brain,))
 
 
 @dataclass
@@ -199,7 +209,7 @@ class TranscriptReader:
         self.codex_meta: dict[Path, dict] = {}
         self.codex_names: dict[Path, tuple[tuple[int, int], dict[str, str]]] = {}
         self.desktop: dict[str, tuple[Path | None, float]] = {}
-        self.index: tuple[float, dict[str, list[Path]], dict[str, tuple[Path, Path]]] | None = None
+        self.index: tuple[float, dict[str, list[Path]], dict[str, tuple[Path, Path]], dict[str, Path]] | None = None
         # Each Codex session's rollout files by home and session ID, for one listing of the index.
         self.codex_shared: tuple[float, dict[tuple[Path, str], list[Path]]] | None = None
 
@@ -227,11 +237,11 @@ class TranscriptReader:
 
     # Finding the files ----------------------------------------------------------------
 
-    def _index(self) -> tuple[dict[str, list[Path]], dict[str, tuple[Path, Path]]]:
+    def _index(self) -> tuple[dict[str, list[Path]], dict[str, tuple[Path, Path]], dict[str, Path]]:
         """Every transcript by ID, listed again once it is INDEX_SECONDS old."""
         with self.lock:
             if self.index and time.monotonic() - self.index[0] < INDEX_SECONDS:
-                return self.index[1], self.index[2]
+                return self.index[1], self.index[2], self.index[3]
         claude: dict[str, list[Path]] = {}
         for root in self.roots.claude_projects:
             for project in root.glob("*/"):
@@ -242,9 +252,40 @@ class TranscriptReader:
             for path in self._codex_files(home):
                 if ident := codex_id(path):
                     codex.setdefault(ident, (path, home))
+        antigravity: dict[str, Path] = {}
+        for root in self.roots.antigravity_brain:
+            try:
+                with os.scandir(root) as entries:
+                    for entry in entries:
+                        if not entry.is_dir():
+                            continue
+                        ident = entry.name.lower()
+                        if not UUID_EXACT.fullmatch(ident):
+                            continue
+                        candidate = Path(entry.path) / ".system_generated" / "logs" / "transcript.jsonl"
+                        if candidate.is_file():
+                            antigravity.setdefault(ident, candidate)
+            except OSError:
+                continue
         with self.lock:
-            self.index = (time.monotonic(), claude, codex)
-        return claude, codex
+            self.index = (time.monotonic(), claude, codex, antigravity)
+        return claude, codex, antigravity
+
+    def codex_rollouts(self) -> dict[str, tuple[Path, Path]]:
+        """Indexed Codex rollout files by session UUID: (rollout_path, codex_home)."""
+        return dict(self._index()[1])
+
+    def antigravity_transcripts(self) -> dict[str, Path]:
+        """Indexed Antigravity brain transcript paths by conversation UUID."""
+        return dict(self._index()[2])
+
+    def codex_title(self, home: Path, ident: str) -> str:
+        """Public accessor for a Codex thread's name from session_index.jsonl."""
+        return self._codex_title(home, ident)
+
+    def codex_meta_for(self, path: Path) -> dict:
+        """Public accessor for a Codex rollout file's session_meta fields."""
+        return dict(self._codex_session(path))
 
     def _session(self, chat_id: str) -> tuple[str, str] | None:
         """The session ID a chat ID names, and the desktop app's title for it, if any."""
@@ -261,17 +302,19 @@ class TranscriptReader:
         return cli, one_line(record.get("title"), NAME_LIMIT)
 
     def locate(self, chat_id: str) -> tuple[str, str] | None:
-        """Which tool keeps a chat on this computer ("claude" or "codex") and the session ID that tool
-        opens it by, which for a Claude desktop local_ ID is the Claude Code session it runs. None when
-        neither keeps it here."""
+        """Which tool keeps a chat on this computer ("claude", "codex", or "antigravity") and the
+        session ID that tool opens it by, which for a Claude desktop local_ ID is the Claude Code
+        session it runs. None when none keeps it here."""
         session = self._session(chat_id)
         if session is None:
             return None
-        claude, codex = self._index()
+        claude, codex, antigravity = self._index()
         if any(p.exists() for p in claude.get(session[0], [])):
             return "claude", session[0]
         if session[0] in codex and codex[session[0]][0].exists():
             return "codex", session[0]
+        if session[0] in antigravity and antigravity[session[0]].exists():
+            return "antigravity", session[0]
         return None
 
     def threads(self, chat_id: str) -> tuple[str | None, list[Thread]]:
@@ -279,13 +322,15 @@ class TranscriptReader:
         if session is None:
             return None, []
         ident, title = session
-        claude, codex = self._index()
+        claude, codex, antigravity = self._index()
         found = [p for p in claude.get(ident, []) if p.exists()]
         if found:
             # A session resumed from another folder leaves a copy; the latest one is current.
             return "claude", self._claude_threads(ident, max(found, key=modified), title)
         if ident in codex and codex[ident][0].exists():
             return "codex", self._codex_threads(ident, *codex[ident])
+        if ident in antigravity and antigravity[ident].exists():
+            return "antigravity", [Thread(ident, antigravity[ident], "antigravity", "Antigravity", title)]
         return None, []
 
     def label(self, ident: str) -> str:
@@ -347,7 +392,7 @@ class TranscriptReader:
                 for _, record in records(handle):
                     written = True
                     if isinstance(record, dict) and record.get("type") == "session_meta" and isinstance(record.get("payload"), dict):
-                        meta = {k: record["payload"].get(k) for k in ("session_id", "agent_nickname", "agent_path", "parent_thread_id")}
+                        meta = {k: record["payload"].get(k) for k in ("session_id", "agent_nickname", "agent_path", "parent_thread_id", "cwd")}
                     break
         except OSError:
             return {}
@@ -385,7 +430,7 @@ class TranscriptReader:
         """Each Codex session's rollout files by its home and session ID, found once for each listing
         of the index: a session's threads were looked for among every rollout file, again for each
         Codex chat (audit finding P7)."""
-        _, codex = self._index()
+        _, codex, _ = self._index()
         with self.lock:
             stamp = self.index[0] if self.index else 0.0
             if self.codex_shared and self.codex_shared[0] == stamp:
@@ -422,7 +467,12 @@ class TranscriptReader:
         if not isinstance(record, dict):
             return
         try:
-            (self._claude if thread.format == "claude" else self._codex)(thread, state, record)
+            if thread.format == "claude":
+                self._claude(thread, state, record)
+            elif thread.format == "codex":
+                self._codex(thread, state, record)
+            elif thread.format == "antigravity":
+                self._antigravity(thread, state, record)
         except (KeyError, TypeError, AttributeError, ValueError, RecursionError):
             pass  # a record shaped in a way this reader does not know is left out, not fatal
 
@@ -619,6 +669,78 @@ class TranscriptReader:
                 if isinstance(args, dict):
                     summary = next((one_line(args[k]) for k in ("cmd", "command", "path", "query", "message", "task") if string(args.get(k))), summary)
             self._tool(state, thread, at, name, summary)
+
+    @staticmethod
+    def _clean_antigravity_user_text(raw: str) -> str:
+        match = AGY_USER_REQUEST.search(raw)
+        if match:
+            return match.group(1).strip()
+        cleaned = AGY_STRIP_TAGS.sub("", raw).strip()
+        return cleaned
+
+    @staticmethod
+    def _antigravity_tool_summary(args: Any) -> str:
+        if isinstance(args, str):
+            return one_line(args)
+        if not isinstance(args, dict):
+            return ""
+        for key in ("toolSummary", "focus", "CommandLine", "Path", "query", "Prompt", "command", "path", "url", "Message"):
+            raw = args.get(key)
+            if isinstance(raw, str) and raw.strip():
+                # Antigravity compact transcripts sometimes store JSON-quoted strings in tool args.
+                text_val = raw.strip()
+                if len(text_val) >= 2 and text_val[0] == '"' and text_val[-1] == '"':
+                    try:
+                        decoded = json.loads(text_val)
+                        if isinstance(decoded, str):
+                            text_val = decoded
+                    except ValueError:
+                        pass
+                return one_line(text_val)
+        return ""
+
+    def _antigravity(self, thread: Thread, state: Parsed, r: dict) -> None:
+        at = timestamp(r.get("created_at") or r.get("timestamp"))
+        state.last_at = at or state.last_at
+        source = string(r.get("source")).upper()
+        kind = string(r.get("type") or r.get("kind")).upper()
+        status = string(r.get("status") or r.get("state")).upper()
+        if status in {"ENDED", "CLOSED", "ARCHIVED", "TERMINATED", "DELETED"} or kind in {"SESSION_END", "CONVERSATION_END"}:
+            state.open = False
+            return
+        if source == "SYSTEM_SDK" or kind == "SYSTEM_MESSAGE":
+            return
+        if kind == "USER_INPUT" or source == "USER_EXPLICIT" or string(r.get("role")).lower() == "user":
+            cleaned = self._clean_antigravity_user_text(string(r.get("content")))
+            if cleaned:
+                if not state.title:
+                    state.title = one_line(cleaned, NAME_LIMIT)
+                state.open = True
+                self._add(state, thread, at, "user", cleaned)
+            return
+        if kind == "PLANNER_RESPONSE" or string(r.get("role")).lower() in {"assistant", "model"}:
+            if string(r.get("model")):
+                state.model = r["model"]
+            tool_calls = r.get("tool_calls")
+            has_tools = False
+            if isinstance(tool_calls, list):
+                for call in tool_calls:
+                    if not isinstance(call, dict):
+                        continue
+                    has_tools = True
+                    name = string(call.get("name")) or "tool"
+                    self._tool(state, thread, at, name, self._antigravity_tool_summary(call.get("args")))
+            content = string(r.get("content"))
+            if content.strip():
+                self._add(state, thread, at, "assistant", content)
+            if has_tools or status in {"RUNNING", "IN_PROGRESS", "PENDING", "WORKING"}:
+                state.open = True
+            elif status in {"DONE", "COMPLETED", "FINISHED", "IDLE", "ERROR", "FAILED"} or content.strip():
+                state.open = False
+            return
+        if kind == "GENERIC" and source == "MODEL":
+            if status in {"RUNNING", "IN_PROGRESS", "PENDING"}:
+                state.open = True
 
     # Views -----------------------------------------------------------------------------
 

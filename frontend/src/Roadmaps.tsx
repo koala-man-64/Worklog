@@ -62,6 +62,7 @@ import { RepositoryBadges, RepositoryPicker } from "./RepositoryControls";
 import { Discussions } from "./Discussions";
 import { Live } from "./Live";
 import { RoadmapLivePanel, type RoadmapPanelTab } from "./RoadmapLivePanel";
+import { StepSessions } from "./StepSessions";
 import {
   RoadmapDeliverables,
   RoadmapDeliverablesSummary,
@@ -409,7 +410,7 @@ export function RoadmapDetail({
       setEditing(false);
       setOutlinePanelOpen(false);
     } else if (step) {
-      setLiveTab("details");
+      setLiveTab((prev) => (prev === "sessions" ? "sessions" : "details"));
       setOutlinePanelOpen(true);
     } else if (!editing || !sameRoadmap) {
       if (!sameRoadmap) setEditing(false);
@@ -686,7 +687,9 @@ export function RoadmapDetail({
                   title={s.title}
                   aria-current={current ? "true" : undefined}
                   onClick={() => {
-                    setLiveTab("details");
+                    setLiveTab((prev) =>
+                      prev === "sessions" ? "sessions" : "details",
+                    );
                     setOutlinePanelOpen(true);
                   }}
                 >
@@ -1096,6 +1099,27 @@ export function RoadmapDetail({
                 </>
               )}
             </div>
+          ),
+        }
+      : undefined;
+  const selectedStepChatCount = selected
+    ? roadChats.filter(
+        (c) => !c.archived && (c.stepIds ?? []).includes(selected.id),
+      ).length
+    : 0;
+  const outlineSessionsTab =
+    view === "outline" && selected && !editor
+      ? {
+          label: "Sessions",
+          badge: selectedStepChatCount || undefined,
+          render: () => (
+            <StepSessions
+              key={selected.id}
+              stepId={selected.id}
+              roadmapId={id}
+              archived={road.archived}
+              retired={Boolean(selected.retired)}
+            />
           ),
         }
       : undefined;
@@ -1539,6 +1563,7 @@ export function RoadmapDetail({
                   setOutlinePanelOpen(false);
                 }}
                 detailTab={outlineDetailTab}
+                sessionsTab={outlineSessionsTab}
                 activeTab={liveTab}
                 onTabChange={setLiveTab}
               />

@@ -120,7 +120,11 @@ class ChatCreate(Command):
 
 SESSION_MODEL_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.:/+\[\]-]*$"
 CLAUDE_SESSION_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+CLAUDE_PERMISSION_MODES = ("default", "plan", "acceptEdits", "auto", "bypassPermissions", "dontAsk")
+CODEX_SANDBOX_MODES = ("read-only", "workspace-write", "danger-full-access")
 SessionReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent"]
+SessionLaunchMode = Literal["prepare", "background"]
+AgentAssignmentMode = Literal["none", "new", "continue"]
 
 
 class SessionStart(Command):
@@ -133,6 +137,44 @@ class SessionStart(Command):
     prompt: str = Field(min_length=1, max_length=12000)
     model: str | None = Field(default=None, max_length=200, pattern=SESSION_MODEL_PATTERN)
     reasoningEffort: SessionReasoningEffort | None = None
+    launchMode: SessionLaunchMode | None = None
+    permissionMode: str | None = Field(default=None, max_length=64)
+    agentAssignmentMode: AgentAssignmentMode | None = None
+    agentId: str | None = Field(default=None, min_length=1, max_length=200)
+    agentLabel: str | None = Field(default=None, min_length=1, max_length=200)
+    antigravityProjectId: str | None = Field(default=None, max_length=200)
+    antigravityModel: str | None = Field(default=None, max_length=200)
+
+
+class SessionOpen(Command):
+    stopBackground: StrictBool = False
+
+
+class SessionStop(Command):
+    releaseLease: StrictBool = False
+    reason: str = Field(default="", max_length=500)
+
+
+class AntigravityBridgeUpdate(Command):
+    address: str | None = Field(default=None, max_length=200)
+    csrfToken: str | None = Field(default=None, max_length=1024)
+    defaultProjectId: str | None = Field(default=None, max_length=200)
+    defaultModel: str | None = Field(default=None, max_length=200)
+    projectMap: dict[str, str] | None = None
+    clear: StrictBool = False
+
+
+class StepSessionPair(Command):
+    provider: Literal["claude", "codex", "antigravity"]
+    sessionId: str = Field(min_length=1, max_length=500)
+    mode: Literal["attach", "replace"] = "attach"
+    replaceChatRecordId: str | None = Field(default=None, min_length=1, max_length=200)
+    dispatchId: str | None = Field(default=None, min_length=1, max_length=200)
+    title: str | None = Field(default=None, max_length=1000)
+    transferLease: StrictBool = True
+    agentAssignmentMode: AgentAssignmentMode = "none"
+    agentId: str | None = Field(default=None, min_length=1, max_length=200)
+    agentLabel: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class AgentChatOpen(Command):

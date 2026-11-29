@@ -35,6 +35,7 @@ const POLLING_STATUSES = new Set<SessionLaunch["status"]>([
   "queued",
   "provisioning",
   "preparing",
+  "running",
 ]);
 
 const VALID_PROVIDERS = new Set(["codex", "claude", "antigravity"]);
@@ -43,8 +44,10 @@ const VALID_STATUSES = new Set([
   "provisioning",
   "starting",
   "preparing",
+  "running",
   "ready",
   "ready_manual",
+  "stopped",
   "failed",
   "cancelled",
 ]);

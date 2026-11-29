@@ -89,14 +89,18 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/chats/track": {"POST": COORDINATE},
     "/chats/{identity}": {"GET": READ, "PATCH": HUMAN},
     "/chats/{identity}/archive": {"POST": HUMAN},
+    "/chats/{identity}/handoff-brief": {"GET": HUMAN},
     "/chats/{identity}/recover": {"POST": HUMAN},
     "/chats/{identity}/transcript": {"GET": HUMAN},
 
     "/claude-sessions": {"GET": HUMAN},
+    "/local-sessions": {"GET": HUMAN},
+    "/integrations/antigravity/bridge": {"GET": HUMAN, "POST": HUMAN},
 
     "/work-items/{identity}/sessions": {"POST": HUMAN},
     "/session-launches/{identity}": {"GET": HUMAN},
     "/session-launches/{identity}/open": {"POST": HUMAN},
+    "/session-launches/{identity}/stop": {"POST": HUMAN},
     "/dispatch-queue": {"GET": HUMAN},
     "/dispatch-queue/{identity}/cancel": {"POST": HUMAN},
     "/dispatch-queue/{identity}/open": {"POST": HUMAN},
@@ -299,6 +303,8 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/steps/{identity}/history": {"GET": READ},
     "/steps/{identity}/move": {"POST": HUMAN},
     "/steps/{identity}/progress": {"PATCH": HUMAN},
+    "/steps/{identity}/sessions": {"GET": HUMAN, "POST": HUMAN},
+    "/steps/{identity}/sessions/pair": {"POST": HUMAN},
     "/steps/{identity}/split": {"POST": HUMAN},
 
     "/tickets": {"GET": READ, "POST": TICKET},
