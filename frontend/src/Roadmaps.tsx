@@ -338,6 +338,10 @@ export function RoadmapDetail({
   const [outlineClassFilter, setOutlineClassFilter] = useState("");
   const [outlineMultiRepoOnly, setOutlineMultiRepoOnly] = useState(false);
   const [outlineOpenGatesOnly, setOutlineOpenGatesOnly] = useState(false);
+  const hideDoneKey = contextStorageKey("roadmap-hide-done", "outline");
+  const [hideDone, setHideDoneState] = useState(
+    () => localStore.read(hideDoneKey).value === "hidden",
+  );
   const [routeKey, setRouteKey] = useState(() => `${id}:${sub ?? ""}`);
   const [showRetired, setShowRetired] = useState(false);
   // Collapsed steps persist per roadmap so a large plan reopens as it was left.
@@ -400,6 +404,10 @@ export function RoadmapDetail({
   function setCollapsed(next: Set<string>) {
     setCollapsedState(next);
     localStore.write(collapsedKey, JSON.stringify([...next]));
+  }
+  function setHideDone(next: boolean) {
+    setHideDoneState(next);
+    localStore.write(hideDoneKey, next ? "hidden" : "shown");
   }
   function setLiveOpen(open: boolean) {
     setLiveOpenState(open);
@@ -534,35 +542,43 @@ export function RoadmapDetail({
   const hasRetired = road.steps.some((s) => s.retired);
   const catalogRepos = reposCatalog.data?.items ?? [];
   const repoNames = new Map(catalogRepos.map((r) => [r.id, r.name]));
-  const outlineFiltered = Boolean(
+  const outlineSearchFiltered = Boolean(
     outlineRepoFilter ||
       outlineClassFilter ||
       outlineMultiRepoOnly ||
       outlineOpenGatesOnly,
   );
+  const outlineFiltered = outlineSearchFiltered || hideDone;
   // Asked for, retired steps show at their old places in the outline.
   const baseTree = showRetired && hasRetired ? stepTree(road.steps) : tree;
   const visibleStepIds = (() => {
     if (!outlineFiltered) return null;
     const byId = new Map(road.steps.map((s) => [s.id, s]));
     const keep = new Set<string>();
-    for (const s of active) {
-      const repos = s.repositoryIds ?? [];
-      const isLeaf = !tree.has(s.id);
-      const matchRepo = !outlineRepoFilter || repos.includes(outlineRepoFilter);
-      const matchClass =
-        !outlineClassFilter || (s.workClass ?? "") === outlineClassFilter;
-      const matchMulti =
-        !outlineMultiRepoOnly ||
-        (isLeaf && repos.length >= 2 && s.workClass !== "gate");
-      const matchGates =
-        !outlineOpenGatesOnly || (s.gateSummary?.blocking ?? 0) > 0;
-      if (matchRepo && matchClass && matchMulti && matchGates) {
-        let cur: Step | undefined = s;
-        while (cur && !keep.has(cur.id)) {
-          keep.add(cur.id);
-          cur = cur.parentId ? byId.get(cur.parentId) : undefined;
-        }
+    const candidates =
+      showRetired && hasRetired && !outlineSearchFiltered
+        ? road.steps
+        : active;
+    for (const s of candidates) {
+      if (hideDone && s.status === "done") continue;
+      if (outlineSearchFiltered) {
+        const repos = s.repositoryIds ?? [];
+        const isLeaf = !tree.has(s.id);
+        const matchRepo =
+          !outlineRepoFilter || repos.includes(outlineRepoFilter);
+        const matchClass =
+          !outlineClassFilter || (s.workClass ?? "") === outlineClassFilter;
+        const matchMulti =
+          !outlineMultiRepoOnly ||
+          (isLeaf && repos.length >= 2 && s.workClass !== "gate");
+        const matchGates =
+          !outlineOpenGatesOnly || (s.gateSummary?.blocking ?? 0) > 0;
+        if (!matchRepo || !matchClass || !matchMulti || !matchGates) continue;
+      }
+      let cur: Step | undefined = s;
+      while (cur && !keep.has(cur.id)) {
+        keep.add(cur.id);
+        cur = cur.parentId ? byId.get(cur.parentId) : undefined;
       }
     }
     return keep;
@@ -571,6 +587,19 @@ export function RoadmapDetail({
   // The steps the outline can fold: those it shows steps under.
   const foldable = [...shownTree.keys()].filter(
     (key): key is string => key !== null,
+  );
+  const visibleFoldable = visibleStepIds
+    ? foldable.filter(
+        (key) =>
+          visibleStepIds.has(key) &&
+          (shownTree.get(key) ?? []).some((k) => visibleStepIds.has(k.id)),
+      )
+    : foldable;
+  const visibleDoneParents = visibleStepIds
+    ? doneParents.filter((key) => visibleFoldable.includes(key))
+    : doneParents;
+  const visibleRoots = (shownTree.get(null) ?? []).filter(
+    (s) => !visibleStepIds || visibleStepIds.has(s.id),
   );
   const toggle = (s: Step, closed: boolean) => (
     <button
@@ -595,7 +624,7 @@ export function RoadmapDetail({
         const kids = (shownTree.get(s.id) ?? []).filter(
           (k) => !visibleStepIds || visibleStepIds.has(k.id),
         ).length;
-        const closed = !outlineFiltered && kids > 0 && collapsed.has(s.id);
+        const closed = !outlineSearchFiltered && kids > 0 && collapsed.has(s.id);
         const head =
           kids > 0 ? toggle(s, closed) : <span className="tree-spacer" />;
         const below = kids > 0 && !closed && <ul>{render(s.id)}</ul>;
@@ -1261,24 +1290,47 @@ export function RoadmapDetail({
                         <>
                           <button
                             className="quiet"
-                            disabled={doneParents.every((p) => collapsed.has(p))}
+                            disabled={
+                              outlineSearchFiltered ||
+                              visibleDoneParents.every((p) => collapsed.has(p))
+                            }
                             onClick={() =>
-                              setCollapsed(new Set([...collapsed, ...doneParents]))
+                              setCollapsed(
+                                new Set([...collapsed, ...visibleDoneParents]),
+                              )
                             }
                           >
                             Collapse done
                           </button>
                           <button
                             className="quiet"
-                            disabled={foldable.every((p) => collapsed.has(p))}
-                            onClick={() => setCollapsed(new Set(foldable))}
+                            disabled={
+                              outlineSearchFiltered ||
+                              visibleFoldable.every((p) => collapsed.has(p))
+                            }
+                            onClick={() =>
+                              setCollapsed(
+                                new Set([...collapsed, ...visibleFoldable]),
+                              )
+                            }
                           >
                             Collapse all
                           </button>
                           <button
                             className="quiet"
-                            disabled={!foldable.some((p) => collapsed.has(p))}
-                            onClick={() => setCollapsed(new Set())}
+                            disabled={
+                              outlineSearchFiltered ||
+                              !visibleFoldable.some((p) => collapsed.has(p))
+                            }
+                            onClick={() =>
+                              setCollapsed(
+                                new Set(
+                                  [...collapsed].filter(
+                                    (p) => !visibleFoldable.includes(p),
+                                  ),
+                                ),
+                              )
+                            }
                           >
                             Expand all
                           </button>
@@ -1299,7 +1351,7 @@ export function RoadmapDetail({
                 </div>
                 <div className="panel-body" ref={outlineRef}>
                   <ErrorMessage error={stepAgents.error} />
-                  {active.length > 0 && (
+                  {shownTree.size > 0 && (
                     <div className="outline-filters" aria-label="Filter outline">
                       <label>
                         <span className="visually-hidden">Repository</span>
@@ -1349,6 +1401,14 @@ export function RoadmapDetail({
                         />{" "}
                         Open gates only
                       </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={hideDone}
+                          onChange={(e) => setHideDone(e.target.checked)}
+                        />{" "}
+                        Hide done steps
+                      </label>
                       {outlineFiltered && (
                         <button
                           type="button"
@@ -1358,6 +1418,7 @@ export function RoadmapDetail({
                             setOutlineClassFilter("");
                             setOutlineMultiRepoOnly(false);
                             setOutlineOpenGatesOnly(false);
+                            setHideDone(false);
                           }}
                         >
                           Clear filters
@@ -1377,6 +1438,12 @@ export function RoadmapDetail({
                   )}
                   {!shownTree.size ? (
                     <Empty>Add the first step in the structure editor.</Empty>
+                  ) : visibleRoots.length === 0 ? (
+                    <Empty>
+                      {hideDone && !outlineSearchFiltered
+                        ? "All steps are done."
+                        : "No steps match the current filters."}
+                    </Empty>
                   ) : (
                     <ul className="outline">{render(null)}</ul>
                   )}
