@@ -147,12 +147,20 @@ def _codex_executable() -> list[str]:
     raise FileNotFoundError("Codex CLI is unavailable")
 
 
-def _child_environment(provider: str) -> dict[str, str]:
+def _child_environment(provider: str, *, data_dir: Path | None = None, port: int | None = None) -> dict[str, str]:
     # Use the desktop subscription's saved profile, never unrelated service credentials or
     # alternate API/cloud authentication inherited by the Worklog server.
     profile = "CODEX_HOME" if provider == "codex" else "CLAUDE_CONFIG_DIR"
     allowed = CHILD_ENVIRONMENT | {profile}
-    return {name: value for name, value in os.environ.items() if name.upper() in allowed}
+    env = {name: value for name, value in os.environ.items() if name.upper() in allowed}
+    # A launched agent's `worklog agent --as NAME` finds its token under this instance's data folder.
+    # Name it rather than leave the CLI to the user-level variable, which a sandboxed child may not
+    # read and so would land on the default folder, where no token is.
+    if data_dir is not None:
+        env["WORKLOG_DATA_DIR"] = str(data_dir)
+    if port is not None:
+        env["WORKLOG_PORT"] = str(port)
+    return env
 
 
 def _slot_header(
@@ -195,6 +203,7 @@ def _antigravity_brief(
     target_kind: str = "item",
     agent_slug: str | None = None,
     worklog_port: int = 8877,
+    data_dir: Path | None = None,
 ) -> str:
     prefix = f"Worklog step {target_id}: {target_title}" if target_kind == "step" else f"Worklog item {target_id}: {target_title}"
     if agent_slug:
@@ -206,6 +215,7 @@ def _antigravity_brief(
             step_id=target_id if target_kind == "step" else None,
             item_id=target_id if target_kind == "item" else None,
             worklog_port=worklog_port,
+            data_dir=data_dir,
         ) + "\n"
     header = f"\n\n{slot_header}" if slot_header else ""
     return f"{prefix}{header}\n\nTask request:\n{task_prompt}\n"
@@ -1080,6 +1090,7 @@ class SessionLauncher:
                 target_kind=target_kind,
                 agent_slug=agent_slug,
                 worklog_port=self.port,
+                data_dir=self.data_dir,
             )
         session_state = self._live_session_state(dq["provider"], dq["session_id"])
         can_stop = dq["status"] == "running" and (
@@ -1342,6 +1353,7 @@ class SessionLauncher:
             target_kind=target_kind,
             agent_slug=agent_slug,
             worklog_port=self.port,
+            data_dir=self.data_dir,
         )
 
         bridge_result: dict[str, str] | None = None
@@ -1362,6 +1374,7 @@ class SessionLauncher:
                     step_id=target["id"] if target_kind == "step" else None,
                     item_id=target["id"] if target_kind == "item" else None,
                     worklog_port=self.port,
+                    data_dir=self.data_dir,
                 )
                 bridge_result = antigravity_bridge.create_conversation(
                     self.data_dir,
@@ -1649,6 +1662,7 @@ class SessionLauncher:
                     step_id=target["id"] if target_kind == "step" else None,
                     item_id=target["id"] if target_kind == "item" else None,
                     worklog_port=self.port,
+                    data_dir=self.data_dir,
                 )
                 try:
                     bridge_result = antigravity_bridge.create_conversation(
@@ -2057,6 +2071,7 @@ class SessionLauncher:
                 step_id=target["id"] if target["kind"] == "step" else None,
                 item_id=target["id"] if target["kind"] == "item" else None,
                 worklog_port=self.port,
+                data_dir=self.data_dir,
             )
             command = _build_claude_background_command(
                 session_id,
@@ -2064,7 +2079,8 @@ class SessionLauncher:
                 permission_mode,
                 requested_options,
             )
-            process = _spawn_background_process(command, cwd=folder, env=_child_environment("claude"))
+            process = _spawn_background_process(
+                command, cwd=folder, env=_child_environment("claude", data_dir=self.data_dir, port=self.port))
             handle = f"pid:{process.pid}"
             if lease_id and self.leases is not None:
                 self.leases.bind_dispatch_chat(
@@ -2144,8 +2160,9 @@ class SessionLauncher:
                 step_id=target["id"] if target["kind"] == "step" else None,
                 item_id=target["id"] if target["kind"] == "item" else None,
                 worklog_port=self.port,
+                data_dir=self.data_dir,
             )
-            codex_env = _child_environment("codex")
+            codex_env = _child_environment("codex", data_dir=self.data_dir, port=self.port)
             command = _build_codex_background_command(
                 permission_mode,
                 requested_options,
