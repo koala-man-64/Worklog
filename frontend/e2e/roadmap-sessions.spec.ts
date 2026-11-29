@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { LocalSessions } from "../src/apiTypes";
 
 const antigravityBrain = fileURLToPath(
   new URL("../../.local/frontend-playwright-antigravity/", import.meta.url),
@@ -12,6 +13,7 @@ test("Roadmap step Sessions tab creates Antigravity brief, pairs local session, 
 }) => {
   const suffix = crypto.randomUUID().slice(0, 8);
   const convId = crypto.randomUUID();
+  const title = `Explore step session launch ${suffix}`;
   const convDir = path.join(antigravityBrain, convId);
   const logsDir = path.join(convDir, ".system_generated", "logs");
   mkdirSync(logsDir, { recursive: true });
@@ -23,7 +25,7 @@ test("Roadmap step Sessions tab creates Antigravity brief, pairs local session, 
         source: "USER_EXPLICIT",
         kind: "USER_INPUT",
         created_at: nowIso,
-        content: `<USER_REQUEST>Explore step session launch ${suffix}</USER_REQUEST>`,
+        content: `<USER_REQUEST>${title}</USER_REQUEST>`,
       }),
       JSON.stringify({
         source: "MODEL",
@@ -85,15 +87,30 @@ test("Roadmap step Sessions tab creates Antigravity brief, pairs local session, 
       .click();
     await expect(region.getByText("Copy slot brief")).toBeVisible();
 
+    // Other specs may have warmed the transcript index before this fixture was written.
+    // Wait for discovery before the picker captures its initial list.
+    await expect
+      .poll(
+        async () => {
+          const response = await page.request.get(
+            "/api/v1/local-sessions?provider=antigravity&untrackedOnly=true",
+          );
+          await expect(response).toBeOK();
+          const { items }: LocalSessions = await response.json();
+          return items.some((item) => item.sessionId === convId);
+        },
+        { message: "Discover the Antigravity pairing fixture", timeout: 15_000 },
+      )
+      .toBe(true);
+
     // Pair the local Antigravity conversation from discovery onto this step.
     await region.getByRole("button", { name: "Pair existing session" }).click();
     const pairSection = page.getByRole("region", {
       name: "Pair existing local session",
     });
-    await expect(
-      pairSection.getByText(`Explore step session launch ${suffix}`),
-    ).toBeVisible({ timeout: 15_000 });
-    await pairSection.getByRole("button", { name: "Pair", exact: true }).click();
+    const session = pairSection.getByRole("listitem").filter({ hasText: title });
+    await expect(session).toBeVisible();
+    await session.getByRole("button", { name: "Pair", exact: true }).click();
 
     // Linked session appears with View transcript and Handoff brief actions.
     await expect(
