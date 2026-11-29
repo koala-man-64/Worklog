@@ -30,6 +30,7 @@ REQUIRED_TABLES = frozenset(
 )
 DELIVERABLE_TABLES = frozenset({"deliverables", "deliverable_steps", "deliverable_acceptances"})
 GATE_TABLES = frozenset({"step_gates"})
+BLOCKER_TABLES = frozenset({"step_blockers"})
 
 # Every released schema, sealed: the digest of each shape a version shipped in, over its normalized
 # sqlite_master. A digest covers table definitions, constraints, indexes and FTS shadows, never
@@ -39,6 +40,7 @@ GATE_TABLES = frozenset({"step_gates"})
 # digest against it, so a schema change needs a new version, its upgrade, the same change in
 # schema.BASELINE and a new seal.
 SEALED_SCHEMAS: dict[int, frozenset[str]] = {
+    41: frozenset({"5b271f29e569da19d4cc5221f879ba7b785aee5a2bb1c3a3e85a8c5678446105"}),  # roadmap step blockers
     40: frozenset({"c1ee1d4c7267c2083a1fdb7a5fcec90e5c6d3283aa14219a7924cbea01101487"}),  # roadmap step gates
     39: frozenset({"e98f34137635987ea507222fcaf81eedd978c3ca5bb7afce4b30d601b86a755f"}),  # roadmap deliverables and acceptance history
     38: frozenset({"4ba40c9a56f6d482c6e776904f88db74654b1d694196f04eadb6fe7d9b04b9c2"}),  # caller worktree lease claims
@@ -179,6 +181,7 @@ def validate_database(path: Path | str, *, require_current: bool = True) -> None
                     REQUIRED_TABLES
                     | (DELIVERABLE_TABLES if version >= 39 else frozenset())
                     | (GATE_TABLES if version >= 40 else frozenset())
+                    | (BLOCKER_TABLES if version >= 41 else frozenset())
                 )
                 missing = required - tables
                 if missing:

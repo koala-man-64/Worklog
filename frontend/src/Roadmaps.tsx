@@ -43,6 +43,13 @@ import { DecisionsSection, QuestionsSection } from "./QuestionsDecisions";
 import { AgentChips, AgentRoster, rosterOn, workersOn } from "./RoadmapAgents";
 import { AppliedProposals } from "./ProposalHistory";
 import { DependenciesPanel, DependencyCount } from "./Dependencies";
+import {
+  applicableBlockers,
+  BlockerBadge,
+  RoadmapOpenBlockers,
+  StepBlockersPanel,
+  type RoadmapBlockers,
+} from "./StepBlockers";
 import { RoadmapChats } from "./RoadmapChats";
 import {
   RoadmapExecution,
@@ -328,6 +335,15 @@ export function RoadmapDetail({
     AGENTS_REFRESH,
   );
   const openByStep = dependencies.data?.openByStep ?? {};
+  const blockerQuery = useData<RoadmapBlockers>(
+    `/roadmaps/${encodeURIComponent(id)}/blockers`,
+    AGENTS_REFRESH,
+  );
+  const blockerRead = blockerQuery.isPlaceholderData
+    ? undefined
+    : blockerQuery.data;
+  const blockerSummary = (step: Step) =>
+    blockerRead?.summaries ? blockerRead.summaries[step.id] : step.blockerSummary;
   const action = useWrites();
   const [editing, setEditing] = useState(false);
   // The step whose own text is being edited, alone, apart from the structure editor.
@@ -682,6 +698,8 @@ export function RoadmapDetail({
                   placed.length > 0 ||
                   openDependencies > 0 ||
                   (s.gateSummary?.total ?? 0) > 0 ||
+                  applicableBlockers(blockerSummary(s)) > 0 ||
+                  (blockerSummary(s)?.descendantOpen ?? 0) > 0 ||
                   stepRepos.length > 0 ||
                   Boolean(s.workClass)) && (
                   <span className="step-meta">
@@ -697,6 +715,7 @@ export function RoadmapDetail({
                       </small>
                     )}
                     <GateBadge summary={s.gateSummary} />
+                    <BlockerBadge summary={blockerSummary(s)} />
                     <DependencyCount count={openDependencies} />
                     {s.workClass && (
                       <span className={`exec-pill wc-${s.workClass}`}>
@@ -813,6 +832,11 @@ export function RoadmapDetail({
       ) : (
         <p className="muted">No description yet. Add one with Edit step.</p>
       )}
+      <StepBlockersPanel
+        key={`blockers-${selected.id}`}
+        stepId={selected.id}
+        disabled={road.archived || selected.retired}
+      />
       <StepGatesPanel
         key={`gates-${selected.id}`}
         roadmapId={id}
@@ -892,6 +916,8 @@ export function RoadmapDetail({
   const statusView = (
     <>
       <RoadmapDeliverablesSummary roadmapId={id} />
+      <ErrorMessage error={blockerQuery.error} />
+      <RoadmapOpenBlockers items={blockerRead?.items ?? []} />
       <RoadmapGatesSummary roadmapId={id} />
       <StatusBoard
         id={id}
@@ -901,6 +927,7 @@ export function RoadmapDetail({
         workers={workers}
         stepTitle={stepTitle}
         openByStep={openByStep}
+        blockerSummary={blockerSummary}
       />
       <section>
         <h3>Overview</h3>
@@ -1591,6 +1618,7 @@ function StatusBoard({
   workers,
   stepTitle,
   openByStep,
+  blockerSummary,
 }: {
   id: string;
   road: Roadmap;
@@ -1600,6 +1628,7 @@ function StatusBoard({
   workers: RoadmapWorker[];
   stepTitle: (id: string) => string;
   openByStep: Record<string, number>;
+  blockerSummary: (step: Step) => Step["blockerSummary"] | undefined;
 }) {
   // Agents propose as they work, so what waits on the person refreshes as their places do.
   const board = useData<Answer<"/api/v1/roadmaps/{identity}/board">>(
@@ -1622,7 +1651,9 @@ function StatusBoard({
   const doing = leaves.filter((s) =>
     ["doing", "active"].includes(shownStatus(s)),
   );
-  const next = leaves.filter((s) => shownStatus(s) === "open");
+  const next = leaves.filter(
+    (s) => shownStatus(s) === "open" && applicableBlockers(blockerSummary(s)) === 0,
+  );
   const blocked = leaves.filter((s) => s.status === "blocked");
   const questions = (road.questions ?? []).filter(
     (q) => q.status === "open" && !q.archived,
@@ -1771,7 +1802,7 @@ function StatusBoard({
             {next.slice(0, BOARD_ROWS).map((s) => stepRow(s))}
           </ul>
         ) : (
-          <p className="muted">No step is open.</p>
+          <p className="muted">No step is ready.</p>
         )}
         {more(next.length - BOARD_ROWS, "open", outline)}
       </section>

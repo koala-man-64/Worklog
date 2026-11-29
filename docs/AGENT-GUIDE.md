@@ -55,6 +55,7 @@ $env:WORKLOG_AGENT_TOKEN = [Environment]::GetEnvironmentVariable('WORKLOG_AGENT_
 | Note on a roadmap or step | UUID | `title`, `text` | proposal (`note.*`) |
 | Roadmap | UUID | `title`, `overview`, `parentId` for nesting, immutable versions, of which compaction keeps the 20 newest | proposal (`roadmap.*`) |
 | Step | UUID, stable across versions | `title`, `outcome`, `description`, `workClass`, `repositoryIds`, `gateSummary`; progress open, doing, blocked or done on leaf steps (a parent's follows its children and its gates); `retired` | proposal (`step.update`, `step.create`, `step.split`, `step.move`, `progress.set`, `roadmap.revise`) |
+| Blocker | UUID on a roadmap step or phase | title, owner, reporter, open or resolved state and revision | you report directly, and propose edits, resolution or reopening |
 | Step gate | UUID on a roadmap step | `title`, `criteria`, `kind` (`manual`, `approval`, `verification` or `prerequisite`), `humanOnly`, optional linked `target` (`step`, `deliverable`, `ticket` or `question`), effective `state` (`open`, `passed`, `waived` or `unavailable`), `revision` and `archived` | proposal (`gate.create`, `gate.update`, `gate.pass`, `gate.reopen`) unless `humanOnly`; only the person edits, passes or reopens `humanOnly` gates, waives, archives or recovers |
 | Deliverable | UUID on its owning roadmap | `title`, `description`, `stepIds`, checklist `requirements`, `inputs`, `outputs`, state (`planned`, `ready_for_review` or `accepted`), `revision` and `archived` | proposal (`deliverable.create`, `deliverable.update`, `deliverable.submit`, `deliverable.accept`, `deliverable.reopen`). The person archives or recovers. |
 | Wave | UUID | `name`, `summary`, `status` planning, active, completed or cancelled; `repositories` (`tier`, `freezeStatus` open, batching or frozen, `frozenRef`); `steps`; consumer `repins` (`pending`, `in_progress`, `verified` or `waived`); `archived` | proposal (`wave.create`, `wave.update`, `wave.steps`); you report `waves repin`; only the person changes status, freezes, verifies/waives or archives |
@@ -81,7 +82,7 @@ Records are archived, never deleted, and only the person archives or recovers th
 
 | Action | The person | You directly | You by proposal |
 |---|---|---|---|
-| Read work, days, roadmaps, steps, step gates, deliverables, dispatch views, waves, repository queues, people, notes, tickets, resources, discussions, repositories, runs and proposals | yes | yes | - |
+| Read work, days, roadmaps, steps, step gates, blockers, deliverables, dispatch views, waves, repository queues, people, notes, tickets, resources, discussions, repositories, runs and proposals | yes | yes | - |
 | Read chat transcripts, the Claude Code sessions running on the person's machine, the Agents page, Settings, credentials, backups or the export | yes | no | - |
 | Prepare a Codex or Claude desktop session from a work item; read launch status or open that session | yes | no | - |
 | Start a local Codex or Claude child chat under your registered identity with `chats start` | - | yes | - |
@@ -145,6 +146,8 @@ worklog agent --as NAME roadmap deliverables ROADMAP_ID
 worklog agent --as NAME roadmap deliverable DELIVERABLE_ID
 worklog agent --as NAME roadmap deliverable-history DELIVERABLE_ID
 worklog agent --as NAME step deliverables STEP_ID
+worklog agent --as NAME roadmap blockers ROADMAP_ID
+worklog agent --as NAME step blockers STEP_ID
 worklog agent --as NAME roadmap gates ROADMAP_ID --open
 worklog agent --as NAME step gates STEP_ID
 worklog agent --as NAME gate show GATE_ID
@@ -287,14 +290,18 @@ worklog agent --as NAME retire
 | `context` | `[--date DATE] [--repo REPOSITORY_ID] [--item ITEM_ID] [--full]` | `{day,workItems,roadmaps,people,proposals,repositories,runs,participations,updates,tickets,resources}`, a summary by default: work items as `{id,title,status,rank}`, roadmaps as `{id,title,openQuestions}`, people as `{id,name}`, and the latest 10 updates as `{id,kind,text,authorLabel,participationId,createdAt}` with `text` cut to its first line (200 characters). `--full` answers the whole context instead: each work item, roadmap (without its steps), person and update whole, up to 100 of each. Either way: the day's entries, up to 100 of each other list, open proposals (yours in draft and those submitted for review) by title, status and `operationCount` without their changes, open tickets, and resources by title and summary without their text |
 | `dependencies list` | `--type repository\|step\|item\|ticket\|agent --id UUID` | `{prerequisites,dependents}`: active dependency links, including shared agent assignments and direct waits, plus repository catalog links. Ticket references use their canonical UUID |
 | `search QUERY` | `[--limit 50] [--archived]` | `{items:[{id,type,title,snippet,ownerId,routeType,routeId}],total}`; 220-character snippets; the first 30 words of QUERY count |
-| `roadmap outline ID` | - | `{id,title,archived,revision,steps:[{id,title,status,parentId,position,workClass,repositoryIds,waveId,gateSummary}]}`: each step in the plan, retired ones aside, depth-first in outline order, without its text; a parent's status comes from its leaves and its gates |
+| `roadmap outline ID` | - | `{id,title,archived,revision,steps:[{id,title,status,parentId,position,workClass,repositoryIds,waveId,gateSummary,blockerSummary}]}`: each step in the plan, retired ones aside, depth-first in outline order, without its text; a parent's status comes from its leaves and its gates |
 | `roadmap dispatch ID` | `[--wave WAVE_ID] [--repo REPOSITORY_ID] [--include-done]` | Repo + Wave execution view: `summary`, `waves`, `activeWave`, `repoLanes` (per-repo WIP cap, active writers, doing/competing/queued/blocked steps, freeze state, re-pins), `multiRepoLeaves`, `unassignedLeaves` and `gates` |
 | `roadmap show ID` | - | the roadmap with every step's full text, progress, revision and `retired` flag, its versions, work items, notes, links, tracked chats, GitHub references, questions and decisions; without its history |
+| `roadmap blockers ID` | - | `{items,summaries}`: open blockers with their source step, and nonzero counts by step |
 | `roadmap gates ID` | `[--open] [--archived]` | `{items,total,summary}`: pre-completion gates across a roadmap's steps with live effective state, linked target status and rollup counts; `--open` keeps only unsatisfied gates |
 | `roadmap deliverables ID` | `[--own] [--archived] [--limit 50] [--offset 0]` | `{items,total,counts}`: deliverables owned by this roadmap and its descendants unless `--own`, with owner path and checklist counts. Use `--archived` to list archived records |
 | `roadmap deliverable ID` | - | the full deliverable with its requirements, linked steps, inputs, outputs and reference availability |
 | `roadmap deliverable-history ID` | `[--limit 50] [--offset 0]` | `{items,total,events}` with paged acceptance snapshots and up to 50 recent lifecycle events |
 | `step deliverables ID` | `[--limit 50] [--offset 0]` | `{items,total}` with active deliverables linked to the step from its roadmap or an active ancestor |
+| `step blockers ID` | - | `{items,inherited}`: direct blockers and open blockers from ancestor phases |
+| `blocker show ID` | - | one blocker, its reporter and revision |
+| `blocker history ID` | `[--limit 100] [--offset 0]` | blocker reports, edits, resolutions and reopening events |
 | `step gates ID` | `[--archived]` | `{items,total,summary}`: active (or with `--archived`, archived) pre-completion gates attached to one step |
 | `step show ID` | - | the step with its full text, `roadmapId`, `workClass`, `repositoryIds`, `waveIds`, `gateSummary`, active `gates`, notes and attachments; `ancestors`, the steps above it from the top down, and `siblings`, the others under its parent in outline order, each `{id,title,status}` (siblings with `position`); and `chats`, the roadmap's tracked chats on it, archived ones included, in the order they were put there |
 | `gate show ID` | - | one step gate with its `criteria`, `kind`, `humanOnly`, linked `target`, effective `state`, `satisfied`, `autoEvaluated` and `resolution` |
@@ -320,6 +327,8 @@ worklog agent --as NAME roadmap show ROADMAP_ID
 worklog agent --as NAME roadmap deliverables ROADMAP_ID --limit 50
 worklog agent --as NAME roadmap deliverable DELIVERABLE_ID
 worklog agent --as NAME roadmap deliverable-history DELIVERABLE_ID
+worklog agent --as NAME roadmap blockers ROADMAP_ID
+worklog agent --as NAME step blockers STEP_ID
 worklog agent --as NAME roadmap gates ROADMAP_ID --open
 worklog agent --as NAME step deliverables STEP_ID
 worklog agent --as NAME step gates STEP_ID
@@ -360,6 +369,8 @@ worklog agent --as NAME proposal withdraw PROPOSAL_ID --revision 4
 
 ### 5.4 Repositories, runs, participation, updates and your chat
 
+Report roadmap obstacles with `blocker report` on the step or phase where they apply. An open phase blocker also holds open leaves below it from the ready queues. Read the source step and use its current blocker revision when proposing an edit, resolution or reopening.
+
 | Command | Arguments and options | Rev | Request ID | Notes |
 |---|---|---|---|---|
 | `repositories list` | `[--q TEXT] [--archived] [--limit 50] [--offset 0]` | - | - | the catalog; `--archived` lists archived records only |
@@ -379,6 +390,7 @@ worklog agent --as NAME proposal withdraw PROPOSAL_ID --revision 4
 | `participation rejoin ID` | `--revision N` | yes | required | reports again after a release |
 | `participation output ID` | `--pr URL\|NUMBER` and `--commit SHA`, either repeatable; `[--repo REPOSITORY_ID \| --checkout PATH]` | - | required | records what the participation produced, once each; refreshes its report and advances its revision |
 | `updates list` | `[--repo ID] [--item ID] [--participation ID] [--limit 50] [--offset 0]` | - | - | updates as posted |
+| `blocker report` | `--step ID --title TEXT [--details TEXT] [--owner KIND ID]` | - | required | reports an open blocker immediately with your identity. Owner kind is `person` or `agent` |
 | `updates post` | `--participation ID` and either `--text TEXT [--kind update\|blocker]` or `--file FILE` | - | required | immutable; advances the participation's revision |
 | `chats track` | `--item ITEM_ID`, or `--roadmap ROADMAP_ID [--step STEP_ID]` (repeat `--step`); `[--title TITLE] [--provider PROVIDER] [--model MODEL]` | - | required | tracks the chat you registered with there, and prints it with `created`; where it is tracked already, adds the steps you name |
 | `chats start` | `--provider codex\|claude [--cwd DIR] [--label LABEL] [--model MODEL] [--reasoning-effort LEVEL]` | - | required | runs the installed provider CLI on this machine and registers its new chat as a child agent. See section 5.10. |
@@ -451,6 +463,9 @@ worklog agent --as NAME participation release PARTICIPATION_ID --revision 4 --re
 worklog agent --as NAME participation rejoin PARTICIPATION_ID --revision 5 --request-id participation-rejoin-1
 worklog agent --as NAME participation output PARTICIPATION_ID --pr https://dev.azure.com/ORG/PROJECT/_git/REPO/pullrequest/51 --commit 43b69ae9 --checkout C:/Projects/repo --request-id participation-output-1
 worklog agent --as NAME updates list --participation PARTICIPATION_ID
+worklog agent --as NAME blocker report --step STEP_ID --title 'Waiting for schema review' --request-id report-blocker-1
+worklog agent --as NAME blocker show BLOCKER_ID
+worklog agent --as NAME blocker history BLOCKER_ID
 worklog agent --as NAME updates post --participation PARTICIPATION_ID --kind blocker --text 'Waiting for the schema review.' --request-id update-blocker-1
 worklog agent --as NAME chats track --item ITEM_ID --request-id track-CHAT_ID-item
 worklog agent --as NAME chats track --roadmap ROADMAP_ID --step STEP_ID --step OTHER_STEP_ID --title 'Parser fix' --provider claude --model MODEL --request-id track-CHAT_ID-roadmap
@@ -847,6 +862,9 @@ A proposal is a JSON file with a title (up to 1,000 bytes), a rationale for the 
 | `step.create` | `roadmapId`, `revision`, `title` | `id`, `parentId`, `description`, `outcome`, `position`, `repositoryIds`, `workClass` |
 | `step.split` | `id`, `revision`, `children` | `clearParentRepositories`, `inheritWaves`, `rehomeToChildIndex` |
 | `step.move` | `id`, `revision` | `parentId`, `position` |
+| `blocker.update` | `id`, `revision` | `title`, `details`, `owner` |
+| `blocker.resolve` | `id`, `revision`, `note` | - |
+| `blocker.reopen` | `id`, `revision`, `note` | - |
 | `gate.create` | `stepId`, `title` | `id`, `criteria`, `kind`, `humanOnly`, `target`, `position` |
 | `gate.update` | `id`, `revision` | `title`, `criteria`, `kind`, `humanOnly`, `target`, `position` |
 | `gate.pass` | `id`, `revision` | `note` |
@@ -1195,7 +1213,7 @@ History older than 90 days may be thinned. When the person runs `worklog compact
 - **Work, and a work item's page.** Your participation under "Participants" and "Recent updates", and tracked chats under "Agent chats". Also the item's tickets, "GitHub commits & PRs", and under "Applied proposals" every proposal applied to it, with the changes each made there.
 - **Tickets.** Every ticket, with its author, assignee and comments.
 - **Resources.** The reference pages the person writes for you and for themselves. You change them only by proposal.
-- **Roadmaps.** A status board first: each phase's progress, open completion gates under "Gates", the steps in progress with the agents working on them, the open steps next, and under "Needs you" the open questions, blocked steps and proposals waiting on Review that would change the roadmap. How many questions are open shows beside Roadmaps in the sidebar. In the outline, "Agents working here", gate badges with an "Open gates only" filter, and agent chips beside each step, for work going on now. Under "Execution", leaf steps group into "Repository lanes" with WIP caps, active writers, competing Doing work, queued order, synchronized waves across dependency tiers, upstream freezes, "Consumer re-pins", "Multi-repo leaves to split" and "Unassigned leaves". Under "Agents", on the roadmap and on each step, every agent whose reported work, updates, roles, discussion messages or tracked chats tie it there, now or before. Also tracked chats, questions and decisions, and "Applied proposals".
+- **Roadmaps.** A status board first: each phase's progress, open blockers on steps and phases, open completion gates under "Gates", the steps in progress with the agents working on them, the open steps next, and under "Needs you" the open questions, blocked steps and proposals waiting on Review that would change the roadmap. How many questions are open shows beside Roadmaps in the sidebar. In the outline, "Agents working here", gate badges with an "Open gates only" filter, and agent chips beside each step, for work going on now. Under "Execution", leaf steps group into "Repository lanes" with WIP caps, active writers, competing Doing work, queued order, synchronized waves across dependency tiers, upstream freezes, "Consumer re-pins", "Multi-repo leaves to split" and "Unassigned leaves". Under "Agents", on the roadmap and on each step, every agent whose reported work, updates, roles, discussion messages or tracked chats tie it there, now or before. Also tracked chats, questions and decisions, and "Applied proposals".
 - **Repositories.** Registered repositories; yours say "Registered by" your label and "unreviewed" until the person confirms them. A repository's page lists "Execution policy" (dependency tier, WIP cap and upstream dependencies), "Execution queue", participants and recent updates. "Open agent runs" lets the person end a run you left open. Each repository's own discussion is on Discussions.
 - **Pull requests.** PRs linked to work items and roadmaps. Give the PR author's name or handle in `submittedBy` when you know it. Use `chatId` to link the chat that worked on it.
 - **Agents.** One entry per identity. It shows a status ("Reporting work", "Stale reports", "No current reports" or "Credential revoked"), your runs, messages and updates, under "From its work" the work your runs, messages and updates tie you to, and under "Proposals" every proposal you made, with where each got to. An identity that continued in a new chat stays one entry, its credentials naming each chat it worked in.
@@ -1222,6 +1240,7 @@ Point the person to the page that matters:
 | continuing an identity (`register --continue`) | `/agent-registrations/continue` | the identity's new credential in Settings, "Registered by" the same agent for the new chat, beside the old one, revoked |
 | run | `/agent-runs` | "Runs" on an agent's page; "Open agent runs" on Repositories |
 | participation | `/participations` | "Participants"; "Reported activity across repositories" |
+| blocker (`blocker report`) | `/steps/ID/blockers` | "Blockers" in Step details |
 | update (`--kind update` or `blocker`) | `/coordination-updates` | "Recent updates" |
 | tracked chat | agent chat (`/chats` record) | "Agent chats"; the Chats page |
 | chat ID | `chatId`, `externalChatId` | the chat ID in "Add chat" |

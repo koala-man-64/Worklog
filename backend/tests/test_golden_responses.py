@@ -310,6 +310,15 @@ class World:
             "note": "Reviewed auth boundary",
         })
 
+        blocker = self.write(a, "POST", f"/steps/{child}/blockers", {
+            "title": "Vendor access pending", "details": "Await the access receipt.",
+        })
+        ids["blocker"] = blocker["id"]
+        path = f"/blockers/{blocker['id']}"
+        edited = self.write(p, "PATCH", path, {"revision": blocker["revision"], "details": "Receipt due tomorrow."})
+        resolved = self.write(p, "POST", path + "/resolve", {"revision": edited["revision"], "note": "Access received."})
+        self.write(p, "POST", path + "/reopen", {"revision": resolved["revision"], "note": "Access expired."})
+
 
 # A read's other forms, each its own golden file: the context's summary is its default (audit 3.5).
 VARIANTS = {"/context": ("detail=full",)}
@@ -328,6 +337,7 @@ def concrete(template: str, ids: dict[str, str], today: str) -> str:
                  ("/github/", "github"), ("/chats/", "chat"), ("/people/", "person"), ("/resources/", "resource"),
                  ("/repositories/", "repository"), ("/waves/", "wave"),
                  ("/dependencies/roadmaps/", "roadmap"), ("/dependencies/", "dependency"),
+                 ("/blockers/", "blocker"),
                  ("/discussions/messages/", "message"),
                  ("/discussions/participants/", "agent"), ("/discussions/", "discussion"), ("/agents/", "agent"),
                  ("/agent-runs/", "run"), ("/participations/", "participation"), ("/leases/", "lease"), ("/proposals/", "proposal")]

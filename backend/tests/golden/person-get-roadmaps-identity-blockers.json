@@ -1,0 +1,39 @@
+{
+  "body": {
+    "items": [
+      {
+        "createdAt": "<time.ffffff+hh:mm>",
+        "details": "Receipt due tomorrow.",
+        "id": "<id1>",
+        "owner": null,
+        "reportedBy": {
+          "id": "<id4>",
+          "kind": "agent",
+          "label": "Builder"
+        },
+        "resolutionNote": null,
+        "resolvedAt": null,
+        "revision": 4,
+        "roadmapId": "<id3>",
+        "state": "open",
+        "stepId": "<id2>",
+        "stepTitle": "Child",
+        "title": "Vendor access pending",
+        "updatedAt": "<time.ffffff+hh:mm>"
+      }
+    ],
+    "summaries": {
+      "<id2>": {
+        "descendantOpen": 0,
+        "directOpen": 1,
+        "inheritedOpen": 0
+      },
+      "<id5>": {
+        "descendantOpen": 1,
+        "directOpen": 0,
+        "inheritedOpen": 0
+      }
+    }
+  },
+  "status": 200
+}

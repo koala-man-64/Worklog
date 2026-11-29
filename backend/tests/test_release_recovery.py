@@ -172,10 +172,11 @@ def test_the_upgrade_from_v18_snapshots_first_and_changes_no_record(tmp_path):
         V37_TABLES,
         V39_TABLES,
         V40_TABLES,
+        V41_TABLES,
     )
 
     assert set(tables(path)) == {
-        *names, *V33_TABLES, *V34_TABLES, *V35_TABLES, *V36_TABLES, *V37_TABLES, *V39_TABLES, *V40_TABLES,
+        *names, *V33_TABLES, *V34_TABLES, *V35_TABLES, *V36_TABLES, *V37_TABLES, *V39_TABLES, *V40_TABLES, *V41_TABLES,
     }
     assert before_v33(rows(path, names)) == {**before, "github_refs": [(*ref, "") for ref in before["github_refs"]]}
     assert search_rows(path, "1") == search

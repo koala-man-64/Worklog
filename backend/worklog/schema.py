@@ -224,3 +224,28 @@ CREATE UNIQUE INDEX step_gates_active_target ON step_gates(step_id,target_type,t
 """
 
 BASELINE += STEP_GATES_SCHEMA
+
+STEP_BLOCKERS_SCHEMA = """
+CREATE TABLE step_blockers(
+    id TEXT PRIMARY KEY,
+    step_id TEXT NOT NULL REFERENCES steps(id),
+    title TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '',
+    owner_kind TEXT CHECK(owner_kind IN('person','agent')),
+    owner_id TEXT,
+    owner_label TEXT,
+    reporter_kind TEXT NOT NULL CHECK(reporter_kind IN('human','agent')),
+    reporter_id TEXT NOT NULL,
+    reporter_label TEXT NOT NULL,
+    resolved_at TEXT,
+    resolution_note TEXT,
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK((owner_kind IS NULL)=(owner_id IS NULL) AND (owner_id IS NULL)=(owner_label IS NULL)),
+    CHECK((resolved_at IS NULL)=(resolution_note IS NULL))
+);
+CREATE INDEX step_blockers_step_state ON step_blockers(step_id,resolved_at);
+"""
+
+BASELINE += STEP_BLOCKERS_SCHEMA

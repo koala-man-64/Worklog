@@ -1,7 +1,27 @@
 {
   "body": {
     "activeWriters": 1,
-    "blocked": [],
+    "blocked": [
+      {
+        "blockerSummary": {
+          "descendantOpen": 0,
+          "directOpen": 1,
+          "inheritedOpen": 0
+        },
+        "id": "<id8>",
+        "multiRepo": false,
+        "queuePosition": null,
+        "revision": 2,
+        "roadmapId": "<id4>",
+        "roadmapTitle": "Plan 2",
+        "status": "open",
+        "title": "Child",
+        "waveId": "<id3>",
+        "waveName": "Wave 1",
+        "waveStatus": "active",
+        "workClass": "critical_path"
+      }
+    ],
     "doing": [],
     "doingCount": 0,
     "done": [],
@@ -40,22 +60,7 @@
         "worktreePath": ""
       }
     ],
-    "queued": [
-      {
-        "id": "<id8>",
-        "multiRepo": false,
-        "queuePosition": null,
-        "revision": 2,
-        "roadmapId": "<id4>",
-        "roadmapTitle": "Plan 2",
-        "status": "open",
-        "title": "Child",
-        "waveId": "<id3>",
-        "waveName": "Wave 1",
-        "waveStatus": "active",
-        "workClass": "critical_path"
-      }
-    ],
+    "queued": [],
     "repins": [
       {
         "commitSha": "",

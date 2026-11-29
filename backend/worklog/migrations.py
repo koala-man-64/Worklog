@@ -14,10 +14,33 @@ import sqlite3
 
 from .common import now, setting, today, uid
 
-SCHEMA_VERSION = 40
+SCHEMA_VERSION = 41
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39})
+                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40})
+
+STEP_BLOCKERS_SCHEMA = """
+CREATE TABLE step_blockers(
+    id TEXT PRIMARY KEY,
+    step_id TEXT NOT NULL REFERENCES steps(id),
+    title TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '',
+    owner_kind TEXT CHECK(owner_kind IN('person','agent')),
+    owner_id TEXT,
+    owner_label TEXT,
+    reporter_kind TEXT NOT NULL CHECK(reporter_kind IN('human','agent')),
+    reporter_id TEXT NOT NULL,
+    reporter_label TEXT NOT NULL,
+    resolved_at TEXT,
+    resolution_note TEXT,
+    revision INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    CHECK((owner_kind IS NULL)=(owner_id IS NULL) AND (owner_id IS NULL)=(owner_label IS NULL)),
+    CHECK((resolved_at IS NULL)=(resolution_note IS NULL))
+);
+CREATE INDEX step_blockers_step_state ON step_blockers(step_id,resolved_at);
+"""
 
 # v36's delivery tables start empty. Keep this DDL here, separate from schema.BASELINE, so a
 # future baseline change cannot rewrite the historical v36 upgrade.
@@ -1139,6 +1162,8 @@ def upgrade(conn: sqlite3.Connection) -> None:
         execute_schema(conn, DELIVERABLES_SCHEMA)
     if version < 40:
         execute_schema(conn, STEP_GATES_SCHEMA)
+    if version < 41:
+        execute_schema(conn, STEP_BLOCKERS_SCHEMA)
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 

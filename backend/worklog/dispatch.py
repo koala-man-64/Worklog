@@ -8,7 +8,7 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from . import gates
+from . import blockers, gates
 from .common import AppError, rows_in
 from .discussions import DiscussionService
 from .leases import repository_slot_summaries
@@ -337,8 +337,10 @@ class DispatchService:
         ]
         by_id = {s["id"]: s for s in steps}
         gate_summaries = gates.summaries_by_step(conn, by_id)
+        blocker_summaries = blockers.summaries_for_roadmaps(conn, [roadmap_id])
         for sid, s in by_id.items():
             s["gateSummary"] = gate_summaries.get(sid, gates.empty_summary())
+            s["blockerSummary"] = blocker_summaries.get(sid, blockers.empty_summary())
         children: dict[str | None, list[dict[str, Any]]] = defaultdict(list)
         for s in steps:
             children[s["parentId"]].append(s)
@@ -479,7 +481,11 @@ class DispatchService:
                 "phasePath": phase_path(st["id"]),
                 "activeAgents": step_agents.get(st["id"], []),
                 "gateSummary": st["gateSummary"],
+                "blockerSummary": st["blockerSummary"],
             }
+
+        def held(step: dict[str, Any]) -> bool:
+            return blockers.holds_open_work(step["status"], step["blockerSummary"])
 
         repo_lanes = []
         competing_doing_total = 0
@@ -508,8 +514,8 @@ class DispatchService:
                 else:
                     doing_in_wave.append(card)
             competing_doing_total += len(competing_wip)
-            queued = [step_card(s, rid) for s in sorted((s for s in repo_leaves if s["status"] == "open"), key=sort_key)]
-            blocked = [step_card(s, rid) for s in sorted((s for s in repo_leaves if s["status"] == "blocked"), key=sort_key)]
+            queued = [step_card(s, rid) for s in sorted((s for s in repo_leaves if s["status"] == "open" and not held(s)), key=sort_key)]
+            blocked = [step_card(s, rid) for s in sorted((s for s in repo_leaves if s["status"] == "blocked" or held(s)), key=sort_key)]
             done_leaves = [s for s in repo_leaves if s["status"] == "done"]
             done_cards = [step_card(s, rid) for s in sorted(done_leaves, key=sort_key)] if include_done else []
 
@@ -607,8 +613,8 @@ class DispatchService:
                 "totalLeaves": len(root_leaves),
                 "doneLeaves": sum(1 for x in root_leaves if x["status"] == "done"),
                 "doingLeaves": sum(1 for x in root_leaves if x["status"] == "doing"),
-                "blockedLeaves": sum(1 for x in root_leaves if x["status"] == "blocked"),
-                "openLeaves": sum(1 for x in root_leaves if x["status"] == "open"),
+                "blockedLeaves": sum(1 for x in root_leaves if x["status"] == "blocked" or held(x)),
+                "openLeaves": sum(1 for x in root_leaves if x["status"] == "open" and not held(x)),
             })
 
         return {
@@ -621,7 +627,7 @@ class DispatchService:
             "summary": {
                 "totalLeaves": len(leaves),
                 "doingLeaves": sum(1 for s in leaves if s["status"] == "doing"),
-                "blockedLeaves": sum(1 for s in leaves if s["status"] == "blocked"),
+                "blockedLeaves": sum(1 for s in leaves if s["status"] == "blocked" or held(s)),
                 "doneLeaves": sum(1 for s in leaves if s["status"] == "done"),
                 "overCapRepos": sum(1 for lane in repo_lanes if lane["overWipCap"]),
                 "competingDoingCount": competing_doing_total,
@@ -711,6 +717,7 @@ class DispatchService:
             (repository_id,),
         ).fetchall()
         step_ids = [r["id"] for r in rows]
+        blocker_summaries = blockers.summaries_for_roadmaps(conn, (r["roadmap_id"] for r in rows))
         wave_by_step: dict[str, tuple[str, str, str]] = {}
         repo_counts: dict[str, int] = defaultdict(int)
         if step_ids:
@@ -729,6 +736,12 @@ class DispatchService:
             ):
                 repo_counts[sid] = int(cnt or 0)
 
+        def blocker_summary(r: sqlite3.Row) -> dict[str, int]:
+            return blocker_summaries.get(r["id"], blockers.empty_summary())
+
+        def held(r: sqlite3.Row) -> bool:
+            return blockers.holds_open_work(r["status"], blocker_summary(r))
+
         def entry(r: sqlite3.Row) -> dict[str, Any]:
             w = wave_by_step.get(r["id"])
             return {
@@ -744,6 +757,7 @@ class DispatchService:
                 "waveName": w[1] if w else None,
                 "waveStatus": w[2] if w else None,
                 "multiRepo": repo_counts.get(r["id"], 1) >= 2 and r["work_class"] != "gate",
+                "blockerSummary": blocker_summary(r),
             }
 
         def order(r: sqlite3.Row) -> tuple:
@@ -758,8 +772,8 @@ class DispatchService:
             )
 
         doing = [entry(r) for r in sorted((r for r in rows if r["status"] == "doing"), key=order)]
-        queued = [entry(r) for r in sorted((r for r in rows if r["status"] == "open"), key=order)]
-        blocked = [entry(r) for r in sorted((r for r in rows if r["status"] == "blocked"), key=order)]
+        queued = [entry(r) for r in sorted((r for r in rows if r["status"] == "open" and not held(r)), key=order)]
+        blocked = [entry(r) for r in sorted((r for r in rows if r["status"] == "blocked" or held(r)), key=order)]
         done_rows = [r for r in rows if r["status"] == "done"]
         done = [entry(r) for r in sorted(done_rows, key=order)] if include_done else []
 

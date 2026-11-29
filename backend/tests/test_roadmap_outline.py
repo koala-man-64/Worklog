@@ -75,7 +75,7 @@ def test_the_outline_gives_every_step_in_outline_order_without_its_text(client):
         (A2, "Writer", "open", ROOT_A)]
     assert all(
         set(step) == {
-            "id", "title", "status", "parentId", "position", "workClass", "repositoryIds", "waveId", "gateSummary",
+            "id", "title", "status", "parentId", "position", "workClass", "repositoryIds", "waveId", "gateSummary", "blockerSummary",
         }
         for step in outline["steps"]
     )

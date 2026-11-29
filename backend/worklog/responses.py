@@ -810,6 +810,51 @@ class RoadmapGates(Answer):
     summary: GateSummary
 
 
+class BlockerSummary(Answer):
+    directOpen: int
+    inheritedOpen: int
+    descendantOpen: int
+
+
+class BlockerOwnerRef(Answer):
+    kind: Literal["person", "agent"]
+    id: str
+    label: str
+
+
+class BlockerReporter(Answer):
+    kind: Literal["human", "agent"]
+    id: str
+    label: str
+
+
+class StepBlocker(Answer):
+    id: str
+    stepId: str
+    stepTitle: str
+    roadmapId: str
+    title: str
+    details: str
+    owner: BlockerOwnerRef | None
+    reportedBy: BlockerReporter
+    state: Literal["open", "resolved"]
+    resolutionNote: str | None
+    resolvedAt: str | None
+    revision: int
+    createdAt: str
+    updatedAt: str
+
+
+class RoadmapBlockers(Answer):
+    items: list[StepBlocker]
+    summaries: dict[str, BlockerSummary]
+
+
+class StepBlockers(Answer):
+    items: list[StepBlocker]
+    inherited: list[StepBlocker]
+
+
 class PlanStep(Answer):
     """A step's own fields, as a roadmap's steps and its saved revisions give them. A parent's
     status is derived from its leaves."""
@@ -840,6 +885,7 @@ class RoadmapStep(PlanStep):
     # and an agent reported work within two hours on it, on a work item on it, or on a step under it
     # that shows Active. Never for a retired step. Worked out on each read and never stored.
     agentActive: bool
+    blockerSummary: BlockerSummary
 
 
 class RoadmapVersion(Answer):
@@ -1079,6 +1125,7 @@ class OutlineStep(Answer):
     repositoryIds: list[str]
     waveId: str | None
     gateSummary: GateSummary
+    blockerSummary: BlockerSummary
 
 
 class RoadmapOutline(Answer):
@@ -3057,6 +3104,7 @@ class DispatchStepCard(Answer):
     phasePath: list[DispatchPhaseLink]
     activeAgents: list[DispatchStepAgent]
     gateSummary: GateSummary
+    blockerSummary: BlockerSummary
 
 
 class DispatchUnassignedStepCard(DispatchStepCard):
@@ -3173,6 +3221,7 @@ class RepositoryQueueStep(Answer):
     waveName: str | None
     waveStatus: str | None
     multiRepo: bool
+    blockerSummary: BlockerSummary
 
 
 class RepositoryQueue(Answer):

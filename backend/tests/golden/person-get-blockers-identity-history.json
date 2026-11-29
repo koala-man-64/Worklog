@@ -1,0 +1,190 @@
+{
+  "body": {
+    "items": [
+      {
+        "actorId": "local-user",
+        "actorKind": "human",
+        "actorLabel": "You",
+        "after": {
+          "createdAt": "<time.ffffff+hh:mm>",
+          "details": "Receipt due tomorrow.",
+          "id": "<id2>",
+          "owner": null,
+          "reopenNote": "Access expired.",
+          "reportedBy": {
+            "id": "<id5>",
+            "kind": "agent",
+            "label": "Builder"
+          },
+          "resolutionNote": null,
+          "resolvedAt": null,
+          "revision": 4,
+          "roadmapId": "<id4>",
+          "state": "open",
+          "stepId": "<id3>",
+          "stepTitle": "Child",
+          "title": "Vendor access pending",
+          "updatedAt": "<time.ffffff+hh:mm>"
+        },
+        "before": {
+          "createdAt": "<time.ffffff+hh:mm>",
+          "details": "Receipt due tomorrow.",
+          "id": "<id2>",
+          "owner": null,
+          "reportedBy": {
+            "id": "<id5>",
+            "kind": "agent",
+            "label": "Builder"
+          },
+          "resolutionNote": "Access received.",
+          "resolvedAt": "<time.ffffff+hh:mm>",
+          "revision": 3,
+          "roadmapId": "<id4>",
+          "state": "resolved",
+          "stepId": "<id3>",
+          "stepTitle": "Child",
+          "title": "Vendor access pending",
+          "updatedAt": "<time.ffffff+hh:mm>"
+        },
+        "createdAt": "<time.ffffff+hh:mm>",
+        "entityId": "<id2>",
+        "id": "<id1>",
+        "kind": "blocker.reopen",
+        "localDate": "<today>"
+      },
+      {
+        "actorId": "local-user",
+        "actorKind": "human",
+        "actorLabel": "You",
+        "after": {
+          "createdAt": "<time.ffffff+hh:mm>",
+          "details": "Receipt due tomorrow.",
+          "id": "<id2>",
+          "owner": null,
+          "reportedBy": {
+            "id": "<id5>",
+            "kind": "agent",
+            "label": "Builder"
+          },
+          "resolutionNote": "Access received.",
+          "resolvedAt": "<time.ffffff+hh:mm>",
+          "revision": 3,
+          "roadmapId": "<id4>",
+          "state": "resolved",
+          "stepId": "<id3>",
+          "stepTitle": "Child",
+          "title": "Vendor access pending",
+          "updatedAt": "<time.ffffff+hh:mm>"
+        },
+        "before": {
+          "createdAt": "<time.ffffff+hh:mm>",
+          "details": "Receipt due tomorrow.",
+          "id": "<id2>",
+          "owner": null,
+          "reportedBy": {
+            "id": "<id5>",
+            "kind": "agent",
+            "label": "Builder"
+          },
+          "resolutionNote": null,
+          "resolvedAt": null,
+          "revision": 2,
+          "roadmapId": "<id4>",
+          "state": "open",
+          "stepId": "<id3>",
+          "stepTitle": "Child",
+          "title": "Vendor access pending",
+          "updatedAt": "<time.ffffff+hh:mm>"
+        },
+        "createdAt": "<time.ffffff+hh:mm>",
+        "entityId": "<id2>",
+        "id": "<id6>",
+        "kind": "blocker.resolve",
+        "localDate": "<today>"
+      },
+      {
+        "actorId": "local-user",
+        "actorKind": "human",
+        "actorLabel": "You",
+        "after": {
+          "createdAt": "<time.ffffff+hh:mm>",
+          "details": "Receipt due tomorrow.",
+          "id": "<id2>",
+          "owner": null,
+          "reportedBy": {
+            "id": "<id5>",
+            "kind": "agent",
+            "label": "Builder"
+          },
+          "resolutionNote": null,
+          "resolvedAt": null,
+          "revision": 2,
+          "roadmapId": "<id4>",
+          "state": "open",
+          "stepId": "<id3>",
+          "stepTitle": "Child",
+          "title": "Vendor access pending",
+          "updatedAt": "<time.ffffff+hh:mm>"
+        },
+        "before": {
+          "createdAt": "<time.ffffff+hh:mm>",
+          "details": "Await the access receipt.",
+          "id": "<id2>",
+          "owner": null,
+          "reportedBy": {
+            "id": "<id5>",
+            "kind": "agent",
+            "label": "Builder"
+          },
+          "resolutionNote": null,
+          "resolvedAt": null,
+          "revision": 1,
+          "roadmapId": "<id4>",
+          "state": "open",
+          "stepId": "<id3>",
+          "stepTitle": "Child",
+          "title": "Vendor access pending",
+          "updatedAt": "<time.ffffff+hh:mm>"
+        },
+        "createdAt": "<time.ffffff+hh:mm>",
+        "entityId": "<id2>",
+        "id": "<id7>",
+        "kind": "blocker.update",
+        "localDate": "<today>"
+      },
+      {
+        "actorId": "<id5>",
+        "actorKind": "agent",
+        "actorLabel": "Builder",
+        "after": {
+          "createdAt": "<time.ffffff+hh:mm>",
+          "details": "Await the access receipt.",
+          "id": "<id2>",
+          "owner": null,
+          "reportedBy": {
+            "id": "<id5>",
+            "kind": "agent",
+            "label": "Builder"
+          },
+          "resolutionNote": null,
+          "resolvedAt": null,
+          "revision": 1,
+          "roadmapId": "<id4>",
+          "state": "open",
+          "stepId": "<id3>",
+          "stepTitle": "Child",
+          "title": "Vendor access pending",
+          "updatedAt": "<time.ffffff+hh:mm>"
+        },
+        "before": null,
+        "createdAt": "<time.ffffff+hh:mm>",
+        "entityId": "<id2>",
+        "id": "<id8>",
+        "kind": "blocker.create",
+        "localDate": "<today>"
+      }
+    ],
+    "total": 4
+  },
+  "status": 200
+}

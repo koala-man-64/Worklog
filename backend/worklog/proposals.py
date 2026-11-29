@@ -715,7 +715,7 @@ class ProposalService:
         forecast = Forecast(conn)
         waves: dict[str, dict | None] = {}
         deliverables: dict[str, dict | None] = {}
-        gates_seen: dict[str, dict | None] = {}
+        step_records: dict[tuple[str, str], dict | None] = {}
         conflicts = []
         for number, op in enumerate(operations, 1):
             action, payload = op["action"], op["payload"]
@@ -808,34 +808,38 @@ class ProposalService:
                         })
                 else:
                     deliverable["revision"] += 1
-            elif action in {"gate.update", "gate.pass", "gate.reopen"}:
+            elif action in {"gate.update", "gate.pass", "gate.reopen",
+                            "blocker.update", "blocker.resolve", "blocker.reopen"}:
                 identity = payload.get("id")
                 if not isinstance(identity, str):
                     continue
-                if identity not in gates_seen:
-                    grow = conn.execute(
-                        "SELECT g.id,s.roadmap_id,g.title,g.revision FROM step_gates g "
-                        "JOIN steps s ON s.id=g.step_id WHERE g.id=?",
+                kind = action.split(".", 1)[0]
+                key = (kind, identity)
+                if key not in step_records:
+                    table = "step_gates" if kind == "gate" else "step_blockers"
+                    record = conn.execute(
+                        f"SELECT c.id,s.roadmap_id,c.title,c.revision FROM {table} c "
+                        "JOIN steps s ON s.id=c.step_id WHERE c.id=?",
                         (identity,),
                     ).fetchone()
-                    gates_seen[identity] = dict(grow) if grow else None
-                gate = gates_seen[identity]
-                if gate is None:
+                    step_records[key] = dict(record) if record else None
+                record = step_records[key]
+                if record is None:
                     continue
-                if gate["revision"] != payload.get("revision"):
-                    if roadmap_id is None or gate["roadmap_id"] == roadmap_id:
+                if record["revision"] != payload.get("revision"):
+                    if roadmap_id is None or record["roadmap_id"] == roadmap_id:
                         conflicts.append({
                             "operation": number,
                             "action": action,
-                            "targetType": "gate",
+                            "targetType": kind,
                             "targetId": identity,
-                            "targetTitle": gate["title"],
-                            "roadmapId": gate["roadmap_id"],
+                            "targetTitle": record["title"],
+                            "roadmapId": record["roadmap_id"],
                             "expectedRevision": payload.get("revision"),
-                            "currentRevision": gate["revision"],
+                            "currentRevision": record["revision"],
                         })
                 else:
-                    gate["revision"] += 1
+                    record["revision"] += 1
             elif action in {"wave.update", "wave.steps"}:
                 wid = payload.get("id")
                 if not isinstance(wid, str):

@@ -318,6 +318,28 @@ export const commands = {
       "PATCH",
       body,
     ),
+  reportBlocker: (stepId: string, body: Schema["BlockerCreate"]) =>
+    request<Answer<"/api/v1/steps/{identity}/blockers", "post">>(
+      `/steps/${encodeURIComponent(stepId)}/blockers`,
+      "POST",
+      body,
+    ),
+  updateBlocker: (id: string, body: Schema["BlockerUpdate"]) =>
+    request<Answer<"/api/v1/blockers/{identity}", "patch">>(
+      `/blockers/${encodeURIComponent(id)}`,
+      "PATCH",
+      body,
+    ),
+  transitionBlocker: (
+    id: string,
+    transition: "resolve" | "reopen",
+    body: Schema["BlockerTransition"],
+  ) =>
+    request<Schema["StepBlocker"]>(
+      `/blockers/${encodeURIComponent(id)}/${transition}`,
+      "POST",
+      body,
+    ),
   createStepGate: (stepId: string, body: Schema["GateCreate"]) =>
     request<Answer<"/api/v1/steps/{identity}/gates", "post">>(
       `/steps/${encodeURIComponent(stepId)}/gates`,

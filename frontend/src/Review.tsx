@@ -206,8 +206,8 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
             priorDeliverableRevision(p.operations, index, target, currentRevision)
           }
           priorGate={(target) => priorGateState(p.operations, index, target)}
-          priorGateRevision={(target, currentRevision) =>
-            priorGateRevision(p.operations, index, target, currentRevision)
+          priorStepRecordRevision={(target, kind, currentRevision) =>
+            priorStepRecordRevision(p.operations, index, target, kind, currentRevision)
           }
           createdBy={(name) => {
             const at = declared.get(name);
@@ -457,16 +457,17 @@ function priorGateState(
   return state;
 }
 
-function priorGateRevision(
+function priorStepRecordRevision(
   operations: Operation[],
   beforeIndex: number,
   target: string,
+  kind: "gate" | "blocker",
   currentRevision?: number,
 ): number | null | undefined {
   let revision = currentRevision;
   let found = false;
   for (const operation of operations.slice(0, beforeIndex)) {
-    if (!operation.action.startsWith("gate.") || operation.payload.id !== target)
+    if (!operation.action.startsWith(kind + ".") || operation.payload.id !== target)
       continue;
     if (operation.action === "gate.create") {
       revision = 1;
@@ -474,7 +475,7 @@ function priorGateRevision(
       continue;
     }
     if (
-      !(["gate.update", "gate.pass", "gate.reopen"] as string[]).includes(
+      !(["gate.update", "gate.pass", "gate.reopen", "blocker.update", "blocker.resolve", "blocker.reopen"] as string[]).includes(
         operation.action,
       )
     )
@@ -510,6 +511,7 @@ function currentPath(
   }
   if (action === "progress.set" || action.startsWith("step.")) return "/steps/" + id;
   if (action.startsWith("gate.")) return "/gates/" + id;
+  if (action.startsWith("blocker.")) return "/blockers/" + id;
   if (action.startsWith("deliverable.")) return "/deliverables/" + id;
   if (action.startsWith("dependency.")) return "/dependencies/" + id;
   if (action.startsWith("wave.")) return "/waves/" + id;
@@ -545,7 +547,7 @@ export function OperationDiff({
   priorDeliverable,
   priorDeliverableRevision,
   priorGate,
-  priorGateRevision,
+  priorStepRecordRevision,
   onStale,
 }: {
   // The change's place in the proposal, as a failed approval names it.
@@ -565,9 +567,10 @@ export function OperationDiff({
   ) => number | null | undefined;
   /** Gate state staged by earlier changes in the same proposal. */
   priorGate?: (target: string) => Record<string, unknown> | undefined;
-  /** The gate revision that remains after earlier matching changes in this proposal. */
-  priorGateRevision?: (
+  /** The gate or blocker revision after earlier matching changes in this proposal. */
+  priorStepRecordRevision?: (
     target: string,
+    kind: "gate" | "blocker",
     currentRevision?: number,
   ) => number | null | undefined;
   // The number of the earlier change that creates the record a name stands
@@ -637,15 +640,11 @@ export function OperationDiff({
   });
   const before =
     current.data ?? (holder as unknown as Record<string, unknown> | null);
-  const stagedRevision = action.startsWith("gate.")
-    ? priorGateRevision?.(
-        target,
-        typeof before?.revision === "number" ? before.revision : undefined,
-      )
-    : priorDeliverableRevision?.(
-        target,
-        typeof before?.revision === "number" ? before.revision : undefined,
-      );
+  const currentRevision = typeof before?.revision === "number" ? before.revision : undefined;
+  const stepRecord = action.startsWith("gate.") ? "gate" : action.startsWith("blocker.") ? "blocker" : null;
+  const stagedRevision = stepRecord
+    ? priorStepRecordRevision?.(target, stepRecord, currentRevision)
+    : priorDeliverableRevision?.(target, currentRevision);
   const revisionChainMismatch = stagedRevision === null;
   const comparableRevision =
     typeof stagedRevision === "number" ? stagedRevision : before?.revision;
@@ -659,11 +658,7 @@ export function OperationDiff({
   // Nothing exists yet to compare with: a create with no registered record, or a target an
   // earlier change creates.
   const isNew = !before && !loading && (creating || created);
-  const chainedKind = action.startsWith("gate.")
-    ? "gate"
-    : action.startsWith("deliverable.")
-      ? "deliverable"
-      : null;
+  const chainedKind = stepRecord ?? (action.startsWith("deliverable.") ? "deliverable" : null);
   const staleDetail =
     payload.revision !== undefined &&
     (revisionChainMismatch ||
@@ -723,6 +718,13 @@ export function OperationDiff({
           </p>
         )}
       {isNew && !created && <p className="muted">New record</p>}
+      {stepRecord === "blocker" && (
+        <p>
+          {action === "blocker.resolve" ? "Resolves a roadmap blocker" :
+            action === "blocker.reopen" ? "Reopens a roadmap blocker" : "Edits a roadmap blocker"}
+          {typeof before?.title === "string" && `: ${before.title}`}
+        </p>
+      )}
       {action.startsWith("gate.") && (
         <GateOperationSummary
           action={action}

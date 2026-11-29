@@ -730,15 +730,18 @@ class AgentClient:
             allowed = method in {"GET", "PATCH"} and valid_id(segments[1])
         if len(segments) == 3 and segments[0] == "proposals" and segments[2] in {"submit", "withdraw", "reopen"}:
             allowed = method == "POST" and valid_id(segments[1])
-        if len(segments) == 2 and segments[0] in {"roadmaps", "steps", "resources", "deliverables", "gates"}:
+        if len(segments) == 2 and segments[0] in {"roadmaps", "steps", "resources", "deliverables", "gates", "blockers"}:
             allowed = method == "GET" and valid_id(segments[1])
-        roadmap_reads = {"outline", "deliverables", "deliverable-options", "gates"}
+        roadmap_reads = {"outline", "deliverables", "deliverable-options", "gates", "blockers"}
         if len(segments) == 3 and (
             segments[0] == "roadmaps" and segments[2] in roadmap_reads
             or segments[0] == "steps" and segments[2] in {"deliverables", "gates"}
-            or segments[0] in {"deliverables", "gates"} and segments[2] == "history"
+            or segments[0] in {"deliverables", "gates", "blockers"} and segments[2] == "history"
         ):
             allowed = method == "GET" and valid_id(segments[1])
+        step_blockers = len(segments) == 3 and segments[0] == "steps" and segments[2] == "blockers"
+        if step_blockers:
+            allowed = method in {"GET", "POST"} and valid_id(segments[1])
         if route in {"/proposals", "/agent-registrations", "/agent-registrations/continue", "/agent-registrations/retire"} and method == "POST":
             allowed = True
         if route == "/attachments" and method == "POST":
@@ -760,9 +763,11 @@ class AgentClient:
         elif payload is not None:
             data = json.dumps(payload).encode("utf-8")
             headers["Content-Type"] = "application/json"
-        coordination_write = method in {"POST", "PATCH"} and route.startswith(("/repositories", "/agent-runs", "/participations",
-                                                                               "/tickets", "/chats/track", "/leases", "/waves",
-                                                                               "/push", "/dependencies"))
+        coordination_write = method in {"POST", "PATCH"} and (
+            step_blockers
+            or route.startswith(("/repositories", "/agent-runs", "/participations", "/tickets",
+                                 "/chats/track", "/leases", "/waves", "/push", "/dependencies"))
+        )
         if method == "POST" or coordination_write:
             request_id = request_id or str(uuid.uuid4())
             if not 8 <= len(request_id) <= 200 or not request_id.isascii() or any(ord(c) < 33 or ord(c) > 126 for c in request_id):
@@ -1237,6 +1242,8 @@ def agent_command(args: argparse.Namespace, port: int, redact: list[str]) -> Any
         if args.roadmap_action == "dispatch":
             query = _coordination_query(args, "waveId", "repositoryId", "includeDone")
             return client.request("GET", f"/roadmaps/{args.id}/dispatch" + query)
+        if args.roadmap_action == "blockers":
+            return client.request("GET", f"/roadmaps/{args.id}/blockers")
         if args.roadmap_action == "gates":
             query = urlencode({"archived": str(args.archived).lower(), "onlyOpen": str(args.open).lower()})
             return client.request("GET", f"/roadmaps/{args.id}/gates?{query}")
@@ -1259,8 +1266,21 @@ def agent_command(args: argparse.Namespace, port: int, redact: list[str]) -> Any
         route = "/steps/" + args.id
         if args.step_action == "deliverables":
             route += "/deliverables" + _coordination_query(args, "limit", "offset")
+        elif args.step_action == "blockers":
+            route += "/blockers"
         elif args.step_action == "gates":
             route += "/gates?" + urlencode({"archived": str(args.archived).lower()})
+        return client.request("GET", route)
+    if args.agent_action == "blocker":
+        if args.blocker_action == "report":
+            payload = {"title": args.title, "details": args.details}
+            if args.owner:
+                kind, identity = args.owner
+                payload["owner"] = {"kind": kind, "id": identity}
+            return client.request("POST", f"/steps/{args.step}/blockers", payload, request_id=args.request_id)
+        route = "/blockers/" + args.id
+        if args.blocker_action == "history":
+            route += "/history" + _coordination_query(args, "limit", "offset")
         return client.request("GET", route)
     if args.agent_action == "gate":
         route = "/gates/" + args.id
@@ -2456,6 +2476,7 @@ def parser() -> argparse.ArgumentParser:
     dispatch_p.add_argument("--wave", dest="waveId", help="Focus on a specific wave ID")
     dispatch_p.add_argument("--repo", dest="repositoryId", help="Filter to one repository ID")
     dispatch_p.add_argument("--include-done", dest="includeDone", action="store_true")
+    roadmap_actions.add_parser("blockers", help="List open blockers attached to steps on a roadmap").add_argument("id")
     roadmap_gates = roadmap_actions.add_parser("gates", help="List pre-completion gates across a roadmap's steps")
     roadmap_gates.add_argument("id")
     roadmap_gates.add_argument("--open", action="store_true", help="List only unsatisfied gates")
@@ -2483,9 +2504,23 @@ def parser() -> argparse.ArgumentParser:
     step_deliverables.add_argument("id")
     step_deliverables.add_argument("--limit", type=int, default=50)
     step_deliverables.add_argument("--offset", type=int, default=0)
+    step_actions.add_parser("blockers", help="List direct blockers and open inherited blockers").add_argument("id")
     step_gates = step_actions.add_parser("gates", help="List pre-completion gates attached to a step")
     step_gates.add_argument("id")
     step_gates.add_argument("--archived", action="store_true", help="List archived gates")
+    blocker = actions.add_parser("blocker", help="Report a step blocker or read one and its history")
+    blocker_actions = blocker.add_subparsers(dest="blocker_action", required=True)
+    blocker_actions.add_parser("show", help="Read one blocker").add_argument("id")
+    blocker_history = blocker_actions.add_parser("history", help="Read blocker lifecycle events")
+    blocker_history.add_argument("id")
+    blocker_history.add_argument("--limit", type=int, default=100)
+    blocker_history.add_argument("--offset", type=int, default=0)
+    blocker_report = blocker_actions.add_parser("report", help="Report a blocker on a step or phase")
+    blocker_report.add_argument("--step", required=True)
+    blocker_report.add_argument("--title", required=True)
+    blocker_report.add_argument("--details", default="")
+    blocker_report.add_argument("--owner", nargs=2, metavar=("KIND", "ID"), help="Owner kind (person or agent) and record ID")
+    blocker_report.add_argument("--request-id", required=True)
     gate = actions.add_parser("gate", help="Read one step gate or its history")
     gate_actions = gate.add_subparsers(dest="gate_action", required=True)
     gate_actions.add_parser("show", help="Read a gate's criteria, target, effective state and resolution").add_argument("id")

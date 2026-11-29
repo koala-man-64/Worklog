@@ -25,11 +25,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, gates, git_activity, locations, operations, policy, support
+from . import __version__, blockers, gates, git_activity, locations, operations, policy, support
 from . import models as m
 from . import responses as out
 from .active_sessions import running_sessions
 from .agent_activity import active_work, mark_steps
+from .blocker_api import install_blocker_routes
 from .common import (
     FILE_LIMIT,
     AppError,
@@ -764,6 +765,8 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
             # in full, and only the others' places and states, from which its progress and place come.
             steps = mark_steps(c, step_family(c, row["roadmap_id"], identity))
             current = next(s for s in steps if s["id"] == identity)
+            summaries = blockers.summaries_for_roadmaps(c, [row["roadmap_id"]])
+            current["blockerSummary"] = summaries.get(identity, blockers.empty_summary())
             # The roadmap's tracked chats on this step, in the order they were put there.
             chats = support.chat_records(c, c.execute(
                 "SELECT ch.* FROM agent_chats ch JOIN chat_steps cs ON cs.chat_id=ch.id WHERE cs.step_id=? ORDER BY cs.created_at,ch.id",
@@ -1041,6 +1044,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     # Install concrete writes before the /{verb} routes.
     install_deliverable_routes(app, work.deliverables, apply)
     install_gate_routes(app, db, apply)
+    install_blocker_routes(app, db, mutate, apply)
     install_wave_routes(app, db, mutate, proposals)
 
     @app.post("/api/v1/roadmaps/{identity}/{verb}", response_model=out.SavedRoadmap)

@@ -74,6 +74,11 @@
       {
         "agentActive": true,
         "attachments": [],
+        "blockerSummary": {
+          "descendantOpen": 1,
+          "directOpen": 0,
+          "inheritedOpen": 0
+        },
         "description": "",
         "gateSummary": {
           "blocking": 0,
@@ -100,6 +105,11 @@
       {
         "agentActive": true,
         "attachments": [],
+        "blockerSummary": {
+          "descendantOpen": 0,
+          "directOpen": 1,
+          "inheritedOpen": 0
+        },
         "description": "",
         "gateSummary": {
           "blocking": 0,

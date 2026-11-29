@@ -152,9 +152,9 @@ def event(conn: sqlite3.Connection, actor: dict, kind: str, entity_id: str,
     return result
 
 
-def read_events(conn: sqlite3.Connection, entity_id: str, limit: int = 100) -> list[dict]:
-    rows = conn.execute("SELECT * FROM events WHERE entity_id=? ORDER BY created_at DESC,id DESC LIMIT ?",
-                        (entity_id, limit)).fetchall()
+def read_events(conn: sqlite3.Connection, entity_id: str, limit: int = 100, *, offset: int = 0) -> list[dict]:
+    rows = conn.execute("SELECT * FROM events WHERE entity_id=? ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
+                        (entity_id, limit, offset)).fetchall()
     return [{"id": r["id"], "entityId": r["entity_id"], "kind": r["kind"],
              "actorId": r["actor_id"], "actorLabel": r["actor_label"],
              "actorKind": r["actor_kind"], "createdAt": r["created_at"],

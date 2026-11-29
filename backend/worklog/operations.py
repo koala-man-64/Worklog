@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 
 from pydantic import ValidationError
 
+from . import blocker_models as bm
 from . import coordination_models as cm
 from . import dependency_models as dm
 from . import gate_models as gm
@@ -84,6 +85,9 @@ OPERATIONS: dict[str, Spec] = {
     "step.create": Spec(m.StepCreate, frozenset({"roadmapId"})),
     "step.split": _existing(m.StepSplit),
     "step.move": _existing(m.StepMove),
+    "blocker.update": _existing(bm.BlockerUpdate),
+    "blocker.resolve": _existing(bm.BlockerTransition),
+    "blocker.reopen": _existing(bm.BlockerTransition),
     "gate.create": Spec(gm.GateCreate, frozenset({"stepId"})),
     "gate.update": _existing(gm.GateUpdate),
     "gate.pass": _existing(gm.GatePass),
