@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import secrets
 import sqlite3
+import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -26,6 +28,11 @@ from .support import continue_chats
 AGENT_TOKENS_DIR = "agent-tokens"
 AGENT_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 RESERVED_NAMES = frozenset({"con", "prn", "aux", "nul", *(f"{d}{n}" for d in ("com", "lpt") for n in range(10))})
+# The local group Codex's Windows sandbox runs commands as. The token store is owner-only, so a sandboxed
+# Codex session cannot read the token of the identity it was launched with unless that one file grants it.
+CODEX_SANDBOX_READERS = "CodexSandboxUsers"
+_WINDOWS = os.name == "nt"
+logger = logging.getLogger("worklog")
 
 
 def token_store_dir(data_dir: Path, port: int) -> Path:
@@ -103,6 +110,31 @@ def write_agent_token_file(
     finally:
         tmp_path.unlink(missing_ok=True)
     return target
+
+
+
+def grant_sandbox_read(path: Path) -> bool:
+    """Let Codex's sandbox read this one token file, on Windows, and say whether it now can.
+
+    Only the file is granted, never the store, so the sandbox reads no other identity's token. The grant
+    lasts as long as the file: any rewrite (binding a chat, continuing the identity) replaces it, so the
+    caller grants again after one, and retiring deletes it. A failure (no such group, say, when Codex
+    never set up its sandbox) leaves the launch to go on without it."""
+    # The name may come from a token file's contents; icacls would expand a wildcard in it.
+    if not _WINDOWS or path.suffix != ".json" or not AGENT_NAME_RE.fullmatch(path.stem):
+        return False
+    try:
+        done = subprocess.run(["icacls", str(path), "/grant", f"{CODEX_SANDBOX_READERS}:(R)"],
+                              capture_output=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("Granting %s read on a launched identity's token failed: %s",
+                       CODEX_SANDBOX_READERS, type(exc).__name__)
+        return False
+    if done.returncode != 0:
+        logger.warning("Granting %s read on a launched identity's token failed (icacls exit %s)",
+                       CODEX_SANDBOX_READERS, done.returncode)
+        return False
+    return True
 
 
 def _safe_directory(directory: str | None) -> str | None:
