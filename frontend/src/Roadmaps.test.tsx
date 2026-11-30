@@ -764,3 +764,60 @@ it("collapses a parent roadmap's sub-roadmaps in the list and remembers it", asy
   );
   expect(screen.getByRole("link", { name: "Storage" })).toBeInTheDocument();
 });
+it("shows a step Active once an agent starts on it, without a reload", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    let working = false;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      const json = (data: unknown) =>
+        new Response(JSON.stringify(data), { status: 200 });
+      if (url.endsWith(`/roadmaps/${ROADMAP}`))
+        return json(
+          roadmap(4, [A, { ...B, status: "doing", agentActive: working }, C]),
+        );
+      return json({ items: [], total: 0 });
+    });
+    render(withClient(<RoadmapDetail id={ROADMAP} step={B.id} />));
+    await screen.findAllByText("Beta");
+    expect(screen.queryByTitle(/^Active: an agent/)).not.toBeInTheDocument();
+    working = true; // An agent joins the step; nobody touches the page.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(
+      (await screen.findAllByTitle(/^Active: an agent/)).length,
+    ).toBeGreaterThan(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+it("never shows the last roadmap's steps while another roadmap loads", async () => {
+  const OTHER = "33333333-3333-4333-8333-333333333333";
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.endsWith(`/roadmaps/${OTHER}`))
+      return new Promise<Response>(() => undefined);
+    const json = (data: unknown) =>
+      new Response(JSON.stringify(data), { status: 200 });
+    if (url.endsWith(`/roadmaps/${ROADMAP}`))
+      return json(roadmap(4, [A, B, C]));
+    return json({ items: [], total: 0 });
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const at = (id: string) => (
+    <QueryClientProvider client={client}>
+      <RoadmapDetail id={id} />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(at(ROADMAP));
+  expect(
+    await screen.findByRole("heading", { name: "Plan" }),
+  ).toBeInTheDocument();
+  rerender(at(OTHER));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("heading", { name: "Plan" }),
+    ).not.toBeInTheDocument(),
+  );
+});

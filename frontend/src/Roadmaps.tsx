@@ -335,7 +335,11 @@ export function RoadmapDetail({
   const named = VIEWS.find((v) => v.id === sub)?.id;
   const step = named ? undefined : sub;
   const addressed: View = named ?? (step ? "outline" : "status");
-  const query = useData<Roadmap>("/roadmaps/" + id);
+  // Read again while open: agents make steps Active (and stop) without anyone touching the page. The
+  // view is not remounted for another roadmap, so its answer must never stand in for this one.
+  const query = useData<Roadmap>("/roadmaps/" + id, AGENTS_REFRESH, {
+    keepPrevious: false,
+  });
   const dependencies = useData<Answer<"/api/v1/dependencies/roadmaps/{identity}">>(
     `/dependencies/roadmaps/${encodeURIComponent(id)}`,
     AGENTS_REFRESH,
