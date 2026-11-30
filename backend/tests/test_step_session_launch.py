@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import shlex
+import subprocess
 import threading
 import time
 import uuid
@@ -14,6 +15,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 from worklog import cli
+from worklog import session_identities as identities
 from worklog import session_launches as sessions
 from worklog.app import create_app
 from worklog.session_context import build_agent_bootstrap_block
@@ -205,6 +207,47 @@ def _assert_identity_resolves(prompt: str, child_env: dict[str, str], slug: str,
         assert (cli._token_store(bare, "http://127.0.0.1:8877") / f"{slug}.json").is_file()
 
 
+def test_grant_sandbox_read_grants_one_file_and_reports_failure(tmp_path, monkeypatch):
+    token = tmp_path / "agent-x.json"
+    calls: list[list[str]] = []
+
+    def fake_run(argv, **options):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, outcome)
+
+    monkeypatch.setattr(identities, "_WINDOWS", True)
+    monkeypatch.setattr(identities.subprocess, "run", fake_run)
+    outcome = 0
+    assert identities.grant_sandbox_read(token) is True
+    assert calls == [["icacls", str(token), "/grant", "CodexSandboxUsers:(R)"]]
+    outcome = 1332  # icacls: no mapping between account names (Codex never set up its sandbox)
+    assert identities.grant_sandbox_read(token) is False
+    calls.clear()
+    for unsafe in ("*.json", "..json", "a.txt", "Agent.json"):  # never a wildcard or a name outside AGENT_NAME_RE
+        assert identities.grant_sandbox_read(tmp_path / unsafe) is False
+    assert calls == []
+    # The launcher checks the slug before it becomes a path, so `../x` never reaches outside the store.
+    launcher = sessions.SessionLauncher.__new__(sessions.SessionLauncher)
+    launcher.data_dir, launcher.port = tmp_path, 8877
+    outcome = 0
+    for slug in ("../x", "a/b", "*", None, ""):
+        assert launcher._grant_token_to_sandbox(slug) is False
+    assert calls == []
+    assert launcher._grant_token_to_sandbox("agent-x") is True
+    assert calls == [["icacls", str(tmp_path / "agent-tokens" / "8877" / "agent-x.json"), "/grant", "CodexSandboxUsers:(R)"]]
+    calls.clear()
+
+    def missing(argv, **options):
+        raise FileNotFoundError("icacls")
+
+    monkeypatch.setattr(identities.subprocess, "run", missing)
+    assert identities.grant_sandbox_read(token) is False
+    monkeypatch.setattr(identities, "_WINDOWS", False)
+    monkeypatch.setattr(identities.subprocess, "run", fake_run)
+    calls.clear()
+    assert identities.grant_sandbox_read(token) is False and calls == []
+
+
 def test_item_identity_block_commands_parse(tmp_path):
     block = build_agent_bootstrap_block(agent_slug="agent-x", item_id="item-1", worklog_port=9001, data_dir=tmp_path)
     commands = _identity_commands(block + "\n\n")
@@ -240,6 +283,8 @@ def test_claude_step_background_launch_provisions_identity_stops_and_reopens(tmp
     monkeypatch.setattr(sessions, "_spawn_background_process", fake_spawn)
     monkeypatch.setattr(sessions, "_kill_owned_tree", fake_kill)
     monkeypatch.setattr(sessions, "_open_desktop", lambda provider, cwd, chat_id: opened.append((provider, cwd, chat_id)))
+    granted: list[Path] = []
+    monkeypatch.setattr(sessions, "grant_sandbox_read", lambda path: granted.append(Path(path)) or True)
 
     app = create_app(data_dir, testing=True, transcript_roots=TranscriptRoots())
     with TestClient(app, base_url=ORIGIN) as client:
@@ -289,6 +334,7 @@ def test_claude_step_background_launch_provisions_identity_stops_and_reopens(tmp
         assert child_env["WORKLOG_DATA_DIR"] == str(data_dir)
         assert child_env["WORKLOG_PORT"] == "8877"
         assert "WORKLOG_AGENT_TOKEN" not in child_env
+        assert granted == []  # Claude runs the agent's commands as the person; nothing is granted.
         _assert_identity_resolves(spawned[0]["proc"].stdin_received.decode("utf-8"), child_env,
                                   running["agentSlug"], monkeypatch)
 
@@ -325,8 +371,24 @@ def test_codex_step_background_launch_streams_thread_started_and_continues_agent
         ]
         return _FakeProcess(stdout_lines=lines, returncode=0, release_event=release)
 
+    # Every replace of a token file and every grant, in order: a replaced file loses its grant.
+    touched: list[tuple[str, Path]] = []
+    real_replace = identities.os.replace
+
+    def recording_replace(src, dst, *args, **kwargs):
+        real_replace(src, dst, *args, **kwargs)
+        if "agent-tokens" in str(dst):
+            touched.append(("write", Path(dst)))
+
+    def recording_icacls(argv, **options):
+        touched.append(("grant", Path(argv[1])))
+        return subprocess.CompletedProcess(argv, 0)
+
     monkeypatch.setattr(sessions, "_codex_executable", lambda: ["C:/fake/codex.exe"])
     monkeypatch.setattr(sessions, "_spawn_background_process", fake_spawn)
+    monkeypatch.setattr(identities, "_WINDOWS", True)
+    monkeypatch.setattr(identities.os, "replace", recording_replace)
+    monkeypatch.setattr(identities.subprocess, "run", recording_icacls)
 
     app = create_app(data_dir, testing=True, transcript_roots=TranscriptRoots())
     with TestClient(app, base_url=ORIGIN) as client:
@@ -366,6 +428,13 @@ def test_codex_step_background_launch_streams_thread_started_and_continues_agent
         assert linked["chat"]["chatId"] == codex_tid
         assert step["id"] in linked["chat"]["stepIds"]
         assert linked["agentId"] == old_agent_id
+        # Codex's sandbox may read the continued identity's token file, and no other, and the grant
+        # outlasts the rewrite that binding the chat (thread.started) makes.
+        token_file = data_dir / "agent-tokens" / "8877" / f"{linked['agentSlug']}.json"
+        assert token_file.is_file()
+        assert {p for _, p in touched if _ == "grant"} == {token_file}
+        assert [e for e, p in touched if p == token_file][-1] == "grant"
+        assert ("write", token_file) in touched[touched.index(("grant", token_file)) + 1:]  # rewritten after the first grant
         assert "--sandbox" in commands[0] and "workspace-write" in commands[0]
         assert "--disable" not in commands[0]  # Background run must NOT disable shell_tool!
 

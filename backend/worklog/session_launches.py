@@ -47,11 +47,14 @@ from .session_context import (
     step_context,
 )
 from .session_identities import (
+    AGENT_NAME_RE,
     bind_identity_chat,
     continue_existing_identity,
     find_agent_slug,
+    grant_sandbox_read,
     list_continuable_agents,
     provision_new_identity,
+    token_store_dir,
 )
 from .transcripts import TranscriptReader
 
@@ -927,7 +930,7 @@ class SessionLauncher:
         if agent_mode == "new":
             label = agent_label or f"{provider.title()} — {target_title[:60]}"
             slug_hint = f"{provider}-{target_title[:36]}"
-            return provision_new_identity(
+            record = provision_new_identity(
                 c,
                 actor,
                 data_dir=self.data_dir,
@@ -937,16 +940,28 @@ class SessionLauncher:
                 chat_id=chat_id,
                 directory=directory,
             )
-        assert agent_id is not None
-        return continue_existing_identity(
-            c,
-            actor,
-            data_dir=self.data_dir,
-            port=self.port,
-            agent_id=agent_id,
-            new_chat_id=chat_id,
-            directory=directory,
-        )
+        else:
+            assert agent_id is not None
+            record = continue_existing_identity(
+                c,
+                actor,
+                data_dir=self.data_dir,
+                port=self.port,
+                agent_id=agent_id,
+                new_chat_id=chat_id,
+                directory=directory,
+            )
+        if provider == "codex":
+            # Codex runs the agent's commands in its sandbox, which cannot read the owner-only token store.
+            self._grant_token_to_sandbox(record.get("slug"))
+        return record
+
+    def _grant_token_to_sandbox(self, slug: Any) -> bool:
+        """Let Codex's sandbox read this identity's token file. The slug can come from a token file's
+        contents, so only a valid agent name ever becomes a path."""
+        if not isinstance(slug, str) or not AGENT_NAME_RE.fullmatch(slug):
+            return False
+        return grant_sandbox_read(token_store_dir(self.data_dir, self.port) / f"{slug}.json")
 
     def _live_session_state(self, provider: str, session_id: str | None) -> str | None:
         if not session_id:
@@ -2014,6 +2029,10 @@ class SessionLauncher:
                     message="Running Codex in background. View live transcript or stop to hand off to desktop.",
                 )
                 self._save(c, identity, actor, record)
+        if agent_rec is not None:
+            # Binding the chat rewrote the token file, and a replaced file loses the grant made at launch.
+            # This runs on the first thread.started, before the agent's first command.
+            self._grant_token_to_sandbox(agent_rec.get("slug"))
 
     def _launch_background_provider(
         self,
