@@ -53,14 +53,16 @@ export function dataQuery<T>(path: string, conditional = false) {
 /**
  * `refreshMs` keeps a view of something that changes elsewhere current while it is open.
  * `keepPrevious` keeps the last answer on screen while another path loads, as when a page asks
- * for another window of days; `isPlaceholderData` says when it is the old one.
+ * for another window of days; `isPlaceholderData` says when it is the old one. It defaults to on
+ * with `refreshMs`; pass false when another path's answer must never stand in, as for another
+ * record's page.
  */
 export function useData<T>(
   path: string,
   /** How often to read again, in ms; or, from the latest answer, how often until the next. */
   refreshMs?: number | ((data: T | undefined) => number),
   {
-    keepPrevious = false,
+    keepPrevious,
     conditional = false,
   }: {
     keepPrevious?: boolean;
@@ -74,7 +76,8 @@ export function useData<T>(
       typeof refreshMs === "function"
         ? (query) => refreshMs(query.state.data as T | undefined)
         : refreshMs,
-    placeholderData: refreshMs || keepPrevious ? keepPreviousData : undefined,
+    placeholderData:
+      (keepPrevious ?? Boolean(refreshMs)) ? keepPreviousData : undefined,
   });
 }
 /**
