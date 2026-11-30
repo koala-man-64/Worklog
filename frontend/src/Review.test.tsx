@@ -32,6 +32,40 @@ beforeEach(() => {
   requestMock.mockReset();
   requestMock.mockResolvedValue({ entries: [], revision: 1 });
 });
+it("shows loading until the proposal list successfully returns empty", async () => {
+  let finish!: (data: { items: []; total: number }) => void;
+  const pending = new Promise<{ items: []; total: number }>((resolve) => {
+    finish = resolve;
+  });
+  requestMock.mockImplementation(async (path) =>
+    path.startsWith("/proposals?") ? pending : { requireProposalApproval: true },
+  );
+
+  renderWithClient(<Review />);
+
+  expect(screen.getByRole("status")).toHaveTextContent("Loading proposals…");
+  expect(screen.queryByText(/^No submitted proposals/)).not.toBeInTheDocument();
+
+  finish({ items: [], total: 0 });
+
+  expect(await screen.findByText(/^No submitted proposals/)).toBeInTheDocument();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("reports a failed proposal-list read without an empty or loading message", async () => {
+  requestMock.mockImplementation(async (path) => {
+    if (path.startsWith("/proposals?")) throw new Error("Cannot load proposals.");
+    return { requireProposalApproval: true };
+  });
+
+  renderWithClient(<Review />);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Cannot load proposals.");
+  expect(screen.queryByText(/^No submitted proposals/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
 it("sends no request and warns when the date is not a calendar date", async () => {
   show("entry.upsert", { itemId: ID, date: "../export" });
   expect(await screen.findByText(/^Malformed target/)).toBeInTheDocument();
