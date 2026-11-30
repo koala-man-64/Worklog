@@ -40,8 +40,8 @@ export function Review({ selectedId }: { selectedId?: string }) {
     "/proposals?" + params.toString(),
   );
   const total = proposals.data?.total ?? 0;
-  const emptied =
-    !!proposals.data && !proposals.data.items.length && offset > 0;
+  const empty = proposals.isSuccess && proposals.data.items.length === 0;
+  const emptied = empty && offset > 0;
   useEffect(() => {
     // Reviewing the last proposals of a later page leaves it empty: show the last page there is.
     if (emptied) setOffset(Math.max(0, Math.floor((total - 1) / PAGE) * PAGE));
@@ -96,12 +96,15 @@ export function Review({ selectedId }: { selectedId?: string }) {
             location.hash = "review";
           }}
         />
-      ) : !proposals.data?.items.length ? (
+      ) : proposals.isPending || emptied ? (
+        <p role="status">Loading proposals…</p>
+      ) : empty ? (
         <Empty>
-          No {status} proposals. Your canonical work stays under your control.
+          No {status ? status + " " : ""}proposals. Your canonical work stays
+          under your control.
         </Empty>
       ) : (
-        proposals.data.items.map((p) => (
+        proposals.data?.items.map((p) => (
           <article className="roadmap-row" key={p.id}>
             <div>
               <a className="text-button item-title" href={"#review/" + p.id}>
@@ -117,7 +120,7 @@ export function Review({ selectedId }: { selectedId?: string }) {
           </article>
         ))
       )}
-      {!selected && (
+      {!selected && !emptied && (
         <Pager
           offset={offset}
           total={total}
