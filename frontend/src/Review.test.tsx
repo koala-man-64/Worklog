@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { anAttachment } from "./fixtures";
+import type { Schema } from "./apiTypes";
 import { OperationDiff, Review } from "./Review";
 import { ApiError, request } from "./api";
 vi.mock("./api", async (importOriginal) => ({
@@ -25,8 +26,15 @@ function renderWithClient(ui: ReactNode) {
     </QueryClientProvider>,
   );
 }
-function show(action: string, payload: Record<string, unknown>) {
-  renderWithClient(<OperationDiff action={action} payload={payload} />);
+type CurrentOperation = Schema["ProposalCurrentOperation"];
+function current(overrides: Partial<CurrentOperation> = {}): CurrentOperation {
+  return { number: 1, state: "ready", conflict: false, ...overrides };
+}
+function show(action: string, payload: Record<string, unknown>, preview: Partial<CurrentOperation>) {
+  renderWithClient(<OperationDiff action={action} payload={payload} preview={current(preview)} />);
+}
+function snapshot(revision: number, operations: Partial<CurrentOperation>[]) {
+  return { revision, operations: operations.map((preview, index) => current({ number: index + 1, ...preview })) };
 }
 beforeEach(() => {
   requestMock.mockReset();
@@ -66,76 +74,27 @@ it("reports a failed proposal-list read without an empty or loading message", as
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
 
-it("sends no request and warns when the date is not a calendar date", async () => {
-  show("entry.upsert", { itemId: ID, date: "../export" });
-  expect(await screen.findByText(/^Malformed target/)).toBeInTheDocument();
+it("warns about malformed targets from the snapshot without a target request", () => {
+  show("entry.upsert", { itemId: ID, date: "../export" }, { state: "invalid" });
+  expect(screen.getByText(/^Malformed target/)).toBeInTheDocument();
   expect(requestMock).not.toHaveBeenCalled();
 });
-it.each([
-  ["note.update", { id: "../export", revision: 1 }],
-  ["link.update", { id: "../../export?x=1" }],
-  ["work-item.update", { id: `${ID}/../export` }],
-  ["progress.set", { stepId: "..%2Fexport" }],
-  ["step.update", { id: "../export", revision: 1 }],
-  ["roadmap.update", { roadmapId: "export" }],
-  ["entry.upsert", { itemId: "../export", date: "2026-10-28" }],
-  ["resource.update", { id: "T-12" }],
-  ["ticket.update", { id: "T-12/../export" }],
-])("sends no request for a malformed %s target", async (action, payload) => {
-  show(action, payload);
-  expect(await screen.findByText(/^Malformed target/)).toBeInTheDocument();
-  expect(requestMock).not.toHaveBeenCalled();
-});
-it.each([
-  ["entry.upsert", { itemId: ID, date: "2026-10-28" }, "/days/2026-10-28"],
-  ["note.update", { id: ID }, `/notes/${ID}`],
-  ["link.update", { id: ID }, `/links/${ID}`],
-  ["repository.update", { id: ID }, `/repositories/${ID}`],
-  ["work-item.update", { id: ID }, `/work-items/${ID}`],
-  ["roadmap.update", { roadmapId: ID }, `/roadmaps/${ID}`],
-  ["progress.set", { stepId: ID }, `/steps/${ID}`],
-  // One step's text compares with the step, not a work item.
-  ["step.update", { id: ID, revision: 1 }, `/steps/${ID}`],
-  ["resource.update", { id: ID }, `/resources/${ID}`],
-  // A ticket is named by its key or number as well as its ID.
-  ["ticket.update", { id: "T-12" }, "/tickets/T-12"],
-  ["ticket.update", { id: "12" }, "/tickets/12"],
-  ["ticket.update", { id: ID }, `/tickets/${ID}`],
-])(
-  "fetches the encoded path for a valid %s payload",
-  async (action, payload, path) => {
-    show(action, payload);
-    await waitFor(() => expect(requestMock).toHaveBeenCalledWith(path));
-    expect(screen.queryByText(/^Malformed target/)).toBeNull();
-  },
-);
-it("does not look anything up for create operations", () => {
-  show("note.create", { id: "../export" });
-  expect(requestMock).not.toHaveBeenCalled();
-  expect(screen.queryByText(/^Malformed target/)).toBeNull();
-});
+
 it.each([
   [
     true,
     "This work item has a scratchpad: approval adds this note to its end.",
   ],
   [false, "Approval starts this work item's scratchpad with this note."],
-])(
-  "says where a note for a work item lands when a scratchpad exists: %s",
-  async (exists, message) => {
-    requestMock.mockResolvedValue({
-      id: ID,
-      notes: [{ id: OTHER_ID, revision: 1, archived: !exists }],
-    });
-    show("note.create", { ownerType: "item", ownerId: ID, text: "Found it" });
-    expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(requestMock).toHaveBeenCalledWith(`/work-items/${ID}`);
-  },
-);
-it("looks up no work item for a note whose owner is malformed", () => {
-  show("note.create", { ownerType: "item", ownerId: "../export", text: "x" });
+])("says where a work item note lands when a scratchpad exists: %s", (exists, message) => {
+  show("note.create", { ownerType: "item", ownerId: ID, text: "Found it" }, {
+    state: "new",
+    scratchpadExists: exists,
+  });
+  expect(screen.getByText(message)).toBeInTheDocument();
   expect(requestMock).not.toHaveBeenCalled();
 });
+
 it("treats a missing step as new only when an earlier operation creates it", async () => {
   const roadmap = "6f1c0a52-3c4e-4b7a-9d1e-2a5b8c7d9e01";
   const existing = "1b2c3d4e-5f60-4718-8a9b-0c1d2e3f4a5b";
@@ -178,9 +137,14 @@ it("treats a missing step as new only when an earlier operation creates it", asy
   requestMock.mockImplementation(async (path: string) => {
     if (path.startsWith("/proposals?")) return { items: [], total: 0 };
     if (path === `/proposals/${ID}`) return proposal;
-    if (path === `/roadmaps/${roadmap}`) return { id: roadmap, revision: 4 };
-    if (path === `/steps/${existing}`)
-      return { id: existing, revision: 1, status: "open" };
+    if (path === `/proposals/${ID}/current`)
+      return snapshot(2, [
+        { state: "unavailable", issue: "Step not found" },
+        { current: { id: roadmap, revision: 4 } },
+        { state: "staged", createdBy: 2, currentRevision: 1 },
+        { current: { id: existing, revision: 1, status: "open" } },
+        { state: "unavailable", issue: "Step not found" },
+      ]);
     if (path === "/discussions/participants") return { items: [], total: 0 };
     throw new ApiError(404, "Step not found", "not_found");
   });
@@ -229,6 +193,12 @@ it("shows a record a name stands for as one an earlier change creates", async ()
   };
   requestMock.mockImplementation(async (path: string) => {
     if (path === `/proposals/${ID}`) return proposal;
+    if (path === `/proposals/${ID}/current`)
+      return snapshot(2, [
+        { state: "new" }, { state: "new" }, {},
+        { state: "staged", createdBy: 1, currentRevision: 1 },
+        { state: "unavailable" },
+      ]);
     if (path === "/settings") return { requireProposalApproval: true };
     return { items: [], total: 0 };
   });
@@ -246,6 +216,7 @@ it("shows a record a name stands for as one an earlier change creates", async ()
   expect(screen.getAllByText("@jane: created by change 1")).toHaveLength(2);
   expect(screen.getAllByText("@api: created by change 2")).toHaveLength(2);
   // Change 4 changes the person change 1 adds, so there is nothing to load.
+  await screen.findByText(CREATED_NOTE);
   const update = screen
     .getByRole("heading", { name: "Change 4: person.update" })
     .closest("article") as HTMLElement;
@@ -259,28 +230,111 @@ it("shows a record a name stands for as one an earlier change creates", async ()
   expect(screen.queryByText(/^Malformed target/)).toBeNull();
   expect(requestMock).not.toHaveBeenCalledWith(expect.stringContaining("@"));
 });
-it("says a name on a registered remote stands for the repository already there", async () => {
-  requestMock.mockResolvedValue({
-    url: "https://github.com/a/service",
-    remoteIdentity: "github.com/a/service",
-    repository: {
-      id: ID,
-      name: "Service",
-      url: "https://github.com/a/service",
-      remoteIdentity: "github.com/a/service",
-      duplicateOf: null,
-      mergedInto: null,
-      description: "",
+const registered = {
+  id: ID,
+  name: "Service",
+  url: "https://github.com/a/service",
+  remoteIdentity: "github.com/a/service",
+  duplicateOf: null,
+  mergedInto: null,
+  description: "",
+  wipCap: null,
+  tier: null,
+  revision: 1,
+  archived: false,
+  registeredBy: null,
+  reviewed: true,
+  createdAt: "2026-11-29T00:00:00Z",
+  updatedAt: "2026-11-29T00:00:00Z",
+  discussionId: null,
+  upstreamIds: [],
+  downstreamIds: [],
+  slotSummary: {
+    maxActiveLeases: 2, activeCount: 0, queuedCount: 0, dirtyCount: 0,
+    rescuedCount: 0, baseReadonly: false, configured: false, revision: 0,
+  },
+} satisfies Schema["DiscussedRepository"];
+
+it("opens a 349-operation proposal within the five-request budget", async () => {
+  const changes = Array.from({ length: 347 }, (_, index) => ({
+    action: "step.update",
+    payload: {
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
       revision: 1,
-      archived: false,
+      title: `Proposed title ${index + 1}`,
     },
+  }));
+  const operations = [
+    { action: "repository.create", payload: { name: "Service", url: registered.url } },
+    { action: "note.create", payload: { ownerType: "item", ownerId: OTHER_ID, text: "Progress" } },
+    ...changes,
+  ];
+  const detail = "/proposals/" + ID;
+  requestMock.mockImplementation(async (path) => {
+    if (path === detail) return {
+      id: ID, title: "349 changes", status: "submitted", revision: 2, operations,
+    };
+    if (path === detail + "/current") return snapshot(2, [
+      { registeredRepository: registered, current: registered },
+      { state: "new", scratchpadExists: true },
+      ...changes.map((_, index) => ({ current: { title: `Current title ${index + 1}` } })),
+    ]);
+    if (path === detail + "/guardrails") return { warnings: [], repositories: [] };
+    if (path === "/settings") return { requireProposalApproval: true };
+    throw new Error("Unexpected request: " + path);
   });
+  renderWithClient(<Review selectedId={ID} />);
+  expect(await screen.findByText("Current title 347")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Change 349: step.update" })).toBeVisible();
+  expect(screen.getByText(/^Already registered as/)).toHaveTextContent("Service");
+  expect(screen.getByText(/^This work item has a scratchpad/)).toBeVisible();
+  expect(requestMock.mock.calls.map(([path]) => path).sort()).toEqual([
+    detail,
+    detail + "/current",
+    detail + "/guardrails",
+    "/settings",
+  ].sort());
+}, 15000);
+
+it("refreshes a mismatched proposal revision without displaying its snapshot", async () => {
+  const detail = "/proposals/" + ID;
+  let detailReads = 0;
+  let previewReads = 0;
+  let finishRefresh!: () => void;
+  const refresh = new Promise<void>((resolve) => { finishRefresh = resolve; });
+  requestMock.mockImplementation(async (path) => {
+    if (path === detail) {
+      detailReads += 1;
+      if (detailReads > 1) await refresh;
+      return {
+        id: ID, title: "Proposal", status: "submitted", revision: detailReads === 1 ? 2 : 3,
+        operations: [{ action: "step.update", payload: { id: OTHER_ID, revision: 1, title: "Proposed" } }],
+      };
+    }
+    if (path === detail + "/current") {
+      previewReads += 1;
+      return snapshot(3, [{ current: { title: previewReads === 1 ? "Wrong version" : "Current title" } }]);
+    }
+    return { items: [], total: 0 };
+  });
+  renderWithClient(<Review selectedId={ID} />);
+  expect(await screen.findByRole("status")).toHaveTextContent("The proposal changed");
+  expect(screen.queryByText("Wrong version")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Approve proposal" })).toBeDisabled();
+  finishRefresh();
+  expect(await screen.findByText("Current title")).toBeVisible();
+  expect(screen.queryByText("Wrong version")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Approve proposal" })).toBeEnabled();
+});
+
+
+it("says a name on a registered remote stands for the repository already there", () => {
   show("repository.create", {
     id: "@api",
     name: "Service",
     url: "https://github.com/a/service",
-  });
-  expect(await screen.findByText(/^Already registered as/)).toHaveTextContent(
+  }, { registeredRepository: registered, current: registered });
+  expect(screen.getByText(/^Already registered as/)).toHaveTextContent(
     "Already registered as Service: approval links to it and adds nothing, so @api stands for it in later changes.",
   );
 });
@@ -623,61 +677,58 @@ it("dates a proposal's detail", async () => {
     `Submitted ${local(SUBMITTED)} · updated ${local(CHANGED)}`,
   );
 });
-it("still reports a failed lookup that is not a missing target", async () => {
-  requestMock.mockRejectedValue(new ApiError(500, "Server error", "internal"));
-  renderWithClient(
-    <OperationDiff
-      action="progress.set"
-      payload={{ id: ID, revision: 1, status: "doing" }}
-      proposedEarlier={() => true}
-    />,
-  );
-  expect(await screen.findByText("Server error")).toBeInTheDocument();
+it("shows a snapshot request error on the proposal detail", async () => {
+  requestMock.mockImplementation(async (path) => {
+    if (path === `/proposals/${ID}/current`) throw new ApiError(500, "Server error", "internal");
+    if (path === `/proposals/${ID}`) return {
+      id: ID, title: "Test", status: "submitted", revision: 1, operations: [],
+    };
+    return { items: [], total: 0 };
+  });
+  renderWithClient(<Review selectedId={ID} />);
+  expect(await screen.findByRole("alert")).toHaveTextContent("Server error");
   expect(screen.queryByText(CREATED_NOTE)).toBeNull();
 });
 it("safely previews malformed deliverable arrays and filters unavailable links", async () => {
-  requestMock.mockImplementation(async (path: string) => {
-    if (path === `/deliverables/${ID}`)
-      return {
-        id: ID,
-        roadmapId: OTHER_ID,
-        title: "Buildable output",
-        revision: 2,
-        requirements: [
-          null,
-          "malformed requirement",
-          {
-            text: 42,
-            checked: true,
-            evidence: [
-              null,
-              "malformed reference",
-              {
-                kind: "url",
-                label: "Unavailable link",
-                url: "https://example.test/unavailable",
-                href: "https://attacker.test/",
-                availability: "unavailable",
-              },
-            ],
-          },
-        ],
-        inputs: [null, false, { kind: "url", label: 10, url: "javascript:alert(1)" }],
-        outputs: [
-          {
-            kind: "url",
-            label: "Changed link",
-            url: "https://example.test/changed",
-            href: "javascript:alert(1)",
-            availability: "changed",
-            sourceRevision: 4,
-            sha256: "proof-hash",
-          },
-        ],
-      };
-    throw new ApiError(404, "Not found", "not_found");
+  show("deliverable.submit", { id: ID, revision: 2 }, {
+    current: {
+      id: ID,
+      roadmapId: OTHER_ID,
+      title: "Buildable output",
+      revision: 2,
+      requirements: [
+        null,
+        "malformed requirement",
+        {
+          text: 42,
+          checked: true,
+          evidence: [
+            null,
+            "malformed reference",
+            {
+              kind: "url",
+              label: "Unavailable link",
+              url: "https://example.test/unavailable",
+              href: "https://attacker.test/",
+              availability: "unavailable",
+            },
+          ],
+        },
+      ],
+      inputs: [null, false, { kind: "url", label: 10, url: "javascript:alert(1)" }],
+      outputs: [
+        {
+          kind: "url",
+          label: "Changed link",
+          url: "https://example.test/changed",
+          href: "javascript:alert(1)",
+          availability: "changed",
+          sourceRevision: 4,
+          sha256: "proof-hash",
+        },
+      ],
+    },
   });
-  show("deliverable.submit", { id: ID, revision: 2 });
   await screen.findByText(/Untitled requirement/);
   const summary = screen.getByText("Submits a deliverable for review").closest(
     ".deliverable-proposal-summary",
@@ -698,53 +749,26 @@ it("safely previews malformed deliverable arrays and filters unavailable links",
   expect(summary.querySelector('a[href^="javascript:"]')).toBeNull();
 });
 it("says what approving a repository registration would do", async () => {
-  const registered = {
-    id: ID,
-    name: "Service",
-    url: "https://github.com/a/service",
-    remoteIdentity: "github.com/a/service",
-    duplicateOf: null,
-    mergedInto: null,
-    description: "",
-    revision: 1,
-    archived: false,
-  };
-  requestMock.mockImplementation(async (path: string) =>
-    path.includes("service")
-      ? {
-          url: path,
-          remoteIdentity: "github.com/a/service",
-          repository: registered,
-        }
-      : path.includes("retired")
-        ? {
-            url: path,
-            remoteIdentity: "",
-            repository: {
-              ...registered,
-              name: "Retired",
-              url: "https://github.com/a/retired",
-              archived: true,
-            },
-          }
-        : { url: path, remoteIdentity: "github.com/a/new", repository: null },
-  );
+  const retired = { ...registered, name: "Retired", archived: true };
   renderWithClient(
     <>
       <OperationDiff
         number={1}
         action="repository.create"
         payload={{ name: "Service", url: "git@github.com:a/service.git" }}
+        preview={current({ registeredRepository: registered, current: registered })}
       />
       <OperationDiff
         number={2}
         action="repository.create"
         payload={{ name: "Retired", url: "https://github.com/a/retired" }}
+        preview={current({ registeredRepository: retired, current: retired })}
       />
       <OperationDiff
         number={3}
         action="repository.create"
         payload={{ name: "New", url: "https://github.com/a/new" }}
+        preview={current({ state: "new" })}
       />
     </>,
   );
@@ -755,7 +779,6 @@ it("says what approving a repository registration would do", async () => {
     "Registered as Retired, which is archived: recover it, or approval fails.",
   );
   // The record a registration would link to is the current value it is compared with.
-  expect(screen.getByText("https://github.com/a/service")).toBeVisible();
   // The new one says so once and shows only what it proposes; the registered ones compare.
   expect(screen.getAllByText("New record")).toHaveLength(1);
   const fresh = screen
@@ -766,15 +789,13 @@ it("says what approving a repository registration would do", async () => {
   const linked = screen
     .getByRole("heading", { name: "Change 1: repository.create" })
     .closest("article") as HTMLElement;
+  expect(within(linked).getByText("https://github.com/a/service")).toBeVisible();
   expect(within(linked).getAllByText("Current")).toHaveLength(2);
   // Each change carries the number a failed approval names it by.
   expect(
     screen.getByRole("heading", { name: "Change 3: repository.create" }),
   ).toBeVisible();
-  expect(requestMock).toHaveBeenCalledWith(
-    "/repositories/resolve?url=" +
-      encodeURIComponent("git@github.com:a/service.git"),
-  );
+  expect(requestMock).not.toHaveBeenCalled();
   expect(screen.getAllByText(/registered as/i)).toHaveLength(2);
 });
 it("warns at the decision bar when a target changed and can return the proposal to draft", async () => {
@@ -797,7 +818,8 @@ it("warns at the decision bar when a target changed and can return the proposal 
   requestMock.mockImplementation(
     async (path: string, method?: string, _body?: unknown) => {
       if (path === `/proposals/${ID}` && !method) return proposal;
-      if (path === `/roadmaps/${roadmap}`) return { id: roadmap, revision: 17 };
+      if (path === `/proposals/${ID}/current`)
+        return snapshot(2, [{ conflict: true, currentRevision: 17, current: { id: roadmap, revision: 17 } }]);
       if (path === `/proposals/${ID}/reopen` && method === "POST")
         return { ...proposal, status: "draft", revision: 3 };
       if (path === "/settings") return { requireProposalApproval: true };

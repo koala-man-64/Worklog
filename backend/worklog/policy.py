@@ -242,6 +242,7 @@ ROUTES: dict[str, dict[str, str | Only]] = {
 
     "/proposals": {"GET": READ, "POST": PROPOSE},
     "/proposals/{identity}": {"GET": READ, "PATCH": PROPOSE},
+    "/proposals/{identity}/current": {"GET": READ},
     "/proposals/{identity}/guardrails": {"GET": READ},
     "/proposals/{identity}/{verb}": {"POST": Only(PROPOSE, "verb", frozenset({"submit", "withdraw", "reopen"}))},
 

@@ -1438,6 +1438,23 @@ export interface paths {
         patch: operations["proposal_update_api_v1_proposals__identity__patch"];
         trace?: never;
     };
+    "/api/v1/proposals/{identity}/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Proposal Current */
+        get: operations["proposal_current_api_v1_proposals__identity__current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/work-items/{identity}/proposals": {
         parameters: {
             query?: never;
@@ -9575,6 +9592,54 @@ export interface components {
             /** Supersedesid */
             supersedesId?: string | null;
         };
+        /** ProposalCurrent */
+        ProposalCurrent: {
+            /** Revision */
+            revision: number;
+            /** Operations */
+            operations: components["schemas"]["ProposalCurrentOperation"][];
+        };
+        /** ProposalCurrentOperation */
+        ProposalCurrentOperation: {
+            /** Number */
+            number: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "new" | "staged" | "invalid" | "unavailable";
+            target?: components["schemas"]["ProposalCurrentTarget"] | null;
+            /** Related */
+            related?: components["schemas"]["ProposalCurrentTarget"][];
+            /** Current */
+            current?: {
+                [key: string]: unknown;
+            } | null;
+            approvalTarget?: components["schemas"]["ProposalCurrentTarget"] | null;
+            /** Currentrevision */
+            currentRevision?: number | null;
+            /**
+             * Conflict
+             * @default false
+             */
+            conflict: boolean;
+            /** Issue */
+            issue?: string | null;
+            /** Createdby */
+            createdBy?: number | null;
+            registeredRepository?: components["schemas"]["DiscussedRepository"] | null;
+            /** Scratchpadexists */
+            scratchpadExists?: boolean | null;
+        };
+        /** ProposalCurrentTarget */
+        ProposalCurrentTarget: {
+            /** Type */
+            type: string;
+            /** Id */
+            id: string;
+            /** Title */
+            title: string | null;
+        };
         /**
          * ProposalEntry
          * @description A proposal as a history lists it, the latest first, with the number of its changes.
@@ -16811,6 +16876,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalListed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    proposal_current_api_v1_proposals__identity__current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalCurrent"];
                 };
             };
             /** @description Validation Error */

@@ -243,6 +243,7 @@ class World:
             {"action": "link.create", "payload": {"ownerType": "item", "ownerId": item["id"],
                                                   "url": "https://example.com/plan"}},
             {"action": "question.create", "payload": {"roadmapId": roadmap["id"], "title": "Who reviews?"}}]})
+        self.current_proposal = proposed["id"]
         submitted = self.write(a, "POST", f"/proposals/{proposed['id']}/submit", {"revision": proposed["revision"]})
         self.write(p, "POST", f"/proposals/{proposed['id']}/approve", {"revision": submitted["revision"]})
         # The agent posts an update on its participation, so the updates and its activity list one.
@@ -399,7 +400,8 @@ def answers(world: World) -> dict[str, dict]:
             continue
         for actor, client in (("person", world.person), ("agent", world.agent)):
             for variant in ("", *VARIANTS.get(route, ())):
-                path = concrete(route, world.ids, world.today)
+                path = (f"/proposals/{world.current_proposal}/current" if route == "/proposals/{identity}/current"
+                        else concrete(route, world.ids, world.today))
                 path += ("&" if "?" in path else "?") + variant if variant else ""
                 response = client.get("/api/v1" + path)
                 body = response.json() if "json" in response.headers.get("content-type", "") else response.text
@@ -425,6 +427,55 @@ def test_every_read_answers_as_its_golden_file():
     changed = differences(current, GOLDEN)
     # The differing answers in full, as a diff: a failure on CI is read from its log alone.
     assert changed == {}, "These reads answer differently from their golden files:\n" + "\n".join(changed.values())
+
+
+
+def test_proposal_current_reads_each_existing_target_family(tmp_path):
+    cases = {
+        "repository.update": ("repository", {}, "repository"),
+        "dependency.archive": ("dependency", {}, "dependency"),
+        "item.update": ("item", {}, "item"),
+        "note.update": ("note", {}, "note"),
+        "roadmap.move": ("roadmap", {"parentId": None}, "roadmap"),
+        "step.update": ("step", {"title": "Rename step"}, "step"),
+        "blocker.update": ("blocker", {}, "blocker"),
+        "gate.update": ("gate", {}, "gate"),
+        "deliverable.update": ("deliverable", {}, "deliverable"),
+        "wave.update": ("wave", {}, "wave"),
+        "person.update": ("person", {}, "person"),
+        "link.update": ("link", {}, "link"),
+        "chat.update": ("chat", {}, "chat"),
+        "github.update": ("github", {}, "github"),
+        "question.update": ("question", {}, "question"),
+        "decision.update": ("decision", {}, "decision"),
+        "resource.update": ("resource", {}, "resource"),
+        "ticket.update": ("ticket", {}, "ticket"),
+    }
+    with World(tmp_path) as world:
+        operations = [
+            {"action": action, "payload": {"id": world.ids[key], "revision": 0, **fields}}
+            for action, (key, fields, _) in cases.items()
+        ]
+        operations.append({"action": "person.unlink", "payload": {
+            "personId": world.ids["person"], "targetType": "item", "targetId": world.ids["item"],
+        }})
+        operations.append({"action": "person.unlink", "payload": {
+            "personId": world.ids["person"], "targetType": "item", "targetId": world.ids["other"],
+        }})
+        draft = world.write(world.agent, "POST", "/proposals", {
+            "title": "Preview all existing target kinds", "rationale": "Contract coverage", "operations": operations,
+        })
+        current = world.write(world.agent, "GET", f"/proposals/{draft['id']}/current")
+        existing = current["operations"][:-2]
+        person_link, missing_link = current["operations"][-2:]
+        assert len(existing) == len(cases)
+        for (action, (key, _, kind)), operation in zip(cases.items(), existing, strict=True):
+            assert operation["state"] == "ready" and operation["conflict"], (action, operation)
+            assert operation["target"]["id"] == world.ids[key], (action, operation)
+            assert operation["target"]["type"] == kind, (action, operation)
+        assert person_link["state"] == "ready" and person_link["target"]["type"] == "personLink"
+        assert {target["id"] for target in person_link["related"]} == {world.ids["person"], world.ids["item"]}
+        assert missing_link["state"] == "unavailable" and missing_link["issue"] == "Person link not found"
 
 
 def test_a_change_to_how_times_are_written_shows():

@@ -708,165 +708,82 @@ class ProposalService:
         event(connection, actor, f"proposal.{verb}", identifier, summary(before), summary(result), at=stamp)
         return result
 
-    def _stale_operations(self, conn, row, roadmap_id=None):
-        """The proposal's plan changes whose revision no longer matches. Each is checked against the
-        revision its record has once the proposal's earlier changes apply (plans.Forecast), so a
-        change that expects one more after an earlier change in the same proposal is current (K4).
-        currentRevision is that revision."""
-        operations = json.loads(row["operations"])
+    def operation_revisions(self, conn, operations):
+        """Revision checks for plan operations in the state left by earlier changes."""
         forecast = Forecast(conn)
-        waves: dict[str, dict | None] = {}
-        deliverables: dict[str, dict | None] = {}
-        step_records: dict[tuple[str, str], dict | None] = {}
-        conflicts = []
-        for number, op in enumerate(operations, 1):
-            action, payload = op["action"], op["payload"]
-            if action in {"roadmap.revise", "roadmap.move", "roadmap.archive", "roadmap.recover", "step.create"}:
-                rm = forecast.roadmap(payload.get("roadmapId") if action == "step.create" else (payload.get("id") or payload.get("roadmapId")))
-                if rm is None:
+        records: dict[tuple[str, str], dict | None] = {}
+        for number, operation in enumerate(operations, 1):
+            action, payload = operation["action"], operation["payload"]
+            if action in {"roadmap.revise", "step.create", "step.move", "step.split", "step.update", "progress.set"}:
+                try:
+                    validate(action, payload)
+                except AppError:
+                    # A private draft can still contain invalid command values.
                     continue
-                if rm["revision"] != payload.get("revision"):
-                    if roadmap_id is None or rm["id"] == roadmap_id:
-                        conflicts.append({
-                            "operation": number,
-                            "action": action,
-                            "targetType": "roadmap",
-                            "targetId": rm["id"],
-                            "targetTitle": rm["title"],
-                            "roadmapId": rm["id"],
-                            "expectedRevision": payload.get("revision"),
-                            "currentRevision": rm["revision"],
-                        })
-                elif action == "roadmap.revise":
-                    forecast.revise(rm, payload)
-                elif action == "step.create":
-                    forecast.create_step(rm, payload)
-                else:
-                    forecast.change_roadmap(rm, action)
+            identity = payload.get("id") or payload.get("stepId")
+            expected = payload.get("revision")
+            kind = action.split(".", 1)[0]
+            step = None
+            if action in {"roadmap.revise", "roadmap.archive", "roadmap.recover", "roadmap.move", "step.create"}:
+                kind = "roadmap"
+                target = forecast.roadmap(payload.get("roadmapId") if action == "step.create" else identity)
             elif action == "step.move":
-                st = forecast.step(payload.get("id") or payload.get("stepId"))
-                if st is None:
-                    continue
-                rm = forecast.roadmap(st["roadmap_id"])
-                if rm is None:
-                    continue
-                if rm["revision"] != payload.get("revision"):
-                    if roadmap_id is None or rm["id"] == roadmap_id:
-                        conflicts.append({
-                            "operation": number,
-                            "action": action,
-                            "targetType": "roadmap",
-                            "targetId": rm["id"],
-                            "targetTitle": rm["title"],
-                            "roadmapId": rm["id"],
-                            "expectedRevision": payload.get("revision"),
-                            "currentRevision": rm["revision"],
-                        })
-                else:
-                    forecast.move_step(rm, st, payload)
+                kind = "roadmap"
+                step = forecast.step(identity)
+                target = forecast.roadmap(step["roadmap_id"]) if step is not None else None
             elif action in {"progress.set", "step.update", "step.split"}:
-                st = forecast.step(payload.get("id") or payload.get("stepId"))
-                if st is None:
-                    continue
-                if st["revision"] != payload.get("revision"):
-                    if roadmap_id is None or st["roadmap_id"] == roadmap_id:
-                        conflicts.append({
-                            "operation": number,
-                            "action": action,
-                            "targetType": "step",
-                            "targetId": st["id"],
-                            "targetTitle": st["title"],
-                            "roadmapId": st["roadmap_id"],
-                            "expectedRevision": payload.get("revision"),
-                            "currentRevision": st["revision"],
-                        })
-                elif action == "progress.set":
-                    forecast.set_progress(st)
-                elif action == "step.split":
-                    forecast.split_step(st, payload)
-                else:
-                    forecast.update_step(st, payload)
-            elif action in {"deliverable.update", "deliverable.submit", "deliverable.accept", "deliverable.reopen"}:
-                identity = payload.get("id")
+                kind = "step"
+                target = forecast.step(identity)
+            elif kind in {"deliverable", "gate", "blocker", "wave"} and expected is not None:
                 if not isinstance(identity, str):
                     continue
-                if identity not in deliverables:
-                    drow = conn.execute("SELECT id,roadmap_id,title,revision FROM deliverables WHERE id=?", (identity,)).fetchone()
-                    deliverables[identity] = dict(drow) if drow else None
-                deliverable = deliverables[identity]
-                if deliverable is None:
-                    continue
-                if deliverable["revision"] != payload.get("revision"):
-                    if roadmap_id is None or deliverable["roadmap_id"] == roadmap_id:
-                        conflicts.append({
-                            "operation": number,
-                            "action": action,
-                            "targetType": "deliverable",
-                            "targetId": identity,
-                            "targetTitle": deliverable["title"],
-                            "roadmapId": deliverable["roadmap_id"],
-                            "expectedRevision": payload.get("revision"),
-                            "currentRevision": deliverable["revision"],
-                        })
-                else:
-                    deliverable["revision"] += 1
-            elif action in {"gate.update", "gate.pass", "gate.reopen",
-                            "blocker.update", "blocker.resolve", "blocker.reopen"}:
-                identity = payload.get("id")
-                if not isinstance(identity, str):
-                    continue
-                kind = action.split(".", 1)[0]
                 key = (kind, identity)
-                if key not in step_records:
-                    table = "step_gates" if kind == "gate" else "step_blockers"
-                    record = conn.execute(
-                        f"SELECT c.id,s.roadmap_id,c.title,c.revision FROM {table} c "
-                        "JOIN steps s ON s.id=c.step_id WHERE c.id=?",
-                        (identity,),
-                    ).fetchone()
-                    step_records[key] = dict(record) if record else None
-                record = step_records[key]
-                if record is None:
-                    continue
-                if record["revision"] != payload.get("revision"):
-                    if roadmap_id is None or record["roadmap_id"] == roadmap_id:
-                        conflicts.append({
-                            "operation": number,
-                            "action": action,
-                            "targetType": kind,
-                            "targetId": identity,
-                            "targetTitle": record["title"],
-                            "roadmapId": record["roadmap_id"],
-                            "expectedRevision": payload.get("revision"),
-                            "currentRevision": record["revision"],
-                        })
-                else:
-                    record["revision"] += 1
-            elif action in {"wave.update", "wave.steps"}:
-                wid = payload.get("id")
-                if not isinstance(wid, str):
-                    continue
-                if wid not in waves:
-                    wrow = conn.execute("SELECT id,roadmap_id,name,revision,archived FROM waves WHERE id=?", (wid,)).fetchone()
-                    waves[wid] = dict(wrow) if wrow else None
-                wave = waves[wid]
-                if wave is None or wave["archived"]:
-                    continue
-                if wave["revision"] != payload.get("revision"):
-                    if roadmap_id is None or wave["roadmap_id"] == roadmap_id:
-                        conflicts.append({
-                            "operation": number,
-                            "action": action,
-                            "targetType": "roadmap",
-                            "targetId": wave["id"],
-                            "targetTitle": wave["name"],
-                            "roadmapId": wave["roadmap_id"],
-                            "expectedRevision": payload.get("revision"),
-                            "currentRevision": wave["revision"],
-                        })
-                else:
-                    wave["revision"] += 1
-        return conflicts
+                if key not in records:
+                    query = {
+                        "deliverable": "SELECT id,roadmap_id,title,revision FROM deliverables WHERE id=?",
+                        "gate": ("SELECT g.id,s.roadmap_id,g.title,g.revision FROM step_gates g "
+                                 "JOIN steps s ON s.id=g.step_id WHERE g.id=?"),
+                        "blocker": ("SELECT b.id,s.roadmap_id,b.title,b.revision FROM step_blockers b "
+                                    "JOIN steps s ON s.id=b.step_id WHERE b.id=?"),
+                        "wave": "SELECT id,roadmap_id,name AS title,revision FROM waves WHERE id=? AND NOT archived",
+                    }[kind]
+                    row = conn.execute(query, (identity,)).fetchone()
+                    records[key] = dict(row) if row else None
+                target = records[key]
+            else:
+                continue
+            if target is None:
+                continue
+            roadmap_id = target["id"] if kind == "roadmap" else target["roadmap_id"]
+            yield {"operation": number, "action": action, "targetType": kind,
+                   "targetId": target["id"], "targetTitle": target["title"], "roadmapId": roadmap_id,
+                   "expectedRevision": expected, "currentRevision": target["revision"]}
+            if target["revision"] != expected:
+                continue
+            if action == "roadmap.revise":
+                forecast.revise(target, payload)
+            elif action == "step.create":
+                forecast.create_step(target, payload)
+            elif action == "step.move":
+                forecast.move_step(target, step, payload)
+            elif action == "progress.set":
+                forecast.set_progress(target)
+            elif action == "step.split":
+                forecast.split_step(target, payload)
+            elif action == "step.update":
+                forecast.update_step(target, payload)
+            elif kind == "roadmap":
+                forecast.change_roadmap(target, action)
+            else:
+                target["revision"] += 1
+
+    def _stale_operations(self, conn, row, roadmap_id=None):
+        return [
+            {**check, "targetType": "roadmap"} if check["targetType"] == "wave" else check
+            for check in self.operation_revisions(conn, json.loads(row["operations"]))
+            if check["expectedRevision"] != check["currentRevision"]
+            and (roadmap_id is None or check["roadmapId"] == roadmap_id)
+        ]
 
     def notify_stale_proposals(self, conn, roadmap_id=None):
         if self._applying_id is not None:

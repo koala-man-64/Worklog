@@ -1,0 +1,48 @@
+{
+  "body": {
+    "operations": [
+      {
+        "approvalTarget": null,
+        "conflict": false,
+        "createdBy": null,
+        "current": null,
+        "currentRevision": null,
+        "issue": null,
+        "number": 1,
+        "registeredRepository": null,
+        "related": [
+          {
+            "id": "<id1>",
+            "title": "Parser",
+            "type": "item"
+          }
+        ],
+        "scratchpadExists": null,
+        "state": "new",
+        "target": null
+      },
+      {
+        "approvalTarget": null,
+        "conflict": false,
+        "createdBy": null,
+        "current": null,
+        "currentRevision": null,
+        "issue": null,
+        "number": 2,
+        "registeredRepository": null,
+        "related": [
+          {
+            "id": "<id2>",
+            "title": "Plan 2",
+            "type": "roadmap"
+          }
+        ],
+        "scratchpadExists": null,
+        "state": "new",
+        "target": null
+      }
+    ],
+    "revision": 3
+  },
+  "status": 200
+}

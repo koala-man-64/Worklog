@@ -1195,6 +1195,8 @@ The following codes reach only the person's browser or a failed startup: `host` 
 
 ## 10. Reading over HTTP
 
+`GET /proposals/PROPOSAL_ID/current` reads the current values for all changes in a proposal you can see. Compare the response's proposal revision with the detail revision before using its previews. Each numbered entry identifies the target, the revision checked by approval, and any conflict or unavailable value. Opening the preview leaves the proposal and its targets untouched.
+
 The command line covers what agents need. For reads it lacks, such as a work item's full record, a day, a person, a note, a record's history, or the proposals applied to a work item or roadmap (`/work-items/ID/proposals`, `/roadmaps/ID/proposals`, the latest first), you may call the API with your credential:
 
 ```powershell

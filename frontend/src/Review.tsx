@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ApiError, download, request, getDataContext } from "./api";
-import { useData, useWrites } from "./hooks";
+import { download, request, getDataContext } from "./api";
+import { dataQuery, useData, useWrites } from "./hooks";
 import { commands } from "./commands";
 import { Files } from "./sections/Files";
 import { Markdown } from "./ui/Markdown";
@@ -11,14 +11,11 @@ import { Pager } from "./ui/Pager";
 import type {
   Answer,
   Attachment,
-  Day,
-  Detail,
   DispatchAdvisories,
   Operation,
   Proposal,
   ProposalSummary,
   Repository,
-  RepositoryResolution,
   Settings,
 } from "./apiTypes";
 import { Icon } from "./icons";
@@ -28,26 +25,29 @@ import type {
 } from "./deliverableTypes";
 // The list is paged 50 at a time, as Pages moves.
 const PAGE = 50;
+type ProposalCurrent = Answer<"/api/v1/proposals/{identity}/current">;
+type CurrentOperation = ProposalCurrent["operations"][number];
 export function Review({ selectedId }: { selectedId?: string }) {
   const [status, setStatus] = useState("submitted");
   const [offset, setOffset] = useState(0);
+  const selected = selectedId ?? "";
   const params = new URLSearchParams({
     ...(status ? { status } : {}),
     limit: String(PAGE),
     offset: String(offset),
   });
-  const proposals = useData<Answer<"/api/v1/proposals">>(
-    "/proposals?" + params.toString(),
-  );
+  const proposals = useQuery({
+    ...dataQuery<Answer<"/api/v1/proposals">>("/proposals?" + params.toString()),
+    enabled: !selected,
+  });
   const total = proposals.data?.total ?? 0;
   const empty = proposals.isSuccess && proposals.data.items.length === 0;
-  const emptied = empty && offset > 0;
+  const emptied = !selected && empty && offset > 0;
   useEffect(() => {
     // Reviewing the last proposals of a later page leaves it empty: show the last page there is.
     if (emptied) setOffset(Math.max(0, Math.floor((total - 1) / PAGE) * PAGE));
   }, [emptied, total]);
   const settings = useData<Settings>("/settings");
-  const selected = selectedId ?? "";
   return (
     <>
       <header>
@@ -88,7 +88,7 @@ export function Review({ selectedId }: { selectedId?: string }) {
           </select>
         </label>
       </div>
-      <ErrorMessage error={proposals.error} />
+      {!selected && <ErrorMessage error={proposals.error} />}
       {selected ? (
         <ProposalDetail
           id={selected}
@@ -137,10 +137,10 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [decision, setDecision] = useState<
     "approve" | "reopen" | "reject" | null
   >(null);
-  const [staleByOp, setStaleByOp] = useState<Record<string, string>>({});
   const p = query.data;
+  const revision = p?.revision;
   const guardrails = useQuery({
-    queryKey: [getDataContext(), "proposal-guardrails", id, p?.revision],
+    queryKey: [getDataContext(), "proposal-guardrails", id, revision],
     enabled: p?.status === "submitted",
     queryFn: async () => {
       try {
@@ -150,23 +150,32 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
       }
     },
   });
-  const scope = p ? `${id}:${p.revision}` : id;
-  const reportStale = useCallback(
-    (number: number, detail: string | null) => {
-      const key = `${scope}:${number}`;
-      setStaleByOp((prev) => {
-        if (detail === null) {
-          if (!(key in prev)) return prev;
-          const next = { ...prev };
-          delete next[key];
-          return next;
-        }
-        if (prev[key] === detail) return prev;
-        return { ...prev, [key]: detail };
-      });
-    },
-    [scope],
-  );
+  const { data: snapshot, error: previewError, isFetching: previewFetching, refetch: reloadPreview } =
+    useQuery({
+      queryKey: [getDataContext(), "proposal-current", id, revision],
+      enabled: revision !== undefined,
+      queryFn: () => request<ProposalCurrent>(`/proposals/${id}/current`),
+    });
+  const mismatch = snapshot !== undefined && snapshot.revision !== revision;
+  const previewBusy = mismatch || previewFetching;
+  const previews = previewBusy || previewError ? undefined : snapshot?.operations;
+  const { refetch: reloadDetail } = query;
+  const attemptedRefresh = useRef("");
+  useEffect(() => {
+    if (!mismatch) {
+      attemptedRefresh.current = "";
+      return;
+    }
+    const key = `${id}:${revision}:${snapshot.revision}`;
+    if (attemptedRefresh.current === key) return;
+    attemptedRefresh.current = key;
+    // A different detail revision gets its own snapshot query. If the detail is
+    // still at the same revision, re-read the snapshot instead.
+    void reloadDetail().then((result) => {
+      if (result.data?.revision === revision) void reloadPreview();
+    });
+  }, [id, mismatch, reloadDetail, reloadPreview, revision, snapshot]);
+
   if (!p)
     return (
       <>
@@ -175,10 +184,12 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
       </>
     );
   const declared = declaredTargets(p.operations);
-  const staleList = Object.entries(staleByOp)
-    .filter(([key]) => key.startsWith(scope + ":"))
-    .sort(([a], [b]) => Number(a.split(":").pop()) - Number(b.split(":").pop()))
-    .map(([, detail]) => detail);
+  const staleList = p.operations.flatMap((operation, index) => {
+    const preview = previews?.[index];
+    return preview?.conflict
+      ? [`Change ${index + 1} (${operation.action}: expected revision ${String(operation.payload.revision)}, current revision ${String(preview.currentRevision)})`]
+      : [];
+  });
   return (
     <section>
       <button className="quiet back" onClick={onBack}>
@@ -194,6 +205,15 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
       <Dates proposal={p} className="muted" />
       <Markdown text={p.rationale} />
       <h3>Proposed changes</h3>
+      <ErrorMessage error={previewError} />
+      {mismatch && (
+        <p className="warning" role="status">
+          The proposal changed while its current values were loading.
+          <button onClick={() => void reloadDetail().then(() => reloadPreview())}>
+            Refresh current values
+          </button>
+        </p>
+      )}
       {p.operations.map((op, index) => (
         <OperationDiff
           key={index}
@@ -201,22 +221,16 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
           action={op.action}
           payload={op.payload}
           files={p.attachments ?? []}
-          proposedEarlier={(target) => (declared.get(target) ?? index) < index}
+          preview={previews?.[index]}
+          previewPending={previewBusy}
           priorDeliverable={(target) =>
             priorDeliverableState(p.operations, index, target)
           }
-          priorDeliverableRevision={(target, currentRevision) =>
-            priorDeliverableRevision(p.operations, index, target, currentRevision)
-          }
           priorGate={(target) => priorGateState(p.operations, index, target)}
-          priorStepRecordRevision={(target, kind, currentRevision) =>
-            priorStepRecordRevision(p.operations, index, target, kind, currentRevision)
-          }
           createdBy={(name) => {
             const at = declared.get(name);
             return at !== undefined && at < index ? at + 1 : undefined;
           }}
-          onStale={reportStale}
         />
       ))}
       {(p.attachments?.length ?? 0) > 0 && (
@@ -260,7 +274,7 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
                         ? "danger"
                         : ""
                   }
-                  disabled={action.isPending}
+                  disabled={action.isPending || (decision === "approve" && previewBusy)}
                   onClick={async () => {
                     await action
                       .mutateAsync(() =>
@@ -285,6 +299,7 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <div className="toolbar">
               <button
                 className="primary"
+                disabled={previewBusy}
                 onClick={() => setDecision("approve")}
               >
                 Approve proposal
@@ -413,33 +428,6 @@ function priorDeliverableState(
   return state;
 }
 
-function priorDeliverableRevision(
-  operations: Operation[],
-  beforeIndex: number,
-  target: string,
-  currentRevision?: number,
-): number | null | undefined {
-  let revision = currentRevision;
-  let found = false;
-  for (const operation of operations.slice(0, beforeIndex)) {
-    if (!operation.action.startsWith("deliverable.") || operation.payload.id !== target)
-      continue;
-    if (operation.action === "deliverable.create") {
-      revision = 1;
-      found = true;
-      continue;
-    }
-    if (!(["deliverable.update", "deliverable.submit", "deliverable.accept", "deliverable.reopen"] as string[]).includes(operation.action))
-      continue;
-    const expected = operation.payload.revision;
-    if (typeof expected !== "number") return null;
-    if (revision !== undefined && expected !== revision) return null;
-    revision = expected + 1;
-    found = true;
-  }
-  return found ? revision : undefined;
-}
-
 function priorGateState(
   operations: Operation[],
   beforeIndex: number,
@@ -460,219 +448,39 @@ function priorGateState(
   return state;
 }
 
-function priorStepRecordRevision(
-  operations: Operation[],
-  beforeIndex: number,
-  target: string,
-  kind: "gate" | "blocker",
-  currentRevision?: number,
-): number | null | undefined {
-  let revision = currentRevision;
-  let found = false;
-  for (const operation of operations.slice(0, beforeIndex)) {
-    if (!operation.action.startsWith(kind + ".") || operation.payload.id !== target)
-      continue;
-    if (operation.action === "gate.create") {
-      revision = 1;
-      found = true;
-      continue;
-    }
-    if (
-      !(["gate.update", "gate.pass", "gate.reopen", "blocker.update", "blocker.resolve", "blocker.reopen"] as string[]).includes(
-        operation.action,
-      )
-    )
-      continue;
-    const expected = operation.payload.revision;
-    if (typeof expected !== "number") return null;
-    if (revision !== undefined && expected !== revision) return null;
-    revision = expected + 1;
-    found = true;
-  }
-  return found ? revision : undefined;
-}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-// A ticket is named by its UUID, its key (T-12) or its number.
-const TICKET = /^(T-)?[1-9][0-9]{0,8}$/i;
-// Proposal payloads are agent-controlled, so only well-formed IDs and dates may
-// become URL path segments. Returns null when the target cannot be fetched safely.
-function currentPath(
-  action: string,
-  payload: Record<string, unknown>,
-  target: string,
-): string | null {
-  if (action.startsWith("ticket."))
-    return UUID.test(target) || TICKET.test(target)
-      ? "/tickets/" + encodeURIComponent(target)
-      : null;
-  if (!UUID.test(target)) return null;
-  const id = encodeURIComponent(target);
-  if (action === "entry.upsert") {
-    const date = String(payload.date ?? "");
-    return DATE.test(date) ? "/days/" + encodeURIComponent(date) : null;
-  }
-  if (action === "progress.set" || action.startsWith("step.")) return "/steps/" + id;
-  if (action.startsWith("gate.")) return "/gates/" + id;
-  if (action.startsWith("blocker.")) return "/blockers/" + id;
-  if (action.startsWith("deliverable.")) return "/deliverables/" + id;
-  if (action.startsWith("dependency.")) return "/dependencies/" + id;
-  if (action.startsWith("wave.")) return "/waves/" + id;
-  if (action.startsWith("repository.")) return "/repositories/" + id;
-  const collection = action.startsWith("roadmap.")
-    ? "roadmaps"
-    : action.startsWith("person.")
-      ? "people"
-      : action.startsWith("resource.")
-        ? "resources"
-        : action.startsWith("note.")
-          ? "notes"
-          : action.startsWith("link.")
-            ? "links"
-            : action.startsWith("chat.")
-              ? "chats"
-              : action.startsWith("github.")
-                ? "github"
-                : action.startsWith("question.")
-                  ? "questions"
-                  : action.startsWith("decision.")
-                    ? "decisions"
-                    : "work-items";
-  return "/" + collection + "/" + id;
-}
 export function OperationDiff({
   number,
   action,
   payload,
   files,
-  proposedEarlier,
-  createdBy,
   priorDeliverable,
-  priorDeliverableRevision,
   priorGate,
-  priorStepRecordRevision,
-  onStale,
+  createdBy,
+  preview,
+  previewPending,
 }: {
-  // The change's place in the proposal, as a failed approval names it.
   number?: number;
   action: string;
   payload: Record<string, unknown>;
-  // The proposal's own files, which an attachment.create copies onto a record.
   files?: Attachment[];
-  // True when an earlier operation in the same proposal creates the target.
-  proposedEarlier?: (target: string) => boolean;
-  /** Deliverable state staged by earlier changes in the same proposal. */
   priorDeliverable?: (target: string) => Record<string, unknown> | undefined;
-  /** The revision that remains after earlier matching changes in this proposal. */
-  priorDeliverableRevision?: (
-    target: string,
-    currentRevision?: number,
-  ) => number | null | undefined;
-  /** Gate state staged by earlier changes in the same proposal. */
   priorGate?: (target: string) => Record<string, unknown> | undefined;
-  /** The gate or blocker revision after earlier matching changes in this proposal. */
-  priorStepRecordRevision?: (
-    target: string,
-    kind: "gate" | "blocker",
-    currentRevision?: number,
-  ) => number | null | undefined;
-  // The number of the earlier change that creates the record a name stands
-  // for, or undefined when none does.
   createdBy?: (name: string) => number | undefined;
-  onStale?: (number: number, detail: string | null) => void;
+  preview?: CurrentOperation;
+  previewPending?: boolean;
 }) {
-  const target = String(
-    payload.id ?? payload.itemId ?? payload.roadmapId ?? payload.stepId ?? "",
-  );
+  const target = typeof payload.id === "string" ? payload.id : "";
   const creating = action.endsWith(".create");
-  // A name has no record to load yet: an earlier change creates it.
-  const named = !creating && namesIn("id", target).length > 0;
-  const lookup = !!target && !creating && !named;
-  const path = lookup ? currentPath(action, payload, target) : null;
-  const current = useQuery({
-    queryKey: [
-      getDataContext(),
-      "proposal-current",
-      action,
-      target,
-      payload.date,
-    ],
-    enabled: path !== null,
-    queryFn: async () => {
-      if (path === null) return null;
-      if (action === "entry.upsert") {
-        const day = await request<Day>(path);
-        return (
-          (day.entries.find((e) => e.itemId === target) as unknown as Record<
-            string,
-            unknown
-          >) ?? null
-        );
-      }
-      return request<Record<string, unknown>>(path);
-    },
-  });
-  // A repository this proposal registers may already be registered: approval
-  // then links to that record, which is the current value to compare with.
-  const address =
-    action === "repository.create" && typeof payload.url === "string"
-      ? payload.url.trim()
-      : "";
-  const registration = useQuery({
-    queryKey: [getDataContext(), "proposal-registration", address],
-    enabled: address !== "",
-    queryFn: () =>
-      request<RepositoryResolution>(
-        "/repositories/resolve?url=" + encodeURIComponent(address),
-      ),
-  });
-  const holder = registration.data?.repository ?? null;
-  // A note for a work item lands in its one scratchpad, so say whether it starts or extends it.
-  const noteItem =
-    action === "note.create" &&
-    payload.ownerType === "item" &&
-    typeof payload.ownerId === "string" &&
-    UUID.test(payload.ownerId)
-      ? payload.ownerId
-      : "";
-  const noteOwner = useQuery({
-    queryKey: [getDataContext(), "proposal-note-owner", noteItem],
-    enabled: noteItem !== "",
-    queryFn: () =>
-      request<Detail>("/work-items/" + encodeURIComponent(noteItem)),
-  });
-  const before =
-    current.data ?? (holder as unknown as Record<string, unknown> | null);
-  const currentRevision = typeof before?.revision === "number" ? before.revision : undefined;
-  const stepRecord = action.startsWith("gate.") ? "gate" : action.startsWith("blocker.") ? "blocker" : null;
-  const stagedRevision = stepRecord
-    ? priorStepRecordRevision?.(target, stepRecord, currentRevision)
-    : priorDeliverableRevision?.(target, currentRevision);
-  const revisionChainMismatch = stagedRevision === null;
-  const comparableRevision =
-    typeof stagedRevision === "number" ? stagedRevision : before?.revision;
-  // Not found is expected only for a target that this proposal creates first;
-  // any other missing target stays an error, since approval would fail on it.
-  const created =
-    (named ||
-      (current.error instanceof ApiError && current.error.status === 404)) &&
-    !!proposedEarlier?.(target);
-  const loading = current.isFetching || registration.isFetching;
-  // Nothing exists yet to compare with: a create with no registered record, or a target an
-  // earlier change creates.
-  const isNew = !before && !loading && (creating || created);
-  const chainedKind = stepRecord ?? (action.startsWith("deliverable.") ? "deliverable" : null);
-  const staleDetail =
-    payload.revision !== undefined &&
-    (revisionChainMismatch ||
-      (comparableRevision !== undefined && comparableRevision !== payload.revision))
-      ? `Change ${number ?? "?"} (${action}: expected revision ${String(payload.revision)}, ${chainedKind ? "current proposal revision" : "current revision"} ${String(comparableRevision ?? "unknown")})`
-      : null;
-  useEffect(() => {
-    if (number !== undefined && onStale) {
-      onStale(number, staleDetail);
-    }
-  }, [number, onStale, staleDetail]);
+  const before = preview?.current;
+  const holder = preview?.registeredRepository;
+  const created = preview?.state === "staged";
+  const isNew = preview?.state === "new" || created;
+  const comparableRevision = preview?.currentRevision;
+  const stagedRevision = comparableRevision != null && comparableRevision !== before?.revision
+    ? comparableRevision
+    : undefined;
+  const blocker = action.startsWith("blocker.");
   return (
     <article className="operation">
       <h4>
@@ -682,46 +490,43 @@ export function OperationDiff({
       {holder && (
         <Registered holder={holder} name={namesIn("id", payload.id)[0] ?? ""} />
       )}
-      <ErrorMessage error={registration.error} />
-      {noteOwner.data && (
+      {preview?.scratchpadExists != null && (
         <p className="muted">
-          {noteOwner.data.notes.some((n) => !n.archived)
+          {preview.scratchpadExists
             ? "This work item has a scratchpad: approval adds this note to its end."
             : "Approval starts this work item's scratchpad with this note."}
         </p>
       )}
-      <ErrorMessage error={noteOwner.error} />
       {action === "attachment.create" && files && (
         <EvidenceFile
           file={files.find((file) => file.id === payload.attachmentId)}
         />
       )}
-      {created ? (
+      {created && (
         <p className="muted">
           An earlier change in this proposal creates this target, so it has no
           current value until approval.
         </p>
-      ) : (
-        // A name nothing earlier creates is the id row's to warn about.
-        <ErrorMessage error={current.error} />
       )}
-      {lookup && path === null && (
+      {preview?.state === "invalid" && (
         <p className="warning">
-          Malformed target: this operation’s ID or date is not valid, so its
-          current value was not loaded.
+          {preview.issue ?? "Malformed target: its current value was not loaded."}
         </p>
       )}
-      {before &&
-        payload.revision !== undefined &&
-        (revisionChainMismatch || comparableRevision !== payload.revision) && (
-          <p className="warning">
-            {revisionChainMismatch
-              ? `An earlier ${chainedKind ?? "chained"} change has an unexpected revision; approval will be checked by the server.`
-              : `This target changed: expected revision ${String(payload.revision)}, ${chainedKind ? "current proposal revision" : "current revision"} ${String(comparableRevision)}. Approval will be checked by the server.`}
-          </p>
-        )}
+      {preview?.state === "unavailable" && (
+        <ErrorMessage error={preview.issue ?? "Target record not found"} />
+      )}
+      {preview?.conflict && (
+        <p className="warning">
+          This target changed: expected revision {String(payload.revision)},{" "}
+          {action.startsWith("step.") && preview.approvalTarget?.type === "roadmap"
+            ? "current roadmap revision"
+            : "current revision"}{" "}
+          {String(comparableRevision)}. Approval will be checked by the server.
+        </p>
+      )}
       {isNew && !created && <p className="muted">New record</p>}
-      {stepRecord === "blocker" && (
+      {blocker && (
         <p>
           {action === "blocker.resolve" ? "Resolves a roadmap blocker" :
             action === "blocker.reopen" ? "Reopens a roadmap blocker" : "Edits a roadmap blocker"}
@@ -754,9 +559,11 @@ export function OperationDiff({
             <div>
               <small>Current</small>
               <pre>
-                {before && key in before
+                {key === "revision" && comparableRevision != null
+                  ? display(comparableRevision)
+                  : before && key in before
                   ? display(before[key])
-                  : loading
+                  : previewPending
                     ? "Loading…"
                     : "No current value"}
               </pre>
