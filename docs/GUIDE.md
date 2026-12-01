@@ -271,10 +271,9 @@ Keep phases, milestones and end-to-end readiness gates on the roadmap's "Outline
 
 1. **Configure each repository stream.** Open **Repositories**, choose a repository, and under "Execution policy" set:
    - "Dependency tier" (for example, Tier 1 for foundation/contracts, Tier 2 for services, Tier 3 for edge/UI)
-   - "WIP cap" (leave blank to inherit the repository's checkout slot cap; use 1 for hot serial-writer repositories and higher values for independent streams)
    - "Upstream repositories" (the upstream libraries or contracts this repository consumes, which drives consumer re-pins when an upstream repository freezes)
 
-   Press "Save execution policy".
+   Press "Save execution policy". Under "Checkout slots & queue", set the "WIP cap" and press "Save WIP cap". Use 1 for serial work and a higher cap for independent work. Choose "Use default" or leave the field blank to inherit the configured checkout-slot limit. Without a configured slot policy, the inherited WIP cap is unlimited. The page shows both the saved setting and the effective cap.
 2. **Map leaf steps to repository streams.** Open the roadmap's "Execution" view. Under "Unassigned leaves", press "Apply suggestion" where Worklog inferred repositories from linked work items or tracked chats, or pick repositories and press "Assign". To classify work inside a stream (Stabilization, Critical path, Standard, Refactor or Readiness gate), open a step on "Outline", press "Edit step", choose its work class and linked repositories, and press "Save step".
 3. **Split multi-repo implementation leaves and mark readiness gates.** Under "Multi-repo leaves to split" (or on "Outline" with "Multi-repo leaves only"):
    - For cross-repo verification milestones (such as an end-to-end canary or golden-path gate), press "Mark as gate" so the step stays intact under "Readiness gates & phase progress" instead of being flagged to split.
@@ -563,7 +562,8 @@ The repositories you and your agents work in.
 - **A repository's page:**
   - "Repository name", "Remote URL" and "Description", plus "Archive repository" or "Recover repository".
   - "Merge into another repository" and "Linked work" ("Link work item").
-  - "Execution policy" (dependency tier, WIP cap and upstream repository dependencies) and "Execution queue" (the repository's active, queued and blocked roadmap steps, reorderable in priority order).
+  - "Checkout slots & queue" has checkout-slot settings and the repository's WIP cap. Each has its own save button.
+  - "Execution policy" (dependency tier and upstream repository dependencies) and "Execution queue" (the repository's active, queued and blocked roadmap steps, reorderable in priority order).
   - "People" ("Tie person"): who is tied to it, with their role.
   - "Files" ("Attach a file"), with archived files under "Archived supporting records".
   - "Participants" and "Recent updates": who works there, on which branch, checkout or worktree, and what they reported.
@@ -728,7 +728,7 @@ This guide, and the one your agents read:
 | Dependency | A directed link that records a prerequisite between Worklog records, or an agent's wait in a work context |
 | Wave | A synchronized release or contract batch across dependency tiers on a roadmap, with wave steps, per-repository freeze states and consumer re-pins |
 | Work class | A step's execution category: Stabilization, Critical path, Standard, Refactor or Readiness gate |
-| WIP cap | The limit on concurrent Doing steps or active writers in a repository stream; defaults to the repository's checkout slot cap when left blank. Active writers are agents with a checkout lease or a participation that reported within 2 hours; a stale participation is still listed but doesn't count |
+| WIP cap | The limit on concurrent Doing steps or active writers in a repository stream. A blank cap inherits the configured checkout-slot limit or is unlimited when there is no slot policy. Active writers are agents with a checkout lease or a participation that reported within 2 hours. Stale participations are still listed |
 | Freeze | A wave repository's lock state (Open, Batching or Frozen with a pinned ref, tag or commit SHA) used to hold upstream contract changes while downstream repositories re-pin |
 | Re-pin | A downstream repository's tracked update to consume a frozen upstream repository's ref in a wave, reported by agents and verified or waived by you |
 | Ticket | An issue with a key such as T-12, closed with a resolution |

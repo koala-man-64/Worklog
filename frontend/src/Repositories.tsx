@@ -548,9 +548,7 @@ function RepositoryDetail({ id }: { id: string }) {
         target={{ type: "repository", id: repo.id }}
         disabled={repo.archived || !!repo.mergedInto}
       />
-      {!repo.mergedInto && <RepositorySlotsSection repo={repo} />}
-      {!repo.mergedInto && <RepositoryExecutionPolicy repo={repo} />}
-      {!repo.mergedInto && <RepositoryQueueSection repo={repo} />}
+      {!repo.mergedInto && <RepositoryExecution repo={repo} />}
       {/* A merge moves every tie and file to the record that answers for this one. An archived
           record keeps its ties, and their roles, but takes no new one until it is recovered. */}
       {!repo.mergedInto && (
@@ -568,24 +566,37 @@ function RepositoryDetail({ id }: { id: string }) {
   );
 }
 
+function RepositoryExecution({ repo }: { repo: RepositoryDetail }) {
+  const { data: queue, error } = useData<RepositoryQueue>(
+    `/repositories/${repo.id}/queue`,
+    30_000,
+  );
+  return (
+    <>
+      <RepositorySlotsSection
+        repo={repo}
+        effectiveWipCap={
+          queue?.wipCap === repo.wipCap ? queue?.effectiveWipCap : undefined
+        }
+        wipError={error}
+      />
+      <RepositoryExecutionPolicy repo={repo} />
+      <RepositoryQueueSection repo={repo} queue={queue} />
+    </>
+  );
+}
+
 function RepositoryExecutionPolicy({ repo }: { repo: RepositoryDetail }) {
   const action = useWrites();
   const [tier, setTier] = useState(repo.tier != null ? String(repo.tier) : "");
-  const [wipCap, setWipCap] = useState(
-    repo.wipCap != null ? String(repo.wipCap) : "",
-  );
   const initialUpstreams = repo.upstreamIds ?? [];
   const [upstreamIds, setUpstreamIds] = useState<string[]>(initialUpstreams);
   const downstreams = repo.downstreamIds ?? [];
   const parsedTier = tier === "" ? null : Number.parseInt(tier, 10);
-  const parsedCap = wipCap === "" ? null : Number.parseInt(wipCap, 10);
   const upstreamsChanged =
     upstreamIds.length !== initialUpstreams.length ||
     upstreamIds.some((uid, idx) => uid !== initialUpstreams[idx]);
-  const changed =
-    parsedTier !== (repo.tier ?? null) ||
-    parsedCap !== (repo.wipCap ?? null) ||
-    upstreamsChanged;
+  const changed = parsedTier !== (repo.tier ?? null) || upstreamsChanged;
 
   return (
     <section aria-label="Execution policy">
@@ -599,7 +610,6 @@ function RepositoryExecutionPolicy({ repo }: { repo: RepositoryDetail }) {
             commands.updateRepository(repo.id, {
               revision: repo.revision,
               tier: parsedTier,
-              wipCap: parsedCap,
               upstreamIds: upstreamIds.filter((uid) => uid !== repo.id),
             }),
           );
@@ -625,19 +635,6 @@ function RepositoryExecutionPolicy({ repo }: { repo: RepositoryDetail }) {
               <option value="8">Tier 8</option>
               <option value="9">Tier 9</option>
             </select>
-          </label>
-          <label>
-            WIP cap (blank inherits slot cap)
-            <input
-              aria-label="WIP cap"
-              type="number"
-              min={1}
-              max={99}
-              placeholder="Inherit slot cap"
-              disabled={repo.archived || action.isPending}
-              value={wipCap}
-              onChange={(e) => setWipCap(e.target.value)}
-            />
           </label>
         </div>
         <RepositoryPicker
@@ -676,13 +673,14 @@ function RepositoryExecutionPolicy({ repo }: { repo: RepositoryDetail }) {
   );
 }
 
-function RepositoryQueueSection({ repo }: { repo: RepositoryDetail }) {
-  const queueQuery = useData<RepositoryQueue>(
-    `/repositories/${repo.id}/queue`,
-    30_000,
-  );
+function RepositoryQueueSection({
+  repo,
+  queue,
+}: {
+  repo: RepositoryDetail;
+  queue: RepositoryQueue | undefined;
+}) {
   const action = useWrites();
-  const queue = queueQuery.data;
   if (!queue || !Array.isArray(queue.doing)) return null;
 
   const reorder = (index: number, delta: number) => {

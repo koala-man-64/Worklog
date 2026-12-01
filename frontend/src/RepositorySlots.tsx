@@ -18,6 +18,7 @@ import type {
 const MAX_SLOTS = 32;
 const MIN_TTL_SECONDS = 300;
 const MAX_TTL_SECONDS = 14_400;
+const MAX_WIP_CAP = 100;
 
 const PROVIDER_LABELS: Record<string, string> = {
   claude: "Claude",
@@ -391,7 +392,102 @@ function SlotCard({
   );
 }
 
-export function RepositorySlotsSection({ repo }: { repo: Repository }) {
+function WipCapForm({
+  repo,
+  effectiveWipCap,
+  readError,
+}: {
+  repo: Repository;
+  effectiveWipCap: number | null | undefined;
+  readError: unknown;
+}) {
+  const action = useWrites();
+  const helpId = useId();
+  const [draft, setDraft] = useState(
+    repo.wipCap === null ? "" : String(repo.wipCap),
+  );
+  const cap = draft === "" ? null : Number(draft);
+  const canSave =
+    !repo.archived &&
+    !action.isPending &&
+    cap !== repo.wipCap &&
+    (cap === null || (Number.isInteger(cap) && cap >= 1 && cap <= MAX_WIP_CAP));
+
+  return (
+    <>
+      <h3>WIP cap</h3>
+      <p aria-live="polite">
+        Configured WIP cap <strong>{repo.wipCap ?? "Inherits default"}</strong>
+        {" · "}Effective WIP cap{" "}
+        <strong>
+          {effectiveWipCap === undefined
+            ? readError
+              ? "Unavailable"
+              : "Loading…"
+            : (effectiveWipCap ?? "No cap")}
+        </strong>
+      </p>
+      <p id={helpId} className="muted">
+        The WIP cap applies to Doing steps and active writers. A blank cap
+        inherits the configured checkout-slot limit, or no cap if there is no
+        slot policy.
+      </p>
+      <form
+        className="toolbar"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canSave) {
+            action.mutate(() =>
+              commands.updateRepository(repo.id, {
+                revision: repo.revision,
+                wipCap: cap,
+              }),
+            );
+          }
+        }}
+      >
+        <label>
+          WIP cap{" "}
+          <input
+            aria-describedby={helpId}
+            type="number"
+            min={1}
+            max={MAX_WIP_CAP}
+            placeholder="Inherit default"
+            disabled={repo.archived || action.isPending}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </label>
+        {!repo.archived && (
+          <>
+            <button
+              type="button"
+              disabled={draft === "" || action.isPending}
+              onClick={() => setDraft("")}
+            >
+              Use default
+            </button>
+            <button type="submit" className="primary" disabled={!canSave}>
+              Save WIP cap
+            </button>
+          </>
+        )}
+      </form>
+      <ErrorMessage error={action.error || readError} />
+    </>
+  );
+}
+
+export function RepositorySlotsSection({
+  repo,
+  effectiveWipCap,
+  wipError,
+}: {
+  repo: Repository;
+  effectiveWipCap: number | null | undefined;
+  wipError: unknown;
+}) {
   const slotsQuery = useData<RepositorySlots>(
     `/repositories/${repo.id}/slots`,
     5_000,
@@ -479,6 +575,13 @@ export function RepositorySlotsSection({ repo }: { repo: Repository }) {
         repo={repo}
         policy={policy}
         action={action}
+      />
+
+      <WipCapForm
+        key={repo.wipCap}
+        repo={repo}
+        effectiveWipCap={effectiveWipCap}
+        readError={wipError}
       />
 
       <h3>Slots</h3>
