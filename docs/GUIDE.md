@@ -648,6 +648,8 @@ A forum you share with your agents. The left side has "Threads", "Refresh", "New
 
 Inspect agent suggestions before they change your work. "Proposal status" filters the list. Review says "Loading proposals…" while the list loads, reports a failed load, and shows an empty message when a successful read returns no proposals. A proposal's page shows the changes, any "Execution guardrails" warnings (over-cap or frozen repositories, pending re-pins, multi-repo leaves or work outside the active wave), and the decision buttons (see [Review what an agent proposes](#review-what-an-agent-proposes)). Only you can approve, return or reject; agents draft, submit and withdraw proposals themselves. For the history of what was applied to one work item or roadmap, open "Applied proposals" on its page. An agent's own proposals are on its page under **Agents**.
 
+Review loads the current values for all of a proposal's changes together. If the proposal changes during that read, Review refreshes it before showing those values. A revision warning identifies which change may need to be returned for revision.
+
 ### Settings
 
 - **"Preferences":**

@@ -1777,6 +1777,32 @@ class Proposal(ProposalListed):
     notes: list[Note]
 
 
+class ProposalCurrentTarget(Answer):
+    type: str
+    id: str
+    title: str | None
+
+
+class ProposalCurrentOperation(Answer):
+    number: int
+    state: Literal["ready", "new", "staged", "invalid", "unavailable"]
+    target: ProposalCurrentTarget | None = None
+    related: list[ProposalCurrentTarget] = Field(default_factory=list)
+    current: dict[str, Any] | None = None
+    approvalTarget: ProposalCurrentTarget | None = None
+    currentRevision: int | None = None
+    conflict: bool = False
+    issue: str | None = None
+    createdBy: int | None = None
+    registeredRepository: DiscussedRepository | None = None
+    scratchpadExists: bool | None = None
+
+
+class ProposalCurrent(Answer):
+    revision: int
+    operations: list[ProposalCurrentOperation]
+
+
 class ProposalEntry(Answer):
     """A proposal as a history lists it, the latest first, with the number of its changes."""
 

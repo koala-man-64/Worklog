@@ -33,9 +33,10 @@ ORDER = [
     "coordination", "waves", "dispatch", "registration", "registry",
     # Schema history, proposals, then backup and restore, offline compaction and the read-only doctor.
     "migrations", "proposals", "recovery", "compaction", "doctor",
-    # Work: the shapes the domains share, supporting records, work items, people, and the router;
-    # then what reached each repository's default branch, counted from its checkout.
-    "records", "support", "deliverables", "items", "people", "services", "session_identities", "session_context", "session_launches", "live", "live_plans", "git_activity",
+    # Work: the shapes the domains share, supporting records, items, people, and the proposal preview.
+    "records", "support", "deliverables", "items", "people", "services", "proposal_current",
+    # Sessions and what reached each repository's default branch.
+    "session_identities", "session_context", "session_launches", "live", "live_plans", "git_activity",
     # HTTP: the routes of each domain, the request guard in front of them all, the usage counts kept
     # inside it, and the app.
     "coordination_api", "lease_api", "wave_api", "dependency_api", "gate_api", "blocker_api", "discussion_api", "registry_api",

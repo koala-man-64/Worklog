@@ -40,6 +40,146 @@ def item(c, **kwargs):
     return r.json()
 
 
+
+def test_proposal_current_uses_detail_visibility_and_proposal_revision(client):
+    owner, peer = [
+        {"Authorization": "Bearer " + write(client, "POST", "/credentials", {"label": label}).json()["token"]}
+        for label in ("Preview owner", "Preview peer")
+    ]
+    work = item(client, title="Current title")
+    operations = [{"action": "item.update", "payload": {"id": work["id"], "revision": 1, "title": "New title"}}]
+    response = write(client, "POST", "/proposals", {"title": "Preview", "rationale": "Check values",
+                                                   "operations": operations}, headers=owner)
+    assert response.status_code == 200, response.text
+    proposal = response.json()
+    path = f"/proposals/{proposal['id']}"
+
+    def read(headers, status, revision=None):
+        detail = client.get("/api/v1" + path, headers=headers)
+        preview = client.get("/api/v1" + path + "/current", headers=headers)
+        assert detail.status_code == preview.status_code == status, preview.text
+        if status == 200:
+            assert detail.json()["revision"] == preview.json()["revision"] == revision
+            assert preview.json()["operations"][0]["current"]["title"] == work["title"]
+            assert preview.json()["operations"][0]["target"]["id"] == work["id"]
+
+    read({}, 200, 1)
+    read(owner, 200, 1)
+    read(peer, 404)
+    submitted = write(client, "POST", path + "/submit", {"revision": 1}, headers=owner)
+    assert submitted.status_code == 200, submitted.text
+    read({}, 200, 2)
+    read(owner, 200, 2)
+    read(peer, 200, 2)
+    reopened = write(client, "POST", path + "/reopen", {"revision": 2})
+    assert reopened.status_code == 200, reopened.text
+    read({}, 200, 3)
+    read(owner, 200, 3)
+    read(peer, 404)
+
+
+def test_proposal_current_forecasts_step_and_roadmap_revisions_without_mutation(client):
+    response = write(client, "POST", "/roadmaps", {"title": "Ship it", "steps": [
+        {"title": "First"}, {"title": "Second"},
+    ]})
+    assert response.status_code == 200, response.text
+    roadmap = response.json()
+    first, second = roadmap["steps"]
+    rid = roadmap["id"]
+    revision = roadmap["revision"]
+    added = str(uuid.uuid4())
+    operations = [
+        {"action": "step.create", "payload": {"roadmapId": rid, "revision": revision + 9, "title": "Stale"}},
+        {"action": "step.create", "payload": {"roadmapId": rid, "revision": revision, "id": added, "title": "Added"}},
+        {"action": "step.update", "payload": {"id": added, "revision": 1, "title": "Refine"}},
+        {"action": "step.move", "payload": {"id": first["id"], "revision": revision + 2, "position": 1}},
+        {"action": "step.move", "payload": {"id": second["id"], "revision": revision, "position": 1}},
+        {"action": "step.split", "payload": {"id": first["id"], "revision": first["revision"],
+                                           "children": [{"title": "One"}, {"title": "Two"}]}},
+        {"action": "step.update", "payload": {"id": str(uuid.uuid4()), "revision": 1, "title": "Missing"}},
+    ]
+    drafted = write(client, "POST", "/proposals", {"title": "Plan changes", "rationale": "Preview", "operations": operations})
+    assert drafted.status_code == 200, drafted.text
+    preview = client.get(f"/api/v1/proposals/{drafted.json()['id']}/current")
+    assert preview.status_code == 200, preview.text
+    stale, new, named, move, stale_move, split, missing = preview.json()["operations"]
+    assert stale["approvalTarget"] == {"type": "roadmap", "id": rid, "title": "Ship it"}
+    assert stale["currentRevision"] == revision and stale["conflict"]
+    assert new["state"] == "new" and new["currentRevision"] == revision and not new["conflict"]
+    assert named["state"] == "staged" and named["createdBy"] == 2
+    assert named["target"]["id"] == added and named["currentRevision"] == 1
+    assert move["target"]["id"] == first["id"] and move["approvalTarget"]["id"] == rid
+    assert move["currentRevision"] == revision + 2 and not move["conflict"]
+    assert stale_move["currentRevision"] == revision + 3 and stale_move["conflict"]
+    assert split["approvalTarget"]["id"] == first["id"]
+    assert split["currentRevision"] == first["revision"] + 1 and split["conflict"]
+    assert missing["state"] == "unavailable"
+    after = client.get(f"/api/v1/roadmaps/{rid}").json()
+    assert after["revision"] == revision and len(after["steps"]) == 2
+
+
+def test_proposal_current_resolves_lookup_context_and_concurrent_record_edits(client):
+    work = item(client, title="Owner")
+    response = write(client, "POST", "/repositories", {"name": "Service", "url": "https://github.com/example/service"})
+    assert response.status_code == 200, response.text
+    repo = response.json()
+    scratch = write(client, "POST", "/notes", {"ownerType": "item", "ownerId": work["id"],
+                                              "title": "Scratchpad", "text": "Existing note"})
+    assert scratch.status_code == 200, scratch.text
+    date = "2026-11-29"
+    entry = write(client, "PUT", f"/days/{date}/entries/{work['id']}", {"revision": 0, "planned": True})
+    assert entry.status_code == 200, entry.text
+    ticket = write(client, "POST", "/tickets", {"title": "Follow up"}).json()
+    def op(action, payload):
+        return {"action": action, "payload": payload}
+
+    operations = [
+        op("repository.create", {"id": "@service", "name": "Service", "url": "git@github.com:example/service.git"}),
+        op("repository.update", {"id": "@service", "revision": repo["revision"], "name": "New name"}),
+        op("note.create", {"ownerType": "item", "ownerId": work["id"], "text": "Append"}),
+        op("entry.upsert", {"itemId": work["id"], "date": date, "revision": entry.json()["revision"], "planned": False}),
+        op("entry.upsert", {"itemId": work["id"], "date": "2026-02-30", "revision": 0, "planned": True}),
+        op("ticket.update", {"id": ticket["key"], "revision": ticket["revision"], "title": "Renamed ticket"}),
+        op("item.update", {"id": work["id"], "revision": work["revision"], "title": "Changed by proposal"}),
+        op("item.create", {"id": "@new", "title": "Created earlier"}),
+        op("item.update", {"id": "@new", "revision": 1, "title": "Staged update"}),
+    ]
+    drafted = write(client, "POST", "/proposals", {"title": "Related records", "rationale": "Preview", "operations": operations})
+    assert drafted.status_code == 200, drafted.text
+    path = f"/proposals/{drafted.json()['id']}"
+    submitted = write(client, "POST", path + "/submit", {"revision": drafted.json()["revision"]})
+    assert submitted.status_code == 200, submitted.text
+    edited = write(client, "PATCH", f"/work-items/{work['id']}", {"revision": work["revision"], "title": "Edited while pending"})
+    assert edited.status_code == 200, edited.text
+    preview = client.get("/api/v1" + path + "/current")
+    assert preview.status_code == 200, preview.text
+    matched, alias, pad, day, invalid, keyed, changed, new, staged = preview.json()["operations"]
+    assert matched["registeredRepository"]["id"] == alias["target"]["id"] == repo["id"]
+    assert pad["state"] == "new" and pad["scratchpadExists"] is True
+    assert pad["related"][0]["id"] == work["id"]
+    assert day["current"]["date"] == date and day["current"]["planned"] is True
+    assert invalid["state"] == "invalid" and invalid["current"] is None
+    assert keyed["target"]["id"] == ticket["id"] and keyed["current"]["title"] == ticket["title"]
+    assert changed["current"]["title"] == "Edited while pending" and changed["conflict"]
+    assert new["state"] == "new" and staged["state"] == "staged" and staged["createdBy"] == 8
+
+
+def test_proposal_current_marks_an_archived_wave_unavailable(client):
+    roadmap = write(client, "POST", "/roadmaps", {"title": "Wave roadmap"}).json()
+    wave = write(client, "POST", f"/roadmaps/{roadmap['id']}/waves", {"name": "Archive me"}).json()
+    response = write(client, "POST", f"/waves/{wave['id']}/archive", {"revision": wave["revision"]})
+    assert response.status_code == 200, response.text
+    revision = response.json()["revision"]
+    proposal = write(client, "POST", "/proposals", {"title": "Wave changes", "rationale": "Preview", "operations": [
+        {"action": "wave.update", "payload": {"id": wave["id"], "revision": revision, "name": "Rename it"}},
+    ]}).json()
+    preview = client.get(f"/api/v1/proposals/{proposal['id']}/current")
+    assert preview.status_code == 200, preview.text
+    operation, = preview.json()["operations"]
+    assert operation["state"] == "unavailable" and not operation["conflict"]
+    assert "Recover this wave" in operation["issue"]
+
+
 def test_shared_search_routes_discussion_history_and_respects_archive(client):
     created = write(client, "POST", "/discussions", {"text": "Searchable handoff information"})
     assert created.status_code == 200, created.text

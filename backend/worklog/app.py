@@ -57,6 +57,7 @@ from .live_api import install_live_routes
 from .local_session_discovery import discover_local_sessions
 from .maintenance import prune_receipts
 from .plans import PlanService, recently_done, step_family, step_place
+from .proposal_current import current_values
 from .proposals import (
     ProposalService,
     approval_required,
@@ -853,6 +854,15 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     @app.get("/api/v1/proposals/{identity}", response_model=out.Proposal)
     def proposal_show(identity: str, request: Request) -> dict:
         return proposal_detail(identity, request.state.actor)
+
+    @app.get("/api/v1/proposals/{identity}/current", response_model=out.ProposalCurrent)
+    def proposal_current(identity: str, request: Request) -> dict:
+        def read(conn):
+            proposal = proposals.record(conn, identity, request.state.actor)
+            revisions = proposals.operation_revisions(conn, proposal["operations"])
+            return current_values(conn, work, proposal, revisions)
+
+        return db.snapshot(read)
 
     # Each record's proposal history, the latest first: what was applied to a work item or
     # roadmap, and what an agent proposed. Agents read the first two; /agents is the person's.

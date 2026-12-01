@@ -4826,6 +4826,45 @@
         }
       }
     },
+    "/api/v1/proposals/{identity}/current": {
+      "get": {
+        "summary": "Proposal Current",
+        "operationId": "proposal_current_api_v1_proposals__identity__current_get",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalCurrent"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/work-items/{identity}/proposals": {
       "get": {
         "summary": "Item Proposals",
@@ -30502,6 +30541,183 @@
           "rationale"
         ],
         "title": "ProposalCreate"
+      },
+      "ProposalCurrent": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalCurrentOperation"
+            },
+            "type": "array",
+            "title": "Operations"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "operations"
+        ],
+        "title": "ProposalCurrent"
+      },
+      "ProposalCurrentOperation": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "new",
+              "staged",
+              "invalid",
+              "unavailable"
+            ],
+            "title": "State"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposalCurrentTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "related": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalCurrentTarget"
+            },
+            "type": "array",
+            "title": "Related"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current"
+          },
+          "approvalTarget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposalCurrentTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currentRevision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currentrevision"
+          },
+          "conflict": {
+            "type": "boolean",
+            "title": "Conflict",
+            "default": false
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdby"
+          },
+          "registeredRepository": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscussedRepository"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scratchpadExists": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scratchpadexists"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "number",
+          "state"
+        ],
+        "title": "ProposalCurrentOperation"
+      },
+      "ProposalCurrentTarget": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "title"
+        ],
+        "title": "ProposalCurrentTarget"
       },
       "ProposalEntry": {
         "properties": {
