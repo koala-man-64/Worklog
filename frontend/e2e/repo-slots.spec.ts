@@ -1,5 +1,76 @@
 import { expect, test } from "@playwright/test";
 
+test("sets and inherits the WIP cap alongside checkout-slot settings", async ({
+  page,
+}) => {
+  const repoName = "WipCap-" + crypto.randomUUID().slice(0, 8);
+  await page.goto("/#repositories");
+  await page.getByRole("textbox", { name: "Repository name" }).fill(repoName);
+  await page.getByRole("button", { name: "Add repository" }).click();
+  await page.getByRole("link", { name: repoName, exact: true }).click();
+
+  const slots = page.getByRole("region", { name: "Checkout slots and queue" });
+  const wipCap = slots.getByRole("spinbutton", {
+    name: "WIP cap",
+    exact: true,
+  });
+  const saveWipCap = slots.getByRole("button", { name: "Save WIP cap" });
+  const maxSlots = slots.getByRole("spinbutton", { name: "Max active slots" });
+  const executionPolicy = page.getByRole("region", {
+    name: "Execution policy",
+  });
+  const tier = executionPolicy.getByRole("combobox", {
+    name: "Dependency tier",
+  });
+
+  await expect(slots).toContainText("Configured WIP cap Inherits default");
+  await expect(slots).toContainText("Effective WIP cap No cap");
+  await expect(wipCap).toHaveValue("");
+  await expect(saveWipCap).toBeDisabled();
+  await expect(executionPolicy.getByRole("spinbutton")).toHaveCount(0);
+
+  await maxSlots.fill("4");
+  await slots.getByRole("button", { name: "Save slot policy" }).click();
+  await expect(slots).toContainText("Effective WIP cap 4");
+
+  await wipCap.fill("101");
+  await expect(saveWipCap).toBeDisabled();
+  await wipCap.fill("3");
+  await saveWipCap.click();
+  await expect(slots).toContainText("Configured WIP cap 3");
+  await expect(slots).toContainText("Effective WIP cap 3");
+
+  await tier.selectOption("2");
+  await executionPolicy
+    .getByRole("button", { name: "Save execution policy" })
+    .click();
+  await expect(
+    executionPolicy.getByRole("button", { name: "Save execution policy" }),
+  ).toBeDisabled();
+  await page.reload();
+  await expect(wipCap).toHaveValue("3");
+  await expect(slots).toContainText("Effective WIP cap 3");
+  await expect(maxSlots).toHaveValue("4");
+  await expect(tier).toHaveValue("2");
+
+  await slots.getByRole("button", { name: "Use default", exact: true }).click();
+  await expect(wipCap).toHaveValue("");
+  await saveWipCap.click();
+  await expect(slots).toContainText("Configured WIP cap Inherits default");
+  await expect(slots).toContainText("Effective WIP cap 4");
+
+  await page.reload();
+  await expect(wipCap).toHaveValue("");
+  await expect(slots).toContainText("Effective WIP cap 4");
+  await expect(maxSlots).toHaveValue("4");
+  await expect(tier).toHaveValue("2");
+
+  await maxSlots.fill("0");
+  await slots.getByRole("button", { name: "Save slot policy" }).click();
+  await expect(slots).toContainText("Frozen (0 active slots)");
+  await expect(slots).toContainText("Effective WIP cap 0");
+});
+
 test("sets a repository's checkout slot count from its row in the list", async ({
   page,
   baseURL,
@@ -199,7 +270,10 @@ test("repository checkout slots enforce cap, show queue, and promote on force re
   await page
     .getByRole("button", { name: "Cancel queued dispatch", exact: true })
     .click();
-  await expect(page.getByText("Queued dispatch cancelled.")).toBeVisible();
+  // Polling can replace the local confirmation with the stored cancellation reason.
+  await expect(
+    page.getByText(/^(Queued dispatch cancelled\.|Cancelled from Worklog UI)$/),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Start another session" }).click();
   await page
