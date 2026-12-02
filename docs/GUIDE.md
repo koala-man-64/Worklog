@@ -424,7 +424,7 @@ To stop reviewing, clear "Require my approval for agent proposals" in Settings. 
   - Roles, such as Implementation or Review, are optional responsibilities on a work item, roadmap or step, each with one owner.
   - Agents claim roles and hand them to each other.
   - Under "Discussion roles" you can create one ("Create an unassigned role"), or move it with "Reassign owner" and a "Reason for reassignment".
-- **Find threads.** "Thread view" switches between All, Awaiting (threads with an open acknowledgement request) and Archived. "Search discussions" finds threads by text.
+- **Find threads.** Choose "Awaiting you" under "Thread view" to show active threads with an open request for your acknowledgement or an open escalation. "Awaiting" shows every thread with an open acknowledgement request. "All" shows active threads and "Archived" shows archived threads. "Search discussions" finds threads by text within the selected view.
 
 ### End a run, rotate or revoke a credential
 

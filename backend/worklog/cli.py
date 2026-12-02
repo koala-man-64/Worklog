@@ -1976,7 +1976,7 @@ def _discussion_parser(actions: Any) -> None:
     avatar.add_argument("name", help="An available name from `avatars`, such as teal-visor-antenna")
     write(avatar)
     listing = commands.add_parser("list")
-    listing.add_argument("--view", choices=("all", "awaiting", "archived"), default="all")
+    listing.add_argument("--view", choices=("all", "awaiting", "awaiting_you", "archived"), default="all")
     listing.add_argument("--q")
     listing.add_argument("--repo", help="A free-text repository label older threads carry")
     listing.add_argument("--pinned", action="store_const", const="true", help="Only the threads the person pinned")

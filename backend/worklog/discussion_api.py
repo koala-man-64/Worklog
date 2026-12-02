@@ -149,7 +149,7 @@ def install_discussion_routes(app: FastAPI, db: Database, mutate: Callable) -> N
         return write(request, body, lambda c, a: service.finish_request(c, a, identity, "release", body.model_dump()))
 
     @app.get("/api/v1/discussions", response_model=out.Discussions)
-    def list_discussions(request: Request, view: Literal["all", "awaiting", "archived"] = "all",
+    def list_discussions(request: Request, view: Literal["all", "awaiting", "awaiting_you", "archived"] = "all",
                          q: str = "", contextType: m.ContextType | None = None,
                          contextId: str | None = None, roadmapId: str | None = None,
                          repo: str | None = None, pinned: bool | None = None,
