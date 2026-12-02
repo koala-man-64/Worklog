@@ -6,12 +6,32 @@ restores.
 
 ## Upgrade
 
-For an upgrade, stop Worklog, make a manual backup with the installed version, update the checkout, run `Setup.ps1`, then start and check the application. Use the same data directory and port throughout. The first startup snapshots a supported version 1 to 42 database and upgrades it to version 43 in one transaction.
+Keep the previous checkout and its dependencies available for rollback. Stop Worklog, make and [verify a manual backup](#verify-a-backup) with the installed version, run `Setup.ps1` in the new checkout, then start and check Worklog. Use the same data directory and port throughout. On first startup, v44 takes an automatic pre-migration snapshot and upgrades a supported v1 through v43 database in one transaction.
 
-`./scripts/Run.ps1` does the stop, backup, setup and start in one step after you update the checkout, passing the same `-DataDir` and `-Port` to each. Its backup is taken before the new version first starts, so it is the pre-upgrade backup; if the stop or backup fails, it ends before setup. It runs Setup's shared-folder check first, so a refusal leaves Worklog running. It then asks `check` which checkout last served the data folder, and refuses one another checkout served before it stops anything: run it from the checkout that serves your data. After you move or re-clone that checkout, the first start from the new place needs `-Force` (`./scripts/Run.ps1 -Force`, or `./scripts/Worklog.ps1 start -Force`), which records the new checkout.
+`./scripts/Run.ps1` does the stop, backup, setup, and start in one step from a checkout with Worklog already installed. It checks shared dependencies and serving ownership before stopping Worklog. Use the manual sequence to compare the backup hash before starting the upgrade. To intentionally change serving checkouts, use `./scripts/Worklog.ps1 start -Force` in the manual sequence or `./scripts/Run.ps1 -Force` with an existing installation. Both record the new serving checkout for the same data directory.
+
+### Verify a backup
+
+Worklog validates SQLite integrity, foreign keys, and the sealed schema before publishing a backup. Run this from the checkout that matches the database version. For a pre-upgrade v43 backup, stop v43 first. Set `$dataDir` and `$port` to the values used by your Worklog instance.
+
+```powershell
+$dataDir = 'C:\path\to\WorklogData'
+$port = 8877
+$backupOutput = & ./scripts/Worklog.ps1 backup -DataDir $dataDir -Port $port
+if ($LASTEXITCODE -ne 0) { throw 'Worklog backup failed' }
+$backup = $backupOutput | Out-String | ConvertFrom-Json
+$backupPath = Join-Path (Join-Path $dataDir 'backups') $backup.name
+$actualSha256 = (Get-FileHash -LiteralPath $backupPath -Algorithm SHA256 -ErrorAction Stop).Hash
+if ($actualSha256 -ne $backup.sha256) { throw 'Worklog backup SHA-256 mismatch' }
+$backupPath
+$backup.sha256
+```
+
+Keep the path and the original SHA-256 from the backup receipt. `./scripts/Worklog.ps1 backups -DataDir $dataDir -Port $port -Verify` rehashes the retained backups, including any automatic `worklog-pre-migration-*.sqlite3` snapshot. Compare the selected file's hash with the recorded value before restoring.
 
 ## What each version changes
 
+- **Version 44** creates `roadmap_todo_lists` and `roadmap_todo_items` for named lists and their ordered checkbox items. Both tables start empty, so existing roadmaps open with empty To-do views.
 - **Version 43** adds pinning (`notes.pinned_at`), categories (`notes.kind`: `general`, `context`, `meeting`, `handoff`, `risk`, or `reference`), and freeform tags (`note_tags`) to roadmap and step notes. Existing notes and work-item scratchpads keep all their text and revision history with `pinned_at` null, `kind='general'`, and no tags.
 - **Version 42** extends `dispatch_queue` so sessions can target either a work item or a roadmap step, run in the background (`running` / `stopped` states, `launch_mode`, `permission_mode`, `background_handle`), and bind a Worklog agent identity (`agent_id`). Existing work-item dispatches keep all their data with `launch_mode='prepare'`, empty `permission_mode` and `background_handle`, and null `step_id` and `agent_id`.
 - **Version 41** adds roadmap step and phase blockers. The new table starts empty and existing step progress, dependencies, and gates are preserved.
@@ -50,6 +70,41 @@ For an upgrade, stop Worklog, make a manual backup with the installed version, u
 ## Roll back
 
 Keep the previous version and its manual backup until verification succeeds. To roll back, stop Worklog, switch to the previous version and run its setup, then use that version’s `restore` command with the pre-upgrade backup. Start and check Worklog again. Restoring returns the data to the time of the snapshot, creates a new data identity, and revokes the restored credentials.
+
+### Version 44 to 43
+
+Use a verified v43 snapshot taken before the upgrade, such as the manual backup or the automatic pre-migration backup. Prepare a separate v43 checkout with `Setup.ps1`. The restore command brings the snapshot to the schema of the checkout that runs it, so use v43 for both restore and start.
+
+Set `$dataDir` and `$port` as in [Verify a backup](#verify-a-backup). Point these script paths to the v44 serving checkout and the prepared v43 checkout, then stop Worklog with v44.
+
+```powershell
+$worklog44 = 'C:\path\to\worklog-v44\scripts\Worklog.ps1'
+$worklog43 = 'C:\path\to\worklog-v43\scripts\Worklog.ps1'
+& $worklog44 stop -DataDir $dataDir -Port $port
+if ($LASTEXITCODE -ne 0) { throw 'Worklog did not stop' }
+```
+
+With Worklog stopped, run [Verify a backup](#verify-a-backup) from the v44 checkout and keep the verified v44 backup. It preserves the work done since the v43 snapshot, including any new to-do lists and items.
+
+Use the saved v43 backup and SHA-256 below. `start -Force` records the v43 checkout as the serving checkout for this data directory.
+
+```powershell
+$v43Backup = 'C:\path\to\verified-v43-backup.sqlite3'
+$v43Sha256 = 'SHA-256 from the saved verification record'
+if ((Get-FileHash -LiteralPath $v43Backup -Algorithm SHA256 -ErrorAction Stop).Hash -ne $v43Sha256) {
+    throw 'v43 backup SHA-256 mismatch'
+}
+& $worklog43 restore $v43Backup -DataDir $dataDir -Port $port
+if ($LASTEXITCODE -ne 0) { throw 'v43 restore failed' }
+& $worklog43 start -DataDir $dataDir -Port $port -Force -NoBrowser
+if ($LASTEXITCODE -ne 0) { throw 'v43 startup failed' }
+& $worklog43 check -DataDir $dataDir -Port $port
+if ($LASTEXITCODE -ne 0) { throw 'v43 check failed' }
+```
+
+Confirm `check` reports `running`, `ready`, and `servedByThisCheckout` as `true`, and that its `dataId` matches the restore receipt. Issue new agent credentials in Settings after the restore.
+
+### Earlier versions
 
 To return from version 43 to version 42, restore the pre-upgrade backup using version 42. Note pins, categories, and tags recorded after the upgrade are not in that backup.
 
