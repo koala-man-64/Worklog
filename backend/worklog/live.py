@@ -18,7 +18,7 @@ from typing import Any
 from . import antigravity_sessions, proposal_targets, support
 from .active_sessions import ORDER
 from .common import LIVE_AGENT, AppError, now
-from .discussions import DiscussionService
+from .discussions import AWAITING_PERSON, DiscussionService
 from .leases import repository_slot_summaries
 from .transcripts import TranscriptReader
 
@@ -490,8 +490,9 @@ class LiveService:
         request_rows = [
             dict(r)
             for r in c.execute(
-                "SELECT dr.rowid AS _rowid,dr.*,dm.discussion_id,dm.author_id,dm.author_label,dm.author_kind,dm.created_at "
-                "FROM discussion_requests dr JOIN discussion_messages dm ON dm.id=dr.message_id"
+                "SELECT r.rowid AS _rowid,r.*,m.discussion_id,m.author_id,m.author_label,m.author_kind,m.created_at,"
+                + AWAITING_PERSON + " AS awaiting_person "
+                "FROM discussion_requests r JOIN discussion_messages m ON m.id=r.message_id"
             )
         ]
         target_rows = [
@@ -541,9 +542,7 @@ class LiveService:
                 continue
             counted = request["discussion_id"] in included_discussions
             escalated = request["escalated_at"] is not None
-            if escalated:
-                # Nobody answered it by its deadline, so it waits on the person now (v33), while the
-                # agents it names still owe it.
+            if request["awaiting_person"]:
                 if request["author_kind"] == "agent":
                     asking_person.add(request["author_id"])
                 if counted:
@@ -551,15 +550,6 @@ class LiveService:
                     person_request_work.update(discussion_contexts.get(request["discussion_id"], []))
             for target in targets_by_message[request["message_id"]]:
                 if target["acknowledged_at"] is not None:
-                    continue
-                if target["kind"] == "human":
-                    if request["author_kind"] == "agent":
-                        asking_person.add(request["author_id"])
-                    if counted:
-                        person_requests.add(request["message_id"])
-                        person_request_work.update(
-                            discussion_contexts.get(request["discussion_id"], [])
-                        )
                     continue
                 if target["kind"] == "agent":
                     waited = target["recipient_id"]

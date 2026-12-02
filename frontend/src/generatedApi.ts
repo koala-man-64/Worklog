@@ -21873,7 +21873,7 @@ export interface operations {
     list_discussions_api_v1_discussions_get: {
         parameters: {
             query?: {
-                view?: "all" | "awaiting" | "archived";
+                view?: "all" | "awaiting" | "awaiting_you" | "archived";
                 q?: string;
                 contextType?: ("item" | "roadmap" | "step" | "repository" | "ticket" | "person" | "resource" | "question" | "decision") | null;
                 contextId?: string | null;

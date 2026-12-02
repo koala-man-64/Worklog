@@ -31,10 +31,17 @@ const REFRESH_MS = 30_000;
 const VIEWS = [
   ["all", "All"],
   ["awaiting", "Awaiting"],
+  ["awaiting_you", "Awaiting you"],
   ["archived", "Archived"],
 ] as const;
 
 type View = (typeof VIEWS)[number][0];
+
+const EMPTY_BY_VIEW: Partial<Record<View, string>> = {
+  awaiting: "No acknowledgement requests are waiting.",
+  awaiting_you: "No discussion requests are waiting on you.",
+  archived: "No archived discussions.",
+};
 
 function when(iso: string | null | undefined) {
   return formatDiscussionDate(iso);
@@ -282,13 +289,10 @@ export function Discussions({
               <p className="discussion-loading">Loading discussions…</p>
             ) : !items.length ? (
               <Empty>
-                {view === "awaiting"
-                  ? "No acknowledgement requests are waiting."
-                  : view === "archived"
-                    ? "No archived discussions."
-                    : roadmap
-                      ? "No discussion is on this roadmap, its steps, work items or sub-roadmaps yet. Start a post when you have something to share or ask."
-                      : "No discussions yet. Start a post when you have something to share or ask."}
+                {EMPTY_BY_VIEW[view] ??
+                  (roadmap
+                    ? "No discussion is on this roadmap, its steps, work items or sub-roadmaps yet. Start a post when you have something to share or ask."
+                    : "No discussions yet. Start a post when you have something to share or ask.")}
               </Empty>
             ) : (
               <ul className="discussion-list">

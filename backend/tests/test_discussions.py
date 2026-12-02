@@ -6,6 +6,7 @@ import sqlite3
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -302,6 +303,46 @@ def test_pages_bound_all_collections_and_awaiting_matches_current_authority(clie
     assert len(resumed["roles"]) == len(resumed["requests"]) == len(resumed["discussions"]) == 1
     assert resumed["counts"] == {"roles": 4, "requests": 4, "discussions": 4} and resumed["hasMore"]
     assert get(client, "/discussions/resume?limit=1&offset=4", a).json()["requests"] == []
+
+
+def test_awaiting_you_filters_threads_to_pending_human_requests_and_escalations(client):
+    author, reviewer = enroll(client, "Author"), enroll(client, "Reviewer")
+    human = ("human", "local-user")
+    agent = ("agent", reviewer["agentId"])
+    work = item(client)
+    mixed = post(client, agent=author, title="Allocation approval",
+                 contexts=[{"type": "item", "id": work["id"]}], acknowledgement=named(human, agent))
+    agent_only = post(client, agent=author, title="Allocation verification", acknowledgement=named(agent))
+    post(client, agent=author, acknowledgement={"mode": "anyone"})
+    escalated = post(client, agent=author, title="Pipeline verification",
+                     acknowledgement={**named(agent), "deadlineSeconds": 10})
+    archived = post(client, agent=author, acknowledgement=named(human))["discussion"]
+    ok(write(client, f"/discussions/{archived['id']}/archive", {
+        "revision": archived["revision"], "archived": True,
+    }))
+
+    path = "/discussions?view=awaiting_you"
+    mixed_id, escalated_id = mixed["discussion"]["id"], escalated["discussion"]["id"]
+    assert [row["id"] for row in ok(get(client, path))["items"]] == [mixed_id]
+    assert agent_only["discussion"]["id"] in {
+        row["id"] for row in ok(get(client, "/discussions?view=awaiting"))["items"]
+    }
+
+    db = client.app.state.db
+    with db.transaction() as conn:
+        assert DiscussionService(db).escalate_overdue(conn, datetime.now(UTC) + timedelta(minutes=1)) == [
+            escalated["message"]["id"]
+        ]
+    assert {row["id"] for row in ok(get(client, path))["items"]} == {mixed_id, escalated_id}
+    assert [row["id"] for row in ok(get(client, path + "&q=allocation&limit=1"))["items"]] == [mixed_id]
+    scoped = path + f"&contextType=item&contextId={work['id']}"
+    assert [row["id"] for row in ok(get(client, scoped))["items"]] == [mixed_id]
+
+    human_slot = next(target["id"] for target in mixed["message"]["request"]["targets"] if target["kind"] == "human")
+    assert ok(ack(client, mixed["message"], targets=[human_slot]))["request"]["state"] == "pending"
+    assert [row["id"] for row in ok(get(client, path))["items"]] == [escalated_id]
+    ok(write(client, f"/discussions/messages/{escalated['message']['id']}/release", {"reason": "Handled"}))
+    assert ok(get(client, path))["total"] == 0
 
 
 def test_scoped_feed_includes_plain_replies_and_cross_context_role_transfers(client):

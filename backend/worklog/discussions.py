@@ -74,6 +74,11 @@ DUE = ("SELECT r.message_id,r.deadline_at,m.author_id,m.author_label,m.author_ki
        "JOIN discussion_messages m ON m.id=r.message_id WHERE r.state='pending' AND r.deadline_at IS NOT NULL "
        "AND r.escalated_at IS NULL AND " + UNSETTLED + " ORDER BY r.deadline_at")
 
+# A pending request needs the person when it escalated or still needs their acknowledgement.
+AWAITING_PERSON = """(r.state='pending' AND (r.escalated_at IS NOT NULL OR EXISTS(
+    SELECT 1 FROM discussion_targets t WHERE t.message_id=r.message_id AND t.kind='human'
+    AND NOT EXISTS(SELECT 1 FROM discussion_acknowledgements a WHERE a.target_id=t.id))))"""
+
 
 def avatars_in_use(conn: sqlite3.Connection, *, exclude: str | None = None) -> list[str]:
     """Avatars agents with a live credential show; a revoked agent's returns to the pool."""
@@ -1024,7 +1029,7 @@ class DiscussionService:
         """Pinned threads first, the latest pinned first, then the most recently active. `repo` keeps
         the threads with that free-text label, which no new thread gets (K8). `roadmap_id` keeps the
         threads within that roadmap and the roadmaps under it, for the roadmap's Discussions view."""
-        if view not in {"all", "awaiting", "archived"}:
+        if view not in {"all", "awaiting", "awaiting_you", "archived"}:
             raise AppError(422, "validation", "Unknown discussion view")
         scope = self._scope(c, context_type, context_id)
         scope_clause, args = self._discussion_scope(scope)
@@ -1035,13 +1040,16 @@ class DiscussionService:
             args.extend(roadmap_args)
         if pinned is not None:
             clauses.append("d.pinned_at IS NOT NULL" if pinned else "d.pinned_at IS NULL")
-        if view != "awaiting":
-            clauses.append("d.archived=?")
-            args.append(int(view == "archived"))
-        else:
+        if view == "awaiting":
             awaiting, awaiting_args = self._awaiting_condition(actor)
             clauses.append(awaiting)
             args.extend(awaiting_args)
+        else:
+            clauses.append("d.archived=?")
+            args.append(int(view == "archived"))
+            if view == "awaiting_you":
+                clauses.append("EXISTS(SELECT 1 FROM discussion_messages m JOIN discussion_requests r ON r.message_id=m.id "
+                               "WHERE m.discussion_id=d.id AND " + AWAITING_PERSON + ")")
         if repo:
             clauses.append("EXISTS(SELECT 1 FROM discussion_repos dr WHERE dr.discussion_id=d.id AND dr.repo=?)")
             args.append(text(repo, "repo", required=True, limit=500))

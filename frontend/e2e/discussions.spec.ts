@@ -245,6 +245,47 @@ test("agent handoff offers and accepted ownership are visible in the role panel"
   await expect(roleCard).toContainText("Owner: " + alphaLabel);
 });
 
+test("Awaiting you shows requests for the person until they acknowledge", async ({ page }) => {
+  const token = await createAgent(page, "Triage agent " + crypto.randomUUID());
+  const marker = "Triage " + Date.now();
+  const personTitle = marker + " approval";
+  const agentTitle = marker + " verification";
+  await postAsAgent(page, token, "/api/v1/discussions", {
+    title: personTitle,
+    text: "Please confirm the change.",
+    acknowledgement: {
+      mode: "all",
+      targets: [{ kind: "human", id: "local-user" }],
+    },
+  });
+  await postAsAgent(page, token, "/api/v1/discussions", {
+    title: agentTitle,
+    text: "Please verify the build.",
+    acknowledgement: { mode: "any_agent" },
+  });
+
+  await page.goto("/#discussions");
+  const list = page.getByRole("region", { name: "Discussion list", exact: true });
+  await list.getByRole("searchbox", { name: "Search discussions" }).fill(marker);
+  const personThread = list.getByText(personTitle, { exact: true });
+  const agentThread = list.getByText(agentTitle, { exact: true });
+  await expect(personThread).toBeVisible();
+  await expect(agentThread).toBeVisible();
+
+  const filter = list.getByRole("button", { name: "Awaiting you", exact: true });
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(personThread).toBeVisible();
+  await expect(agentThread).toHaveCount(0);
+  await personThread.click();
+  await page.getByRole("button", { name: "Acknowledge: received and understood", exact: true }).click();
+  await expect(list.getByText("No discussion requests are waiting on you.")).toBeVisible();
+  await expect(personThread).toHaveCount(0);
+
+  await list.getByRole("button", { name: "Awaiting", exact: true }).click();
+  await expect(agentThread).toBeVisible();
+});
+
 test("human release, archived replies, draft recovery, search and narrow layout", async ({ page }, testInfo) => {
   const title = "Persistent forum question " + Date.now();
   await page.goto("/#discussions");
