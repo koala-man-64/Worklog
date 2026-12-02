@@ -551,6 +551,7 @@ class ResourcePage(ResourceListed):
 
 class Resource(ResourcePage):
     history: list[Change]
+    attachments: list[Attachment]
 
 
 class Author(Answer):
@@ -589,7 +590,7 @@ class Attachment(Answer):
     """An attached file's details; its bytes are read on their own."""
 
     id: str
-    ownerType: Literal["item", "roadmap", "step", "proposal", "repository"]
+    ownerType: Literal["item", "roadmap", "step", "proposal", "repository", "resource"]
     ownerId: str
     name: str
     mime: str

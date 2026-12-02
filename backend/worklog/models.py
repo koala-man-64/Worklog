@@ -93,7 +93,7 @@ class ReferenceCreate(Command):
 
 class AttachmentCreate(Command):
     """A copy of a file uploaded to a proposal as evidence, attached when Worklog applies the proposal."""
-    ownerType: Literal["item", "roadmap", "step", "repository"]
+    ownerType: Literal["item", "roadmap", "step", "repository", "resource"]
     ownerId: str
     attachmentId: str
     # The proposal that holds the file. Worklog sets it when it applies the proposal; an agent cannot.

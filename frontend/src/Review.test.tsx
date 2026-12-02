@@ -407,6 +407,23 @@ it("names the file a change attaches, from the proposal's own files", async () =
     expect.stringContaining("/attachments"),
   );
 });
+it("identifies the resource destination and shows when the resource must be recovered", () => {
+  show(
+    "attachment.create",
+    { ownerType: "resource", ownerId: OTHER_ID, attachmentId: ID },
+    {
+      state: "unavailable",
+      issue: "Recover this resource before attaching files",
+      related: [{ type: "resource", id: OTHER_ID, title: "Release runbook" }],
+    },
+  );
+  expect(screen.getByRole("link", { name: "Release runbook" })).toHaveAttribute(
+    "href",
+    `#resources/${OTHER_ID}`,
+  );
+  expect(screen.getByText("Recover this resource before attaching files")).toBeVisible();
+});
+
 const archivedFile = anAttachment({
   id: ID,
   ownerType: "proposal",

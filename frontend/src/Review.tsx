@@ -482,6 +482,10 @@ export function OperationDiff({
     ? comparableRevision
     : undefined;
   const blocker = action.startsWith("blocker.");
+  const resource =
+    action === "attachment.create"
+      ? preview?.related?.find((record) => record.type === "resource")
+      : undefined;
   return (
     <article className="operation">
       <h4>
@@ -502,6 +506,18 @@ export function OperationDiff({
         <EvidenceFile
           file={files.find((file) => file.id === payload.attachmentId)}
         />
+      )}
+      {resource && (
+        <p className="muted">
+          Resource{" "}
+          {NAME.test(resource.id) ? (
+            resource.title ?? resource.id
+          ) : (
+            <a href={`#resources/${encodeURIComponent(resource.id)}`}>
+              {resource.title ?? resource.id}
+            </a>
+          )}
+        </p>
       )}
       {created && (
         <p className="muted">

@@ -264,11 +264,12 @@ class DeliverableService:
                 "resource": "SELECT id,title,summary AS detail FROM resources WHERE archived=0",
                 "repository": "SELECT id,name AS title,url AS detail FROM repositories WHERE archived=0 AND merged_into IS NULL",
                 "attachment": """SELECT a.id,a.name AS title,
-                    coalesce(r.title,s.title,w.title,repo.name,a.owner_type) AS detail FROM attachments a
+                    coalesce(r.title,s.title,w.title,repo.name,res.title,a.owner_type) AS detail FROM attachments a
                     LEFT JOIN roadmaps r ON a.owner_type='roadmap' AND r.id=a.owner_id
                     LEFT JOIN steps s ON a.owner_type='step' AND s.id=a.owner_id
                     LEFT JOIN work_items w ON a.owner_type='item' AND w.id=a.owner_id
                     LEFT JOIN repositories repo ON a.owner_type='repository' AND repo.id=a.owner_id
+                    LEFT JOIN resources res ON a.owner_type='resource' AND res.id=a.owner_id
                     WHERE a.owner_type<>'proposal' AND a.archived=0 AND (a.size=0 OR length(a.content)>0)""",
             }
             base = " FROM (" + queries[kind] + ") picked WHERE instr(lower(title||' '||detail),lower(?))>0 OR ?=''"

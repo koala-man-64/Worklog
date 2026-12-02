@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type BrowserContext } from "@playwright/test";
 
 const externalRequests = new WeakMap<BrowserContext, string[]>();
@@ -134,4 +135,34 @@ test("the person writes a reference page that agents read but cannot change", as
   ).toHaveCount(0);
   await pane.getByRole("button", { name: "Recover", exact: true }).click();
   await expect(listed).toBeVisible();
+});
+
+test("a resource page can store, download and archive a file", async ({ page }) => {
+  const name = "reference-notes.txt";
+  const contents = "Keep the reference file with its resource page.";
+  await page.goto("/#resources");
+  await page
+    .getByRole("textbox", { name: "New page title" })
+    .fill("Resource files " + crypto.randomUUID());
+  await page.getByRole("button", { name: "Add page", exact: true }).click();
+  await expect(page).toHaveURL(/#resources\/[0-9a-f-]{36}$/);
+  const pane = page.getByRole("region", { name: "Page" });
+  await pane.getByLabel("Attach a file").setInputFiles({
+    name,
+    mimeType: "text/plain",
+    buffer: Buffer.from(contents),
+  });
+  const link = pane.getByRole("link", { name, exact: true });
+  await expect(link).toBeVisible();
+  await page.reload();
+  await expect(link).toBeVisible();
+
+  const downloading = page.waitForEvent("download");
+  await link.click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe(name);
+  expect(await readFile(await download.path(), "utf8")).toBe(contents);
+
+  await pane.locator(".files").getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(link).toHaveCount(0);
 });

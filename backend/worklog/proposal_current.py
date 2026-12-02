@@ -156,6 +156,7 @@ class ProposalCurrent:
         self.next_revisions: dict[tuple[str, str], int] = {}
         self.scratchpads: set[str] = set()
         self.dependency_states: dict[str, tuple[bool, bool]] = {}
+        self.resource_archived: dict[str, bool] = {}
 
     def read(self, kind: str, identity: str, *, steps: bool = False) -> dict | None:
         key = kind, identity, steps
@@ -189,6 +190,9 @@ class ProposalCurrent:
             results.append(_target(kind, record))
             if todo and record.get("archived"):
                 missing = missing or f"Recover the {label} before changing its to-dos"
+            if action == "attachment.create" and kind == "resource":
+                if self.resource_archived.get(record["id"], record.get("archived", False)):
+                    missing = missing or "Recover this resource before attaching files"
             if kind == "todo_list" and isinstance(roadmap_id := record.get("roadmapId"), str):
                 roadmap = self.related_record("roadmap", roadmap_id)
                 if roadmap is not None:
@@ -282,6 +286,8 @@ class ProposalCurrent:
 
         if state not in {"invalid", "unavailable"} and not conflict:
             self.remember_creates(number, action, kind, payload, registration, before)
+            if action in {"resource.archive", "resource.recover"}:
+                self.resource_archived[identity] = action == "resource.archive"
         return {"number": number, "target": canonical, "related": related, "current": fields,
                 "approvalTarget": approval_record if expected is not None else None,
                 "currentRevision": revision if expected is not None else None, "conflict": conflict,

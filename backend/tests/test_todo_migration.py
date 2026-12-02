@@ -86,6 +86,6 @@ def test_v44_fixture_projection_refuses_to_drop_todo_data(tmp_path):
     with pytest.raises(ValueError, match="roadmap_todo_lists"):
         to_v43(db_path)
     with closing(sqlite3.connect(db_path)) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 44
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         assert conn.execute("SELECT id FROM roadmap_todo_lists").fetchall() == [("list-a",)]
         assert conn.execute("SELECT id FROM roadmap_todo_items").fetchall() == [("item-a",)]

@@ -25,6 +25,7 @@ function detail(fields: Partial<ResourceDetail> = {}): ResourceDetail {
   return {
     ...resource(),
     body: "## Testing\n\n- Run the suite twice\n\nSee [Reviews](#reviews) and [the backlog](#work).\n\n## Reviews\n\nAsk early.",
+    attachments: [],
     history: [
       {
         id: "event-1",
