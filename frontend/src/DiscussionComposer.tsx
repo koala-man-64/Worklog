@@ -8,24 +8,21 @@ import {
 } from "./discussionContexts";
 import { localStore } from "./storage";
 import type {
-  AcknowledgementMode,
   ChatOverview,
   DiscussionParticipants,
   DiscussionRole,
   Schema,
 } from "./apiTypes";
 
-/** Someone a draft asks to acknowledge it, with the name the composer shows for them. */
-type AcknowledgementInputTarget = Schema["Target"] & { label?: string };
+/** A notification recipient and their displayed name. */
+type NotificationTarget = Schema["Target"] & { label?: string };
 
 type Draft = {
   title: string;
   text: string;
   contexts: ContextChoice[];
   chatId: string;
-  askForAcknowledgement: boolean;
-  acknowledgementMode: AcknowledgementMode;
-  acknowledgementTargets: AcknowledgementInputTarget[];
+  notifyTargets: NotificationTarget[];
 };
 
 const NO_CONTEXTS: ContextChoice[] = [];
@@ -35,9 +32,7 @@ const emptyDraft: Draft = {
   text: "",
   contexts: [],
   chatId: "",
-  askForAcknowledgement: false,
-  acknowledgementMode: "any_agent",
-  acknowledgementTargets: [],
+  notifyTargets: [],
 };
 
 // A draft with nothing saved starts with the tags its place gives it, such as a roadmap's view.
@@ -53,12 +48,11 @@ function readDraft(key: string, contexts: ContextChoice[]) {
     const parsed = JSON.parse(stored.value) as Partial<Draft>;
     return {
       value: {
-        ...emptyDraft,
-        ...parsed,
+        title: typeof parsed.title === "string" ? parsed.title : "",
+        text: typeof parsed.text === "string" ? parsed.text : "",
         contexts: Array.isArray(parsed.contexts) ? parsed.contexts : [],
-        acknowledgementTargets: Array.isArray(parsed.acknowledgementTargets)
-          ? parsed.acknowledgementTargets
-          : [],
+        chatId: typeof parsed.chatId === "string" ? parsed.chatId : "",
+        notifyTargets: Array.isArray(parsed.notifyTargets) ? parsed.notifyTargets : [],
       },
       warning: !stored.ok,
     };
@@ -134,62 +128,23 @@ export function Composer({
       participant.active && participant.id !== participants?.self.id,
   );
   const recipientRoles = roles.filter(
-    (role) => role.ownerId !== participants?.self.id,
+    (role) => role.ownerId && role.ownerId !== participants?.self.id,
   );
-  const namedMode =
-    draft.acknowledgementMode === "all" || draft.acknowledgementMode === "any";
 
-  function toggleRecipient(target: AcknowledgementInputTarget) {
-    const key = target.kind + ":" + target.id;
-    const selected = new Set(
-      draft.acknowledgementTargets.map((entry) => entry.kind + ":" + entry.id),
-    );
-    if (selected.has(key)) selected.delete(key);
-    else selected.add(key);
-    const options = [
-      ...activeRecipients.map((participant) => ({
-        kind: participant.kind,
-        id: participant.id,
-        label: participant.label,
-      })),
-      ...recipientRoles.map((role) => ({
-        kind: "role" as const,
-        id: role.id,
-        label: roleRecipientLabel(role, participants),
-      })),
-    ];
-    const visibleKeys = new Set(
-      options.map((option) => option.kind + ":" + option.id),
-    );
-    update("acknowledgementTargets", [
-      ...draft.acknowledgementTargets.filter((entry) => {
-        const entryKey = entry.kind + ":" + entry.id;
-        return !visibleKeys.has(entryKey) && selected.has(entryKey);
-      }),
-      ...options.filter((option) =>
-        selected.has(option.kind + ":" + option.id),
-      ),
-    ]);
-  }
-
-  function targetSelected(target: AcknowledgementInputTarget) {
-    return draft.acknowledgementTargets.some(
+  function targetSelected(target: NotificationTarget) {
+    return draft.notifyTargets.some(
       (entry) => entry.kind === target.kind && entry.id === target.id,
     );
   }
 
-  function targetLabel(target: AcknowledgementInputTarget) {
-    if (target.kind === "role")
-      return (
-        target.label ??
-        roles.find((role) => role.id === target.id)?.label ??
-        "Role"
-      );
-    return (
-      participants?.items.find((participant) => participant.id === target.id)
-        ?.label ??
-      target.label ??
-      "Participant"
+  function toggleRecipient(target: NotificationTarget) {
+    update(
+      "notifyTargets",
+      targetSelected(target)
+        ? draft.notifyTargets.filter(
+            (entry) => entry.kind !== target.kind || entry.id !== target.id,
+          )
+        : [...draft.notifyTargets, target],
     );
   }
 
@@ -197,18 +152,10 @@ export function Composer({
     const body: Schema["DiscussionCreate"] = {
       text: draft.text.trim(),
       chatId: draft.chatId || null,
-      acknowledgement: draft.askForAcknowledgement
-        ? {
-            mode: draft.acknowledgementMode,
-            targets: namedMode
-              ? draft.acknowledgementTargets.map(({ kind, id }) => ({
-                  kind,
-                  id,
-                }))
-              : [],
-          }
-        : null,
     };
+    if (draft.notifyTargets.length) {
+      body.notify = draft.notifyTargets.map(({ kind, id }) => ({ kind, id }));
+    }
     if (mode === "new") {
       body.title = draft.title.trim() || titleFromText(draft.text);
       // A new thread takes no free-text repository labels (schema v22): it is tagged instead.
@@ -250,12 +197,7 @@ export function Composer({
       label: roleRecipientLabel(role, participants),
     })),
   ];
-  const canSubmit =
-    !!draft.text.trim() &&
-    !isPending &&
-    (!draft.askForAcknowledgement ||
-      !namedMode ||
-      draft.acknowledgementTargets.length > 0);
+  const canSubmit = !!draft.text.trim() && !isPending;
 
   return (
     <form className="discussion-composer" onSubmit={submit}>
@@ -324,77 +266,30 @@ export function Composer({
           ))}
         </select>
       </label>
-      <fieldset className="acknowledgement-request-input">
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={draft.askForAcknowledgement}
-            onChange={(event) =>
-              update("askForAcknowledgement", event.target.checked)
-            }
-          />
-          Request acknowledgement (received and understood)
-        </label>
-        {draft.askForAcknowledgement && (
-          <>
-            <label>
-              Who may acknowledge?
-              <select
-                value={draft.acknowledgementMode}
-                onChange={(event) => {
-                  update(
-                    "acknowledgementMode",
-                    event.target.value as AcknowledgementMode,
-                  );
-                  if (
-                    event.target.value === "any_agent" ||
-                    event.target.value === "anyone"
-                  )
-                    update("acknowledgementTargets", []);
-                }}
-              >
-                <option value="any_agent">Any other agent</option>
-                <option value="anyone">Anyone else (agent or human)</option>
-                <option value="any">Any one named recipient</option>
-                <option value="all">All named recipients</option>
-              </select>
+      <details className="discussion-notifications">
+        <summary>
+          Notify participants
+          {draft.notifyTargets.length > 0 && (
+            <> · {draft.notifyTargets.map((target) => target.label ?? target.id).join(", ")}</>
+          )}
+        </summary>
+        <fieldset className="discussion-notification-recipients">
+          <legend className="sr-only">Recipients</legend>
+          {eligibleTargets.length === 0 && (
+            <p className="muted">No recipients available.</p>
+          )}
+          {eligibleTargets.map((target) => (
+            <label className="checkbox-label" key={target.kind + ":" + target.id}>
+              <input
+                type="checkbox"
+                checked={targetSelected(target)}
+                onChange={() => toggleRecipient(target)}
+              />
+              {target.label}
             </label>
-            {namedMode && (
-              <fieldset className="acknowledgement-recipient-list">
-                <legend>Named recipients (the author is excluded)</legend>
-                {!participants ? (
-                  <p className="muted">Loading participants…</p>
-                ) : eligibleTargets.length === 0 ? (
-                  <p className="muted">
-                    No other active participants or roles are available.
-                  </p>
-                ) : (
-                  eligibleTargets.map((target) => (
-                    <label
-                      className="checkbox-label"
-                      key={target.kind + target.id}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={targetSelected(target)}
-                        onChange={() => toggleRecipient(target)}
-                      />
-                      {target.label}
-                      {target.kind === "role" && <small>Role</small>}
-                    </label>
-                  ))
-                )}
-                {draft.acknowledgementTargets.length > 0 && (
-                  <p className="muted">
-                    Selected:{" "}
-                    {draft.acknowledgementTargets.map(targetLabel).join(", ")}
-                  </p>
-                )}
-              </fieldset>
-            )}
-          </>
-        )}
-      </fieldset>
+          ))}
+        </fieldset>
+      </details>
       {storageWarning && (
         <p className="warning" role="status">
           Browser storage is unavailable; this draft is kept only while this

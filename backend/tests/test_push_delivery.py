@@ -37,7 +37,7 @@ def add_agent(c, credential_id: str, label: str, chat_id: str) -> tuple[dict, di
     return raw, communication_actor(c, raw)
 
 
-def test_direct_asks_and_explicit_replies_route_only_to_the_addressed_requester(db):
+def test_direct_messages_and_explicit_replies_route_to_their_recipients(db):
     delivery, discussions = DeliveryService(), DiscussionService(db)
     with db.transaction() as c:
         alice_raw, alice = add_agent(c, "alice-credential", "Alice", chat("alice"))
@@ -48,12 +48,12 @@ def test_direct_asks_and_explicit_replies_route_only_to_the_addressed_requester(
         charlie_enrollment = delivery.enroll(c, charlie_raw, "claude", chat("charlie"))
         first = discussions.create(c, alice, {
             "text": "private ask from Alice",
-            "acknowledgement": {"mode": "all", "targets": [{"kind": "agent", "id": bob["id"]}]},
+            "notify": [{"kind": "agent", "id": bob["id"]}],
         })
         ask = first["message"]
         second = discussions.post(c, charlie, first["discussion"]["id"], {
             "text": "private ask from Charlie",
-            "acknowledgement": {"mode": "all", "targets": [{"kind": "agent", "id": bob["id"]}]},
+            "notify": [{"kind": "agent", "id": bob["id"]}],
         })
         open_message = discussions.create(c, alice, {
             "text": "open request does not broadcast",
@@ -75,7 +75,7 @@ def test_direct_asks_and_explicit_replies_route_only_to_the_addressed_requester(
         before_count = c.execute("SELECT count(*) FROM push_deliveries WHERE source_event_id=?", (event["id"],)).fetchone()[0]
         enqueue_event(c, {"id": event["id"], "entityId": event["entity_id"], "kind": event["kind"],
                           "actorId": event["actor_id"], "actorKind": event["actor_kind"],
-                          "createdAt": event["created_at"]}, None, ask)
+                          "createdAt": event["created_at"]}, None, json.loads(event["after_json"]))
         after_count = c.execute("SELECT count(*) FROM push_deliveries WHERE source_event_id=?", (event["id"],)).fetchone()[0]
         assert after_count == before_count == 1
 
@@ -95,21 +95,19 @@ def test_direct_asks_and_explicit_replies_route_only_to_the_addressed_requester(
         assert all(item["messageId"] != ordinary["id"]
                    for item in delivery.pending(c, charlie_raw, charlie_enrollment["id"])["items"])
 
-        with pytest.raises(AppError) as wrong_target:
-            discussions.post(c, charlie, first["discussion"]["id"], {
-                "text": "not the addressed agent",
-                "replyToMessageId": ask["id"],
-            })
-        assert wrong_target.value.code == "discussion_reply_target"
+        participant_reply = discussions.post(c, charlie, first["discussion"]["id"], {
+            "text": "Another participant can respond",
+            "replyToMessageId": ask["id"],
+        })
+        assert delivery.pending(c, alice_raw, alice_enrollment["id"])["items"][-1]["messageId"] == participant_reply["id"]
+        with pytest.raises(AppError, match="must name a message in this discussion"):
+            discussions.post(c, bob, first["discussion"]["id"],
+                             {"text": "Wrong thread", "replyToMessageId": open_message["id"]})
         open_reply = discussions.post(c, bob, open_message["discussionId"], {
-            "text": "a reply to an open request is correlated but never broadcast",
+            "text": "A reply to a public message notifies its author",
             "replyToMessageId": open_message["id"],
         })
-        # Bob is eligible for the open request, so correlation is valid, but no recipient receives
-        # a push because an open audience is not a named direct target.
-        assert open_reply["replyToMessageId"] == open_message["id"]
-        assert all(item["messageId"] != open_reply["id"]
-                   for item in delivery.pending(c, alice_raw, alice_enrollment["id"])["items"])
+        assert delivery.pending(c, alice_raw, alice_enrollment["id"])["items"][-1]["messageId"] == open_reply["id"]
 
         to_person = discussions.create(c, alice, {"text": "Please review the result.", "acknowledgement": {
             "mode": "all", "targets": [{"kind": "human", "id": "local-user"}]}})

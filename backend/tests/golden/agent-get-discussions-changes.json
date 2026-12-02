@@ -185,8 +185,8 @@
         "actorLabel": "Builder",
         "createdAt": "<time.ffffff+hh:mm>",
         "discussionId": "<id5>",
-        "kind": "discussion.acknowledge",
-        "messageId": "<id10>",
+        "kind": "discussion.message",
+        "messageId": "<id11>",
         "roleId": null,
         "seq": 17
       },
@@ -197,7 +197,7 @@
         "createdAt": "<time.ffffff+hh:mm>",
         "discussionId": "<id5>",
         "kind": "discussion.message",
-        "messageId": "<id11>",
+        "messageId": "<id12>",
         "roleId": null,
         "seq": 18
       }

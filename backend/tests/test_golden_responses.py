@@ -260,10 +260,7 @@ class World:
         self.write(a, "POST", f"/discussions/{ids['discussion']}/messages", {"text": "Starting with the tables",
                                                                               "chatId": "chat-1"})
         # The work item's discussion is tagged with a record of every other kind it takes and pinned.
-        # It asks the agent to acknowledge one message, which the agent does, and the agent's role to
-        # acknowledge another, which stays pending: the discussion reads then pin each shape of tag, a
-        # met request with its receipt and a pending one. A request's slots list in the order of their
-        # random IDs, so each names one.
+        # Pin tagged conversations, directed messages and linked replies.
         for kind, target in (("roadmap", roadmap["id"]), ("step", child), ("repository", ids["repository"]),
                              ("ticket", ids["ticket"]), ("person", ids["person"]),
                              ("resource", ids["resource"]), ("question", ids["question"]),
@@ -272,12 +269,11 @@ class World:
         thread = self.write(p, "GET", f"/discussions/{ids['discussion']}")["discussion"]
         self.write(p, "POST", f"/discussions/{ids['discussion']}/pin", {"revision": thread["revision"], "pinned": True})
         asked = self.write(p, "POST", f"/discussions/{ids['discussion']}/messages", {
-            "text": "Confirm the table plan", "acknowledgement": {"targets": [{"kind": "agent", "id": ids["agent"]}]}})
-        self.write(a, "POST", f"/discussions/messages/{asked['id']}/acknowledge",
-                   {"targetIds": [asked["request"]["targets"][0]["id"]]})
+            "text": "What do you think of the table plan?", "notify": [{"kind": "agent", "id": ids["agent"]}]})
+        self.write(a, "POST", f"/discussions/{ids['discussion']}/messages",
+                   {"text": "Here is the revised plan", "replyToMessageId": asked["id"]})
         self.write(p, "POST", f"/discussions/{ids['discussion']}/messages", {
-            "text": "Who reviews the parser?", "acknowledgement": {"targets": [{"kind": "role", "id": role["id"]}],
-                                                               "deadlineSeconds": 3600}})
+            "text": "Who reviews the parser?", "notify": [{"kind": "role", "id": role["id"]}]})
 
 
         dependency = self.write(p, "POST", "/dependencies", {

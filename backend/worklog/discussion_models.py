@@ -48,7 +48,8 @@ class MessageFields(Command):
     text: str = Field(min_length=1, max_length=1_000_000)
     chatId: str | None = Field(default=None, max_length=500)
     onBehalfOfRoleId: str | None = Field(default=None, min_length=1, max_length=500)
-    acknowledgement: Acknowledgement | None = None
+    notify: list[Target] | None = Field(default=None, max_length=100)
+    acknowledgement: Acknowledgement | None = Field(default=None, deprecated=True)
 
 
 class DiscussionCreate(MessageFields):

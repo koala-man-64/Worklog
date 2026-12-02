@@ -418,7 +418,7 @@ describe("liveFilter", () => {
     expect(view.pulses.map((p) => p.id)).toEqual(["p-active"]);
   });
 
-  it("surfaces quiet needs-you work and pending human requests when filtering by Needs you", () => {
+  it("surfaces quiet needs-you work and excludes old discussion waits", () => {
     const { view } = filterLiveSnapshot(baseSnapshot, {
       agentScope: "active",
       showRevoked: false,
@@ -431,8 +431,8 @@ describe("liveFilter", () => {
       pulse: null,
     });
     expect(view.work.map((w) => w.id)).toEqual(["root-b"]);
-    expect(view.agents.map((a) => a.id)).toEqual(["agent-idle"]);
-    expect(view.commEdges.map((e) => e.id)).toEqual(["ce-1"]);
+    expect(view.agents).toEqual([]);
+    expect(view.commEdges).toEqual([]);
   });
 
   it("filters by text search across branches while keeping connected neighbors", () => {

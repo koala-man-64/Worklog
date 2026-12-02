@@ -303,18 +303,7 @@ function isRepoContended(repo: LiveRepoNode) {
 }
 
 function isWaitingCommEdge(edge: LiveCommEdge) {
-  return (
-    edge.status === "pending" &&
-    (edge.kind === "ack_request" || edge.kind === "role_offer")
-  );
-}
-
-function isPersonWaitingCommEdge(edge: LiveCommEdge) {
-  return (
-    edge.status === "pending" &&
-    edge.kind === "ack_request" &&
-    edge.toKind === "person"
-  );
+  return edge.status === "pending" && edge.kind === "role_offer";
 }
 
 /**
@@ -451,12 +440,6 @@ export function filterLiveSnapshot(
     if (options.kpiFilter === "needsYou") {
       for (const node of work) {
         if (node.needsYou) keepWork.add(node.id);
-      }
-      for (const edge of commEdges) {
-        if (isPersonWaitingCommEdge(edge)) {
-          if (edge.fromKind === "agent") keepAgents.add(edge.fromId);
-          if (edge.toKind === "agent") keepAgents.add(edge.toId);
-        }
       }
       for (const edge of workEdges) {
         if (keepWork.has(edge.workId)) keepAgents.add(edge.agentId);

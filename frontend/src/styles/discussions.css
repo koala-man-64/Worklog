@@ -34,8 +34,7 @@
 .discussion-filters label,
 .discussion-context-picker > label,
 .discussion-composer label:not(.checkbox-label),
-.discussion-roles-panel label,
-.release-request-form label {
+.discussion-roles-panel label {
   display: grid;
   gap: 4px;
   color: var(--muted);
@@ -48,8 +47,7 @@
 .discussion-composer label > textarea,
 .discussion-roles-panel label > input,
 .discussion-roles-panel label > select,
-.discussion-roles-panel label > textarea,
-.release-request-form label > textarea {
+.discussion-roles-panel label > textarea {
   width: 100%;
   min-width: 0;
   margin: 0;
@@ -134,12 +132,10 @@
   min-width: 0;
 }
 /* In the list a row's chips share lines, so a thread with one context and one repository takes one line for both. */
-.discussion-list .discussion-states,
 .discussion-list .discussion-contexts,
 .discussion-list .discussion-repos {
   display: contents;
 }
-.discussion-pending-count,
 .discussion-archived-label {
   width: fit-content;
   padding: 0 8px;
@@ -148,11 +144,6 @@
   color: var(--status-open-ink);
   font-size: 12px;
   line-height: 1.6;
-}
-.discussion-pending-count {
-  background: var(--status-doing-bg);
-  color: var(--status-doing-ink);
-  font-weight: 600;
 }
 .context-tag,
 .repo-tag {
@@ -386,153 +377,10 @@ a.context-tag:hover {
   color: var(--muted);
   font-size: 12px;
 }
-/* The receipt: who was asked, who has acknowledged and when, the state in the status colours. A reply never changes it. Its buttons share the last row. */
-.acknowledgement-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  max-width: 72ch;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--paper);
-  color: var(--ink);
-}
-.acknowledgement-card > :not(button) {
-  flex: 1 1 100%;
-}
-.acknowledgement-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
-.acknowledgement-head strong {
-  font-weight: 600;
-}
-.ack-state {
-  padding: 0 8px;
-  border-radius: 12px;
-  background: var(--status-open-bg);
-  color: var(--status-open-ink);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.6;
-}
-.ack-state.pending {
-  background: var(--status-doing-bg);
-  color: var(--status-doing-ink);
-}
-.ack-state.satisfied {
-  background: var(--status-done-bg);
-  color: var(--status-done-ink);
-}
-.ack-state.escalated,
-.ack-state.urgent {
-  background: var(--status-blocked-bg);
-  color: var(--status-blocked-ink);
-}
-.acknowledgement-card > p {
-  margin: 0;
-  font-size: 12px;
-}
-.acknowledgement-targets,
-.acknowledgement-receipts {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-}
-.acknowledgement-targets li,
-.acknowledgement-receipts li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
-  padding: 6px 0;
-  border-top: 1px solid var(--line);
-}
-/* Each recipient's state is a chip: received in the done colours, still owed in the doing colours while the request waits. */
-.acknowledgement-targets li > span:last-child {
-  padding: 0 8px;
-  border-radius: 12px;
-  background: var(--status-open-bg);
-  color: var(--status-open-ink);
-  font-size: 12px;
-  line-height: 1.6;
-}
-.acknowledgement-card.pending .acknowledgement-targets li > span:last-child {
-  background: var(--status-doing-bg);
-  color: var(--status-doing-ink);
-}
-.acknowledgement-card .acknowledgement-targets li.received > span:last-child {
-  background: var(--status-done-bg);
-  color: var(--status-done-ink);
-  font-weight: 600;
-}
-.acknowledgement-receipts li > span {
-  margin-right: auto;
-}
-/* Open chat sits beside an agent slot's name; the handoff below the slots holds the message to paste. */
-button.quiet.chat-handoff-open {
-  min-height: 0;
-  margin-left: 8px;
-  padding: 0 6px;
-  color: var(--teal);
-  font-size: 12px;
-}
-.chat-handoff {
-  display: grid;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-.chat-handoff > p {
-  margin: 0;
-  font-size: 13px;
-}
-/* The chat did not open: the reason reads as a warning, not as done. */
-.chat-handoff > p.chat-handoff-unopened {
-  padding: 4px 8px;
-  border-radius: 4px;
-  background: var(--status-blocked-bg);
-  color: var(--status-blocked-ink);
-}
-.chat-handoff-paste {
-  margin: 0;
-  padding: 10px;
-  font-family: var(--font-mono);
-}
-.chat-handoff-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.acknowledgement-receipts time {
-  color: var(--muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.release-request-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.release-request-form > label {
-  flex: 1 1 100%;
-}
 .discussion-composer,
 .discussion-composer-scope {
   display: grid;
   gap: 12px;
-}
-.release-request-form textarea {
-  min-height: 70px;
 }
 .discussion-composer .toolbar {
   margin: 0;
@@ -593,32 +441,24 @@ button.quiet.chat-handoff-open {
   flex-wrap: wrap;
   gap: 6px;
 }
-.acknowledgement-request-input {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  margin: 0;
-  padding: 10px 12px;
+.discussion-notifications {
+  padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 7px;
 }
-.acknowledgement-recipient-list {
+.discussion-notifications > summary {
+  cursor: pointer;
+}
+.discussion-notification-recipients {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
-  margin: 0;
+  margin: 8px 0 0;
   padding: 0;
   border: 0;
 }
 .discussion-composer .checkbox-label {
-  flex-wrap: nowrap;
   align-items: baseline;
-}
-.acknowledgement-recipient-list legend {
-  margin-bottom: 4px;
-  padding: 0;
-  color: var(--muted);
-  font-size: 12px;
 }
 .discussion-message-head .avatar {
   align-self: center;

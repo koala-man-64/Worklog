@@ -136,7 +136,7 @@
         ],
         "createdAt": "<time.ffffff+hh:mm>",
         "id": "<id1>",
-        "pendingCount": 1,
+        "pendingCount": 0,
         "pinned": true,
         "pinnedAt": "<time.ffffff+hh:mm>",
         "repos": [],

@@ -1322,7 +1322,6 @@ section:not(.draft) > h3 {
   padding: 0;
   list-style: none;
 }
-.acknowledgement-recipient-list .checkbox-label,
 .checkbox-label {
   display: flex;
   align-items: center;
@@ -1331,7 +1330,6 @@ section:not(.draft) > h3 {
   color: var(--ink);
   font-size: 13px;
 }
-.acknowledgement-recipient-list .checkbox-label input,
 .checkbox-label input {
   width: auto;
   margin: 0;

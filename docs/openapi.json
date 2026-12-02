@@ -9,6 +9,7 @@
       "post": {
         "summary": "Open Agent Chat",
         "operationId": "open_agent_chat_api_v1_discussions_messages__identity__open_chat_post",
+        "deprecated": true,
         "parameters": [
           {
             "name": "identity",
@@ -12826,6 +12827,7 @@
       "get": {
         "summary": "Requests",
         "operationId": "requests_api_v1_discussions_requests_get",
+        "deprecated": true,
         "parameters": [
           {
             "name": "box",
@@ -12994,6 +12996,7 @@
       "post": {
         "summary": "Acknowledge",
         "operationId": "acknowledge_api_v1_discussions_messages__identity__acknowledge_post",
+        "deprecated": true,
         "parameters": [
           {
             "name": "identity",
@@ -13043,6 +13046,7 @@
       "post": {
         "summary": "Cancel Request",
         "operationId": "cancel_request_api_v1_discussions_messages__identity__cancel_post",
+        "deprecated": true,
         "parameters": [
           {
             "name": "identity",
@@ -13092,6 +13096,7 @@
       "post": {
         "summary": "Release Request",
         "operationId": "release_request_api_v1_discussions_messages__identity__release_post",
+        "deprecated": true,
         "parameters": [
           {
             "name": "identity",
@@ -13149,6 +13154,7 @@
             "schema": {
               "enum": [
                 "all",
+                "for_you",
                 "awaiting",
                 "awaiting_you",
                 "archived"
@@ -21805,6 +21811,21 @@
             ],
             "title": "Onbehalfofroleid"
           },
+          "notify": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Target"
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify"
+          },
           "acknowledgement": {
             "anyOf": [
               {
@@ -21813,7 +21834,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "deprecated": true
           },
           "title": {
             "anyOf": [
@@ -27579,6 +27601,21 @@
             ],
             "title": "Onbehalfofroleid"
           },
+          "notify": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Target"
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify"
+          },
           "acknowledgement": {
             "anyOf": [
               {
@@ -27587,7 +27624,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "deprecated": true
           },
           "replyToMessageId": {
             "anyOf": [

@@ -39,25 +39,17 @@ def _discussion_deliveries(c: sqlite3.Connection, event_row: dict, after: Any) -
     if not isinstance(message_id, str) or not isinstance(discussion_id, str):
         return
     stamp = event_row["createdAt"]
-    agent_recipients: dict[str, str] = {}
-    request = c.execute("SELECT 1 FROM discussion_requests WHERE message_id=?", (message_id,)).fetchone()
-    if request:
-        for row in c.execute("SELECT kind,recipient_id FROM discussion_targets WHERE message_id=? AND kind='agent'",
-                              (message_id,)).fetchall():
-            agent_recipients[row["recipient_id"]] = "discussion.ask"
-    if after.get("replyToMessageId"):
-        # Both an agent and the person can answer a request naming them. An open or role slot
-        # does not match the responder's stored identity, so it cannot wake the requester.
-        requester = c.execute(
-            "SELECT original.author_id FROM discussion_messages reply "
-            "JOIN discussion_messages original ON original.id=reply.reply_to_message_id "
-            "JOIN discussion_targets target ON target.message_id=original.id "
-            "AND target.kind=reply.author_kind AND target.recipient_id=reply.author_id "
-            "WHERE reply.id=? AND original.discussion_id=reply.discussion_id AND original.author_kind='agent'",
-            (message_id,),
+    author_id = after.get("authorId")
+    agent_recipients = {identity: "discussion.ask" for identity in after.get("notifiedActorIds", [])
+                        if identity != "local-user" and identity != author_id}
+    reply_to = after.get("replyToMessageId")
+    if reply_to:
+        author = c.execute(
+            "SELECT author_id FROM discussion_messages WHERE id=? AND discussion_id=? AND author_kind='agent'",
+            (reply_to, discussion_id),
         ).fetchone()
-        if requester:
-            agent_recipients.setdefault(requester["author_id"], "discussion.reply")
+        if author and author["author_id"] != author_id:
+            agent_recipients[author["author_id"]] = "discussion.reply"
     for agent_id, kind in agent_recipients.items():
         _enqueue_agent(c, event_row["id"], agent_id, kind, discussion_id, message_id, stamp)
 

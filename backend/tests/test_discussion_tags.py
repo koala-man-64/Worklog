@@ -245,15 +245,13 @@ def test_a_roadmap_keeps_the_threads_within_it_and_the_roadmaps_under_it(client)
     on_bottom_step = ok(write(client, "POST", "/work-items", {"title": "Copy job", "stepId": bottom["steps"][0]["id"]}))
     # A work item on a roadmap with no step belongs to that roadmap.
     moved = ok(write(client, "POST", "/work-items", {"title": "Interview loop", "roadmapId": elsewhere["id"]}))
-    role = ok(write(client, "POST", "/discussions/roles", {"contextType": "step", "contextId": top["steps"][0]["id"],
-                                                            "label": "Planner"}))
     threads = {
         "top": start(client, title="Top", contexts=[{"type": "roadmap", "id": top["id"]}]),
         "top step": start(client, title="Top step", contexts=[{"type": "step", "id": top["steps"][0]["id"]}]),
         "deep roadmap": start(client, title="Deep", contexts=[{"type": "roadmap", "id": bottom["id"]}]),
         "deep work": start(client, title="Deep work", contexts=[{"type": "item", "id": on_bottom_step["id"]}]),
-        "role asked": start(client, title="Role asked",
-                            acknowledgement={"mode": "all", "targets": [{"kind": "role", "id": role["id"]}]}),
+        "role asked": start(client, title="Role asked", contexts=[
+            {"type": "step", "id": top["steps"][0]["id"]}]),
         "moved work": start(client, title="Moved work", contexts=[{"type": "item", "id": moved["id"]}]),
         "elsewhere": start(client, title="Elsewhere", contexts=[{"type": "roadmap", "id": elsewhere["id"]}]),
         "untagged": start(client, title="Untagged"),

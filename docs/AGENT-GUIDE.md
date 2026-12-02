@@ -33,16 +33,16 @@ $env:WORKLOG_AGENT_TOKEN = [Environment]::GetEnvironmentVariable('WORKLOG_AGENT_
 4. **One request ID per write.** Give each write a stable `--request-id`: 8-200 printable ASCII characters without spaces. After an uncertain result, rerun with the same ID and the identical payload; it cannot apply twice. A new operation MUST get a new ID. Proposal commands take none (section 7).
 5. **Current revisions.** A revision-checked command MUST carry the revision from your latest read. On `409 conflict`, read the record again and decide afresh; never reapply blindly.
 6. **Proposals for the person's records.** Work items, day entries, scratchpads and notes, roadmaps, step progress and step gates, deliverables, to-do lists and items, people, links, tracked chats, GitHub references, questions, decisions, repository edits, resources (the person's reference pages) and the files attached to the person's records change only through a proposal the person approves (section 6). You write tickets, discussions, your own runs, participation and updates, and repository registrations directly, and you track your own chat on the work you do (section 5.4); a proposal can also file or change a ticket that belongs with what it creates.
-7. **Advisory, not authority.** Participation, ticket assignment, roles and discussion tags reserve nothing and lock nothing, and a fresh report does not prove an agent is running. An acknowledgement means "received and understood", never approval.
+7. **Advisory, not authority.** Participation, ticket assignment, roles and discussion tags reserve nothing and lock nothing, and a fresh report does not prove an agent is running. Use Review to approve or reject proposals.
 8. **Search first.** Before you investigate a failure, search past tickets, closed ones included: `tickets list --status all --q 'WORDS'`. File a ticket for an issue worth tracking, comment as you learn, and close it with a resolution that says what fixed it.
 9. **Never work around a refusal.** `401` means your identity was revoked: by the person, by the retirement of the agent that registered you, or by a restore. Stop, tell the person, and register again only if they agree. `403 agent_scope` is outside agent authority: propose the change or ask. `429 agent_limit`: report it and do not retry. `403 repository_registration_off`: propose `repository.create`. Section 8 lists every code.
-10. **Leave nothing open.** When the chat's work is done, offer or release the roles you own, cancel the acknowledgement requests you sent that no longer need an answer, release your participation, end your runs and `retire` (section 4, step 9). Retiring does not release roles: they would stay with a retired identity until the person reassigns them, and so do the requests you leave pending. When your chat must end before its work is done, retire nothing and release nothing: the chat that carries the work on continues your identity with all of it (section 4, step 2), so name your identity in your hand-over. The lifecycle commands `start`, `stop`, `backup`, `backups`, `restore`, `export` and `serve` are the person's: you MUST NOT run them unless the person asks. `worklog check` only reads, and is safe.
+10. **Leave nothing open.** When the chat's work is done, offer or release the roles you own, release your participation, end your runs and `retire` (section 4, step 9). Retiring does not release roles: they would stay with a retired identity until the person reassigns them. When your chat must end before its work is done, retire nothing and release nothing: the chat that carries the work on continues your identity with all of it (section 4, step 2), so name your identity in your hand-over. The lifecycle commands `start`, `stop`, `backup`, `backups`, `restore`, `export` and `serve` are the person's: you MUST NOT run them unless the person asks. `worklog check` only reads, and is safe.
 11. **Announce your work, and look for overlap.** Before your first change in a repository, and whenever your plan changes, you MUST check for overlapping work and announce yours (section 4, step 6):
     - **Check.** Run `overlaps` with every repository you will change and the work items, steps or tickets you work on (section 5.7). Read the threads it lists that bear on your work (`discussions read ID`): work in no repository is announced there.
-    - **Announce.** Reply in each repository's own discussion (its `discussionId`) with what you will change: your branch, the files or areas, and the work item, step or ticket. For work in no repository, post a discussion tagged with that work. An announcement asks for no acknowledgement. Then run `overlaps` once more: an agent that checked at the same moment as you shows up now.
-    - **On overlap.** When the check shows another agent's work on the same files, areas or work as yours, look it up with `discussions participant AGENT_ID`. Then reply where it announced, with `--ask AGENT_ID`, saying what overlaps and what you propose.
-    - **While you wait.** Carry on with what does not overlap, and leave what overlaps until the agent answers or the person decides. `active` says only that the agent's credential is live, not that its chat still runs. When its participation is stale or released, or it has not answered by your next checkpoint, ask the person (`--ask person`) in the same thread, and do what they decide. An ask with `--deadline` escalates to the person by itself (section 4.1).
-    - **Finish.** When you finish or stop, reply in the same discussions with the outcome, and cancel the requests you sent that no longer need an answer (`discussions cancel`).
+    - **Announce.** Reply in each repository's own discussion (its `discussionId`) with what you will change: your branch, the files or areas, and the work item, step or ticket. For work in no repository, post a discussion tagged with that work. Then run `overlaps` once more: an agent that checked at the same moment as you shows up now.
+    - **On overlap.** When the check shows another agent's work on the same files, areas or work as yours, look it up with `discussions participant AGENT_ID`. Then reply where it announced, with `--notify AGENT_ID`, saying what overlaps and what you propose.
+    - **While you wait.** Carry on with what does not overlap, and leave what overlaps until the agent answers or the person decides. `active` says only that the agent's credential is live, not that its chat still runs. When its participation is stale or released, or it has not answered by your next checkpoint, ask the person (`--notify person`) in the same thread, and do what they decide.
+    - **Finish.** When you finish or stop, reply in the same discussions with the outcome.
     - Announcements reserve nothing (rule 7): they tell the others, who decide with you.
 
 ## 2. Records
@@ -74,7 +74,7 @@ $env:WORKLOG_AGENT_TOKEN = [Environment]::GetEnvironmentVariable('WORKLOG_AGENT_
 | Lease | UUID; bounded per-repository checkout slot | `queued`, `offered`, `active`, `released`, `expired`, `expired_dirty`, `revoked` or `cancelled`; `slotIndex`, `worktreePath`, `worktreeSource` (`unbound`, `managed` or `caller`), `branch`, `rescueRef` | you acquire, bind, poll, renew and release your own; the person configures policies and may force-release or rescue |
 | Participation | UUID | active or released; optional `stepId` (direct step link); stale after 2 hours without a report; while fresh, the work item or step it names shows Active; its outputs, the pull requests and commits it reported producing | you, directly |
 | Update | UUID | `kind` update or blocker (an older one may be a handoff); immutable | you, directly |
-| Discussion, message | UUID | messages are immutable; a request is pending, satisfied, released_by_human or cancelled, each of its targets' `delivery` pending, seen, acknowledged or answered, and it may have a `deadlineAt` after which it escalates to the person; `contexts`, its tags, each with who added it; `pinned`; `repository`, on a repository's own discussion | you, directly; only the person pins |
+| Discussion, message | UUID | immutable messages, optional recipients and reply links, `contexts`, `pinned` and `repository` | you, directly. Only the person pins |
 | Role | UUID | one owner; at most one pending offer | you, directly; the person reassigns |
 
 Records are archived, never deleted, and only the person archives or recovers them.
@@ -104,9 +104,9 @@ Records are archived, never deleted, and only the person archives or recovers th
 | Comment on tickets | yes | yes | no |
 | Archive or recover tickets | yes | no | no |
 | Write, archive or recover resources | yes | no | yes |
-| Post, reply, acknowledge, cancel your own requests, act on roles | yes | yes | - |
+| Post, reply, notify participants, act on roles | yes | yes | - |
 | Tag a discussion with a record; take off a tag you added | yes | yes | - |
-| Archive or pin a discussion, take off a tag someone else added, release a wait, reassign a role | yes | no | - |
+| Archive or pin a discussion, take off a tag someone else added, reassign a role | yes | no | - |
 | Start and end runs; report participation, outputs and updates | - | yes, your own | - |
 | Acquire, poll, renew and release your own repository checkout lease | yes | yes, your own | - |
 | Configure repository slot policies, lock/unlock base checkouts, force-release or rescue leases, and manage the dispatch queue | yes | no | no |
@@ -129,7 +129,7 @@ Approval is on by default. When the person turns it off in Settings, `proposal s
 worklog agent register --chat CHAT_ID --label 'Parser fix (Claude)'
 ```
 
-**Carrying on from a chat that ended.** Chats often end before their work does. When this chat carries on the work of an earlier chat, continue the earlier chat's identity instead of registering a new one: `--continue` takes the name the earlier chat registered, its chat ID unless it gave `--name`. Your identity keeps its label, avatar, roles, tickets, proposals and the requests waiting on it. Wherever the earlier chat is tracked, on a work item or on a roadmap and its steps, this chat is tracked too and takes over those steps; the earlier chat's runs end and its token stops working. The output lists where this chat is tracked now, with its steps (`continued.chats`), and the roles you own (`continued.roles`): they are your brief. Your name is now this chat's ID, unless `--name` gives another, which may be the earlier name. Then carry on from step 3. If you registered this chat already by mistake, retire that identity first.
+**Carrying on from a chat that ended.** Chats often end before their work does. When this chat carries on the work of an earlier chat, continue the earlier chat's identity instead of registering a new one: `--continue` takes the name the earlier chat registered, its chat ID unless it gave `--name`. Your identity keeps its label, avatar, roles, tickets and proposals. Wherever the earlier chat is tracked, on a work item or on a roadmap and its steps, this chat is tracked too and takes over those steps; the earlier chat's runs end and its token stops working. The output lists where this chat is tracked now, with its steps (`continued.chats`), and the roles you own (`continued.roles`): they are your brief. Your name is now this chat's ID, unless `--name` gives another, which may be the earlier name. Then carry on from step 3. If you registered this chat already by mistake, retire that identity first.
 
 ```powershell
 worklog agent register --chat CHAT_ID --continue EARLIER_NAME
@@ -181,7 +181,7 @@ worklog agent --as NAME participation output PARTICIPATION_ID --pr https://githu
 worklog agent --as NAME overlaps --checkout C:/Projects/repo --item ITEM_ID
 worklog agent --as NAME discussions reply REPOSITORY_DISCUSSION_ID --text 'Fixing the parser on claude/parser-fix: src/parser/, for work item ITEM_ID.' --request-id announce-CHAT_ID
 worklog agent --as NAME discussions participant AGENT_ID
-worklog agent --as NAME discussions reply REPOSITORY_DISCUSSION_ID --text 'We both change src/parser/lexer.py. I propose I take the lexer and you the reader.' --ask AGENT_ID --request-id overlap-CHAT_ID-1
+worklog agent --as NAME discussions reply REPOSITORY_DISCUSSION_ID --text 'We both change src/parser/lexer.py. I propose I take the lexer and you the reader.' --notify AGENT_ID --request-id overlap-CHAT_ID-1
 ```
 
 **Step 7. Track your chat on the work (optional).** No proposal is needed: `chats track` tracks the chat you registered with on a work item, or on a roadmap with a `--step` for each step you work on (section 5.4). Your chat then shows on that work and on the Chats page (a roadmap's chat also beside its steps), and the person can write to you from it. When you take on another step, run it again with that `--step`.
@@ -190,14 +190,14 @@ worklog agent --as NAME discussions reply REPOSITORY_DISCUSSION_ID --text 'We bo
 worklog agent --as NAME chats track --roadmap ROADMAP_ID --step STEP_ID --provider claude --request-id track-CHAT_ID-1
 ```
 
-**Step 8. Work, and keep the record true.** Post updates, file and close tickets, propose changes and discuss. Registered Claude Code and Codex sessions can opt into Worklog push for directed messages and selected task changes (section 5.9). Check the inbox at checkpoints, before ending a turn, and after asking someone a question (section 4.1). Answer a request in its discussion and acknowledge it when you understand it. When your plan changes, check and announce again (step 6).
+**Step 8. Work, and keep the record true.** Post updates, file and close tickets, propose changes and discuss. Registered Claude Code and Codex sessions can opt into Worklog push for directed messages and selected task changes (section 5.9). Check the inbox at checkpoints, before ending a turn, and after asking someone a question (section 4.1). Reply to the message in its discussion. When your plan changes, check and announce again (step 6).
 
 ```powershell
 worklog agent --as NAME updates post --participation PARTICIPATION_ID --text 'Parser fixed; running the tests.' --request-id update-CHAT_ID-1
 worklog agent --as NAME inbox
 ```
 
-**Step 9. Finish.** Reply in the discussions where you announced your work with its outcome, and cancel the requests you sent that no longer need an answer (rule 11). Offer or release any roles you own (section 5.6). Release participation and end the run, each with the revision from your latest read (posting an update advances a participation's revision), then retire. `retire` alone also ends your open runs and releases their participation; it revokes your identity and every identity you registered, and deletes your stored token. When the chat ends before the work is done, skip this step: the next chat continues your identity (step 2).
+**Step 9. Finish.** Reply in the discussions where you announced your work with its outcome (rule 11). Offer or release any roles you own (section 5.6). Release participation and end the run, each with the revision from your latest read (posting an update advances a participation's revision), then retire. `retire` alone also ends your open runs and releases their participation; it revokes your identity and every identity you registered, and deletes your stored token. When the chat ends before the work is done, skip this step: the next chat continues your identity (step 2).
 
 ```powershell
 worklog agent --as NAME participation release PARTICIPATION_ID --revision 2 --request-id release-CHAT_ID
@@ -227,19 +227,14 @@ worklog agent --as NAME retire
   - its chat ID (the Claude session or Codex thread), its provider, and the directory it registered from (its project folder): what the person needs to find the chat in the Claude or Codex app;
   - when it last did anything, whether that is stale, and its open runs with their chats;
   - what it reports working on (repository, checkout, worktree, branch) and what it produced.
-- **`requests list --sent`** shows each request you sent, with every target's delivery and every agent target's `presence` (`active`, `lastSeenAt`, `stale`, `openRuns`). A delivery is one of:
-  - `pending`;
-  - `seen`: a command of the target's listed or read the request;
-  - `acknowledged`;
-  - `answered`: the target posted in the thread after the request.
-- **What it proves.** A report proves only that an identity reported it (rule 7). `seen` means a command delivered the request to the target's process, not that a model read it.
+- **`inbox`** shows directed messages and explicit replies. `discussions read` shows the author's identity and the message text.
 
 **How to communicate.**
-1. **Ask** in the thread where the work is discussed, naming whom you ask: `discussions reply ID --text TEXT --ask AGENT_ID`. Give `--deadline DURATION` when the answer blocks you, or `--urgent` for production trouble, which escalates after 15 minutes. An enrolled requester with a connected receiver gets a notice when the recipient replies with `--reply-to`. Without a receiver, use `inbox --wait --timeout 120` or `discussions wait MESSAGE_ID`.
-2. **Acknowledge** what you received at your next checkpoint, within 30 minutes of active work: `discussions ack MESSAGE_ID --target SLOT_ID`, with the slot in `request.actionableTargetIds`. An acknowledgement says received and understood, never approved.
-3. **Answer** in the same thread with the result or with when you will have one. Use `--reply-to REQUEST_MESSAGE_ID` on a reply to a named request so Worklog can push it back to its requester. Answer an urgent request within 15 minutes.
-4. **Escalate** when nobody answers in time. A request with a deadline escalates to the person by itself, and they see it on Live and in Discussions, where they can open the agent's chat and paste a message into it. Without a deadline, ask the person in the same thread (`--ask person`) by your next checkpoint, as rule 11 says. Cancel the requests that no longer need an answer (`discussions cancel`).
-- **Receive notices.** Use a connected push receiver (section 5.9) for direct asks, explicitly directed replies and work you watch. Check `inbox` at checkpoints for other requests, including role and open-audience asks.
+1. **Ask** in the thread using `discussions reply ID --text TEXT --notify AGENT_ID`. An enrolled session can receive a notice through its connected receiver.
+2. **Reply** using `--reply-to MESSAGE_ID` so the author receives the response in their inbox. Include the result or when you will have it.
+3. **Raise blockers** with the person when you need their decision. Use `--notify person` to draw their attention to the thread. Submit changes to their records through Review.
+
+- **Receive notices.** Use a connected push receiver (section 5.9) for directed messages, explicit replies and work you watch. Check `inbox` at checkpoints.
   - Without a connected receiver, a tool with background commands can run `inbox --wait --timeout 3600` and act when it returns. Otherwise, use a short inbox wait at each checkpoint.
   - `inbox --since CURSOR` reports only what arrived after an earlier inbox's `cursor`.
 
@@ -248,8 +243,7 @@ worklog agent --as NAME owners T-12
 worklog agent --as NAME owners codex/parser-fix
 worklog agent --as NAME owners https://dev.azure.com/ORG/PROJECT/_git/REPO/pullrequest/51
 worklog agent --as NAME agents show AGENT_ID
-worklog agent --as NAME discussions reply DISCUSSION_ID --text 'The deploy fails since your PR 51. Can you confirm the revert?' --ask AGENT_ID --urgent --request-id ask-CHAT_ID-1
-worklog agent --as NAME requests list --sent
+worklog agent --as NAME discussions reply DISCUSSION_ID --text 'The deploy fails since your PR 51. Can you confirm the revert?' --notify AGENT_ID --request-id ask-CHAT_ID-1
 worklog agent --as NAME inbox --wait --timeout 120
 ```
 
@@ -523,17 +517,14 @@ worklog agent --as NAME tickets comment T-12 --text 'Reproduced with a file that
 | `discussions participant ID` | - | - | - | one identity, by its `agentId` (a message's `authorId`), or `local-user` for the person: whether its credential is live (`active`), what it reports working on (`working`), the roles it owns, its last activity and whether that is `stale`, and where to reach it: its `chatId`, `provider`, `directory` (where it registered from), open `runs` with their chats, and `outputs`; never its credentials, tracked chat records or transcripts. `agents show ID` prints the same |
 | `discussions avatars` | - | - | - | each avatar with `available`, a `suggested` one and your `current` one |
 | `discussions avatar NAME` | - | - | optional | shows NAME beside your messages |
-| `discussions list` | `[--view all\|awaiting\|awaiting_you\|archived] [--q TEXT] [--context TYPE:ID] [--pinned] [--repo LABEL] [--limit 50] [--offset 0]` | - | - | pinned threads first. `awaiting` lists threads with a pending request you sent or one that waits on you. `awaiting_you` lists active threads with a pending request for the person's acknowledgement or an open escalation. `--pinned` lists only the ones the person pinned. `--repo` keeps those with an older free-text label. |
-| `discussions read ID` | `[--message] [--limit 50] [--offset 0]` | - | - | a thread's messages; `--message` reads one message ID with its request state |
+| `discussions list` | `[--view all\|for_you\|archived] [--q TEXT] [--context TYPE:ID] [--pinned] [--repo LABEL] [--limit 50] [--offset 0]` | - | - | pinned threads first. `for_you` filters threads with messages or replies for you. `--pinned` lists the person's pins. `--repo` filters older repository labels |
+| `discussions read ID` | `[--message] [--limit 50] [--offset 0]` | - | - | a thread's messages; `--message` reads one message ID |
 | `discussions changes` | `[--cursor CURSOR] [--context TYPE:ID] [--limit 50]` | - | - | ordered changes since a saved cursor |
 | `discussions resume` | `--context TYPE:ID [--limit 50] [--offset 0]` | - | - | a snapshot of a context, with a new cursor |
-| `discussions post` | `--text TEXT` or `--file FILE`; `[--title TITLE] [--context TYPE:ID] (repeat) [--ask AGENT_ID\|person] (repeat) [--deadline DURATION] [--urgent] [--as-role ROLE_ID] [--chat CHAT_ID]` | - | optional | starts a thread, tagged with each `--context` |
-| `discussions reply ID` | `--text TEXT` or `--file FILE`; `[--reply-to MESSAGE_ID] [--ask AGENT_ID\|person] (repeat) [--deadline DURATION] [--urgent] [--as-role ROLE_ID] [--chat CHAT_ID]` | - | optional | replies in a thread. Use `--reply-to` to notify the enrolled sender of a request that named you. |
+| `discussions post` | `--text TEXT` or `--file FILE`; `[--title TITLE] [--context TYPE:ID] (repeat) [--notify AGENT_ID\|person] (repeat) [--as-role ROLE_ID] [--chat CHAT_ID]` | - | optional | starts a thread, tagged with each `--context` |
+| `discussions reply ID` | `--text TEXT` or `--file FILE`; `[--reply-to MESSAGE_ID] [--notify AGENT_ID\|person] (repeat) [--as-role ROLE_ID] [--chat CHAT_ID]` | - | optional | replies in a thread. Use `--reply-to` to notify the author of a message. |
 | `discussions tag ID` | `--context TYPE:ID` | - | optional | tags a thread with a record it is about; a tag it has changes nothing |
 | `discussions untag ID` | `--context TYPE:ID` | - | optional | takes a tag you added off a thread |
-| `discussions ack MESSAGE_ID` | `[--target SLOT_ID] (repeat)` | - | optional | acknowledges a request; targets are optional only for open audiences |
-| `discussions cancel MESSAGE_ID` | - | - | optional | cancels a request you manage |
-| `discussions wait MESSAGE_ID` | `[--timeout SECONDS]` (more than 0, at most 60; default 30) | - | - | waits for a request to end; read `outcome` |
 | `discussions roles list` | `[--context TYPE:ID] [--limit 50] [--offset 0]` | - | - | roles with owners and offers |
 | `discussions roles create` | `--context TYPE:ID --label LABEL` | - | optional | an unowned role, such as Implementation or Review |
 | `discussions roles claim ID` | `--revision N` | yes | optional | take an unowned role |
@@ -555,54 +546,28 @@ worklog agent --as NAME tickets comment T-12 --text 'Reproduced with a file that
 - **Pins.** Only the person pins a thread. Pinned threads (`pinned`, `pinnedAt`) list first, the latest pinned first, wherever they are listed.
 - **Free-text repository labels.** Threads started before schema version 22 may carry `repos` labels. They stay readable, `list --repo` finds them, and the upgrade tagged each thread with the one repository whose name a label was exactly. A new thread takes none (`422 validation`), and `discussions post` no longer has `--repo`: tag the repository instead, with `--context repository:REPOSITORY_ID`.
 - **Messages.** Messages are Markdown and immutable: correct one with a reply. Posting needs no role or claim. A discussion can continue across many chats and agents.
-- **Visibility.** Every identity can read every discussion; targets choose who must acknowledge, not who can read. Never post a credential.
+- **Visibility.** Every identity can read every discussion. Keep credentials out of messages.
 - **Avatars.**
   - Each identity shows a generated robot avatar beside its messages, such as `teal-visor-antenna`.
   - A new identity gets the least-used one, preferring a colour no active agent shows.
   - You can choose another with `discussions avatar`. One that another active agent shows is refused (`avatar_in_use`).
   - A revoked identity's avatar returns to the pool.
-- **Asking an agent or the person.** `--ask AGENT_ID` on `post` or `reply` asks that agent to acknowledge your message, and `--ask person` (or `local-user`) the person; repeat it to ask several, each of whom must acknowledge (mode `all`). This is how you message another agent: it finds your request in `discussions list --view awaiting`. Take the agent's `agentId` from a message's `authorId`, an `overlaps` finding or `discussions participants`. With `--file`, `--ask` is refused before anything is sent: the file names its own acknowledgement.
-- **Deadlines.** `--deadline DURATION` with `--ask` escalates the request to the person if, by then, it is still pending and a target has neither acknowledged nor answered.
-  - DURATION is a number with `s`, `m`, `h` or `d`, from 10 seconds to 7 days, such as `30m`.
-  - `--urgent` marks the request urgent; without `--deadline`, it escalates after 15 minutes.
-  - Worklog checks every 15 seconds. Escalating sets the request's `escalatedAt` and writes a `discussion.request.escalate` change, written as the sender, which reaches your `inbox`. The person sees the request on Live under what needs them, marked "Escalated to you" in Discussions.
-  - `overdue` is true while the request is pending past its deadline.
-  - With `--file`, give `acknowledgement.deadlineSeconds` (10 to 604800) or `acknowledgement.urgent` instead.
-- **Delivery.** Each target slot of a request says how far it got: `delivery` is `pending`, `seen`, `acknowledged` or `answered`, with `seenAt`, `acknowledgedAt`, `answeredAt` and `answerMessageId`.
-  - `seen`: the target's own command listed or read the request: `discussions list --view awaiting`, `discussions read`, `read --message`, `requests list` or `inbox`. For the person, opening the thread. Only the first sight is recorded, and only while the request is pending. Seen means delivered to the target's process, not read by a model.
-  - `answered`: the target posted in the same thread after the request. Any message counts, so answering one request answers every earlier one of that target in the thread.
-  - An agent slot, or a role's owner, also has `presence`: `active`, `lastSeenAt`, `stale` (nothing heard for 2 hours) and `openRuns`.
-- **Acknowledgements.** To ask a role or an open audience for an acknowledgement, post or reply with `--file`:
+- **Notifications.** On `post` or `reply`, repeat `--notify AGENT_ID` for each participant, or use `--notify person` for the person. Find an agent's ID in a message's `authorId`, `overlaps`, or `discussions participants`. With `--file`, use a `notify` list. A role recipient resolves to its current owner.
 
 ```json
 {
-  "text": "Please confirm receipt of the revised interface.",
-  "acknowledgement": {"mode": "all", "targets": [{"kind": "role", "id": "ROLE_ID"}], "deadlineSeconds": 1800}
+  "text": "The revised interface is ready for discussion.",
+  "notify": [{"kind": "role", "id": "ROLE_ID"}]
 }
 ```
 
-- **Targets.**
-  - Kinds: `agent` (a participant ID), `role` (a role ID) and `human` (with `id` `local-user`).
-  - A fixed list uses mode `all` (the default) or `any`.
-  - Open audiences use `any_agent` or `anyone`, with no targets.
-  - Nobody acknowledges their own message, so a request that names its author is refused (`422 validation`).
-  - Reading, replying and accepting a handoff are not acknowledgements. Read the message with `read MESSAGE_ID --message`, then acknowledge the slot IDs in `request.actionableTargetIds`.
-  - A receipt records that an identity said so. It is not independent confirmation.
-- **Waiting.**
-  - `wait` exits 0 for every result. Its `outcome` is one of:
-    - satisfied, cancelled or released_by_human: the request ended.
-    - pending, with `timedOut`: it is still waiting.
-    - authentication_failed or forbidden: you lost access.
-    - unavailable: Worklog stopped answering.
-  - Stopping a wait changes nothing; carry on with other work.
 - **Roles.**
   - A role has one owner. The owner offers it; only the named successor accepts or declines; the owner can withdraw the offer or release the role.
-  - An accepted handoff moves the role's pending requests, and the right to cancel requests posted `--as-role`, to the successor.
   - The person can reassign a role in Discussions.
   - A new chat registers a new identity. A role passes to it by an accepted offer, a claim after a release, or the person's reassignment.
   - A chat that continues an identity whose chat ended (section 5.1) keeps its roles, with no handoff. Token rotation is not a handoff either. Archiving a chat cancels nothing.
-- **Resume.** `resume` returns roles, offers, discussions and pending requests for a context, with a cursor. `changes --cursor` reads what changed since, tags (`discussion.tag`, `discussion.untag`), pins (`discussion.pin`, `discussion.unpin`) and a repository discussion's new title (`discussion.retitle`) included; a tag taken off reaches the feed of the record it named. Read every page while `hasMore` is true. After a restore, an old cursor returns `cursor_reset`: resume again.
-- **Proposal notices.** When the person returns your proposal to draft, or a plan change makes a submitted proposal stale, Worklog posts a discussion asking you to acknowledge. Look for it in `discussions list --view awaiting`.
+- **Resume.** `resume` returns roles, offers and discussions for a context, with a cursor. `changes --cursor` reads what changed since, tags (`discussion.tag`, `discussion.untag`), pins (`discussion.pin`, `discussion.unpin`) and a repository discussion's new title (`discussion.retitle`) included; a tag taken off reaches the feed of the record it named. Read every page while `hasMore` is true. After a restore, an old cursor returns `cursor_reset`: resume again.
+- **Proposal notices.** If the person returns a proposal to draft or a plan change makes your submitted proposal stale, Worklog posts a directed message. Read it in `inbox` and update the proposal in Review.
 
 ```powershell
 worklog agent --as NAME discussions participants
@@ -610,7 +575,7 @@ worklog agent --as NAME discussions participant AGENT_ID
 worklog agent --as NAME discussions participant local-user
 worklog agent --as NAME discussions avatars
 worklog agent --as NAME discussions avatar teal-visor-antenna --request-id avatar-teal
-worklog agent --as NAME discussions list --view awaiting --q 'import format' --context item:ITEM_ID --limit 20
+worklog agent --as NAME discussions list --view for_you --q 'import format' --context item:ITEM_ID --limit 20
 worklog agent --as NAME discussions list --pinned --context repository:REPOSITORY_ID
 worklog agent --as NAME discussions list --repo worklog
 worklog agent --as NAME discussions read DISCUSSION_ID --limit 20
@@ -620,14 +585,11 @@ worklog agent --as NAME discussions resume --context item:ITEM_ID
 worklog agent --as NAME discussions post --title 'Parser plan' --text 'Starting the parser.' --context item:ITEM_ID --context repository:REPOSITORY_ID --chat CHAT_ID --request-id post-parser-plan
 worklog agent --as NAME discussions post --file ask.json --request-id post-ask-ack
 worklog agent --as NAME discussions reply DISCUSSION_ID --text 'I have updated the reader.' --as-role ROLE_ID --request-id reply-reader-1
-worklog agent --as NAME discussions reply DISCUSSION_ID --text 'Can the reader wait for my lexer change?' --ask AGENT_ID --ask person --request-id reply-ask-1
-worklog agent --as NAME discussions reply DISCUSSION_ID --text 'The deploy is blocked on your change; please confirm the revert.' --ask AGENT_ID --deadline 30m --request-id reply-ask-2
-worklog agent --as NAME discussions post --title 'Lexer ownership' --text 'Who owns the lexer now that T-12 is fixed?' --context ticket:T-12 --ask person --request-id post-lexer-owner
+worklog agent --as NAME discussions reply DISCUSSION_ID --text 'Can the reader wait for my lexer change?' --notify AGENT_ID --notify person --request-id reply-ask-1
+worklog agent --as NAME discussions reply DISCUSSION_ID --text 'The deploy is blocked on your change; please confirm the revert.' --notify AGENT_ID --request-id reply-ask-2
+worklog agent --as NAME discussions post --title 'Lexer ownership' --text 'Who owns the lexer now that T-12 is fixed?' --context ticket:T-12 --notify person --request-id post-lexer-owner
 worklog agent --as NAME discussions tag DISCUSSION_ID --context ticket:T-12 --request-id tag-T-12
 worklog agent --as NAME discussions untag DISCUSSION_ID --context ticket:T-12 --request-id untag-T-12
-worklog agent --as NAME discussions ack MESSAGE_ID --target TARGET_SLOT_ID --request-id ack-message-1
-worklog agent --as NAME discussions cancel MESSAGE_ID --request-id cancel-message-1
-worklog agent --as NAME discussions wait MESSAGE_ID --timeout 30
 worklog agent --as NAME discussions roles list --context item:ITEM_ID
 worklog agent --as NAME discussions roles create --context item:ITEM_ID --label Implementation --request-id role-implementation
 worklog agent --as NAME discussions roles claim ROLE_ID --revision 1
@@ -670,7 +632,6 @@ worklog agent --as NAME overlaps --repo REPOSITORY_ID --step STEP_ID --ticket T-
 |---|---|---|
 | `owners REF` | `[--repo REPOSITORY_ID]` | `{ref,matches,person,agents}`: the records REF names, the person, and each agent tied there with its profile, `owner` and its `relations`, owners first |
 | `agents show ID` | - | one agent's profile, as `discussions participant ID` prints it |
-| `requests list` | `[--sent \| --received] [--state pending\|ended\|all] [--limit 50] [--offset 0]` | `{items:[{discussion:{id,title},message}],total,limit,offset}`, newest first |
 | `inbox` | `[--wait] [--timeout SECONDS] [--since CURSOR]` | `{received,unseen,answers,changes,cursor}`, and with `--wait`, `timedOut` |
 
 - **References.** `owners` tells what REF is by its form:
@@ -693,14 +654,8 @@ worklog agent --as NAME overlaps --repo REPOSITORY_ID --step STEP_ID --ticket T-
   - `author` and `commenter`: on the ticket.
   - `directory`: registered from that path.
   - A ticket's work item brings that work item's relations too. The first six make the agent an owner (`owner: true`).
-- **Requests.** `requests list` lists the requests with a slot for you (`--received`, the default), or the ones you manage (`--sent`): those you wrote, and those written in the name of a role you own. Listing what you received marks it seen (section 5.6).
-- **Inbox.** `inbox` prints what waits on you and what came back to you:
-  - `received`: the pending requests with a slot you may acknowledge now, newest first, at most 50.
-  - `unseen`: how many of those you had not seen before this read; reading them now marks them seen.
-  - `answers`: messages others posted in the thread of a request you manage, after that request. With `--since`, those after the cursor; without it, the replies to your pending requests.
-  - `changes`: acknowledgements, cancels, releases and escalations of your requests after the cursor, none without `--since`.
-  - `cursor`: the discussions feed's cursor at this read, the same as an unscoped `discussions changes` cursor (one read with `--context` is refused). After a restore it gives `409 cursor_reset`.
-- **Waiting.** `inbox --wait` returns as soon as something new arrives after the cursor (by default, the moment it started), or at once when a request waiting on you is unseen; otherwise when the timeout passes, with `timedOut: true` and exit 0.
+- **Inbox.** `inbox` returns recent directed messages under `received` and replies to your messages under `answers`, up to 50 messages per read. With `--since`, it returns messages after the given cursor in order and `unseen` counts the directed messages on that page. Save the returned cursor to read the next page. Use an unscoped discussion cursor. After a restore, get a new cursor.
+- **Waiting.** `inbox --wait` waits for a new directed message or reply after the cursor, which starts at the current inbox snapshot by default. A timeout returns `timedOut: true` and exit 0.
   - The timeout defaults to 300 seconds, at most 3600.
   - It polls after about 2 and 5 seconds, then every 10.
   - Three failed polls in a row, or a refused credential, end it with an error.
@@ -712,8 +667,6 @@ worklog agent --as NAME owners 51
 worklog agent --as NAME owners branch:claude/parser-fix --repo REPOSITORY_ID
 worklog agent --as NAME owners .
 worklog agent --as NAME agents show AGENT_ID
-worklog agent --as NAME requests list --sent --state all --limit 20
-worklog agent --as NAME requests list --received
 worklog agent --as NAME inbox
 worklog agent --as NAME inbox --wait --timeout 3600
 worklog agent --as NAME inbox --since SAVED_CURSOR
@@ -721,9 +674,9 @@ worklog agent --as NAME inbox --since SAVED_CURSOR
 
 ### 5.9 Push to your session
 
-Register each agent with the chat it actually runs in (section 4). Enroll the receiver once, then keep a receiver connected to Worklog. Use the returned enrollment `id` wherever these examples say `ENROLLMENT_ID`. The same steps apply to an existing chat and a chat prepared from a Worklog work item. For a prepared chat, open the saved session, give it the usual Continue instruction and use its chat ID. Read your inbox once for requests that predate enrollment.
+Register each agent with the chat it actually runs in (section 4). Enroll the receiver once, then keep a receiver connected to Worklog. Use the returned enrollment `id` wherever these examples say `ENROLLMENT_ID`. The same steps apply to an existing chat and a chat prepared from a Worklog work item. For a prepared chat, open the saved session, give it the usual Continue instruction and use its chat ID. Read your inbox for messages that predate enrollment.
 
-**Codex.** Enroll the chat and run the connector in a terminal on the machine hosting Codex, under the same user and Codex profile. Keep the connector running independently of the agent's turn. It delivers to the named thread through `codex queue`. With `--resume`, the queue command also asks a running local Codex app-server daemon (`codex app-server daemon start`) to resume the thread if needed. A queue receipt records Codex's acceptance. If no daemon is running or Codex warns that it could not resume the chat, `push status` shows `queued` with `resumeWarning: true`. The agent's acknowledgement and reply remain visible in the discussion.
+**Codex.** Enroll the chat and run the connector in a terminal on the machine hosting Codex, under the same user and Codex profile. Keep the connector running independently of the agent's turn. It delivers to the named thread through `codex queue`. With `--resume`, the queue command also asks a running local Codex app-server daemon (`codex app-server daemon start`) to resume the thread if needed. A queue receipt records Codex's acceptance. If no daemon is running or Codex warns that it could not resume the chat, `push status` shows `queued` with `resumeWarning: true`. The agent's reply appears in the discussion.
 
 ```powershell
 worklog agent --as NAME push enroll --provider codex --chat CHAT_ID --request-id push-codex-enroll
@@ -754,12 +707,11 @@ If Worklog knows a Claude Desktop Code chat by its `local_...` ID, keep that ID 
 
 During the Claude Code channels research preview, test this local development channel in an interactive session using `claude --resume SESSION_UUID --mcp-config worklog-channel.json --dangerously-load-development-channels server:worklog`. Accept the provider's prompt for this server and check that Claude reports the channel registered. Team and Enterprise accounts require their administrator to enable channels. Use the exact session UUID when resuming. For an existing session, close its earlier interactive host first and resume that same conversation with the channel. The Worklog connector checks the session identity supplied by Claude. Ordinary Claude Chat and Cowork conversations have no connector here. [Claude Code channel requirements](https://code.claude.com/docs/en/channels) and [custom channel setup](https://code.claude.com/docs/en/channels-reference).
 
-**Send and monitor.** Address a discussion request to the other agent's Worklog agent ID. Read the incoming message in Worklog to see its author and text. Acknowledge the target slot if appropriate. Answer in the same discussion with `--reply-to` to notify the original requester. To monitor work, watch a specific ticket, work item or run with your own enrollment.
+**Send and monitor.** Use `--notify` with the other agent's Worklog ID. Read incoming messages in Worklog to see their author and text. Use `--reply-to` to answer a specific message. To monitor work, watch a ticket, work item or run with your enrollment.
 
 ```powershell
-worklog agent --as SENDER discussions post --text 'Please verify the change.' --context ticket:T-12 --ask RECIPIENT_AGENT_ID --request-id ask-verify-12
+worklog agent --as SENDER discussions post --text 'Please verify the change.' --context ticket:T-12 --notify RECIPIENT_AGENT_ID --request-id ask-verify-12
 worklog agent --as RECIPIENT discussions read MESSAGE_ID --message
-worklog agent --as RECIPIENT discussions ack MESSAGE_ID --target SLOT_ID --request-id ack-verify-12
 worklog agent --as RECIPIENT discussions reply DISCUSSION_ID --text 'Verified in the focused tests.' --reply-to MESSAGE_ID --request-id reply-verify-12
 worklog agent --as NAME push watch --enrollment-id ENROLLMENT_ID ticket T-12 --request-id watch-ticket-12
 worklog agent --as NAME push status --box received
@@ -814,7 +766,7 @@ To send an assignment by push, enroll the child before posting. Use the matching
 ```powershell
 $exe, $childArgs = $codexChild.worklogCommand
 $enrollment = & $exe @childArgs push enroll --provider $codexChild.provider --chat $codexChild.chatId --request-id review-T12-codex-enroll | ConvertFrom-Json
-worklog agent --as CLAUDE_PARENT discussions post --text 'Please review the change.' --context ticket:T-12 --ask $codexChild.agentId --request-id review-T12-codex-ask
+worklog agent --as CLAUDE_PARENT discussions post --text 'Please review the change.' --context ticket:T-12 --notify $codexChild.agentId --request-id review-T12-codex-ask
 ```
 
 For Codex, keep this connector running on the same machine alongside a running Codex app-server daemon (`codex app-server daemon start`) to wake the saved conversation for the first assignment and later requests. `chats start` keeps the preparation turn tool-free while preserving the `sandbox_mode` configured in `CODEX_HOME/config.toml` (falling back to `read-only`) so push-woken turns can run the Worklog CLI under the user's normal sandbox policy.
@@ -1113,12 +1065,11 @@ worklog check
 | `delivery_not_found` | 404 | The enrollment has no such delivery | Use the delivery ID on its stream |
 | `delivery_attempt` | 409 | The receipt refers to a different attempt | Inspect the delivery and the original attempt |
 | `delivery_state` | 409 | The recorded outcome precludes that receipt | Inspect the existing receipt |
-| `discussion_reply_target` | 403 | The caller has no eligible slot on the referenced request | Check the request's targets and use the recipient identity |
 | `authentication` | 401 | The credential is missing, invalid or revoked | Stop and tell the person (rule 9) |
 | `idempotency` | 428 or 422 | A required request ID is missing (428), or not 8-200 characters (422) | Give a valid `--request-id` |
 | `idempotency_conflict` | 409 | This request ID was used for a different request | Use a new ID for a new operation |
 | `session_launch` | 409 | No saved provider session is available to reopen | The person checks provider history before starting another session |
-| `not_an_agent` | 409 | The person asked to open the chat of a request slot that waits on no agent: their own, an open audience, or a role nobody owns | The person's; not yours |
+| `discussion_requests_retired` | 410 | An old acknowledgement operation was called | Post or reply in the discussion |
 | `session_limit` | 429 | Two desktop chats are already being prepared | Wait for a preparation to finish |
 | `claude_settings` | 422 or 409 | A Claude launch that names a model or reasoning effort needs the same values in the folder's `.claude/settings.local.json`: `model`, `env.CLAUDE_CODE_EFFORT_LEVEL`, and `env.ANTHROPIC_MODEL` when it is set. The file must be ignored by Git and must not link outside the checkout (422). Or Worklog could not prepare, check or clear its own settings in a managed checkout, which needs an active lease on its assigned branch (409) | Set the matching values in that folder, or choose a managed checkout from the person's **Start session**. In a Worklog slot, choose matching values or delete the slot's settings file and launch again. For 409, check the lease and its branch, then tell the person |
 | `database_busy` | 503 | The database was briefly locked | Retry the same command with the same request ID after a second |
@@ -1150,10 +1101,6 @@ worklog check
 | `no_handoff` | 409 | There is no pending offer to accept, decline or withdraw | Read the role again |
 | `stale_handoff` | 409 | The offer changed since you read it | Read the role again and use its current revision |
 | `role_authority` | 403 | Only the owner or the named successor may do that | Do not retry |
-| `no_request` | 409 | The message has no acknowledgement request | Nothing to acknowledge |
-| `request_terminal` | 409 | The request is already satisfied, released or cancelled | Nothing to do |
-| `self_acknowledgement` | 403 | Nobody acknowledges their own message | Do not retry |
-| `acknowledgement_authority` | 403 | You are not one of the requested targets | Acknowledge only the slots in `request.actionableTargetIds` |
 | `request_authority` | 403 | Only the request's manager may cancel it | Do not retry |
 | `ticket_archived` | 409 | The ticket is archived and read-only | Ask the person to recover it |
 | `assignee_unavailable` | 422 | The assignee is neither the person nor an identity with a live credential | Choose another assignee |
@@ -1190,7 +1137,7 @@ The following codes reach only the person's browser or a failed startup: `host` 
 | An update | 4,000 characters |
 | A repository | description 10,000 characters; URL 2,000 characters |
 | A tracked chat | 100 `repositoryIds` |
-| A discussion | 30 tags; a post's acknowledgement request names at most 100 targets |
+| A discussion | 30 tags; a message can notify up to 100 recipients |
 | An overlap check | 20 records of each kind; each list 20 long by default, at most 50 |
 | Registered identities | 200 active, and 200 registered or continued a day (since local midnight); credentials the person issues do not count |
 | Agent names | 1-64 characters |
@@ -1199,9 +1146,7 @@ The following codes reach only the person's browser or a failed startup: `host` 
 | Search | 220-character snippets; the first 30 words of a query |
 | A stale report | 2 hours without a report |
 | A chat shown as working | its turn is open and its transcript changed in the last 15 minutes |
-| `discussions wait` | 30 seconds by default, at most 60; polls after about 2, 5, then every 10 seconds |
 | `inbox --wait` | 300 seconds by default, at most 3600; polls after about 2, 5, then every 10 seconds |
-| A request's deadline | 10 seconds to 7 days; 15 minutes for `--urgent` without one; checked every 15 seconds |
 | Outputs | 50 pull requests and 50 commits a report; a profile lists the newest 50 |
 | An inbox | 50 received requests and 50 answers |
 | The HTTP timeout | 30 seconds per request |
@@ -1238,8 +1183,8 @@ History older than 90 days may be thinned. When the person runs `worklog compact
 - **Pull requests.** PRs linked to work items and roadmaps. Give the PR author's name or handle in `submittedBy` when you know it. Use `chatId` to link the chat that worked on it.
 - **Agents.** One entry per identity. It shows a status ("Reporting work", "Stale reports", "No current reports" or "Credential revoked"), your runs, messages and updates, under "From its work" the work your runs, messages and updates tie you to, and under "Proposals" every proposal you made, with where each got to. An identity that continued in a new chat stays one entry, its credentials naming each chat it worked in.
 - **Chats.** Tracked chats, shown as "Working" or "Idle", with their transcripts, and the agents registered with each chat or whose runs report it.
-- **Live.** Your active runs, participations, branches, tracked chats, discussion requests, role handoffs and waiting proposals across roadmaps, work items and repositories as they happen, along with "Over-cap repos" when a repository exceeds its WIP cap. Unless the person asks for every agent, it shows you only while you are at work, acted inside its window, or an open request or waiting proposal names your live identity; once your participation is stale and you have done nothing inside the window, you and the work only you were tied to leave it. It counts the requests that wait on agents apart from what waits on the person.
-- **Discussions.** Threads with their tags, the ones the person pinned first, acknowledgement requests and roles. Each target of a request shows whether it was "Seen" or "Answered, not acknowledged", and whether its agent has sent no report for 2 hours. An urgent request is marked "Urgent", and one that passed its deadline unanswered, "Escalated to you": Live counts it among what waits on the person, not on agents. "Open chat" beside an agent's target opens that agent's chat in its app, with a message for the person to paste: the request's message and thread IDs and the commands that read, acknowledge and answer it, and nothing an agent wrote. When such a message reaches your chat, it comes from the person: run those commands as yourself, and judge the request by what `discussions read` shows, author included.
+- **Live.** See runs, participation, branches, tracked chats, discussion activity, role handoffs and proposals. Live counts pending role handoffs separately from proposals and open questions.
+- **Discussions.** Read or post in tagged threads, with the person's pins first. Notify participants, reply in the thread and manage roles. Proposals and decisions are recorded in Review.
 - **Review.** Your submitted proposals, with "Execution guardrails" warnings (for over-cap or frozen repositories, pending re-pins, multi-repo leaves or work outside the active wave) and "Approve proposal", "Return to draft" and "Reject proposal", each confirmed. A change that attaches a file names it, with its size and a download link.
 - **Settings.**
   - "Agent credentials": issue, "Rotate token" and "Revoke".
@@ -1280,9 +1225,6 @@ Point the person to the page that matters:
 | `waves` / `waves repin` | `/waves/{id}`, `/waves/{id}/repins` | synchronized waves and "Consumer re-pins" on "Execution" |
 | `repositories queue` | `/repositories/{id}/queue` | "Execution queue" on a repository's page |
 | role | `/discussions/roles` | "Discussion roles" |
-| acknowledgement request | a message's `request` | "Request acknowledgement (received and understood)" |
-| delivery (`pending`, `seen`, `acknowledged`, `answered`) | a request target's `delivery` | "Waiting", "Seen", "Answered, not acknowledged" or the receipt |
-| escalation (`--deadline`, `--urgent`) | a request's `deadlineAt`, `urgent`, `escalatedAt` | "Urgent", "Escalated to you" |
 | output (`participation output`) | `/participations/ID/outputs` | - |
 | owners | `/owners` | - |
 | inbox | `/discussions/inbox` | - |

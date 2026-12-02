@@ -1239,7 +1239,7 @@ function Summary({
   kpiFilter: KpiFilter | null;
   onToggleKpi: (filter: KpiFilter) => void;
 }) {
-  const needsBreakdown = `${snapshot.summary.pendingRequests} requests · ${snapshot.summary.waitingProposals} proposals · ${snapshot.summary.openQuestions} open questions`;
+  const needsBreakdown = `${snapshot.summary.waitingProposals} proposals · ${snapshot.summary.openQuestions} open questions`;
   const metrics: {
     label: string;
     value: number;
@@ -1831,7 +1831,7 @@ function Swimlanes({
   const position = (value: string) =>
     Math.max(0, Math.min(100, ((new Date(value).getTime() - start) / (end - start)) * 100));
   const ticks = Array.from({ length: 5 }, (_, index) => start + ((end - start) * index) / 4);
-  const communicative = new Set(["ack_requested", "ack_satisfied", "role_handoff", "message"]);
+  const communicative = new Set(["role_handoff", "message"]);
   const markers = [
     ...snapshot.commEdges
       .filter((edge) => edge.lastAt)

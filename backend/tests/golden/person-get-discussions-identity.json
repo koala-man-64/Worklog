@@ -135,7 +135,7 @@
       ],
       "createdAt": "<time.ffffff+hh:mm>",
       "id": "<id1>",
-      "pendingCount": 1,
+      "pendingCount": 0,
       "pinned": true,
       "pinnedAt": "<time.ffffff+hh:mm>",
       "repos": [],
@@ -185,66 +185,22 @@
         "onBehalfOfRoleId": null,
         "ownershipGeneration": null,
         "replyToMessageId": null,
-        "request": {
-          "actionableTargetIds": [],
-          "authorityGeneration": null,
-          "authorityRoleId": null,
-          "canCancel": false,
-          "canRelease": false,
-          "classifications": [
-            "personal",
-            "managed"
-          ],
-          "deadlineAt": null,
-          "escalatedAt": null,
-          "id": "<id14>",
-          "mode": "all",
-          "overdue": false,
-          "reason": null,
-          "receipts": [
-            {
-              "actorId": "<id13>",
-              "actorKind": "agent",
-              "actorLabel": "Builder",
-              "createdAt": "<time.ffffff+hh:mm>",
-              "id": "<id16>",
-              "late": false,
-              "ownershipGeneration": null,
-              "roleId": null,
-              "targetId": "<id15>"
-            }
-          ],
-          "state": "satisfied",
-          "targets": [
-            {
-              "acknowledged": true,
-              "acknowledgedAt": "<time.ffffff+hh:mm>",
-              "acknowledgedBy": "<id13>",
-              "answerMessageId": null,
-              "answeredAt": null,
-              "delivery": "acknowledged",
-              "id": "<id15>",
-              "kind": "agent",
-              "label": "Builder",
-              "ownerId": null,
-              "ownershipGeneration": null,
-              "presence": {
-                "active": true,
-                "lastSeenAt": "<time.ffffff+hh:mm>",
-                "openRuns": 1,
-                "stale": false
-              },
-              "recipientId": "<id13>",
-              "seenAt": null
-            }
-          ],
-          "terminalActorId": "<id13>",
-          "terminalActorKind": "agent",
-          "terminalActorLabel": "Builder",
-          "terminalAt": "<time.ffffff+hh:mm>",
-          "urgent": false
-        },
-        "text": "Confirm the table plan"
+        "request": null,
+        "text": "What do you think of the table plan?"
+      },
+      {
+        "authorId": "<id13>",
+        "authorKind": "agent",
+        "authorLabel": "Builder",
+        "chatId": null,
+        "createdAt": "<time.ffffff+hh:mm>",
+        "discussionId": "<id1>",
+        "id": "<id15>",
+        "onBehalfOfRoleId": null,
+        "ownershipGeneration": null,
+        "replyToMessageId": "<id14>",
+        "request": null,
+        "text": "Here is the revised plan"
       },
       {
         "authorId": "local-user",
@@ -253,62 +209,16 @@
         "chatId": null,
         "createdAt": "<time.ffffff+hh:mm>",
         "discussionId": "<id1>",
-        "id": "<id17>",
+        "id": "<id16>",
         "onBehalfOfRoleId": null,
         "ownershipGeneration": null,
         "replyToMessageId": null,
-        "request": {
-          "actionableTargetIds": [],
-          "authorityGeneration": null,
-          "authorityRoleId": null,
-          "canCancel": true,
-          "canRelease": true,
-          "classifications": [
-            "personal",
-            "managed"
-          ],
-          "deadlineAt": "<time.ffffff+hh:mm>",
-          "escalatedAt": null,
-          "id": "<id17>",
-          "mode": "all",
-          "overdue": false,
-          "reason": null,
-          "receipts": [],
-          "state": "pending",
-          "targets": [
-            {
-              "acknowledged": false,
-              "acknowledgedAt": null,
-              "acknowledgedBy": null,
-              "answerMessageId": null,
-              "answeredAt": null,
-              "delivery": "seen",
-              "id": "<id18>",
-              "kind": "role",
-              "label": "Parser owner",
-              "ownerId": "<id13>",
-              "ownershipGeneration": 1,
-              "presence": {
-                "active": true,
-                "lastSeenAt": "<time.ffffff+hh:mm>",
-                "openRuns": 1,
-                "stale": false
-              },
-              "recipientId": "<id19>",
-              "seenAt": "<time.ffffff+hh:mm>"
-            }
-          ],
-          "terminalActorId": null,
-          "terminalActorKind": null,
-          "terminalActorLabel": null,
-          "terminalAt": null,
-          "urgent": false
-        },
+        "request": null,
         "text": "Who reviews the parser?"
       }
     ],
     "offset": 0,
-    "total": 4
+    "total": 5
   },
   "status": 200
 }

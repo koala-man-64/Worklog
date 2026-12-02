@@ -639,22 +639,6 @@ export const commands = {
       "POST",
       body,
     ),
-  acknowledgeMessage: (id: string, body: Schema["Acknowledge"]) =>
-    request<
-      Answer<"/api/v1/discussions/messages/{identity}/acknowledge", "post">
-    >(`/discussions/messages/${id}/acknowledge`, "POST", body),
-  cancelRequest: (id: string, body: Schema["Empty"]) =>
-    request<Answer<"/api/v1/discussions/messages/{identity}/cancel", "post">>(
-      `/discussions/messages/${id}/cancel`,
-      "POST",
-      body,
-    ),
-  releaseRequest: (id: string, body: Schema["ReleaseRequest"]) =>
-    request<Answer<"/api/v1/discussions/messages/{identity}/release", "post">>(
-      `/discussions/messages/${id}/release`,
-      "POST",
-      body,
-    ),
   createRole: (body: Schema["RoleCreate"]) =>
     request<Answer<"/api/v1/discussions/roles", "post">>(
       "/discussions/roles",
