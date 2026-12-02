@@ -41,7 +41,7 @@ TABLES = {"item": "work_items", "roadmap": "roadmaps", "step": "steps", "reposit
 # notes and attachments have one too) but for the RETIRED ones, which test_doctor.py keeps equal.
 REFERENCES = [
     ("notes", "owner_type", "owner_id", ("item", "roadmap", "step")),
-    ("attachments", "owner_type", "owner_id", ("item", "roadmap", "step", "proposal", "repository")),
+    ("attachments", "owner_type", "owner_id", ("item", "roadmap", "step", "proposal", "repository", "resource")),
     ("web_links", "owner_type", "owner_id", ("item", "roadmap")),
     ("agent_chats", "owner_type", "owner_id", ("item", "roadmap")),
     ("github_refs", "owner_type", "owner_id", ("item", "roadmap")),

@@ -63,7 +63,7 @@ $env:WORKLOG_AGENT_TOKEN = [Environment]::GetEnvironmentVariable('WORKLOG_AGENT_
 | Question, decision | UUID | a question is open or answered | proposal |
 | Person | UUID | `name`, `title`, `team`, `description`, contact details (`email`, `phone`, `chat`, `location`), `notes` (Markdown); tied to work items, roadmaps and repositories, each with a `relationship` (their role there) | proposal (`person.*`) |
 | Link, GitHub reference | UUID | `url`; a GitHub reference's `kind` is commit or pr, and a PR can name its `submittedBy` | proposal |
-| File | UUID | `name`, `mime`, `size`, `sha256`, `archived`; `ownerType` item, roadmap, step, repository, or proposal for evidence | evidence: you, on your own draft; elsewhere: proposal (`attachment.create`) |
+| File | UUID | `name`, `mime`, `size`, `sha256`, `archived`; `ownerType` item, roadmap, step, repository, resource, or proposal for evidence | evidence: you, on your own draft; elsewhere: proposal (`attachment.create`) |
 | Tracked chat | Worklog's UUID, and `chatId`, the provider's ID | on a work item or roadmap; `stepIds`, `provider`, `model` | the chat you registered with: you, directly (`chats track`); any other: proposal (`chat.*`) |
 | Repository | UUID; one record per remote | `registeredBy`, `reviewed`, `duplicateOf`, `mergedInto`; `discussionId`, its own discussion; execution policy (`wipCap`, `tier`, `upstreamIds`, `downstreamIds`) | you register; edits by proposal |
 | Ticket | `T-12`, `12` or UUID | `kind` bug, incident or task; `priority` low, normal, high or urgent; `status` open, doing, blocked or done; `resolution` | you, directly, or by proposal (`ticket.create`, `ticket.update`) |
@@ -113,7 +113,7 @@ Records are archived, never deleted, and only the person archives or recovers th
 | End another agent's run | yes | no | - |
 | Approve or reject proposals; change Settings | yes | no | no |
 | Upload evidence | - | to your own draft proposal | - |
-| Attach files to work items, roadmaps, steps or repositories | yes | no | yes, a copy of your evidence |
+| Attach files to work items, roadmaps, steps, repositories or resources | yes | no | yes, a copy of your evidence |
 | Archive or recover files, reorder, archive or restore roadmaps | yes | no | no |
 | Issue, rotate or revoke credentials | yes | you register and retire identities you registered | - |
 
@@ -317,7 +317,7 @@ worklog agent --as NAME retire
 | `waves show ID` | - | one wave with its `tierPipeline`, `repositories` (freeze state and `frozenRef`), `steps` and consumer `repins` |
 | `waves repin ID` | `--upstream REPO_ID --consumer REPO_ID [--ref REF] [--pr URL\|NUMBER] [--commit SHA]` | reports consumer re-pin progress (`in_progress`) against a frozen upstream repo (requires `--request-id`); only the person verifies or waives |
 | `resources list` | `[--q WORDS] [--archived] [--limit 50] [--offset 0]` | `{items:[{id,title,summary,archived,revision,createdAt,updatedAt}],total,limit,offset}` by title, without the pages' text; `--q` searches titles, summaries and text; `--archived` lists archived pages only |
-| `resources show ID` | - | one page with its whole Markdown `body`, and its latest 100 changes without their records |
+| `resources show ID` | - | one page with its whole Markdown `body`, active file metadata in `attachments`, and its latest 100 changes without their records |
 | `proposals` | `[--status draft\|submitted\|approved\|rejected\|withdrawn] [--limit 50] [--offset 0]` | `{items,total}`: yours, and other agents' once submitted, oldest first, up to 200 a page; `total` counts them all. Each is `{id,title,status,revision,autoApproved,supersedesId,actorId,actorLabel,actorDirectory,createdAt,submittedAt,updatedAt,operationCount}`, without its changes, rationale or evidence: `proposal show ID` reads those |
 | `proposal show ID` | - | one proposal with its operations and evidence |
 
@@ -997,6 +997,7 @@ Any other field is refused. On a create, `id` is not an ID but a name for the ne
   - Approval attaches a copy with the name and type the evidence has; the evidence stays with the proposal. One upload can be attached to several records, but to each record once: `draft` and `update` refuse a repeat with `422 validation`.
   - `attachmentId` must name a file of this same proposal. Submitting refuses any other with `422 validation`, and one the person archived with `409 archived`. A proposal that supersedes another uploads its files again.
   - An archived or merged repository refuses a file at approval (`409 archived`, `409 repository_merged`).
+  - For a resource, set `ownerType` to `resource` and use the page's ID as `ownerId`. An archived resource refuses new files (`409 archived`). Read the page's file IDs with `resources show` and download a file with authenticated `GET /api/v1/attachments/ID?download=1` (section 10).
   - A file is at most 25,000,000 bytes, as evidence is.
 
 ```powershell

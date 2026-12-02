@@ -5007,7 +5007,7 @@ export interface components {
              * Ownertype
              * @enum {string}
              */
-            ownerType: "item" | "roadmap" | "step" | "proposal" | "repository";
+            ownerType: "item" | "roadmap" | "step" | "proposal" | "repository" | "resource";
             /** Ownerid */
             ownerId: string;
             /** Name */
@@ -10777,6 +10777,8 @@ export interface components {
             body: string;
             /** History */
             history: components["schemas"]["Change"][];
+            /** Attachments */
+            attachments: components["schemas"]["Attachment"][];
         };
         /** ResourceCreate */
         ResourceCreate: {

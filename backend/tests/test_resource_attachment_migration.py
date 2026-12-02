@@ -1,0 +1,34 @@
+"""The v44 upgrade keeps existing file records and bytes when resources start taking files."""
+
+import hashlib
+import sqlite3
+from contextlib import closing
+
+import sealed
+from test_sealed_schemas import contents
+from worklog.db import Database
+
+
+def test_v44_upgrade_preserves_attachment_data_and_rowids(tmp_path):
+    path = tmp_path / "worklog.sqlite3"
+    sealed.build(path, 44)
+    stamp = "2026-12-02T12:00:00+00:00"
+    data = b"\x00file contents\xff"
+    with closing(sqlite3.connect(path)) as conn:
+        conn.execute("INSERT INTO work_items(id,title,backlog_order,created_at,updated_at) VALUES(?,?,?,?,?)",
+                     ("old-item", "Old item", 1, stamp, stamp))
+        conn.execute("INSERT INTO attachments(rowid,id,owner_type,owner_id,name,mime,size,sha256,content,archived,revision,created_at) "
+                     "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                     (27, "old-file", "item", "old-item", "original.bin", "application/octet-stream", len(data),
+                      hashlib.sha256(data).hexdigest(), data, 1, 3, stamp))
+        conn.commit()
+
+    _, _, old_rows = contents(path)
+    Database(path).initialize()
+
+    version, shape, rows = contents(path)
+    assert version == 45
+    assert shape == sealed.shape(45)
+    assert rows == old_rows
+    with closing(sqlite3.connect(path)) as conn:
+        assert conn.execute("SELECT rowid FROM attachments").fetchall() == [(27,)]

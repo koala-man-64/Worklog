@@ -14,10 +14,20 @@ import sqlite3
 
 from .common import now, setting, today, uid
 
-SCHEMA_VERSION = 44
+SCHEMA_VERSION = 45
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43})
+                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44})
+
+# v45: expand the file owner constraint, keeping existing attachment rows and bytes.
+RESOURCE_ATTACHMENTS_SCHEMA = """
+ALTER TABLE attachments RENAME TO attachments_v44;
+CREATE TABLE attachments(id TEXT PRIMARY KEY,owner_type TEXT NOT NULL CHECK(owner_type IN('item','roadmap','step','proposal','repository','resource')),owner_id TEXT NOT NULL,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,sha256 TEXT NOT NULL,content BLOB NOT NULL,archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),revision INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL);
+INSERT INTO attachments(rowid,id,owner_type,owner_id,name,mime,size,sha256,content,archived,revision,created_at)
+    SELECT rowid,id,owner_type,owner_id,name,mime,size,sha256,content,archived,revision,created_at FROM attachments_v44 ORDER BY rowid;
+DROP TABLE attachments_v44;
+CREATE INDEX files_owner ON attachments(owner_type,owner_id,archived);
+"""
 
 # v43: roadmap and step note pinning, categories (kind), and tags.
 NOTES_METADATA_SCHEMA = """
@@ -851,8 +861,7 @@ def _open_repository_discussions(conn: sqlite3.Connection) -> None:
 
 # v23 (consolidation step 4.4, B-09): four tables nothing references state what Worklog's code alone
 # kept true of them. archived is 0 or 1, and a note or an attachment names an owner of a kind it can
-# have (NoteCreate's kinds, and records.FILE_OWNERS). Each table's definition, its columns, its
-# indexes and the rows its new CHECKs refuse, the definition and indexes as schema.BASELINE has them.
+# have. These are the table definitions, columns, indexes and refused rows as v23 defined them.
 LEAF_TABLES = {
     "tasks": ("CREATE TABLE tasks(id TEXT PRIMARY KEY,item_id TEXT NOT NULL REFERENCES work_items(id),text TEXT NOT NULL,"
               "done INTEGER NOT NULL DEFAULT 0 CHECK(done IN(0,1)),archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),"
@@ -1185,6 +1194,8 @@ def upgrade(conn: sqlite3.Connection) -> None:
         execute_schema(conn, NOTES_METADATA_SCHEMA)
     if version < 44:
         execute_schema(conn, ROADMAP_TODOS_SCHEMA)
+    if version < 45:
+        execute_schema(conn, RESOURCE_ATTACHMENTS_SCHEMA)
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 

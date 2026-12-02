@@ -17050,7 +17050,8 @@
               "roadmap",
               "step",
               "proposal",
-              "repository"
+              "repository",
+              "resource"
             ],
             "title": "Ownertype"
           },
@@ -34238,6 +34239,13 @@
             },
             "type": "array",
             "title": "History"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/Attachment"
+            },
+            "type": "array",
+            "title": "Attachments"
           }
         },
         "additionalProperties": false,
@@ -34251,7 +34259,8 @@
           "createdAt",
           "updatedAt",
           "body",
-          "history"
+          "history",
+          "attachments"
         ],
         "title": "Resource"
       },

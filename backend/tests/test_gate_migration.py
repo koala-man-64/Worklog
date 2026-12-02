@@ -8,6 +8,7 @@ import sealed
 from test_repo_execution_schema import to_v39
 from test_sealed_schemas import contents
 from worklog.db import Database
+from worklog.migrations import SCHEMA_VERSION
 from worklog.recovery import validate_database
 
 
@@ -40,7 +41,7 @@ def test_v39_upgrade_adds_step_gates_table_and_preserves_existing_records(tmp_pa
     Database(db_path).initialize()
 
     after_version, after_shape, after = contents(db_path)
-    assert (after_version, after_shape) == (44, sealed.current())
+    assert (after_version, after_shape) == (SCHEMA_VERSION, sealed.current())
     new_tables = {"step_gates", "step_blockers", "note_tags", "roadmap_todo_lists", "roadmap_todo_items"}
     assert set(after) - set(before) == new_tables
     assert all(after[table] == [] for table in new_tables)

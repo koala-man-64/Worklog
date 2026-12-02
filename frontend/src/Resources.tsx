@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { contextStorageKey } from "./api";
 import { commands } from "./commands";
+import { Files } from "./sections/Files";
 import { ChangeHistory } from "./sections/History";
 import { DraftField } from "./ui/DraftField";
 import { Markdown } from "./ui/Markdown";
@@ -316,6 +317,12 @@ function PageView({
           <Markdown text={page.body} anchors={"resources/" + id} />
         </>
       )}
+      <Files
+        ownerType="resource"
+        ownerId={id}
+        files={page.attachments}
+        readOnly={page.archived}
+      />
       <p className="muted resource-updated">
         Updated{" "}
         <time

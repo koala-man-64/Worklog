@@ -26,11 +26,11 @@ def client(tmp_path):
         yield c
 
 
-def request(c, method, path, payload=None, agent=None, key=None):
+def request(c, method, path, payload=None, agent=None, key=None, **kwargs):
     headers = {"Idempotency-Key": key or str(uuid.uuid4())}
     if agent:
         headers["Authorization"] = "Bearer " + agent["token"]
-    return c.request(method, "/api/v1" + path, headers=headers, json=payload)
+    return c.request(method, "/api/v1" + path, headers=headers, json=payload, **kwargs)
 
 
 def ok(response):
@@ -114,6 +114,42 @@ def test_an_archived_page_leaves_the_list_reads_but_refuses_edits_until_recovere
     recovered = ok(request(client, "POST", f"/resources/{page['id']}/recover", {"revision": 2}))
     assert (recovered["archived"], recovered["revision"]) == (False, 3)
     assert ok(request(client, "PATCH", f"/resources/{page['id']}", {"revision": 3, "body": "Edit"}))["body"] == "Edit"
+
+
+def test_resource_upload_download_and_archive_use_the_shared_attachment_routes(client):
+    page = create(client, "Reference manual")
+    other = create(client, "Other page")
+    page_id = page["id"]
+    path = f"/resources/{page_id}"
+    files = f"/attachments?ownerType=resource&ownerId={page_id}"
+    report = b"\x00reference file\xff"
+    upload = files + "&name=resource-notes.bin"
+    key = str(uuid.uuid4())
+    added = ok(request(client, "POST", upload, key=key, content=report))
+    assert ok(request(client, "POST", upload, key=key, content=report)) == added
+    assert (added["ownerType"], added["ownerId"], added["size"]) == ("resource", page_id, len(report))
+    assert ok(request(client, "GET", path))["attachments"] == [added]
+    assert ok(request(client, "GET", f"/resources/{other['id']}"))["attachments"] == []
+    assert ok(request(client, "GET", files))["items"] == [added]
+    attachment = f"/attachments/{added['id']}"
+    response = request(client, "GET", attachment + "?download=1")
+    assert response.content == report
+    assert response.headers["Content-Disposition"].startswith('attachment; filename="resource-notes.bin"')
+
+    ok(request(client, "POST", path + "/archive", {"revision": page["revision"]}))
+    error(request(client, "POST", upload, content=report), 409, "archived")
+    assert ok(request(client, "GET", path))["attachments"] == [added]
+    search = "/search?q=resource-notes"
+    assert ok(request(client, "GET", search))["items"] == []
+    [found] = ok(request(client, "GET", search + "&archived=true"))["items"]
+    assert (found["routeType"], found["routeId"]) == ("resources", page_id)
+    ok(request(client, "POST", path + "/recover", {"revision": page["revision"] + 1}))
+
+    archived = ok(request(client, "POST", attachment + "/archive", {"revision": added["revision"]}))
+    assert ok(request(client, "GET", path))["attachments"] == []
+    assert ok(request(client, "GET", files + "&archived=true"))["items"] == [archived]
+    restored = ok(request(client, "POST", attachment + "/recover", {"revision": archived["revision"]}))
+    assert ok(request(client, "GET", path))["attachments"] == [restored]
 
 
 def test_search_and_the_list_filter_find_pages_by_their_words(client):

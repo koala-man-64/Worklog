@@ -66,7 +66,7 @@ def test_v35_and_populated_v36_upgrades_preserve_existing_records(tmp_path):
     Database(path).initialize()
 
     after_version, after_shape, after_rows = contents(path)
-    assert SCHEMA_VERSION == after_version == 44
+    assert after_version == SCHEMA_VERSION
     assert after_shape == sealed.current()
     for table, rows in before_rows.items():
         if table == "discussion_messages":
@@ -112,7 +112,7 @@ def test_v35_and_populated_v36_upgrades_preserve_existing_records(tmp_path):
     assert v36_shape == sealed.shape(36)
     Database(path).initialize()
     upgraded_version, upgraded_shape, upgraded_rows = contents(path)
-    assert upgraded_version == SCHEMA_VERSION == 44
+    assert upgraded_version == SCHEMA_VERSION
     assert upgraded_shape == sealed.current()
     for table, rows in v36_rows.items():
         assert upgraded_rows[table] == rows, table

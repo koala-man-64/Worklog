@@ -93,19 +93,19 @@ def people_on(c: sqlite3.Connection, target_type: str, target_ids: builtins.list
 
 # The records that hold notes and files, by the table each lives in.
 SUPPORT_OWNERS = {"item": "work_items", "roadmap": "roadmaps", "step": "steps", "proposal": "proposals"}
-# A repository holds attached files and nothing else: no notes, links or chats of its own.
-FILE_OWNERS = {**SUPPORT_OWNERS, "repository": "repositories"}
+# Repositories and resources can hold files.
+FILE_OWNERS = {**SUPPORT_OWNERS, "repository": "repositories", "resource": "resources"}
 
 
-def check_owner(conn: sqlite3.Connection, owner_type: str, owner_id: str, *, files: bool = False) -> None:
-    """Check that a supporting record's owner exists; `files` also admits repositories,
-    which hold attached files only."""
+def check_owner(conn: sqlite3.Connection, owner_type: str, owner_id: str, *, files: bool = False) -> sqlite3.Row:
+    """Find a supporting record's owner, including file-only owners when requested."""
     table = (FILE_OWNERS if files else SUPPORT_OWNERS).get(owner_type)
     if not table:
         raise AppError(422, "validation", "Invalid supporting-record owner")
     row = conn.execute(f"SELECT * FROM {table} WHERE id=?", (owner_id,)).fetchone()
     if row is None:
         raise AppError(404, "not_found", "Owner does not exist")
+    return row
 
 
 def get_item(conn: sqlite3.Connection, item_id: str, *, active: bool = False) -> Any:

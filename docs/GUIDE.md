@@ -604,6 +604,7 @@ Reference pages you write for yourself and your agents.
 
 - **"Pages"** lists them by title, each with its summary. It has "New page title" and "Add page", "Find pages", which also searches the pages' text, and "Show archive". The first page opens beside the list.
 - **A page** shows its title, summary and text, with "Edit page" ("Done" while editing) and "Archive" or "Recover", when it was last updated, and its "Activity history". Editing shows "Title", "Summary" and "Page (Markdown)", which save as you type.
+- **"Files".** Use "Attach a file" to store a copy up to 25 MB. Select its name to download it, or use "Archive" beside the file to take it off the page. Files on an archived page remain downloadable.
 - **Addresses.** A page has its own address, such as `#resources/ID`, and so does each of its headings, such as `#resources/ID/testing`.
 
 See [Keep reference pages for you and your agents](#keep-reference-pages-for-you-and-your-agents).

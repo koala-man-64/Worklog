@@ -79,14 +79,17 @@ def records(c):
 
 def test_an_approved_proposal_attaches_a_copy_of_its_evidence_to_each_record(client):
     item, roadmap, repository = records(client)
+    resource = ok(client.post("/api/v1/resources", json={"title": "Runbook"},
+                              headers={"Idempotency-Key": str(uuid.uuid4())}))
     credential = agent(client)
     proposal = draft(client, credential)
     file = evidence(client, credential, proposal)
-    targets = [("item", item["id"]), ("step", roadmap["steps"][0]["id"]), ("roadmap", roadmap["id"]), ("repository", repository["id"])]
+    targets = [("item", item["id"]), ("step", roadmap["steps"][0]["id"]), ("roadmap", roadmap["id"]),
+               ("repository", repository["id"]), ("resource", resource["id"])]
     submitted = submit(client, credential, proposal, [attach(kind, owner, file["id"]) for kind, owner in targets])
     assert submitted.status_code == 200, submitted.text
     # An agent still cannot attach a file to the person's records directly.
-    direct = call(client, "POST", f"/attachments?ownerType=item&ownerId={item['id']}&name=direct.pdf", agent=credential, content=REPORT)
+    direct = call(client, "POST", f"/attachments?ownerType=resource&ownerId={resource['id']}&name=direct.pdf", agent=credential, content=REPORT)
     assert direct.status_code == 403 and direct.json()["error"]["code"] == "agent_scope"
     assert copies(client) == 0
     assert ok(approve(client, proposal))["status"] == "approved"
@@ -99,6 +102,9 @@ def test_an_approved_proposal_attaches_a_copy_of_its_evidence_to_each_record(cli
             "size": len(REPORT), "sha256": file["sha256"], "archived": False, "revision": 1}
         assert client.get(f"/api/v1/attachments/{copy['id']}?download=1").content == REPORT
         attached.append(copy["id"])
+    [resource_file] = ok(call(client, "GET", f"/resources/{resource['id']}", agent=credential))["attachments"]
+    assert resource_file["id"] == attached[-1]
+    assert call(client, "GET", f"/attachments/{resource_file['id']}?download=1", agent=credential).content == REPORT
     # The proposal keeps the file it was reviewed with.
     assert [f["id"] for f in ok(call(client, "GET", f"/proposals/{proposal['id']}"))["attachments"]] == [file["id"]]
     # Each copy's history names the agent that proposed it.
@@ -110,7 +116,36 @@ def test_an_approved_proposal_attaches_a_copy_of_its_evidence_to_each_record(cli
     found = ok(call(client, "GET", "/search?q=parser-report"))["items"]
     assert sorted((r["id"], r["routeType"], r["routeId"]) for r in found) == sorted([
         (attached[0], "work", item["id"]), (attached[1], "roadmaps", roadmap["id"]),
-        (attached[2], "roadmaps", roadmap["id"]), (attached[3], "repositories", repository["id"])])
+        (attached[2], "roadmaps", roadmap["id"]), (attached[3], "repositories", repository["id"]),
+        (attached[4], "resources", resource["id"])])
+
+
+@pytest.mark.parametrize("recovers_resource", [False, True])
+def test_resource_attachment_preview_accounts_for_archives_and_staged_recovery(client, recovers_resource):
+    page = ok(call(client, "POST", "/resources", {"title": "Runbook"}))
+    resource_id = page["id"]
+    archived = ok(call(client, "POST", f"/resources/{resource_id}/archive", {"revision": page["revision"]}))
+    credential = agent(client)
+    proposal = draft(client, credential)
+    file = evidence(client, credential, proposal)
+    operations = []
+    if recovers_resource:
+        operations.append({"action": "resource.recover", "payload": {
+            "id": resource_id, "revision": archived["revision"],
+        }})
+    operations.append(attach("resource", resource_id, file["id"]))
+    ok(submit(client, credential, proposal, operations))
+
+    preview = ok(call(client, "GET", f"/proposals/{proposal['id']}/current"))["operations"][-1]
+    assert preview["related"] == [{"type": "resource", "id": resource_id, "title": "Runbook"}]
+    if recovers_resource:
+        assert (preview["state"], preview["issue"]) == ("new", None)
+        assert ok(approve(client, proposal))["status"] == "approved"
+    else:
+        assert (preview["state"], preview["issue"]) == ("unavailable", "Recover this resource before attaching files")
+        refused = approve(client, proposal)
+        assert refused.status_code == 409 and refused.json()["error"]["code"] == "archived"
+        assert files(client, "resource", resource_id) == []
 
 
 def test_a_proposal_attaches_only_live_evidence_of_its_own(client):

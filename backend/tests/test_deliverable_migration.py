@@ -8,6 +8,7 @@ import sealed
 from test_repo_execution_schema import to_v38
 from test_sealed_schemas import contents
 from worklog.db import Database
+from worklog.migrations import SCHEMA_VERSION
 from worklog.recovery import validate_database
 
 
@@ -36,7 +37,7 @@ def test_v38_upgrade_adds_deliverable_tables_and_preserves_existing_plan(tmp_pat
     Database(db_path).initialize()
 
     after_version, after_shape, after = contents(db_path)
-    assert (after_version, after_shape) == (44, sealed.current())
+    assert (after_version, after_shape) == (SCHEMA_VERSION, sealed.current())
     new_tables = {"deliverables", "deliverable_steps", "deliverable_acceptances", "step_gates", "step_blockers", "note_tags",
                   "roadmap_todo_lists", "roadmap_todo_items"}
     assert set(after) - set(before) == new_tables

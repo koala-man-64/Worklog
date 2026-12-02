@@ -1,6 +1,6 @@
 """Supporting records: the notes, file references, attached files, links, agent chats, GitHub
-references, questions and decisions kept on work items, roadmaps, steps, proposals and
-repositories.
+references, questions and decisions kept on work items, roadmaps, steps, proposals,
+repositories and resources.
 """
 
 from __future__ import annotations
@@ -312,13 +312,24 @@ def pull_requests(c: sqlite3.Connection, submitted_by: str, limit: int, offset: 
     return {"items": [support_record(row) for row in rows], "total": total, "limit": limit, "offset": offset}
 
 
+def attachments_for_owner(c: sqlite3.Connection, owner_type: str, owner_id: str, *,
+                          archived: bool | None = None) -> builtins.list[dict]:
+    sql = ("SELECT id,owner_type,owner_id,name,mime,size,sha256,archived,revision,created_at,"
+           "(size>0 AND length(content)=0) AS removed FROM attachments WHERE owner_type=? AND owner_id=?")
+    params: tuple[str | int, ...] = (owner_type, owner_id)
+    if archived is not None:
+        sql += " AND archived=?"
+        params += (int(archived),)
+    return [support_record(row) for row in c.execute(sql + " ORDER BY created_at,id", params)]
+
+
 def for_owner(c: sqlite3.Connection, owner_type: str, owner_id: str) -> dict:
     note_rows = c.execute(
         f"SELECT * FROM notes WHERE owner_type=? AND owner_id=? ORDER BY {NOTE_ORDER}",
         (owner_type, owner_id),
     ).fetchall()
     result = {"notes": note_records(c, note_rows),
-              "attachments": [support_record(r) for r in c.execute("SELECT id,owner_type,owner_id,name,mime,size,sha256,archived,revision,created_at,(size>0 AND length(content)=0) AS removed FROM attachments WHERE owner_type=? AND owner_id=? ORDER BY created_at", (owner_type, owner_id))]}
+              "attachments": attachments_for_owner(c, owner_type, owner_id)}
     if owner_type in {"item", "roadmap"}:
         result["links"] = [support_record(r) for r in c.execute("SELECT * FROM web_links WHERE owner_type=? AND owner_id=? ORDER BY created_at,id", (owner_type, owner_id))]
         result["chats"] = chat_records(c, c.execute("SELECT * FROM agent_chats WHERE owner_type=? AND owner_id=? ORDER BY created_date DESC,created_at DESC,id", (owner_type, owner_id)).fetchall())
@@ -737,11 +748,9 @@ def apply(c: sqlite3.Connection, actor: dict, action: str, p: dict, *, moved_to:
         # so the proposal keeps the file it was reviewed with. The person uploads directly.
         owner_type, owner_id = p.get("ownerType"), p.get("ownerId")
         if not (isinstance(owner_type, str) and owner_type in FILE_OWNERS.keys() - {"proposal"} and isinstance(owner_id, str)):
-            raise AppError(422, "validation", "Files belong to a work item, roadmap, step or repository")
+            raise AppError(422, "validation", "Files belong to a work item, roadmap, step, repository or resource")
         source = evidence_file(c, p.get("proposalId"), p.get("attachmentId"))
-        check_owner(c, owner_type, owner_id, files=True)
-        if owner_type == "repository":
-            repository_takes_files(c, owner_id)
+        _check_file_destination(c, owner_type, owner_id)
         identity = uid()
         c.execute("INSERT INTO attachments(id,owner_type,owner_id,name,mime,size,sha256,content,archived,revision,created_at) "
                   "SELECT ?,?,?,name,mime,size,sha256,content,0,1,? FROM attachments WHERE id=?",
@@ -1004,13 +1013,19 @@ def track_own_chat(c: sqlite3.Connection, actor: dict, p: dict) -> dict:
     return {**tracked, "created": False}
 
 
-def upload(c: sqlite3.Connection, actor: dict, owner_type: str, owner_id: str,
-           name: str, mime: str, content: bytes, proposals: Any) -> dict:
-    check_owner(c, owner_type, owner_id, files=True)
-    if owner_type == "proposal":
-        proposals.check_upload(c, owner_id, actor, len(content))
+def _check_file_destination(c: sqlite3.Connection, owner_type: str, owner_id: str) -> None:
+    owner = check_owner(c, owner_type, owner_id, files=True)
     if owner_type == "repository":
         repository_takes_files(c, owner_id)
+    elif owner_type == "resource" and owner["archived"]:
+        raise AppError(409, "archived", "Recover this page before attaching files to it", {"resourceId": owner_id})
+
+
+def upload(c: sqlite3.Connection, actor: dict, owner_type: str, owner_id: str,
+           name: str, mime: str, content: bytes, proposals: Any) -> dict:
+    _check_file_destination(c, owner_type, owner_id)
+    if owner_type == "proposal":
+        proposals.check_upload(c, owner_id, actor, len(content))
     if not content or len(content) > FILE_LIMIT:
         raise AppError(413 if content else 422, "file_size", "Attach a nonempty file up to 25,000,000 bytes")
     name = PureWindowsPath(name.replace("/", "\\")).name

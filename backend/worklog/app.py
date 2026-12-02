@@ -672,7 +672,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
                 proposals.detail(ownerId, request.state.actor)
             else:
                 check_owner(c, ownerType, ownerId, files=True)
-            records = [support_record(r) for r in c.execute("SELECT id,owner_type,owner_id,name,mime,size,sha256,archived,revision,created_at,(size>0 AND length(content)=0) AS removed FROM attachments WHERE owner_type=? AND owner_id=? AND archived=? ORDER BY created_at,id", (ownerType, ownerId, int(archived)))]
+            records = support.attachments_for_owner(c, ownerType, ownerId, archived=archived)
             return {"items": records, "total": len(records)}
 
     @app.post("/api/v1/attachments", response_model=out.Attachment)

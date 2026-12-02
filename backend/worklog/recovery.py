@@ -42,6 +42,7 @@ TODO_TABLES = frozenset({"roadmap_todo_lists", "roadmap_todo_items"})
 # digest against it, so a schema change needs a new version, its upgrade, the same change in
 # schema.BASELINE and a new seal.
 SEALED_SCHEMAS: dict[int, frozenset[str]] = {
+    45: frozenset({"07c00ebaee4f143886004765c3c75c83b357211cd1c1ce8bfa2229581210df64"}),  # resource file attachments
     44: frozenset({"4d01dccffb81bbfde60c1d31068ea900c4dcd90cd975c75832cca9205a101150"}),  # roadmap todo lists and ordered items
     43: frozenset({"5f2fe441504733aaadb5f541848a4fc9cd126e59a0ea6d097a32435d98157682"}),  # roadmap note pinning, categories and tags
     42: frozenset({"b20c39e054e05004bd2937971952a7e296e4718a33d36cee9fa6be958771f562"}),  # step-targeted background session dispatches
