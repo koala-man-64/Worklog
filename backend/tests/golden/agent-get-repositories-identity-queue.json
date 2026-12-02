@@ -29,7 +29,7 @@
     "downstreamIds": [
       "<id2>"
     ],
-    "effectiveWipCap": 1,
+    "effectiveWipCap": null,
     "freezes": [
       {
         "freezeStatus": "frozen",
@@ -83,7 +83,7 @@
     "repositoryName": "worklog",
     "tier": 1,
     "upstreamIds": [],
-    "wipCap": 1
+    "wipCap": null
   },
   "status": 200
 }

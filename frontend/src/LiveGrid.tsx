@@ -91,7 +91,7 @@ export function LiveGrid({
               <th
                 key={id}
                 scope="col"
-                className={`grid-repo${repo?.overWipCap ? " is-over-cap" : ""}${repo ? mark([key("repo", repo.id)]) : ""}`}
+                className={`grid-repo${repo ? mark([key("repo", repo.id)]) : ""}`}
               >
                 {repo ? (
                   <>
@@ -154,7 +154,6 @@ export function LiveGrid({
                   return (
                     <td
                       key={column.id}
-                      className={column.repo?.overWipCap ? "is-over-cap" : undefined}
                     >
                       {cell.agents.map((placed) => {
                         const agent = agents.get(placed.agentId)!;

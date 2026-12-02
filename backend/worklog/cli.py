@@ -2559,7 +2559,7 @@ def parser() -> argparse.ArgumentParser:
     todo_lists.add_argument("--limit", type=int, default=50)
     todo_lists.add_argument("--offset", type=int, default=0)
     roadmap_actions.add_parser("todo-list", help="Read one to-do list and its items").add_argument("id")
-    dispatch_p = roadmap_actions.add_parser("dispatch", help="Repo + Wave execution dispatch view: WIP caps, freezes, re-pins, and queues")
+    dispatch_p = roadmap_actions.add_parser("dispatch", help="Repo + Wave execution dispatch view: freezes, re-pins, and queues")
     dispatch_p.add_argument("id")
     dispatch_p.add_argument("--wave", dest="waveId", help="Focus on a specific wave ID")
     dispatch_p.add_argument("--repo", dest="repositoryId", help="Filter to one repository ID")

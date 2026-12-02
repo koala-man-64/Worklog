@@ -11,6 +11,7 @@ class RepositoryCreate(Command):
     name: str
     url: str = ""
     description: str = ""
+    # Legacy inputs are accepted for existing clients and saved proposals.
     wipCap: Annotated[StrictInt, Field(ge=1, le=100)] | None = None
     tier: Annotated[StrictInt, Field(ge=1, le=9)] | None = None
     upstreamIds: list[str] = Field(default_factory=list, max_length=100)
@@ -20,6 +21,7 @@ class RepositoryUpdate(Expected):
     name: str | None = None
     url: str | None = None
     description: str | None = None
+    # Legacy inputs are accepted for existing clients and saved proposals.
     wipCap: Annotated[StrictInt, Field(ge=1, le=100)] | None = None
     tier: Annotated[StrictInt, Field(ge=1, le=9)] | None = None
     upstreamIds: list[str] | None = Field(default=None, max_length=100)

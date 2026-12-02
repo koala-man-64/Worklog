@@ -32,7 +32,7 @@
     "updatedAt": "<time.ffffff+hh:mm>",
     "upstreamIds": [],
     "url": "https://github.com/example/worklog",
-    "wipCap": 1
+    "wipCap": null
   },
   "status": 200
 }

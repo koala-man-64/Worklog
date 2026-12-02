@@ -2361,7 +2361,7 @@ class CompetingWaveStepRef(Answer):
 
 
 class DispatchAdvisories(Answer):
-    """Execution guardrails for overlaps and proposal review: WIP caps, freezes, re-pins, and multi-repo leaves."""
+    """Execution guardrails for overlaps and proposal review: freezes, re-pins, and multi-repo leaves."""
 
     repositories: list[RepoAdvisory]
     multiRepoSteps: list[MultiRepoStepRef]

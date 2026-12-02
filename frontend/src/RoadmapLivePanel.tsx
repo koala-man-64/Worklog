@@ -415,7 +415,6 @@ function Activity({
     },
     { label: "Repositories", value: summary.activeRepos },
     { label: "Overlaps", value: summary.repoOverlaps, warning: true },
-    { label: "Over-cap repos", value: summary.overCapRepos, warning: true },
     {
       label: "Waiting on agents",
       value: summary.waitingOnAgents,

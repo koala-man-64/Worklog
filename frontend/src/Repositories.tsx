@@ -148,14 +148,9 @@ function RepositoryList() {
               {!repo.mergedInto && (
                 <>
                   <SlotSummaryPills summary={repo.slotSummary} />
-                  {(repo.tier != null || repo.wipCap != null) && (
+                  {repo.tier != null && (
                     <span className="exec-pills">
-                      {repo.tier != null && (
-                        <span className="exec-pill">Tier {repo.tier}</span>
-                      )}
-                      {repo.wipCap != null && (
-                        <span className="exec-pill">WIP cap {repo.wipCap}</span>
-                      )}
+                      <span className="exec-pill">Tier {repo.tier}</span>
                     </span>
                   )}
                 </>
@@ -573,14 +568,9 @@ function RepositoryExecution({ repo }: { repo: RepositoryDetail }) {
   );
   return (
     <>
-      <RepositorySlotsSection
-        repo={repo}
-        effectiveWipCap={
-          queue?.wipCap === repo.wipCap ? queue?.effectiveWipCap : undefined
-        }
-        wipError={error}
-      />
+      <RepositorySlotsSection repo={repo} />
       <RepositoryExecutionPolicy repo={repo} />
+      <ErrorMessage error={error} />
       <RepositoryQueueSection repo={repo} queue={queue} />
     </>
   );
@@ -697,10 +687,8 @@ function RepositoryQueueSection({
     <section aria-label="Execution queue">
       <h2>Execution queue</h2>
       <div className="exec-pills">
-        <span className={"exec-pill" + (queue.overWipCap ? " is-warning" : "")}>
-          {queue.effectiveWipCap !== null
-            ? `WIP ${queue.doingCount}/${queue.effectiveWipCap} doing · ${queue.activeWriters}/${queue.effectiveWipCap} writers`
-            : `${queue.doingCount} doing · ${queue.activeWriters} writers`}
+        <span className="exec-pill">
+          {queue.doingCount} doing · {queue.activeWriters} writers
         </span>
         {queue.freezes
           .filter((f) => f.freezeStatus !== "open")

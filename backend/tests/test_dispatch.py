@@ -1,4 +1,4 @@
-"""Repo + Wave dispatch projection, WIP cap fallback, queue ordering, guardrails, and scale (schema v35)."""
+"""Repo + Wave dispatch projection, checkout-slot reporting, queue ordering, guardrails, and scale (schema v35)."""
 
 from __future__ import annotations
 
@@ -22,13 +22,15 @@ def _roadmap(c, title="Asset Allocation", steps=None):
     return ok(write(c, "POST", "/roadmaps", {"title": title, "overview": "", "steps": steps or []}))
 
 
-def test_dispatch_wip_caps_work_class_order_competing_wip_and_gate_exemption(client):
-    # Repo 1: explicit wipCap=1 (Tier 1)
-    r_cp = _repo(client, "control-plane", tier=1, wipCap=1)
-    # Repo 2: no wipCap, but v34 slot policy configured with maxActiveLeases=2 (effectiveWipCap=2)
+def test_dispatch_ignores_legacy_caps_and_preserves_wave_and_slot_details(client):
+    r_cp = _repo(client, "control-plane", tier=1, wipCap=9)
+    assert r_cp["wipCap"] is None
+    # Simulate a repository saved before the capacity policy was retired.
+    with client.app.state.db.transaction() as c:
+        c.execute("UPDATE repositories SET wip_cap=1 WHERE id=?", (r_cp["id"],))
+    ok(write(client, "PATCH", f"/repositories/{r_cp['id']}/slot-policy", {"maxActiveLeases": 1}))
     r_jobs = _repo(client, "jobs", tier=2)
     ok(write(client, "PATCH", f"/repositories/{r_jobs['id']}/slot-policy", {"maxActiveLeases": 2}))
-    # Repo 3: neither wipCap nor slot policy -> effectiveWipCap=None
     r_ui = _repo(client, "ui", tier=3)
 
     p1 = str(uuid.uuid4())
@@ -50,7 +52,6 @@ def test_dispatch_wip_caps_work_class_order_competing_wip_and_gate_exemption(cli
         {"id": s_unassigned, "title": "[ui] Dashboard polish", "parentId": p1, "position": 7},
     ])
 
-    # Mark s_stab, s_crit, s_comp as doing -> control-plane has 3 doing > wipCap 1 (overWipCap=True).
     for sid in (s_stab, s_crit, s_comp):
         st = ok(read(client, f"/steps/{sid}"))
         ok(write(client, "PATCH", f"/steps/{sid}/progress", {"revision": st["revision"], "status": "doing"}))
@@ -62,23 +63,29 @@ def test_dispatch_wip_caps_work_class_order_competing_wip_and_gate_exemption(cli
     ok(write(client, "POST", f"/waves/{w['id']}/status", {"revision": w["revision"], "status": "active"}))
 
     disp = ok(read(client, f"/roadmaps/{rm['id']}/dispatch"))
-    assert disp["summary"]["overCapRepos"] == 1
+    assert disp["summary"]["overCapRepos"] == 0
     assert disp["summary"]["competingDoingCount"] == 1
     assert disp["summary"]["multiRepoLeafCount"] == 1
     assert disp["summary"]["unassignedLeafCount"] == 1
 
-    # Lanes sorted: overWipCap first (control-plane), then tier (jobs=2, ui=3).
+    # Lanes follow dependency-tier order.
     assert [lane["repositoryId"] for lane in disp["repoLanes"]] == [r_cp["id"], r_jobs["id"], r_ui["id"]]
-    cp_lane, jobs_lane, ui_lane = disp["repoLanes"]
-    assert cp_lane["effectiveWipCap"] == 1
-    assert cp_lane["overWipCap"] is True
-    assert jobs_lane["effectiveWipCap"] == 2
-    assert jobs_lane["overWipCap"] is False
-    assert ui_lane["effectiveWipCap"] is None
+    cp_lane, jobs_lane, _ = disp["repoLanes"]
+    assert cp_lane["doingCount"] == 3
+    assert jobs_lane["slotSummary"]["maxActiveLeases"] == 2
+    assert jobs_lane["slotSummary"]["configured"] is True
+    for lane in disp["repoLanes"]:
+        assert lane["wipCap"] is None
+        assert lane["effectiveWipCap"] is None
+        assert lane["overWipCap"] is False
 
     # Doing order inside control-plane: stabilization first, then critical_path; competing WIP separated.
     assert [c["id"] for c in cp_lane["doing"]] == [s_stab, s_crit]
     assert [c["id"] for c in cp_lane["competingWip"]] == [s_comp]
+
+    sessions = ok(read(client, f"/steps/{s_ref}/sessions"))
+    assert sessions["repositories"][0]["maxActiveLeases"] == 1
+    assert all(advisory["kind"] != "wip_cap" for advisory in sessions["advisories"])
     # Queued order: standard (s_multi) -> refactor (s_ref) -> gate (s_gate).
     assert [c["id"] for c in cp_lane["queued"]] == [s_multi, s_ref, s_gate]
 
@@ -140,7 +147,7 @@ def test_overlaps_and_proposal_guardrails_surface_execution_warnings(client):
     ov = ok(read(client, f"/coordination-overlaps?repositoryId={r1['id']}&stepId={s_multi}&stepId={s_out}", agent))
     adv = ov["dispatchAdvisories"]
     r1_adv = next(r for r in adv["repositories"] if r["repositoryId"] == r1["id"])
-    assert r1_adv["overWipCap"] is True
+    assert r1_adv["overWipCap"] is False
     assert r1_adv["frozenWaves"][0]["freezeStatus"] == "frozen"
     assert len(r1_adv["pendingRepins"]) == 1
     assert [s["stepId"] for s in adv["multiRepoSteps"]] == [s_multi]
@@ -154,7 +161,7 @@ def test_overlaps_and_proposal_guardrails_surface_execution_warnings(client):
         change("step.update", id=s_multi, revision=st_multi["revision"], title="Multi-repo leaf edited"),
     ])
     guard = ok(read(client, f"/proposals/{prop['id']}/guardrails"))
-    assert any(r["repositoryId"] == r1["id"] and r["overWipCap"] for r in guard["repositories"])
+    assert next(r for r in guard["repositories"] if r["repositoryId"] == r1["id"]) == r1_adv
     assert any(s["stepId"] == s_multi for s in guard["multiRepoSteps"])
     assert any(s["stepId"] == s_out for s in guard["competingWaveSteps"])
 
@@ -181,30 +188,28 @@ def test_stale_participations_are_listed_but_do_not_count_as_writers(client):
 
     def lane():
         disp = ok(read(client, f"/roadmaps/{rm['id']}/dispatch"))
-        return next(x for x in disp["repoLanes"] if x["repositoryId"] == repo["id"]), disp["summary"]
+        return next(x for x in disp["repoLanes"] if x["repositoryId"] == repo["id"])
 
     def advisory():
         ov = ok(read(client, f"/coordination-overlaps?repositoryId={repo['id']}&stepId={step}", sponsor))
         return next(r for r in ov["dispatchAdvisories"]["repositories"] if r["repositoryId"] == repo["id"])
 
-    # Two fresh writers exceed the cap of 1 everywhere the cap is checked.
-    current, summary = lane()
-    assert (current["activeWriters"], current["overWipCap"], summary["overCapRepos"]) == (2, True, 1)
-    assert ok(read(client, f"/repositories/{repo['id']}/queue"))["overWipCap"] is True
-    assert advisory()["overWipCap"] is True
+    assert lane()["activeWriters"] == 2
+    assert ok(read(client, f"/repositories/{repo['id']}/queue"))["activeWriters"] == 2
+    assert advisory()["activeWriters"] == 2
 
     # One participation goes 3 hours without a report and is never released.
     old = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
     with client.app.state.db.transaction() as c:
         c.execute("UPDATE participations SET last_seen_at=? WHERE id=?", (old, left_open["id"]))
 
-    current, summary = lane()
-    assert (current["activeWriters"], current["overWipCap"], summary["overCapRepos"]) == (1, False, 0)
+    current = lane()
+    assert current["activeWriters"] == 1
     stale_by_id = {p["participationId"]: p["stale"] for p in current["participations"]}
     assert stale_by_id == {fresh["id"]: False, left_open["id"]: True}
     queue = ok(read(client, f"/repositories/{repo['id']}/queue"))
-    assert (queue["activeWriters"], queue["overWipCap"]) == (1, False)
-    assert (advisory()["activeWriters"], advisory()["overWipCap"]) == (1, False)
+    assert queue["activeWriters"] == 1
+    assert advisory()["activeWriters"] == 1
 
 
 def test_dispatch_scale_120_steps_remains_lean_and_bounded_queries(client):

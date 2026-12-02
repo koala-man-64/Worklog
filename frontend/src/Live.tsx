@@ -12,6 +12,7 @@ import { LiveDependencyWaits } from "./Dependencies";
 import { useData } from "./hooks";
 import { Icon } from "./icons";
 import {
+  isRepoContended,
   buildRoadmapTree,
   filterLiveSnapshot,
   formatRelativeAge,
@@ -657,7 +658,7 @@ const KPI_LABELS: Record<KpiFilter, string> = {
   needsYou: "Needs you",
   activeAgents: "Active agents",
   overlaps: "Overlaps",
-  overCap: "Over-cap & queued repos",
+  repositoryContention: "Repository contention",
   waitingOnAgents: "Waiting on agents",
 };
 
@@ -1254,7 +1255,11 @@ function Summary({
     },
     { label: "Repositories", value: snapshot.summary.activeRepos },
     { label: "Overlaps", value: snapshot.summary.repoOverlaps, filter: "overlaps" },
-    { label: "Over-cap repos", value: snapshot.summary.overCapRepos, filter: "overCap" },
+    {
+      label: "Repository contention",
+      value: snapshot.repositories.filter(isRepoContended).length,
+      filter: "repositoryContention",
+    },
     {
       label: "Needs you",
       value: snapshot.summary.needsYou,

@@ -1131,11 +1131,8 @@ class LiveService:
             )
             overlap_agents = overlap_by_repo[rid]
             slot_info = slot_summaries.get(rid, {})
-            wip_cap = repository["wip_cap"]
-            eff_cap = int(wip_cap) if wip_cap is not None else (int(slot_info["maxActiveLeases"]) if slot_info.get("configured") else None)
             doing_steps = int(doing_by_repo.get(rid, 0))
             active_leases = int(slot_info.get("activeCount", 0))
-            over_cap = bool(eff_cap is not None and (len(overlap_agents) > eff_cap or active_leases > eff_cap or doing_steps > eff_cap))
             repo_nodes.append(
                 {
                     "id": rid,
@@ -1146,11 +1143,11 @@ class LiveService:
                     "branches": list(branches),
                     "agentCount": int(len({edge["agentId"] for edge in related})),
                     "overlapCount": int(len(overlap_agents)),
-                    "wipCap": wip_cap,
-                    "effectiveWipCap": eff_cap,
+                    "wipCap": None,
+                    "effectiveWipCap": None,
                     "tier": repository["tier"],
                     "doingStepCount": doing_steps,
-                    "overWipCap": over_cap,
+                    "overWipCap": False,
                     "frozenWaveName": frozen_wave_by_repo.get(rid),
                     "pendingRepinsCount": int(pending_repins_by_repo.get(rid, 0)),
                     "maxActiveLeases": int(slot_info.get("maxActiveLeases", 2)),
@@ -1972,15 +1969,6 @@ class LiveService:
             ]
             repository["agentCount"] = int(len({edge["agentId"] for edge in edges}))
             repository["overlapCount"] = int(len(repository["_overlapAgents"] & agent_ids))
-            eff_cap = repository["effectiveWipCap"]
-            repository["overWipCap"] = bool(
-                eff_cap is not None
-                and (
-                    repository["overlapCount"] > eff_cap
-                    or repository["activeLeases"] > eff_cap
-                    or repository["doingStepCount"] > eff_cap
-                )
-            )
             repository["branches"] = list(
                 sorted(
                     repository["_branches"],
@@ -1990,7 +1978,6 @@ class LiveService:
             repository["lastAt"] = _latest(*[edge["lastAt"] for edge in edges])
         draft["repositories"].sort(
             key=lambda r: (
-                0 if r["overWipCap"] else 1,
                 -int(r["overlapCount"]),
                 -int(r["agentCount"]),
                 r["name"].casefold(),
@@ -2112,9 +2099,7 @@ class LiveService:
             "repoOverlaps": int(
                 sum(repository["overlapCount"] > 1 for repository in draft["repositories"])
             ),
-            "overCapRepos": int(
-                sum(bool(repository["overWipCap"]) for repository in draft["repositories"])
-            ),
+            "overCapRepos": 0,
             "pendingRequests": int(pending),
             "waitingOnAgents": int(draft["_waitingOnAgents"]),
             "waitingProposals": int(waiting_proposals),

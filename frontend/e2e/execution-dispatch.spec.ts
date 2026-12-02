@@ -1,15 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test("Repo + Wave execution splits multi-repo leaf, freezes tier 1, and tracks consumer re-pin verification", async ({
-  page,
-  baseURL,
-}) => {
-  const origin = new URL(baseURL!).origin;
-  const suffix = crypto.randomUUID().slice(0, 8);
-  const contractsName = "contracts-" + suffix;
-  const controlPlaneName = "control-plane-" + suffix;
-  const roadmapTitle = "Asset Allocation " + suffix;
-
+async function worklogWrites(page: Page, baseURL: string) {
+  const origin = new URL(baseURL).origin;
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Today", exact: true }),
@@ -21,8 +13,9 @@ test("Repo + Wave execution splits multi-repo leaf, freezes tier 1, and tracks c
   });
   const { csrfToken } = await boot.json();
 
-  async function post(path: string, data: unknown) {
-    const response = await page.request.post("/api/v1" + path, {
+  return async (path: string, data: unknown, method = "POST") => {
+    const response = await page.request.fetch("/api/v1" + path, {
+      method,
       headers: {
         "Idempotency-Key": crypto.randomUUID(),
         Origin: origin,
@@ -32,20 +25,56 @@ test("Repo + Wave execution splits multi-repo leaf, freezes tier 1, and tracks c
     });
     expect(response.ok(), `${path}: ${await response.text()}`).toBeTruthy();
     return response.json();
-  }
+  };
+}
 
-  // Register Tier 1 contracts and Tier 2 control-plane (depending on contracts), both WIP cap 1.
+test("starts two roadmap steps for a repository with one checkout slot", async ({
+  page,
+  baseURL,
+}) => {
+  const write = await worklogWrites(page, baseURL!);
+  const name = "slot-roadmap-" + crypto.randomUUID().slice(0, 8);
+  const repo = await write("/repositories", { name, wipCap: 1 });
+  await write(`/repositories/${repo.id}/slot-policy`, { maxActiveLeases: 1 }, "PATCH");
+  const roadmap = await write("/roadmaps", {
+    title: name,
+    steps: [
+      { title: "First change", position: 0, repositoryIds: [repo.id] },
+      { title: "Second change", position: 1, repositoryIds: [repo.id] },
+    ],
+  });
+
+  await page.goto(`/#roadmaps/${roadmap.id}/execution`);
+  const lane = page.getByRole("article", { name: `Repository lane ${name}` });
+  const starts = lane.getByRole("button", { name: "Start", exact: true });
+
+  await starts.first().click();
+  await expect(lane).toContainText("1 doing");
+  await starts.first().click();
+  await expect(lane).toContainText("2 doing");
+});
+
+test("Repo + Wave execution splits multi-repo leaf, freezes tier 1, and tracks consumer re-pin verification", async ({
+  page,
+  baseURL,
+}) => {
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const contractsName = "contracts-" + suffix;
+  const controlPlaneName = "control-plane-" + suffix;
+  const roadmapTitle = "Asset Allocation " + suffix;
+
+  const post = await worklogWrites(page, baseURL!);
+
+  // Register contracts and its downstream control plane.
   const contracts = await post("/repositories", {
     name: contractsName,
     url: `https://github.com/example/${contractsName}`,
     tier: 1,
-    wipCap: 1,
   });
   const controlPlane = await post("/repositories", {
     name: controlPlaneName,
     url: `https://github.com/example/${controlPlaneName}`,
     tier: 2,
-    wipCap: 1,
     upstreamIds: [contracts.id],
   });
 

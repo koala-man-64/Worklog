@@ -173,7 +173,7 @@
           "updatedAt": "<time.ffffff+hh:mm>",
           "upstreamIds": [],
           "url": "https://github.com/example/worklog",
-          "wipCap": 1
+          "wipCap": null
         },
         {
           "archived": false,
@@ -209,7 +209,7 @@
             "<id11>"
           ],
           "url": "https://github.com/example/worklog-ui",
-          "wipCap": 2
+          "wipCap": null
         }
       ],
       "limit": 100,

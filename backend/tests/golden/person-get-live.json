@@ -294,7 +294,7 @@
         "dirtySlots": 0,
         "discussionId": "<id9>",
         "doingStepCount": 0,
-        "effectiveWipCap": 1,
+        "effectiveWipCap": null,
         "frozenWaveName": "Wave 1",
         "href": "#repositories/<id5>",
         "id": "<id5>",
@@ -309,7 +309,7 @@
         "tier": 1,
         "unreviewed": false,
         "url": "https://github.com/example/worklog",
-        "wipCap": 1
+        "wipCap": null
       }
     ],
     "roadmapId": null,

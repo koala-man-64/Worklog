@@ -191,7 +191,7 @@
         "downstreamIds": [
           "<id6>"
         ],
-        "effectiveWipCap": 1,
+        "effectiveWipCap": null,
         "freezeState": {
           "freezeStatus": "frozen",
           "frozenAt": "<time.ffffff+hh:mm>",
@@ -254,7 +254,7 @@
         "tier": 1,
         "upstreamIds": [],
         "url": "https://github.com/example/worklog",
-        "wipCap": 1
+        "wipCap": null
       },
       {
         "activeWriters": 0,
@@ -267,7 +267,7 @@
         "done": [],
         "doneCount": 0,
         "downstreamIds": [],
-        "effectiveWipCap": 2,
+        "effectiveWipCap": null,
         "freezeState": {
           "freezeStatus": "open",
           "frozenAt": null,
@@ -317,7 +317,7 @@
           "<id5>"
         ],
         "url": "https://github.com/example/worklog-ui",
-        "wipCap": 2
+        "wipCap": null
       }
     ],
     "roadmap": {

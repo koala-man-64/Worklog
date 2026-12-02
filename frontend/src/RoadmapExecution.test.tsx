@@ -391,7 +391,7 @@ describe("RoadmapExecution", () => {
       }),
     );
 
-    // Competing Doing WIP can be paused to open with 1 click.
+    // Work outside the wave can be paused with one click.
     await userEvent.click(screen.getByRole("button", { name: "Pause to open" }));
     await waitFor(() =>
       expect(writes.at(-1)).toEqual({

@@ -92,13 +92,13 @@ def test_participation_step_links_auto_track_chat_and_surface_in_live_and_agents
     worker_labels = {w["label"] for w in roster["items"]}
     assert {"Writer One", "Writer Two"} <= worker_labels
 
-    # Live snapshot reflects step-linked work node, cap-aware overWipCap, frozenWaveName, and pendingRepinsCount.
+    # Live snapshot reflects step-linked work node, the frozen wave and pending re-pins.
     live = ok(read(client, f"/live?roadmapId={rm['id']}"))
-    assert live["summary"]["overCapRepos"] == 1
+    assert live["summary"]["overCapRepos"] == 0
     repo_node = next(r for r in live["repositories"] if r["id"] == r1["id"])
-    assert repo_node["wipCap"] == 1
-    assert repo_node["effectiveWipCap"] == 1
-    assert repo_node["overWipCap"] is True
+    assert repo_node["wipCap"] is None
+    assert repo_node["effectiveWipCap"] is None
+    assert repo_node["overWipCap"] is False
     assert repo_node["frozenWaveName"] == "Wave Alpha"
     assert repo_node["pendingRepinsCount"] == 1
     assert any(node["kind"] == "step" and node["id"] == s1 for node in live["work"])
@@ -107,7 +107,7 @@ def test_participation_step_links_auto_track_chat_and_surface_in_live_and_agents
     disp = ok(read(client, f"/roadmaps/{rm['id']}/dispatch"))
     r1_lane = next(lane for lane in disp["repoLanes"] if lane["repositoryId"] == r1["id"])
     assert r1_lane["activeWriters"] == 2
-    assert r1_lane["overWipCap"] is True
+    assert r1_lane["overWipCap"] is False
     step_card = next(c for c in r1_lane["queued"] if c["id"] == s1)
     assert {a["label"] for a in step_card["activeAgents"]} == {"Writer One", "Writer Two"}
 
