@@ -597,11 +597,7 @@
   fill: var(--teal);
   stroke: none;
 }
-.comm-ack_request.is-pending path {
-  stroke: var(--status-doing-border);
-  stroke-dasharray: 6 5;
-  animation: live-flow 1.1s linear infinite;
-}
+
 .comm-role_offer path {
   stroke-width: 2.5;
 }
@@ -1082,8 +1078,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .live-beacon::before,
-  .live-edge.is-active,
-  .comm-ack_request.is-pending path {
+  .live-edge.is-active {
     animation: none;
   }
   .live-card,

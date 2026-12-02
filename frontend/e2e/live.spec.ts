@@ -139,10 +139,7 @@ test("live shows agents taking work, overlapping on repositories and communicati
       title: "Live coordination " + suffix,
       text: "Ready for peer check on the live endpoint",
       contexts: [{ type: "roadmap", id: roadmap.id }],
-      acknowledgement: {
-        mode: "all",
-        targets: [{ kind: "agent", id: reviewer.agentId }],
-      },
+      notify: [{ kind: "agent", id: reviewer.agentId }],
     },
     builder.token,
   );
@@ -271,7 +268,7 @@ test("live shows agents taking work, overlapping on repositories and communicati
   const tile = (label: string) =>
     page.locator(".live-summary > div", { hasText: label }).locator("dd");
   await expect(tile("Needs you")).toHaveText("1");
-  await expect(tile("Waiting on agents")).toHaveText("1");
+  await expect(tile("Waiting on agents")).toHaveText("0");
 
   await page.getByRole("button", { name: "Compact", exact: true }).click();
   await expect(flow).toHaveClass(/is-compact/);

@@ -1,7 +1,6 @@
 """Durable communication, deliberately independent of work approval and chat liveness.
 
-Every write is called inside the app's SQLite write transaction. A role transition
-and an acknowledgement therefore have a definite order, including across callers.
+Each write shares the app's SQLite transaction with its event and notification delivery.
 """
 
 from __future__ import annotations
@@ -10,11 +9,9 @@ import base64
 import binascii
 import builtins
 import json
-import logging
 import re
 import sqlite3
 from collections.abc import Iterable
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from . import record_kinds, search
@@ -34,8 +31,6 @@ from .tickets import TicketService
 
 # What a discussion can be tagged with (v22), in the order its tags list them. The first three are
 # v1's work contexts, which roles keep to.
-logger = logging.getLogger("worklog")
-
 TAG_KINDS = ("item", "roadmap", "step", "repository", "ticket", "person", "resource", "question", "decision")
 ROLE_KINDS = ("item", "roadmap", "step")
 TAG_LIMIT = 30
@@ -48,36 +43,7 @@ LISTED = "d.pinned_at IS NULL,d.pinned_at DESC,d.updated_at DESC,d.id"
 # the agent guide's to say.
 REPOSITORY_TITLE = "Repository: {name}"
 REPOSITORY_TEXT = "Worklog opened this discussion for the repository **{name}** (`{id}`)."
-# A request's reach (v33). An urgent request without a deadline escalates after this long, and an
-# agent nothing was heard from for STALE_AFTER is stale, as registry.STALE_AFTER counts it.
-URGENT_DEADLINE = timedelta(minutes=15)
-STALE_AFTER = timedelta(hours=2)
-# How far a target slot got, in order: delivery takes the furthest.
-DELIVERY = ("pending", "seen", "acknowledged", "answered")
-# The feed changes that end or escalate a request, which its sender's inbox reports.
-REQUEST_CHANGES = ("discussion.acknowledge", "discussion.request.cancel", "discussion.request.release",
-                   "discussion.request.escalate")
 INBOX_LIMIT = 50
-# How often, in seconds, the serve watcher escalates requests whose deadline passed.
-ESCALATION_SWEEP = 15
-# A slot of request message m with neither an acknowledgement nor an answer, as _delivery counts an
-# answer: what keeps an overdue request escalating, in SQL, so the watcher's check stays one query.
-UNSETTLED = """EXISTS(SELECT 1 FROM discussion_targets t LEFT JOIN discussion_roles tr ON t.kind='role' AND tr.id=t.recipient_id
-    WHERE t.message_id=m.id AND NOT EXISTS(SELECT 1 FROM discussion_acknowledgements a WHERE a.target_id=t.id)
-    AND NOT EXISTS(SELECT 1 FROM discussion_messages x WHERE x.discussion_id=m.discussion_id AND x.created_at>m.created_at AND (
-        (t.kind='agent' AND x.author_kind='agent' AND x.author_id=t.recipient_id) OR (t.kind='human' AND x.author_kind='human')
-        OR (t.kind='role' AND (x.on_behalf_of_role_id=t.recipient_id OR (x.author_kind='agent' AND x.author_id=tr.owner_id)))
-        OR (t.kind='open_agent' AND x.author_kind='agent' AND x.author_id<>m.author_id)
-        OR (t.kind='open_any' AND x.author_id<>m.author_id))))"""
-# Requests past their deadline, not escalated, with a slot still unsettled.
-DUE = ("SELECT r.message_id,r.deadline_at,m.author_id,m.author_label,m.author_kind,m.discussion_id FROM discussion_requests r "
-       "JOIN discussion_messages m ON m.id=r.message_id WHERE r.state='pending' AND r.deadline_at IS NOT NULL "
-       "AND r.escalated_at IS NULL AND " + UNSETTLED + " ORDER BY r.deadline_at")
-
-# A pending request needs the person when it escalated or still needs their acknowledgement.
-AWAITING_PERSON = """(r.state='pending' AND (r.escalated_at IS NOT NULL OR EXISTS(
-    SELECT 1 FROM discussion_targets t WHERE t.message_id=r.message_id AND t.kind='human'
-    AND NOT EXISTS(SELECT 1 FROM discussion_acknowledgements a WHERE a.target_id=t.id))))"""
 
 
 def avatars_in_use(conn: sqlite3.Connection, *, exclude: str | None = None) -> list[str]:
@@ -415,11 +381,10 @@ class DiscussionService:
         contexts = self._described(c, self._contexts(c, identity), tags)
         home = next((ctx for ctx in contexts if ctx["home"]), None)
         repos = [row[0] for row in c.execute("SELECT repo FROM discussion_repos WHERE discussion_id=? ORDER BY repo", (identity,))]
-        pending = c.execute("SELECT count(*) FROM discussion_requests r JOIN discussion_messages m ON m.id=r.message_id WHERE m.discussion_id=? AND r.state='pending'", (identity,)).fetchone()[0]
         return {"id": r["id"], "title": r["title"], "archived": bool(r["archived"]), "revision": r["revision"],
                 "createdAt": r["created_at"], "updatedAt": r["updated_at"],
                 "pinned": r["pinned_at"] is not None, "pinnedAt": r["pinned_at"], "contexts": contexts, "repos": repos,
-                "pendingCount": pending, "repository": {"id": home["id"], "name": home["title"]} if home else None}
+                "pendingCount": 0, "repository": {"id": home["id"], "name": home["title"]} if home else None}
 
     def create(self, c: sqlite3.Connection, actor: dict, p: dict, *, home: tuple[str, str] | None = None) -> dict:
         """Start a thread with its first message. `home` names the tag that makes it a repository's own
@@ -450,17 +415,13 @@ class DiscussionService:
         reply_to = p.get("replyToMessageId")
         if reply_to is not None:
             reply_to = text(reply_to, "replyToMessageId", required=True, limit=200)
-            request = c.execute("SELECT m.author_id FROM discussion_messages m "
-                                "JOIN discussion_requests r ON r.message_id=m.id "
-                                "WHERE m.id=? AND m.discussion_id=?", (reply_to, discussion_id)).fetchone()
-            if request is None:
-                raise AppError(422, "validation", "replyToMessageId must name a request in this discussion",
+            parent = c.execute(
+                "SELECT 1 FROM discussion_messages WHERE id=? AND discussion_id=?", (reply_to, discussion_id),
+            ).fetchone()
+            if parent is None:
+                raise AppError(422, "validation", "replyToMessageId must name a message in this discussion",
                                {"replyToMessageId": "invalid"})
-            eligible = any(self._target(c, target, actor, request["author_id"])[1]
-                           for target in c.execute("SELECT * FROM discussion_targets WHERE message_id=? ORDER BY id",
-                                                   (reply_to,)).fetchall())
-            if not eligible:
-                raise AppError(403, "discussion_reply_target", "Only a target of the request may reply to it")
+        recipients = self._notification_recipients(c, actor, p)
         chat = p.get("chatId")
         if chat is not None:
             chat = text(chat, "chatId", required=True, limit=500)
@@ -476,189 +437,56 @@ class DiscussionService:
                   "on_behalf_of_role_id,ownership_generation,reply_to_message_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                   (identity, discussion_id, body, actor["id"], actor["label"], actor["kind"], at, chat,
                    role_id, generation, reply_to))
-        ack = p.get("acknowledgement")
-        if ack is not None:
-            self._create_request(c, identity, ack, actor)
         if not first:
             c.execute("UPDATE discussions SET revision=revision+1,updated_at=? WHERE id=?", (at, discussion_id))
         search.put(c, identity, "discussion_message", discussion["title"], body, discussion_id, bool(discussion["archived"]),
                    replace=False)
         result = self.message(c, identity, actor)
-        self._emit(c, actor, "discussion.create" if first else "discussion.message", identity, None, result, discussion_id=discussion_id, message_id=identity)
+        # Keep addressing in the message event so the inbox and optional push use the same recipients.
+        after = {**result, "notifiedActorIds": recipients} if recipients else result
+        self._emit(c, actor, "discussion.create" if first else "discussion.message", identity, None, after,
+                   discussion_id=discussion_id, message_id=identity)
         return result
 
-    def _create_request(self, c: sqlite3.Connection, message_id: str, ack: dict, author: dict) -> None:
-        mode = ack.get("mode", "all")
-        targets = ack.get("targets", [])
-        if mode not in {"all", "any", "any_agent", "anyone"} or ((mode in {"all", "any"}) != bool(targets)):
-            raise AppError(422, "validation", "Choose named targets or an open audience")
-        seen = set()
-        normalized = []
-        if mode in {"any_agent", "anyone"}:
-            normalized.append(("open_agent" if mode == "any_agent" else "open_any", ""))
+    def _notification_recipients(self, c: sqlite3.Connection, actor: dict, p: dict) -> list[str]:
+        field = "notify"
+        targets = p.get(field)
+        if targets is not None and p.get("acknowledgement") is not None:
+            raise AppError(422, "validation", "Use notify to select message recipients",
+                           {"acknowledgement": "conflict"})
+        if targets is None:
+            # Older clients use named acknowledgement targets to address messages.
+            field = "acknowledgement.targets"
+            targets = (p.get("acknowledgement") or {}).get("targets", [])
+        recipients: dict[str, None] = {}
         for index, target in enumerate(targets):
-            kind, recipient = target["kind"], target["id"]
-            if (kind, recipient) in seen:
-                raise AppError(422, "validation", "Choose each target only once")
-            seen.add((kind, recipient))
-            # Nobody acknowledges their own message, so a request naming its author could never be met.
-            if (kind, recipient) == (author["kind"], author["id"]):
-                raise AppError(422, "validation", "Nobody acknowledges their own message; name someone else",
-                               {f"acknowledgement.targets.{index}.id": "self"})
-            if kind == "agent":
-                self._agent(c, recipient)
-            elif kind == "role":
-                self._get(c, "discussion_roles", recipient)
-            elif kind != "human" or recipient != "local-user":
-                raise AppError(422, "validation", "Unknown acknowledgement target")
-            normalized.append((kind, recipient))
-        urgent = bool(ack.get("urgent"))
-        seconds = ack.get("deadlineSeconds")
-        wait = timedelta(seconds=seconds) if seconds is not None else URGENT_DEADLINE if urgent else None
-        deadline = (datetime.now(UTC) + wait).isoformat() if wait is not None else None
-        c.execute("INSERT INTO discussion_requests(message_id,mode,deadline_at,urgent) VALUES(?,?,?,?)",
-                  (message_id, mode, deadline, int(urgent)))
-        c.executemany("INSERT INTO discussion_targets(id,message_id,kind,recipient_id) VALUES(?,?,?,?)",
-                      [(uid(), message_id, kind, recipient) for kind, recipient in normalized])
-
-    @staticmethod
-    def _receipt(r: sqlite3.Row) -> dict:
-        return {"id": r["id"], "targetId": r["target_id"], "actorId": r["actor_id"], "actorLabel": r["actor_label"], "actorKind": r["actor_kind"],
-                "roleId": r["role_id"], "ownershipGeneration": r["ownership_generation"], "createdAt": r["created_at"], "late": bool(r["late"])}
-
-    def _target(self, c: sqlite3.Connection, r: sqlite3.Row, actor: dict,
-                author_id: str) -> tuple[dict, bool]:
-        kind, recipient = r["kind"], r["recipient_id"]
-        owner_id, generation = None, None
-        if kind == "agent":
-            label = self._agent(c, recipient)["label"]
-            eligible = actor["kind"] == "agent" and actor["id"] == recipient
-        elif kind == "human":
-            label = "You"
-            eligible = actor["kind"] == "human"
-        elif kind == "role":
-            role = self._get(c, "discussion_roles", recipient)
-            owner_id, generation, label = role["owner_id"], role["generation"], role["label"]
-            eligible = actor["kind"] == "agent" and owner_id == actor["id"]
-        else:
-            label = "Any other agent" if kind == "open_agent" else "Any other participant"
-            eligible = kind == "open_any" or actor["kind"] == "agent"
-        receipts = c.execute("SELECT * FROM discussion_acknowledgements WHERE target_id=? ORDER BY created_at,id", (r["id"],)).fetchall()
-        eligible = eligible and actor["id"] != author_id
-        return ({"id": r["id"], "kind": kind, "recipientId": recipient, "label": label,
-                 "ownerId": owner_id, "ownershipGeneration": generation, "acknowledged": bool(receipts),
-                 "acknowledgedBy": receipts[0]["actor_id"] if receipts else None}, eligible)
+            kind, identity = target["kind"], target["id"]
+            if (kind, identity) == (actor["kind"], actor["id"]):
+                raise AppError(422, "validation", "Choose a recipient other than the author",
+                               {f"{field}.{index}.id": "self"})
+            if kind == "role":
+                identity = self._get(c, "discussion_roles", identity)["owner_id"]
+                if identity is None and field == "notify":
+                    raise AppError(422, "validation", "Choose a role with an owner",
+                                   {f"{field}.{index}.id": "unassigned"})
+            elif kind == "agent":
+                self._agent(c, identity)
+            elif kind != "human" or identity != PERSON["id"]:
+                raise AppError(422, "validation", "Unknown discussion recipient")
+            if identity and identity != actor["id"]:
+                recipients[identity] = None
+        return builtins.list(recipients)
 
     def message(self, c: sqlite3.Connection, identity: str, actor: dict) -> dict:
         m = self._get(c, "discussion_messages", identity)
-        result = {"id": m["id"], "discussionId": m["discussion_id"], "text": m["text"], "authorId": m["author_id"], "authorLabel": m["author_label"],
-                  "authorKind": m["author_kind"], "createdAt": m["created_at"], "chatId": m["chat_id"], "onBehalfOfRoleId": m["on_behalf_of_role_id"],
-                  "ownershipGeneration": m["ownership_generation"], "replyToMessageId": m["reply_to_message_id"], "request": None}
-        r = c.execute("SELECT * FROM discussion_requests WHERE message_id=?", (identity,)).fetchone()
-        if r is None:
-            return result
-        targets, actionable = [], []
-        for target in c.execute("SELECT * FROM discussion_targets WHERE message_id=? ORDER BY id", (identity,)).fetchall():
-            view, eligible = self._target(c, target, actor, m["author_id"])
-            view.update(self._delivery(c, m, view))
-            targets.append(view)
-            if eligible and not view["acknowledged"]:
-                actionable.append(view["id"])
-        managed = m["author_id"] == actor["id"] if m["on_behalf_of_role_id"] is None else self._get(c, "discussion_roles", m["on_behalf_of_role_id"])["owner_id"] == actor["id"]
-        classifications = []
-        if m["author_id"] == actor["id"]:
-            classifications.append("personal")
-        if managed:
-            classifications.append("managed")
-            if m["author_id"] != actor["id"]:
-                classifications.append("predecessor")
-        if actionable:
-            classifications.append("actionable")
-        sender_unassigned = m["on_behalf_of_role_id"] and self._get(c, "discussion_roles", m["on_behalf_of_role_id"])["owner_id"] is None
-        if sender_unassigned or any(t["kind"] == "role" and t["ownerId"] is None and not t["acknowledged"] for t in targets):
-            classifications.append("unassigned")
-        receipts = [self._receipt(row) for row in c.execute("SELECT a.* FROM discussion_acknowledgements a JOIN discussion_targets t ON t.id=a.target_id WHERE t.message_id=? ORDER BY a.created_at,a.id", (identity,))]
-        result["request"] = {"id": identity, "mode": r["mode"], "state": r["state"], "targets": targets, "receipts": receipts,
-                             "actionableTargetIds": actionable, "canCancel": bool(managed and r["state"] == "pending"),
-                             "canRelease": actor["kind"] == "human" and r["state"] == "pending", "classifications": classifications,
-                             "reason": r["reason"], "terminalAt": r["terminal_at"], "terminalActorId": r["terminal_actor_id"],
-                             "terminalActorLabel": r["terminal_actor_label"], "terminalActorKind": r["terminal_actor_kind"],
-                             "authorityRoleId": r["authority_role_id"], "authorityGeneration": r["authority_generation"],
-                             "deadlineAt": r["deadline_at"], "urgent": bool(r["urgent"]), "escalatedAt": r["escalated_at"],
-                             # Pending past its deadline: escalated, or due at the watcher's next sweep.
-                             "overdue": bool(r["state"] == "pending" and r["deadline_at"] and (
-                                 r["escalated_at"] is not None or datetime.fromisoformat(r["deadline_at"]) <= datetime.now(UTC)))}
-        return result
-
-    @staticmethod
-    def presence(c: sqlite3.Connection, agent_id: str) -> dict:
-        """Whether an agent can be reached, as far as its own reports say: whether its credential is
-        live, when it last did anything (a run started, participation reported, an update or a
-        message, as the Agents page counts it), whether that is STALE_AFTER ago or more, and how
-        many runs it has open. A fresh report does not prove its chat is still running."""
-        row = c.execute(
-            f"SELECT {LIVE_AGENT} AS active,(SELECT count(*) FROM agent_runs WHERE agent_id=a.id AND ended_at IS NULL) AS open_runs,"
-            "max(COALESCE((SELECT max(created_at) FROM agent_runs WHERE agent_id=a.id),''),"
-            "COALESCE((SELECT max(p.last_seen_at) FROM participations p JOIN agent_runs ar ON ar.id=p.run_id WHERE ar.agent_id=a.id),''),"
-            "COALESCE((SELECT max(created_at) FROM coordination_updates WHERE agent_id=a.id),''),"
-            "COALESCE((SELECT max(created_at) FROM discussion_messages WHERE author_id=a.id AND author_kind='agent'),'')) AS last "
-            "FROM communication_agents a WHERE a.id=?", (agent_id,)).fetchone()
-        if row is None:
-            return {"active": False, "lastSeenAt": None, "stale": True, "openRuns": 0}
-        last = row["last"] or None
-        return {"active": bool(row["active"]), "lastSeenAt": last, "openRuns": row["open_runs"],
-                "stale": last is None or datetime.fromisoformat(last) < datetime.now(UTC) - STALE_AFTER}
-
-    def _delivery(self, c: sqlite3.Connection, m: sqlite3.Row, view: dict) -> dict:
-        """How far a target slot of message m's request got (v33): pending, then seen when a command of
-        the target's listed or read it, acknowledged, and answered once the target posted in the
-        thread after the request. Delivery is the furthest; each step keeps its own time. An agent
-        slot, or a role's owner, says whether it can be reached (`presence`)."""
-        kind, recipient = view["kind"], view["recipientId"]
-        seen = c.execute("SELECT min(seen_at) FROM discussion_seen WHERE target_id=?", (view["id"],)).fetchone()[0]
-        acknowledged = c.execute("SELECT min(created_at) FROM discussion_acknowledgements WHERE target_id=?", (view["id"],)).fetchone()[0]
-        if kind == "agent":
-            who, args = "author_kind='agent' AND author_id=?", [recipient]
-        elif kind == "human":
-            who, args = "author_kind='human'", []
-        elif kind == "role":
-            who, args = "(on_behalf_of_role_id=? OR (author_kind='agent' AND author_id=?))", [recipient, view["ownerId"] or ""]
-        else:
-            who, args = ("author_kind='agent' AND " if kind == "open_agent" else "") + "author_id<>?", [m["author_id"]]
-        answer = c.execute(f"SELECT id,created_at FROM discussion_messages WHERE discussion_id=? AND created_at>? AND {who} "
-                           "ORDER BY created_at,id LIMIT 1", [m["discussion_id"], m["created_at"], *args]).fetchone()
-        reached = 3 if answer else 2 if acknowledged else 1 if seen else 0
-        holder = recipient if kind == "agent" else view["ownerId"] if kind == "role" else None
-        return {"delivery": DELIVERY[reached], "seenAt": seen, "acknowledgedAt": acknowledged,
-                "answeredAt": answer["created_at"] if answer else None, "answerMessageId": answer["id"] if answer else None,
-                "presence": self.presence(c, holder) if holder else None}
-
-    def seen_candidates(self, c: sqlite3.Connection, actor: dict, message_ids: Iterable[str]) -> builtins.list[str]:
-        """The slots of these messages' pending requests that wait on the caller and that it has not
-        seen yet: what reading them now delivers. Read in the caller's snapshot, so that a read
-        writes only when there is something to record."""
-        found = []
-        for row in rows_in(c, "SELECT t.*,m.author_id FROM discussion_targets t JOIN discussion_requests r ON r.message_id=t.message_id "
-                              "JOIN discussion_messages m ON m.id=t.message_id WHERE r.state='pending' AND t.message_id IN ({})",
-                           message_ids):
-            if c.execute("SELECT 1 FROM discussion_acknowledgements WHERE target_id=?", (row["id"],)).fetchone():
-                continue
-            if c.execute("SELECT 1 FROM discussion_seen WHERE target_id=? AND actor_id=?", (row["id"], actor["id"])).fetchone():
-                continue
-            if self._target(c, row, actor, row["author_id"])[1]:
-                found.append(row["id"])
-        return found
-
-    @staticmethod
-    def record_seen(c: sqlite3.Connection, actor: dict, target_ids: Iterable[str]) -> int:
-        """Record that the caller has seen these slots, the first time only. A seen mark is delivery
-        bookkeeping, not conversation: it writes no event and leaves the thread's revision alone."""
-        stamp = now()
-        return sum(c.execute("INSERT OR IGNORE INTO discussion_seen(target_id,actor_id,seen_at) VALUES(?,?,?)",
-                             (target_id, actor["id"], stamp)).rowcount for target_id in target_ids)
+        return {"id": m["id"], "discussionId": m["discussion_id"], "text": m["text"],
+                "authorId": m["author_id"], "authorLabel": m["author_label"], "authorKind": m["author_kind"],
+                "createdAt": m["created_at"], "chatId": m["chat_id"], "onBehalfOfRoleId": m["on_behalf_of_role_id"],
+                "ownershipGeneration": m["ownership_generation"], "replyToMessageId": m["reply_to_message_id"],
+                "request": None}
 
     def _listed(self, c: sqlite3.Connection, actor: dict, message_ids: Iterable[str]) -> builtins.list[dict]:
-        """Messages as request lists show them: each with its thread's id and title."""
+        """Pair inbox messages with their thread's id and title."""
         result = []
         for identity in message_ids:
             message = self.message(c, identity, actor)
@@ -666,205 +494,31 @@ class DiscussionService:
             result.append({"discussion": {"id": message["discussionId"], "title": title}, "message": message})
         return result
 
-    @staticmethod
-    def _managed(actor: dict, alias: str = "m") -> tuple[str, builtins.list[str]]:
-        """Messages the caller manages: written in its own name, or in the name of a role it owns."""
-        return (f"(({alias}.on_behalf_of_role_id IS NULL AND {alias}.author_id=?) OR EXISTS(SELECT 1 FROM discussion_roles sr "
-                f"WHERE sr.id={alias}.on_behalf_of_role_id AND sr.owner_id=?))", [actor["id"], actor["id"]])
-
-    @staticmethod
-    def _received(actor: dict) -> tuple[str, builtins.list[str]]:
-        """Requests with a slot for the caller: named, through a role it owns, or open to it. The
-        person also receives every request that escalated."""
-        if actor["kind"] == "human":
-            return ("(r.escalated_at IS NOT NULL OR EXISTS(SELECT 1 FROM discussion_targets t WHERE t.message_id=m.id "
-                    "AND t.kind IN('human','open_any')))", [])
-        return ("m.author_id<>? AND EXISTS(SELECT 1 FROM discussion_targets t LEFT JOIN discussion_roles tr ON t.kind='role' "
-                "AND tr.id=t.recipient_id WHERE t.message_id=m.id AND ((t.kind='agent' AND t.recipient_id=?) OR "
-                "(t.kind='role' AND tr.owner_id=?) OR t.kind IN('open_agent','open_any')))", [actor["id"]] * 3)
-
-    def requests(self, c: sqlite3.Connection, actor: dict, *, box: str = "received", state: str = "pending",
-                 limit: int = 50, offset: int = 0) -> dict:
-        """Acknowledgement requests, newest first: those the caller sent (`sent`: written in its name or
-        its role's) or those with a slot for it (`received`), pending, ended or all. Each request says
-        how far each slot got and whether its agents can be reached."""
-        if box not in {"sent", "received"} or state not in {"pending", "ended", "all"}:
-            raise AppError(422, "validation", "Choose sent or received, and pending, ended or all")
-        clause, args = self._managed(actor) if box == "sent" else self._received(actor)
-        if state != "all":
-            clause += " AND r.state" + ("='pending'" if state == "pending" else "<>'pending'")
-        query = " FROM discussion_messages m JOIN discussion_requests r ON r.message_id=m.id WHERE " + clause
-        total = c.execute("SELECT count(*)" + query, args).fetchone()[0]
-        ids = [row[0] for row in c.execute("SELECT m.id" + query + " ORDER BY m.created_at DESC,m.id DESC LIMIT ? OFFSET ?",
-                                           [*args, limit, offset])]
-        return {"items": self._listed(c, actor, ids), "total": total, "limit": limit, "offset": offset}
-
     def inbox(self, c: sqlite3.Connection, actor: dict, *, since: str | None = None) -> dict:
-        """What waits on the caller and what came back to it, with a cursor to wait from.
-
-        `received`: the pending requests with a slot the caller may acknowledge now, newest first;
-        `unseen` counts those the caller had not seen. `answers`: messages others posted in the thread
-        of a request the caller manages, after that request: since the cursor, or with none, the
-        replies to its pending requests. `changes`: acknowledgements, cancels, releases and
-        escalations of the requests it manages since the cursor (none without one). The cursor is the
-        discussions feed's (`changes`), so either reads on from the other."""
-        seq = self._decode_cursor(c, since, None) if since is not None else None
+        """Show directed messages and explicit replies to the caller."""
+        seq = self._decode_cursor(c, since, None)
         head = c.execute("SELECT COALESCE(max(seq),0) FROM discussion_changes").fetchone()[0]
-        # The slots of pending requests the caller may acknowledge now, as _target decides, in SQL: the
-        # inbox reads only the newest INBOX_LIMIT whole, however many wait.
-        if actor["kind"] == "human":
-            mine, mine_args = "t.kind IN('human','open_any')", []
-        else:
-            mine, mine_args = ("((t.kind='agent' AND t.recipient_id=?) OR (t.kind='role' AND tr.owner_id=?) "
-                               "OR t.kind IN('open_agent','open_any'))"), [actor["id"], actor["id"]]
-        slots = ("FROM discussion_targets t JOIN discussion_requests r ON r.message_id=t.message_id "
-                 "JOIN discussion_messages m ON m.id=t.message_id LEFT JOIN discussion_roles tr ON t.kind='role' AND tr.id=t.recipient_id "
-                 "WHERE r.state='pending' AND m.author_id<>? AND NOT EXISTS(SELECT 1 FROM discussion_acknowledgements a "
-                 f"WHERE a.target_id=t.id) AND {mine}")
-        slot_args = [actor["id"], *mine_args]
-        pending = [row[0] for row in c.execute(f"SELECT m.id {slots} GROUP BY m.id ORDER BY max(m.created_at) DESC,m.id DESC LIMIT ?",
-                                               [*slot_args, INBOX_LIMIT])]
-        unseen = c.execute(f"SELECT count(*) FROM (SELECT m.id,max(EXISTS(SELECT 1 FROM discussion_seen s WHERE s.target_id=t.id "
-                           f"AND s.actor_id=?)) AS seen {slots} GROUP BY m.id) WHERE seen=0", [actor["id"], *slot_args]).fetchone()[0]
-        received = self._listed(c, actor, pending)
-        managed, managed_args = self._managed(actor, "sm")
-        earlier = ("EXISTS(SELECT 1 FROM discussion_messages sm JOIN discussion_requests er ON er.message_id=sm.id WHERE "
-                   f"sm.discussion_id=m.discussion_id AND sm.created_at<m.created_at AND {managed}"
-                   + (")" if seq is not None else " AND er.state='pending')"))
-        if seq is not None:
-            answers = [row[0] for row in c.execute(
-                "SELECT m.id FROM discussion_changes ch JOIN discussion_messages m ON m.id=ch.message_id WHERE ch.seq>? "
-                f"AND ch.kind IN('discussion.message','discussion.create') AND m.author_id<>? AND {earlier} ORDER BY ch.seq LIMIT ?",
-                [seq, actor["id"], *managed_args, INBOX_LIMIT])]
-            sent, sent_args = self._managed(actor)
-            changes = c.execute(
-                "SELECT ch.*,e.actor_id,e.actor_label,e.actor_kind FROM discussion_changes ch JOIN events e ON e.id=ch.event_id "
-                f"JOIN discussion_messages m ON m.id=ch.message_id WHERE ch.seq>? AND ch.kind IN({','.join('?' * len(REQUEST_CHANGES))}) "
-                f"AND {sent} ORDER BY ch.seq LIMIT ?", [seq, *REQUEST_CHANGES, *sent_args, INBOX_LIMIT]).fetchall()
-        else:
-            answers = [row[0] for row in c.execute(
-                f"SELECT m.id FROM discussion_messages m WHERE m.author_id<>? AND {earlier} ORDER BY m.created_at DESC,m.id DESC LIMIT ?",
-                [actor["id"], *managed_args, INBOX_LIMIT])]
-            changes = []
-        return {"received": received, "unseen": unseen, "answers": self._listed(c, actor, answers),
-                "changes": [{"seq": r["seq"], "kind": r["kind"], "discussionId": r["discussion_id"], "messageId": r["message_id"],
-                             "roleId": r["role_id"], "actorId": r["actor_id"], "actorLabel": r["actor_label"],
-                             "actorKind": r["actor_kind"], "createdAt": r["created_at"]} for r in changes],
-                "cursor": self._cursor(c, None, head)}
-
-    @staticmethod
-    def overdue(c: sqlite3.Connection, at: datetime | None = None) -> bool:
-        """Whether a pending request's deadline has passed without it escalating: read first, so the
-        watcher takes the write lock only when there may be something to escalate."""
-        moment = at or datetime.now(UTC)
-        return any(datetime.fromisoformat(row["deadline_at"]) <= moment for row in c.execute(DUE))
-
-    def escalate_overdue(self, c: sqlite3.Connection, at: datetime | None = None) -> builtins.list[str]:
-        """Escalate every pending request whose deadline has passed while some slot has neither
-        acknowledged nor answered: mark it escalated and record the change, which reaches its sender's
-        inbox and the person (Live counts it as theirs, Discussions marks it). The change is written
-        as the request's sender, whose deadline it was. Returns the messages it escalated; the serve
-        watcher calls it every ESCALATION_SWEEP seconds, when `overdue` finds one due."""
-        moment = at or datetime.now(UTC)
-        escalated = []
-        for row in c.execute(DUE).fetchall():
-            if datetime.fromisoformat(row["deadline_at"]) > moment:
-                continue
-            sender = {"id": row["author_id"], "label": row["author_label"], "kind": row["author_kind"]}
-            # Each request escalates on its own: one that fails is logged and left for the next sweep.
-            c.execute("SAVEPOINT escalation")
-            try:
-                before = self.message(c, row["message_id"], sender)
-                c.execute("UPDATE discussion_requests SET escalated_at=? WHERE message_id=? AND escalated_at IS NULL",
-                          (moment.isoformat(), row["message_id"]))
-                self._touch(c, row["discussion_id"])
-                self._emit(c, sender, "discussion.request.escalate", row["message_id"], before,
-                           self.message(c, row["message_id"], sender), discussion_id=row["discussion_id"], message_id=row["message_id"])
-            except (AppError, sqlite3.Error, ValueError, KeyError) as exc:
-                c.execute("ROLLBACK TO escalation")
-                c.execute("RELEASE escalation")
-                logger.warning("Escalating request %s failed (%s); the next sweep tries again", row["message_id"], type(exc).__name__)
-                continue
-            c.execute("RELEASE escalation")
-            escalated.append(row["message_id"])
-        return escalated
-
-    def acknowledge(self, c: sqlite3.Connection, actor: dict, identity: str, p: dict) -> dict:
-        m = self._get(c, "discussion_messages", identity)
-        request = c.execute("SELECT * FROM discussion_requests WHERE message_id=?", (identity,)).fetchone()
-        if request is None:
-            raise AppError(409, "no_request", "This message has no acknowledgement request")
-        if m["author_id"] == actor["id"]:
-            raise AppError(403, "self_acknowledgement", "The actual author cannot acknowledge their own message")
-        targets = c.execute("SELECT * FROM discussion_targets WHERE message_id=? ORDER BY id", (identity,)).fetchall()
-        selected = p.get("targetIds")
-        if selected is None:
-            if request["mode"] not in {"any_agent", "anyone"}:
-                raise AppError(422, "validation", "Choose explicit acknowledgement target slots")
-            selected = [targets[0]["id"]]
-        if not selected or len(set(selected)) != len(selected):
-            raise AppError(422, "validation", "Choose each target slot only once")
-        target_map = {t["id"]: t for t in targets}
-        prepared = []
-        for target_id in selected:
-            target = target_map.get(target_id)
-            if target is None:
-                raise AppError(422, "validation", "Target slot does not belong to this message")
-            if c.execute("SELECT 1 FROM discussion_acknowledgements WHERE target_id=? AND actor_id=?", (target_id, actor["id"])).fetchone():
-                continue
-            view, eligible = self._target(c, target, actor, m["author_id"])
-            if not eligible:
-                raise AppError(403, "acknowledgement_authority", "You are not eligible to acknowledge that target slot")
-            prepared.append((target, view))
-        before = self.message(c, identity, actor)
-        for target, view in prepared:
-            c.execute("INSERT INTO discussion_acknowledgements(id,target_id,actor_id,actor_label,actor_kind,role_id,"
-                      "ownership_generation,created_at,late) VALUES(?,?,?,?,?,?,?,?,?)", (uid(), target["id"], actor["id"], actor["label"], actor["kind"], target["recipient_id"] if target["kind"] == "role" else None, view["ownershipGeneration"], now(), int(request["state"] != "pending" or view["acknowledged"])))
-        count = c.execute("SELECT count(*) FROM discussion_targets t WHERE message_id=? AND EXISTS(SELECT 1 FROM discussion_acknowledgements a WHERE a.target_id=t.id)", (identity,)).fetchone()[0]
-        satisfied = count == len(targets) if request["mode"] == "all" else count > 0
-        if request["state"] == "pending" and satisfied:
-            c.execute("UPDATE discussion_requests SET state='satisfied',terminal_at=?,terminal_actor_id=?,terminal_actor_label=?,terminal_actor_kind=? WHERE message_id=? AND state='pending'", (now(), actor["id"], actor["label"], actor["kind"], identity))
-        result = self.message(c, identity, actor)
-        if prepared:
-            self._touch(c, m["discussion_id"])
-            self._emit(c, actor, "discussion.acknowledge", identity, before, result, discussion_id=m["discussion_id"], message_id=identity)
-        return result
-
-    def finish_request(self, c: sqlite3.Connection, actor: dict, identity: str,
-                       action: str, p: dict) -> dict:
-        m = self._get(c, "discussion_messages", identity)
-        before = self.message(c, identity, actor)
-        if before["request"] is None:
-            raise AppError(409, "no_request", "This message has no acknowledgement request")
-        role_id, generation = None, None
-        reason = None
-        if action == "release":
-            self._human(actor)
-            reason = text(p.get("reason"), "reason", required=True, limit=2000)
-            state = "released_by_human"
-        elif action == "cancel":
-            state = "cancelled"
-            role_id = m["on_behalf_of_role_id"]
-            if role_id:
-                role = self._get(c, "discussion_roles", role_id)
-                if actor["kind"] != "agent" or role["owner_id"] != actor["id"]:
-                    raise AppError(403, "request_authority", "Only the current sender-role owner may cancel this request")
-                generation = role["generation"]
-            elif m["author_id"] != actor["id"]:
-                raise AppError(403, "request_authority", "Only the original author may cancel this personal request")
-        else:
-            raise AppError(422, "validation", "Unknown request action")
-        if before["request"]["state"] != "pending":
-            raise AppError(409, "request_terminal", "This request already has a permanent outcome")
-        c.execute("UPDATE discussion_requests SET state=?,terminal_at=?,terminal_actor_id=?,terminal_actor_label=?,terminal_actor_kind=?,reason=?,authority_role_id=?,authority_generation=? WHERE message_id=? AND state='pending'", (state, now(), actor["id"], actor["label"], actor["kind"], reason, role_id, generation, identity))
-        result = self.message(c, identity, actor)
-        self._touch(c, m["discussion_id"])
-        self._emit(c, actor, "discussion.request." + action, identity, before, result, discussion_id=m["discussion_id"], message_id=identity)
-        return result
-
-    @staticmethod
-    def _touch(c: sqlite3.Connection, discussion_id: str) -> None:
-        c.execute("UPDATE discussions SET updated_at=?,revision=revision+1 WHERE id=?", (now(), discussion_id))
+        order = "ASC" if since is not None else "DESC"
+        rows = c.execute(
+            "WITH incoming AS ("
+            "SELECT ch.seq,m.id,COALESCE(parent.author_id=?,0) AS reply,"
+            "EXISTS(SELECT 1 FROM json_each(e.after_json,'$.notifiedActorIds') WHERE value=?) AS notified "
+            "FROM discussion_changes ch JOIN discussion_messages m ON m.id=ch.message_id "
+            "JOIN events e ON e.id=ch.event_id "
+            "LEFT JOIN discussion_messages parent ON parent.id=m.reply_to_message_id "
+            "WHERE ch.seq>? AND ch.kind IN('discussion.create','discussion.message') "
+            "AND m.author_id<>?) "
+            f"SELECT * FROM incoming WHERE notified OR reply ORDER BY seq {order} LIMIT ?",
+            (actor["id"], actor["id"], seq, actor["id"], INBOX_LIMIT + 1),
+        ).fetchall()
+        through = rows[INBOX_LIMIT - 1]["seq"] if since is not None and len(rows) > INBOX_LIMIT else head
+        rows = rows[:INBOX_LIMIT]
+        received = self._listed(c, actor, [row["id"] for row in rows if row["notified"] and not row["reply"]])
+        answers = self._listed(c, actor, [row["id"] for row in rows if row["reply"]])
+        # 'unseen' is the count of incoming messages since the supplied cursor. Initial snapshots
+        # list recent messages for context; a wait starts at the snapshot's cursor.
+        return {"received": received, "unseen": len(received) if since is not None else 0,
+                "answers": answers, "changes": [], "cursor": self._cursor(c, None, through)}
 
     def archive(self, c: sqlite3.Connection, actor: dict, identity: str, p: dict) -> dict:
         self._human(actor)
@@ -1029,7 +683,7 @@ class DiscussionService:
         """Pinned threads first, the latest pinned first, then the most recently active. `repo` keeps
         the threads with that free-text label, which no new thread gets (K8). `roadmap_id` keeps the
         threads within that roadmap and the roadmaps under it, for the roadmap's Discussions view."""
-        if view not in {"all", "awaiting", "awaiting_you", "archived"}:
+        if view not in {"all", "for_you", "awaiting", "awaiting_you", "archived"}:
             raise AppError(422, "validation", "Unknown discussion view")
         scope = self._scope(c, context_type, context_id)
         scope_clause, args = self._discussion_scope(scope)
@@ -1040,16 +694,19 @@ class DiscussionService:
             args.extend(roadmap_args)
         if pinned is not None:
             clauses.append("d.pinned_at IS NOT NULL" if pinned else "d.pinned_at IS NULL")
-        if view == "awaiting":
-            awaiting, awaiting_args = self._awaiting_condition(actor)
-            clauses.append(awaiting)
-            args.extend(awaiting_args)
-        else:
-            clauses.append("d.archived=?")
-            args.append(int(view == "archived"))
-            if view == "awaiting_you":
-                clauses.append("EXISTS(SELECT 1 FROM discussion_messages m JOIN discussion_requests r ON r.message_id=m.id "
-                               "WHERE m.discussion_id=d.id AND " + AWAITING_PERSON + ")")
+        if view in {"awaiting", "awaiting_you"}:
+            return {"items": [], "total": 0, "limit": limit, "offset": offset}
+        clauses.append("d.archived=?")
+        args.append(int(view == "archived"))
+        if view == "for_you":
+            clauses.append(
+                "EXISTS(SELECT 1 FROM discussion_messages m "
+                "JOIN events e ON e.entity_id=m.id AND e.kind IN('discussion.create','discussion.message') "
+                "LEFT JOIN discussion_messages parent ON parent.id=m.reply_to_message_id "
+                "WHERE m.discussion_id=d.id AND m.author_id<>? AND (parent.author_id=? OR "
+                "EXISTS(SELECT 1 FROM json_each(e.after_json,'$.notifiedActorIds') WHERE value=?)))"
+            )
+            args.extend([actor["id"]] * 3)
         if repo:
             clauses.append("EXISTS(SELECT 1 FROM discussion_repos dr WHERE dr.discussion_id=d.id AND dr.repo=?)")
             args.append(text(repo, "repo", required=True, limit=500))
@@ -1061,17 +718,6 @@ class DiscussionService:
         total = c.execute("SELECT count(*) FROM discussions d WHERE " + clause, args).fetchone()[0]
         rows = c.execute("SELECT d.id FROM discussions d WHERE " + clause + " ORDER BY " + LISTED + " LIMIT ? OFFSET ?", [*args, limit, offset]).fetchall()
         return {"items": [self.summary(c, r["id"]) for r in rows], "total": total, "limit": limit, "offset": offset}
-
-    @staticmethod
-    def _awaiting_condition(actor: dict) -> tuple[str, builtins.list[Any]]:
-        clause = "EXISTS(SELECT 1 FROM discussion_requests ar JOIN discussion_messages am ON am.id=ar.message_id LEFT JOIN discussion_roles sr ON sr.id=am.on_behalf_of_role_id WHERE am.discussion_id=d.id AND ar.state='pending'"
-        if actor["kind"] == "human":
-            return clause + ")", []
-        clause += """ AND ((am.on_behalf_of_role_id IS NULL AND am.author_id=?) OR sr.owner_id=? OR
-            (am.author_id<>? AND EXISTS(SELECT 1 FROM discussion_targets t LEFT JOIN discussion_roles tr ON t.kind='role' AND tr.id=t.recipient_id
-                WHERE t.message_id=am.id AND NOT EXISTS(SELECT 1 FROM discussion_acknowledgements a WHERE a.target_id=t.id)
-                AND ((t.kind='agent' AND t.recipient_id=?) OR (t.kind='role' AND tr.owner_id=?) OR t.kind IN('open_agent','open_any'))))))"""
-        return clause, [actor["id"]] * 5
 
     def _emit(self, c: sqlite3.Connection, actor: dict, kind: str, identity: str,
               before: Any, after: Any, *, discussion_id: str | None = None,
@@ -1085,9 +731,9 @@ class DiscussionService:
         if role_id:
             role = self._get(c, "discussion_roles", role_id)
             scopes.add((role["context_type"], role["context_id"]))
-            # A work-context feed must also observe a remote role's transfer when
-            # that role addresses/manages a discussion linked to this context.
-            related = c.execute("SELECT discussion_id FROM discussion_messages WHERE on_behalf_of_role_id=? UNION SELECT m.discussion_id FROM discussion_messages m JOIN discussion_targets t ON t.message_id=m.id WHERE t.kind='role' AND t.recipient_id=?", (role_id, role_id)).fetchall()
+            # A work-context feed also sees changes to a role that has spoken in a linked discussion.
+            related = c.execute("SELECT DISTINCT discussion_id FROM discussion_messages WHERE on_behalf_of_role_id=?",
+                                (role_id,)).fetchall()
             for row in related:
                 scopes.update((ctx["type"], ctx["id"]) for ctx in self._contexts(c, row[0]))
         c.executemany("INSERT INTO discussion_change_contexts(seq,context_type,context_id) VALUES(?,?,?)",
@@ -1140,14 +786,11 @@ class DiscussionService:
         clause, args = self._discussion_scope(scope)
         discussion_count = c.execute("SELECT count(*) FROM discussions d WHERE " + clause, args).fetchone()[0]
         discussions = c.execute("SELECT d.id FROM discussions d WHERE " + clause + " ORDER BY " + LISTED + " LIMIT ? OFFSET ?", [*args, limit, offset]).fetchall()
-        request_query = " FROM discussion_messages m JOIN discussion_requests r ON r.message_id=m.id JOIN discussions d ON d.id=m.discussion_id WHERE r.state='pending' AND " + clause
-        request_count = c.execute("SELECT count(*)" + request_query, args).fetchone()[0]
-        request_ids = c.execute("SELECT m.id" + request_query + " ORDER BY m.created_at,m.id LIMIT ? OFFSET ?", [*args, limit, offset]).fetchall()
         roles = self.roles(c, context_type, context_id, limit, offset)
         seq = c.execute("SELECT COALESCE(max(seq),0) FROM discussion_changes").fetchone()[0]
-        counts = {"roles": roles["total"], "discussions": discussion_count, "requests": request_count}
+        counts = {"roles": roles["total"], "discussions": discussion_count, "requests": 0}
         return {"roles": roles["items"],
                 "discussions": [self.summary(c, r["id"]) for r in discussions],
-                "requests": [self.message(c, r["id"], actor) for r in request_ids],
+                "requests": [],
                 "cursor": self._cursor(c, scope, seq), "counts": counts, "limit": limit, "offset": offset,
                 "hasMore": any(count > offset + limit for count in counts.values())}

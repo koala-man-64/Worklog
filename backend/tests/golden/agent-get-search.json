@@ -60,7 +60,7 @@
         "ownerId": "<id1>",
         "routeId": "<id1>",
         "routeType": "discussions",
-        "snippet": "Confirm the table plan",
+        "snippet": "Here is the revised plan",
         "title": "Parser",
         "type": "discussion_message"
       },
@@ -72,9 +72,18 @@
         "snippet": "bug parser",
         "title": "T-1 Crash on save",
         "type": "ticket"
+      },
+      {
+        "id": "<id10>",
+        "ownerId": "<id1>",
+        "routeId": "<id1>",
+        "routeType": "discussions",
+        "snippet": "What do you think of the table plan?",
+        "title": "Parser",
+        "type": "discussion_message"
       }
     ],
-    "total": 8
+    "total": 9
   },
   "status": 200
 }

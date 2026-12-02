@@ -392,22 +392,7 @@ def test_live_communication_edges_pulses_sponsorship_and_waiting_proposal(client
         )
 
     pending = client.get("/api/v1/live").json()
-    assert any(
-        edge["kind"] == "ack_request"
-        and edge["status"] == "pending"
-        and edge["toId"] == second["agentId"]
-        for edge in pending["commEdges"]
-    )
-    assert any(
-        edge["kind"] == "ack_request"
-        and edge["toKind"] == "person"
-        and edge["toId"] == "local-user"
-        for edge in pending["commEdges"]
-    )
-    assert any(
-        edge["kind"] == "ack_request" and edge["label"] == "Ack (Implementation)"
-        for edge in pending["commEdges"]
-    )
+    assert all(edge["kind"] != "ack_request" for edge in pending["commEdges"])
     assert any(edge["kind"] == "role_offer" for edge in pending["commEdges"])
     assert any(
         edge["kind"] == "shared_thread" and edge["discussionId"] == "untagged"
@@ -419,15 +404,15 @@ def test_live_communication_edges_pulses_sponsorship_and_waiting_proposal(client
         and edge["toId"] == second["agentId"]
         for edge in pending["commEdges"]
     )
-    assert any(pulse["kind"] == "ack_requested" for pulse in pending["pulses"])
+    assert any(pulse["kind"] == "message" and pulse["id"] == "message:message" for pulse in pending["pulses"])
     assert any(pulse["kind"] == "role_handoff" for pulse in pending["pulses"])
     item = next(work for work in pending["work"] if work["id"] == "item")
     assert item["waitingProposals"] == 1 and item["needsYou"] is True
-    # One request names the person; it, the role's request and the offer wait on Agent B.
+    # Role offers and submitted proposals still contribute to the summary.
     assert {
         key: pending["summary"][key]
         for key in ("pendingRequests", "waitingOnAgents", "waitingProposals", "needsYou")
-    } == {"pendingRequests": 1, "waitingOnAgents": 3, "waitingProposals": 1, "needsYou": 2}
+    } == {"pendingRequests": 0, "waitingOnAgents": 1, "waitingProposals": 1, "needsYou": 1}
     everyone = client.get("/api/v1/live", params={"includeIdle": True}).json()
     assert launcher["agentId"] in {node["id"] for node in everyone["agents"]}
     assert [
@@ -443,13 +428,10 @@ def test_live_communication_edges_pulses_sponsorship_and_waiting_proposal(client
             ("ack", "target", second["agentId"], "Agent B", "agent", None, None, acknowledged, 0),
         )
     satisfied = client.get("/api/v1/live").json()
-    assert any(
-        edge["messageId"] == "message" and edge["status"] == "satisfied"
-        for edge in satisfied["commEdges"]
-    )
-    assert any(pulse["kind"] == "ack_satisfied" for pulse in satisfied["pulses"])
-    assert satisfied["summary"]["pendingRequests"] == 1
-    assert satisfied["summary"]["waitingOnAgents"] == 2
+    assert all(edge["kind"] != "ack_request" for edge in satisfied["commEdges"])
+    assert all(pulse["kind"] != "ack_satisfied" for pulse in satisfied["pulses"])
+    assert satisfied["summary"] == pending["summary"]
+    assert satisfied["summary"]["waitingOnAgents"] == 1
 
 
 def test_live_scopes_subtree_rejects_unknown_and_controls_idle_agents(client):
@@ -691,7 +673,7 @@ def test_live_shows_work_for_an_agent_on_the_map_or_a_reason_of_its_own(client):
     ]
 
 
-def test_live_keeps_who_can_still_answer_and_counts_only_what_waits_on_the_person(client):
+def test_legacy_discussion_requests_do_not_keep_idle_agents_on_live(client):
     at, old = stamp(), days_ago(3)
     asker, answerer, gone, dormant = (
         agent(client, "Asker"),
@@ -715,17 +697,15 @@ def test_live_keeps_who_can_still_answer_and_counts_only_what_waits_on_the_perso
         c.execute("UPDATE credentials SET revoked=1 WHERE id=?", (gone["id"],))
 
     answer = client.get("/api/v1/live").json()
-    # Asker waits on the person and Answerer can still answer. A revoked credential cannot, and
-    # nobody has renewed Dormant's report, so neither shows for requests three days old.
-    assert {node["id"] for node in answer["agents"]} == {asker["agentId"], answerer["agentId"]}
+    assert answer["agents"] == []
     assert answer["work"] == []
     counts = ("pendingRequests", "waitingOnAgents", "waitingProposals", "openQuestions", "needsYou")
     expected = {
-        "pendingRequests": 1,
-        "waitingOnAgents": 2,
+        "pendingRequests": 0,
+        "waitingOnAgents": 0,
         "waitingProposals": 0,
         "openQuestions": 0,
-        "needsYou": 1,
+        "needsYou": 0,
     }
     assert {key: answer["summary"][key] for key in counts} == expected
     # What waits does not depend on the window or on who shows.
@@ -828,11 +808,11 @@ def test_live_shows_work_that_waits_on_the_person_or_changed_inside_the_window(
     )
     answer = client.get("/api/v1/live").json()
     work = {node["id"]: node for node in answer["work"]}
-    assert set(work) == {"road", "offered", "approved", "asked"}
-    assert work["asked"]["needsYou"] is True and work["approved"]["needsYou"] is False
-    assert {node["id"] for node in answer["agents"]} == {taker["agentId"], asker["agentId"]}
+    assert set(work) == {"road", "offered", "approved"}
+    assert work["approved"]["needsYou"] is False
+    assert {node["id"] for node in answer["agents"]} == {taker["agentId"]}
     assert any(pulse["kind"] == "proposal_approved" for pulse in answer["pulses"])
-    assert answer["summary"]["pendingRequests"] == 1 and answer["summary"]["needsYou"] == 1
+    assert answer["summary"]["pendingRequests"] == 0 and answer["summary"]["needsYou"] == 0
     assert answer["summary"]["waitingOnAgents"] == 1
     # A proposal settled before the window is never read, so its operations are never parsed.
     assert read == ["approved"]
@@ -1025,20 +1005,19 @@ def test_live_counts_for_a_roadmap_never_exceed_the_counts_for_everything(client
     counts = ("pendingRequests", "waitingOnAgents", "waitingProposals", "openQuestions", "needsYou")
     everything = client.get("/api/v1/live").json()["summary"]
     scoped = client.get("/api/v1/live", params={"roadmapId": "road"}).json()["summary"]
-    # The archived discussion counts in neither; the untagged one only without a roadmap.
     assert {key: everything[key] for key in counts} == {
-        "pendingRequests": 2,
-        "waitingOnAgents": 2,
+        "pendingRequests": 0,
+        "waitingOnAgents": 0,
         "waitingProposals": 1,
         "openQuestions": 1,
-        "needsYou": 4,
+        "needsYou": 2,
     }
     assert {key: scoped[key] for key in counts} == {
-        "pendingRequests": 1,
-        "waitingOnAgents": 1,
+        "pendingRequests": 0,
+        "waitingOnAgents": 0,
         "waitingProposals": 1,
         "openQuestions": 1,
-        "needsYou": 3,
+        "needsYou": 2,
     }
 
 

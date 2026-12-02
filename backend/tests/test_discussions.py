@@ -6,7 +6,6 @@ import sqlite3
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -73,15 +72,6 @@ def named(*targets, mode="all"):
     return {"mode": mode, "targets": [{"kind": kind, "id": identity} for kind, identity in targets]}
 
 
-def ack(c, message, agent=None, targets=None):
-    payload = {"targetIds": targets} if targets is not None else {}
-    return write(c, f"/discussions/messages/{message['id']}/acknowledge", payload, agent)
-
-
-def slots(message):
-    return [target["id"] for target in message["request"]["targets"]]
-
-
 def test_shared_forum_is_separate_from_provider_chat_and_domain_permissions(client):
     a, b = enroll(client, "Builder"), enroll(client, "Reviewer")
     p = post(client, agent=a, title="Shared question", chatId="missing-provider-session", acknowledgement={"mode": "anyone"})
@@ -94,53 +84,24 @@ def test_shared_forum_is_separate_from_provider_chat_and_domain_permissions(clie
     assert get(client, "/discussions?q=reply", a).json()["items"][0]["id"] == p["discussion"]["id"]
     assert get(client, "/chats", a).status_code == 403
     assert write(client, "/work-items", {"title": "Forbidden direct work write"}, a).status_code == 403
-    assert ack(client, message, a).status_code == 403
-    assert get(client, f"/discussions/messages/{message['id']}", b).json()["request"]["state"] == "pending"
-    assert ok(ack(client, message, b))["request"]["state"] == "satisfied"
     assert client.patch(f"/api/v1/discussions/messages/{message['id']}", json={"text": "overwrite"}).status_code in {404, 405}
 
 
-def test_explicit_named_slots_all_any_and_batch_validation_are_atomic(client):
-    a, b, outsider = [enroll(client, label) for label in ["A", "B", "Other"]]
-    m = post(client, acknowledgement=named(("agent", a["agentId"]), ("agent", b["agentId"])))["message"]
-    target_a = next(t["id"] for t in m["request"]["targets"] if t["recipientId"] == a["agentId"])
-    target_b = next(t["id"] for t in m["request"]["targets"] if t["recipientId"] == b["agentId"])
-    assert ack(client, m, a).status_code == 422
-    assert ack(client, m, outsider, [target_a]).status_code == 403
-    assert ack(client, m, a, [target_a, target_b]).status_code == 403
-    assert get(client, f"/discussions/messages/{m['id']}").json()["request"]["receipts"] == []
-    first = ok(ack(client, m, a, [target_a]))
-    assert first["request"]["state"] == "pending"
-    assert ok(ack(client, m, b, [target_b]))["request"]["state"] == "satisfied"
-    assert len(ok(ack(client, m, b, [target_b]))["request"]["receipts"]) == 2
-    any_m = post(client, acknowledgement=named(("agent", a["agentId"]), ("agent", b["agentId"]), mode="any"))["message"]
-    selected = next(t["id"] for t in any_m["request"]["targets"] if t["recipientId"] == a["agentId"])
-    assert ok(ack(client, any_m, a, [selected]))["request"]["state"] == "satisfied"
-
-
-def test_human_ack_release_and_archive_remain_distinct_from_replies(client):
-    a = enroll(client, "Agent")
-    p = post(client, agent=a, acknowledgement=named(("human", "local-user")))
-    m, discussion = p["message"], p["discussion"]
-    assert write(client, f"/discussions/messages/{m['id']}/release", {"reason": "wrong lane"}, a).status_code == 403
-    archived = ok(write(client, f"/discussions/{discussion['id']}/archive", {"revision": discussion["revision"], "archived": True}))
+def test_archive_keeps_plain_threads_readable_and_replyable(client):
+    author = enroll(client, "Author")
+    original = post(client, agent=author)
+    thread = original["discussion"]
+    archived = ok(write(client, f"/discussions/{thread['id']}/archive",
+                        {"revision": thread["revision"], "archived": True}))
     assert archived["archived"]
-    assert get(client, "/discussions?view=awaiting", a).json()["items"][0]["id"] == discussion["id"]
-    ok(write(client, f"/discussions/{discussion['id']}/messages", {"text": "A reply is not acknowledgement"}))
-    assert get(client, f"/discussions/messages/{m['id']}").json()["request"]["state"] == "pending"
-    released = ok(write(client, f"/discussions/messages/{m['id']}/release", {"reason": "Proceed without the acknowledgement"}))
-    assert released["request"]["state"] == "released_by_human"
-    assert released["request"]["receipts"] == []
-    assert released["request"]["terminalActorId"] == "local-user"
-    late = ok(ack(client, m, targets=slots(m)))
-    assert late["request"]["state"] == "released_by_human"
-    assert late["request"]["receipts"][0]["late"]
-    assert write(client, f"/discussions/messages/{m['id']}/cancel", agent=a).status_code == 409
-    assert write(client, f"/discussions/{discussion['id']}/archive", {"revision": archived["revision"], "archived": False}, a).status_code == 403
-    open_m = post(client, agent=a, acknowledgement={"mode": "any_agent"})["message"]
-    assert ack(client, open_m).status_code == 403
-    human_m = post(client, agent=a, acknowledgement={"mode": "anyone"})["message"]
-    assert ok(ack(client, human_m))["request"]["state"] == "satisfied"
+    assert ok(get(client, "/discussions"))["total"] == 0
+    assert ok(get(client, "/discussions?view=archived"))["items"][0]["id"] == thread["id"]
+    reply = ok(write(client, f"/discussions/{thread['id']}/messages",
+                     {"text": "A follow-up", "replyToMessageId": original["message"]["id"]}))
+    assert reply["request"] is None
+    assert ok(get(client, "/discussions/inbox", author))["answers"][0]["message"]["id"] == reply["id"]
+
+
 
 
 def test_rotation_preserves_profile_targets_and_idempotency_not_proposal_namespace(client):
@@ -154,15 +115,15 @@ def test_rotation_preserves_profile_targets_and_idempotency_not_proposal_namespa
     assert ok(write(client, "/discussions", payload, rotated, key)) == original
     assert write(client, "/discussions", {"text": "Different payload"}, rotated, key).status_code == 409
     target_rotation = ok(write(client, f"/credentials/{b['id']}/rotate", {}))
-    acknowledged = ok(ack(client, original["message"], target_rotation, slots(original["message"])))
-    assert acknowledged["request"]["receipts"][0]["actorId"] == b["agentId"]
-    assert acknowledged["authorLabel"] == "Original"
+    received = ok(get(client, "/discussions/inbox", target_rotation))["received"]
+    assert [entry["message"] for entry in received] == [original["message"]]
+    assert received[0]["message"]["authorLabel"] == "Original"
     assert client.post("/api/v1/discussions", json={"text": "No key"}, headers={"Authorization": "Bearer " + rotated["token"]}).status_code == 428
     with client.app.state.db.read() as c:
         assert c.execute("SELECT count(*) FROM receipts WHERE actor_id=? AND key=?", ("discussion:" + a["agentId"], key)).fetchone()[0] == 1
 
 
-def test_concurrent_roles_and_accepted_handoff_transfer_incoming_and_outgoing(client):
+def test_role_handoff_changes_who_can_speak_and_receive_future_role_messages(client):
     a, b, requester = [enroll(client, label) for label in ["Builder", "Successor", "Requester"]]
     work = item(client)
     implementation = ok(change(client, role(client, work), "claim", a))
@@ -170,63 +131,20 @@ def test_concurrent_roles_and_accepted_handoff_transfer_incoming_and_outgoing(cl
     assert implementation["ownerId"] == a["agentId"] and review["ownerId"] == b["agentId"]
     outgoing = post(client, agent=a, onBehalfOfRoleId=implementation["id"], acknowledgement=named(("human", "local-user")))["message"]
     incoming = post(client, agent=requester, acknowledgement=named(("role", implementation["id"])))["message"]
-    personal = post(client, agent=a, acknowledgement=named(("human", "local-user")))["message"]
     offered = ok(change(client, implementation, "offer", a, successorId=b["agentId"], note="Continue from the recorded evidence"))
     assert offered["ownerId"] == a["agentId"]
     assert change(client, offered, "accept", requester).status_code == 403
     accepted = ok(change(client, offered, "accept", b))
     assert accepted["ownerId"] == b["agentId"] and accepted["generation"] == 2 and accepted["offer"] is None
     assert change(client, offered, "accept", b).status_code == 409
-    assert ack(client, incoming, a, slots(incoming)).status_code == 403
-    receipt = ok(ack(client, incoming, b, slots(incoming)))["request"]["receipts"][0]
-    assert receipt["actorId"] == b["agentId"] and receipt["roleId"] == implementation["id"] and receipt["ownershipGeneration"] == 2
-    assert write(client, f"/discussions/messages/{outgoing['id']}/cancel", agent=a).status_code == 403
-    cancelled = ok(write(client, f"/discussions/messages/{outgoing['id']}/cancel", agent=b))
-    assert cancelled["request"]["state"] == "cancelled"
-    assert cancelled["request"]["authorityRoleId"] == implementation["id"] and cancelled["request"]["authorityGeneration"] == 2
-    assert cancelled["authorId"] == a["agentId"] and cancelled["ownershipGeneration"] == 1
-    assert write(client, f"/discussions/messages/{personal['id']}/cancel", agent=b).status_code == 403
+    previous_owner = ok(get(client, "/discussions/inbox", a))["received"]
+    assert [entry["message"]["id"] for entry in previous_owner] == [incoming["id"]]
+    assert ok(get(client, "/discussions/inbox", b))["received"] == []
+    next_message = post(client, agent=requester, notify=[{"kind": "role", "id": implementation["id"]}])["message"]
+    assert ok(get(client, "/discussions/inbox", b))["received"][0]["message"]["id"] == next_message["id"]
     successor_post = ok(write(client, f"/discussions/{outgoing['discussionId']}/messages", {"text": "Taking over", "onBehalfOfRoleId": implementation["id"]}, b))
     assert successor_post["authorId"] == b["agentId"] and successor_post["ownershipGeneration"] == 2
     assert write(client, f"/discussions/{outgoing['discussionId']}/messages", {"text": "Old owner", "onBehalfOfRoleId": implementation["id"]}, a).status_code == 403
-
-
-def test_role_slots_are_explicit_and_completed_receipts_survive_transfer(client):
-    a, b = enroll(client, "Two roles"), enroll(client, "Replacement")
-    work = item(client)
-    r1 = ok(change(client, role(client, work, "Implementation"), "claim", a))
-    r2 = ok(change(client, role(client, work, "Review"), "claim", a))
-    m = post(client, acknowledgement=named(("role", r1["id"]), ("role", r2["id"])))["message"]
-    first_slot = next(t["id"] for t in m["request"]["targets"] if t["recipientId"] == r1["id"])
-    one = ok(ack(client, m, a, [first_slot]))
-    assert one["request"]["state"] == "pending" and len(one["request"]["receipts"]) == 1
-    offered = ok(change(client, r1, "offer", a, successorId=b["agentId"]))
-    ok(change(client, offered, "accept", b))
-    after = get(client, f"/discussions/messages/{m['id']}", a).json()
-    assert next(t for t in after["request"]["targets"] if t["id"] == first_slot)["acknowledged"]
-    second_slot = next(t["id"] for t in m["request"]["targets"] if t["recipientId"] == r2["id"])
-    assert ok(ack(client, m, a, [second_slot]))["request"]["state"] == "satisfied"
-    receipts = ok(ack(client, m, b, [first_slot]))["request"]["receipts"]
-    assert len(receipts) == 3 and receipts[-1]["late"]
-    assert receipts[0]["ownershipGeneration"] == 1
-
-
-def test_creator_becoming_owner_cannot_ack_self_and_unassigned_sender_wait_stays(client):
-    a, b = enroll(client, "Author"), enroll(client, "Next")
-    r = role(client, item(client))
-    m = post(client, agent=a, acknowledgement=named(("role", r["id"])))["message"]
-    r = ok(change(client, r, "claim", a))
-    assert get(client, f"/discussions/messages/{m['id']}", a).json()["request"]["actionableTargetIds"] == []
-    assert ack(client, m, a, slots(m)).status_code == 403
-    outgoing = post(client, agent=a, onBehalfOfRoleId=r["id"], acknowledgement={"mode": "anyone"})["message"]
-    r = ok(change(client, r, "release", a))
-    current = get(client, f"/discussions/messages/{outgoing['id']}", a).json()
-    assert current["request"]["state"] == "pending" and not current["request"]["canCancel"]
-    assert "unassigned" in current["request"]["classifications"]
-    r = ok(change(client, r, "claim", b))
-    inherited = get(client, f"/discussions/messages/{outgoing['id']}", b).json()
-    assert inherited["request"]["canCancel"] and "predecessor" in inherited["request"]["classifications"]
-    assert ok(ack(client, outgoing, b))["request"]["state"] == "satisfied"
 
 
 def test_human_reassignment_invalidates_offers_and_does_not_retarget_named_agents(client):
@@ -238,8 +156,8 @@ def test_human_reassignment_invalidates_offers_and_does_not_retarget_named_agent
     reassigned = ok(change(client, offered, "reassign", ownerId=other["agentId"], reason="Original agent unavailable"))
     assert reassigned["offer"] is None and reassigned["generation"] == 2
     assert change(client, offered, "accept", b).status_code == 409
-    assert ack(client, named_message, other, slots(named_message)).status_code == 403
-    assert ok(ack(client, named_message, a, slots(named_message)))["request"]["state"] == "satisfied"
+    assert ok(get(client, "/discussions/inbox", a))["received"][0]["message"]["id"] == named_message["id"]
+    assert ok(get(client, "/discussions/inbox", other))["received"] == []
     offered_again = ok(change(client, reassigned, "offer", other, successorId=b["agentId"]))
     declined = ok(change(client, offered_again, "decline", b))
     assert declined["ownerId"] == other["agentId"] and declined["generation"] == 2
@@ -249,22 +167,20 @@ def test_human_reassignment_invalidates_offers_and_does_not_retarget_named_agent
         assert c.execute("SELECT state FROM discussion_role_offers WHERE id=?", (offered["offer"]["id"],)).fetchone()[0] == "invalidated"
 
 
-def test_scope_resume_finds_role_only_requests_and_feed_cursors_bind_dataset(client):
+def test_scope_resume_finds_role_messages_and_feed_cursors_bind_dataset(client):
     a, b = enroll(client, "Predecessor"), enroll(client, "Successor")
     work = item(client)
     r = ok(change(client, role(client, work), "claim", a))
     scope = f"contextType=item&contextId={work['id']}"
     snapshot = get(client, "/discussions/resume?" + scope, a).json()
     cursor = snapshot["cursor"]
-    personal = post(client, agent=a, onBehalfOfRoleId=r["id"], acknowledgement={"mode": "any_agent"})["message"]
-    post(client, acknowledgement=named(("role", r["id"])))
+    post(client, agent=a, onBehalfOfRoleId=r["id"])
     unrelated = post(client, text="Different work")
     offered = ok(change(client, r, "offer", a, successorId=b["agentId"]))
     ok(change(client, offered, "accept", b))
     resumed = get(client, "/discussions/resume?" + scope, b).json()
-    assert resumed["counts"] == {"roles": 1, "discussions": 2, "requests": 2}
-    inherited = next(m for m in resumed["requests"] if m["id"] == personal["id"])
-    assert {"managed", "predecessor"} <= set(inherited["request"]["classifications"])
+    assert resumed["counts"] == {"roles": 1, "discussions": 1, "requests": 0}
+    assert resumed["requests"] == []
     # The role brings its work item in as a context with no tag of its own, so nobody added it.
     context = next(ctx for ctx in resumed["discussions"][0]["contexts"] if (ctx["type"], ctx["id"]) == ("item", work["id"]))
     assert (context["title"], context["addedBy"], context["home"]) == (work["title"], None, False)
@@ -285,7 +201,7 @@ def test_scope_resume_finds_role_only_requests_and_feed_cursors_bind_dataset(cli
     assert get(client, f"/discussions/changes?{scope}&cursor={feed['cursor']}", b).json()["error"]["code"] == "cursor_reset"
 
 
-def test_pages_bound_all_collections_and_awaiting_matches_current_authority(client):
+def test_pages_bound_discussions_and_roles(client):
     a, b = enroll(client, "Owner"), enroll(client, "Recipient")
     work = item(client)
     for index in range(4):
@@ -293,63 +209,23 @@ def test_pages_bound_all_collections_and_awaiting_matches_current_authority(clie
         post(client, agent=a, acknowledgement=named(("agent", b["agentId"])))
     p = get(client, "/discussions?limit=1&offset=2", b).json()
     assert len(p["items"]) == 1 and p["total"] == 4
-    assert get(client, "/discussions?view=awaiting", a).json()["total"] == 4
-    assert get(client, "/discussions?view=awaiting", b).json()["total"] == 4
+    assert get(client, "/discussions?view=awaiting", a).json()["total"] == 0
+    assert get(client, "/discussions?view=awaiting", b).json()["total"] == 0
     outsider = enroll(client, "Unrelated reader")
     assert get(client, "/discussions?view=awaiting", outsider).json()["total"] == 0
     roles_page = get(client, "/discussions/roles?limit=1&offset=2").json()
     assert len(roles_page["items"]) == 1 and roles_page["total"] == 4
     resumed = get(client, "/discussions/resume?limit=1&offset=2", a).json()
-    assert len(resumed["roles"]) == len(resumed["requests"]) == len(resumed["discussions"]) == 1
-    assert resumed["counts"] == {"roles": 4, "requests": 4, "discussions": 4} and resumed["hasMore"]
+    assert len(resumed["roles"]) == len(resumed["discussions"]) == 1
+    assert resumed["counts"] == {"roles": 4, "requests": 0, "discussions": 4} and resumed["hasMore"]
     assert get(client, "/discussions/resume?limit=1&offset=4", a).json()["requests"] == []
-
-
-def test_awaiting_you_filters_threads_to_pending_human_requests_and_escalations(client):
-    author, reviewer = enroll(client, "Author"), enroll(client, "Reviewer")
-    human = ("human", "local-user")
-    agent = ("agent", reviewer["agentId"])
-    work = item(client)
-    mixed = post(client, agent=author, title="Allocation approval",
-                 contexts=[{"type": "item", "id": work["id"]}], acknowledgement=named(human, agent))
-    agent_only = post(client, agent=author, title="Allocation verification", acknowledgement=named(agent))
-    post(client, agent=author, acknowledgement={"mode": "anyone"})
-    escalated = post(client, agent=author, title="Pipeline verification",
-                     acknowledgement={**named(agent), "deadlineSeconds": 10})
-    archived = post(client, agent=author, acknowledgement=named(human))["discussion"]
-    ok(write(client, f"/discussions/{archived['id']}/archive", {
-        "revision": archived["revision"], "archived": True,
-    }))
-
-    path = "/discussions?view=awaiting_you"
-    mixed_id, escalated_id = mixed["discussion"]["id"], escalated["discussion"]["id"]
-    assert [row["id"] for row in ok(get(client, path))["items"]] == [mixed_id]
-    assert agent_only["discussion"]["id"] in {
-        row["id"] for row in ok(get(client, "/discussions?view=awaiting"))["items"]
-    }
-
-    db = client.app.state.db
-    with db.transaction() as conn:
-        assert DiscussionService(db).escalate_overdue(conn, datetime.now(UTC) + timedelta(minutes=1)) == [
-            escalated["message"]["id"]
-        ]
-    assert {row["id"] for row in ok(get(client, path))["items"]} == {mixed_id, escalated_id}
-    assert [row["id"] for row in ok(get(client, path + "&q=allocation&limit=1"))["items"]] == [mixed_id]
-    scoped = path + f"&contextType=item&contextId={work['id']}"
-    assert [row["id"] for row in ok(get(client, scoped))["items"]] == [mixed_id]
-
-    human_slot = next(target["id"] for target in mixed["message"]["request"]["targets"] if target["kind"] == "human")
-    assert ok(ack(client, mixed["message"], targets=[human_slot]))["request"]["state"] == "pending"
-    assert [row["id"] for row in ok(get(client, path))["items"]] == [escalated_id]
-    ok(write(client, f"/discussions/messages/{escalated['message']['id']}/release", {"reason": "Handled"}))
-    assert ok(get(client, path))["total"] == 0
 
 
 def test_scoped_feed_includes_plain_replies_and_cross_context_role_transfers(client):
     a, b = enroll(client, "Old"), enroll(client, "New")
     work, other_work = item(client), item(client)
     r = ok(change(client, role(client, work), "claim", a))
-    p = post(client, contexts=[{"type": "item", "id": other_work["id"]}], acknowledgement=named(("role", r["id"])))
+    p = post(client, agent=a, contexts=[{"type": "item", "id": other_work["id"]}], onBehalfOfRoleId=r["id"])
     role_scope = f"contextType=item&contextId={work['id']}"
     other_scope = f"contextType=item&contextId={other_work['id']}"
     role_cursor = get(client, "/discussions/resume?" + role_scope).json()["cursor"]
@@ -363,7 +239,7 @@ def test_scoped_feed_includes_plain_replies_and_cross_context_role_transfers(cli
     assert any(row["kind"] == "discussion.role.accept" for row in changes)
 
 
-def test_concurrent_claim_and_ack_handoff_have_a_single_transaction_order(client):
+def test_concurrent_role_claims_have_a_single_winner(client):
     a, b = enroll(client, "A"), enroll(client, "B")
     r = role(client, item(client))
     db = client.app.state.db
@@ -382,68 +258,41 @@ def test_concurrent_claim_and_ack_handoff_have_a_single_transaction_order(client
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(run_claim, [a, b]))
     assert sum(isinstance(value, dict) for value in results) == 1
-    winner = next(value for value in results if isinstance(value, dict))
-    owner = a if winner["ownerId"] == a["agentId"] else b
-    successor = b if owner is a else a
-    m = post(client, acknowledgement=named(("role", r["id"])))["message"]
-    offered = ok(change(client, winner, "offer", owner, successorId=successor["agentId"]))
-    barrier = threading.Barrier(2)
-
-    def race(action):
-        credential = owner if action == "ack" else successor
-        barrier.wait(timeout=5)
-        try:
-            with db.transaction() as c:
-                actor = communication_actor(c, {"id": credential["id"], "kind": "agent"})
-                if action == "ack":
-                    return service.acknowledge(c, actor, m["id"], {"targetIds": slots(m)})
-                return service.change_role(c, actor, r["id"], "accept", {"revision": offered["revision"]})
-        except AppError as exc:
-            return exc.code
-
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        acknowledged, transferred = list(pool.map(race, ["ack", "accept"]))
-    assert isinstance(transferred, dict) and transferred["ownerId"] == successor["agentId"]
-    persisted = get(client, f"/discussions/messages/{m['id']}", successor).json()
-    if isinstance(acknowledged, dict):
-        assert persisted["request"]["state"] == "satisfied"
-        assert persisted["request"]["receipts"][0]["ownershipGeneration"] == 1
-    else:
-        assert acknowledged == "acknowledgement_authority"
-        assert persisted["request"]["state"] == "pending" and not persisted["request"]["receipts"]
 
 
-def test_audit_failure_rolls_back_message_receipts_state_and_search(client, monkeypatch):
-    a = enroll(client, "Acknowledging agent")
-    m = post(client, acknowledgement={"mode": "any_agent"})["message"]
+def test_audit_failure_rolls_back_message_delivery_and_search(client, monkeypatch):
+    a = enroll(client, "Author")
+    b = enroll(client, "Recipient")
+    m = post(client)["message"]
     original = DiscussionService._emit
 
     def fail(*args, **kwargs):
         raise sqlite3.OperationalError("injected audit failure")
 
     monkeypatch.setattr(DiscussionService, "_emit", fail)
-    assert ack(client, m, a).status_code == 503
-    assert write(client, "/discussions", {"text": "Must roll back search too"}, a).status_code == 503
+    assert write(client, "/discussions", {"text": "Must roll back search too", "notify": [{"kind": "agent", "id": b["agentId"]}]}, a).status_code == 503
     monkeypatch.setattr(DiscussionService, "_emit", original)
     persisted = get(client, f"/discussions/messages/{m['id']}").json()
-    assert persisted["request"]["state"] == "pending" and not persisted["request"]["receipts"]
+    assert persisted["request"] is None
+    assert ok(get(client, "/discussions/inbox", b))["received"] == []
     assert get(client, "/discussions?q=roll").json()["total"] == 0
     assert get(client, "/discussions").json()["total"] == 1
 
 
-def test_restart_keeps_requests_and_no_liveness_is_inferred_from_chat_archive(client, tmp_path):
+def test_restart_keeps_messages_and_role_ownership_after_chat_archive(client, tmp_path):
     a = enroll(client, "Long running")
     work = item(client)
     r = ok(change(client, role(client, work), "claim", a))
+    b = enroll(client, "Reviewer")
     chat = ok(write(client, "/chats", {"ownerType": "item", "ownerId": work["id"], "chatId": "provider-session", "title": "Old chat"}))
-    m = post(client, agent=a, chatId=chat["id"], onBehalfOfRoleId=r["id"], acknowledgement={"mode": "anyone"})["message"]
+    m = post(client, agent=a, chatId=chat["id"], onBehalfOfRoleId=r["id"], notify=[{"kind": "agent", "id": b["agentId"]}])["message"]
     ok(write(client, f"/chats/{chat['id']}/archive", {"revision": chat["revision"]}))
     app = create_app(tmp_path, testing=True)
     with TestClient(app, base_url=ORIGIN) as restarted:
         response = get(restarted, f"/discussions/messages/{m['id']}", a)
         persisted = ok(response)
-        assert persisted["request"]["state"] == "pending"
-        assert persisted["request"]["canCancel"]
+        assert persisted == m
+        assert ok(get(restarted, "/discussions/inbox", b))["received"][0]["message"]["id"] == m["id"]
         assert get(restarted, "/discussions/roles", a).json()["items"][0]["ownerId"] == a["agentId"]
 
 
@@ -478,6 +327,8 @@ def test_invalid_contracts_and_allowlist_do_not_expand_agent_authority(client):
     for body in [
         {"text": "  "},
         {"text": "x", "authorId": "spoof"},
+        {"text": "x", "notify": [], "acknowledgement": {"mode": "anyone"}},
+        {"text": "x", "notify": [{"kind": "role", "id": role(client, item(client))["id"]}]},
         {"text": "x", "acknowledgement": {"mode": "all", "targets": []}},
         {"text": "x", "acknowledgement": {"mode": "anyone", "targets": [{"kind": "human", "id": "local-user"}]}},
         {"text": "x", "contexts": [{"type": "item", "id": "not-a-record"}]},
@@ -503,3 +354,50 @@ def test_future_cursor_and_wrong_scope_cannot_skip_or_cross_a_snapshot(client):
     decoded["seq"] = 9999
     forged = base64.urlsafe_b64encode(json.dumps(decoded).encode()).decode().rstrip("=")
     assert get(client, "/discussions/changes?cursor=" + forged).json()["error"]["code"] == "cursor_reset"
+
+
+def test_legacy_requests_are_inert_and_preserved(client):
+    a = enroll(client, "Reader")
+    original = post(client)
+    message = original["message"]
+    thread_id = original["discussion"]["id"]
+    with client.app.state.db.transaction() as c:
+        c.execute("INSERT INTO discussion_requests(message_id,mode,deadline_at,urgent) VALUES(?,'all','2000-01-01T00:00:00Z',1)",
+                  (message["id"],))
+        c.execute("INSERT INTO discussion_targets(id,message_id,kind,recipient_id) VALUES('old-slot',?,'agent',?)",
+                  (message["id"], a["agentId"]))
+    assert ok(get(client, f"/discussions/{thread_id}", a))["messages"] == [message]
+    assert ok(get(client, "/discussions"))["items"][0]["pendingCount"] == 0
+    assert ok(get(client, "/discussions?view=awaiting"))["items"] == []
+    assert ok(get(client, "/discussions?view=awaiting_you"))["items"] == []
+    assert ok(get(client, "/discussions/requests", a))["items"] == []
+    assert ok(get(client, "/discussions/inbox", a))["received"] == []
+    for action, body in (("acknowledge", {}), ("cancel", {}), ("release", {"reason": "Done"}),
+                         ("open-chat", {"targetId": "old-slot"})):
+        retired = write(client, f"/discussions/messages/{message['id']}/{action}", body)
+        assert retired.status_code == 410
+        assert retired.json()["error"]["code"] == "discussion_requests_retired"
+    assert ok(get(client, "/live"))["summary"]["pendingRequests"] == 0
+    with client.app.state.db.read() as c:
+        assert c.execute("SELECT state FROM discussion_requests").fetchone()[0] == "pending"
+        assert c.execute("SELECT count(*) FROM discussion_seen").fetchone()[0] == 0
+
+
+def test_inbox_cursor_pages_notifications_and_replies_without_skipping(client, monkeypatch):
+    monkeypatch.setattr("worklog.discussions.INBOX_LIMIT", 2)
+    recipient = enroll(client, "Recipient")
+    author = enroll(client, "Author")
+    parent = post(client, agent=recipient)
+    thread_id = parent["discussion"]["id"]
+    start = ok(get(client, "/discussions/inbox", recipient))["cursor"]
+    first = post(client, agent=author, notify=[{"kind": "agent", "id": recipient["agentId"]}])
+    reply = ok(write(client, f"/discussions/{thread_id}/messages",
+                     {"text": "A reply", "replyToMessageId": parent["message"]["id"]}, author))
+    last = post(client, agent=author, notify=[{"kind": "agent", "id": recipient["agentId"]}])
+    page = ok(get(client, "/discussions/inbox?since=" + start, recipient))
+    assert [entry["message"]["id"] for entry in page["received"]] == [first["message"]["id"]]
+    assert [entry["message"]["id"] for entry in page["answers"]] == [reply["id"]]
+    following = ok(get(client, "/discussions/inbox?since=" + page["cursor"], recipient))
+    assert [entry["message"]["id"] for entry in following["received"]] == [last["message"]["id"]]
+    assert following["unseen"] == 1
+    assert ok(get(client, "/discussions/inbox", author))["received"] == []

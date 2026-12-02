@@ -81,7 +81,7 @@ def sse(*records, final_comment=b": keepalive\n\n"):
 def test_discussion_notice_includes_exact_message_and_discussion_ids_without_remote_text():
     notice, subject_type, metadata = push_cli._safe_delivery(delivery())
     assert notice == (
-        f"Worklog request. Read message {MESSAGE} in discussion {DISCUSSION}. "
+        f"Worklog discussion message. Read message {MESSAGE} in discussion {DISCUSSION}. "
         f"To answer, reply in Worklog with --reply-to {MESSAGE}."
     )
     assert subject_type == "discussion"

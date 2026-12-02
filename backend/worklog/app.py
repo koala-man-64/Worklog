@@ -96,7 +96,7 @@ from .resources import ResourceService
 from .search import SearchType, global_search
 from .services import WorkService
 from .session_api import install_session_routes
-from .session_launches import AgentChats, SessionLauncher
+from .session_launches import SessionLauncher
 from .ticket_api import install_ticket_routes
 from .tickets import TicketService
 from .todo_api import install_todo_routes
@@ -216,7 +216,6 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
         port=int(os.environ.get("WORKLOG_PORT") or "8877"),
     )
     leases.on_promote = app.state.session_launcher.drain_promoted
-    app.state.request_chats = AgentChats(db, transcripts)
     app.state.sessions = {}
     app.state.instance_id = os.environ.get("WORKLOG_INSTANCE_ID", uid())
     app.state.backup_error = None
@@ -279,7 +278,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     # every response (guard.py).
     app.add_middleware(RequestGuard, owner=app, db=db, hosts=allowed_hosts, origins=allowed_origins)
     # Install the concrete /work-items/{identity}/sessions path before the archive/recover verb route.
-    install_session_routes(app, app.state.session_launcher, app.state.request_chats)
+    install_session_routes(app, app.state.session_launcher)
 
     def mutate(request: Request, payload: Any, fn: Callable, *, required_key: bool = False,
                redact: tuple[str, ...] = (), communication: bool = False, check_current_on_replay: bool = False,

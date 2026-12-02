@@ -140,7 +140,7 @@ def test_rotation_preserves_identity_and_retry_namespace_then_restore_revokes(tm
         assert post(client, "/discussions", {"text": "Resumed after restore"}, token=reissued["token"]).status_code == 200
 
 
-def test_restore_preserves_handoff_and_receipts_then_successor_manages_request(tmp_path):
+def test_restore_preserves_roles_messages_and_legacy_receipts(tmp_path):
     app = create_app(tmp_path / "live", testing=True)
     with human_client(app) as client:
         def send(path, body, token=None):
@@ -154,9 +154,15 @@ def test_restore_preserves_handoff_and_receipts_then_successor_manages_request(t
         role = send("/discussions/roles", {"contextType": "item", "contextId": item["id"], "label": "Implementation"})
         assert role["contextTitle"] == "Continued work"
         role = send(f"/discussions/roles/{role['id']}/claim", {"revision": role["revision"]}, original["token"])
-        incoming = send("/discussions", {"text": "Confirm receipt", "acknowledgement": {"targets": [{"kind": "role", "id": role["id"]}]}})["message"]
-        received = send(f"/discussions/messages/{incoming['id']}/acknowledge", {"targetIds": [incoming["request"]["targets"][0]["id"]]}, original["token"])
-        outgoing = send("/discussions", {"text": "Human input still needed", "onBehalfOfRoleId": role["id"], "acknowledgement": {"targets": [{"kind": "human", "id": "local-user"}]}}, original["token"])["message"]
+        incoming = send("/discussions", {"text": "Legacy conversation"})["message"]
+        with app.state.db.transaction() as c:
+            c.execute("INSERT INTO discussion_requests(message_id,mode,state) VALUES(?,'all','satisfied')",
+                      (incoming["id"],))
+            c.execute("INSERT INTO discussion_targets VALUES('legacy-target',?,'role',?)", (incoming["id"], role["id"]))
+            c.execute("INSERT INTO discussion_acknowledgements VALUES(?,?,?,?,?,?,?,?,?)",
+                      ("legacy-receipt", "legacy-target", original["agentId"], "Original", "agent",
+                       role["id"], role["generation"], incoming["createdAt"], 0))
+        outgoing = send("/discussions", {"text": "Input requested", "onBehalfOfRoleId": role["id"]}, original["token"])["message"]
         offered = send(f"/discussions/roles/{role['id']}/offer", {"revision": role["revision"], "successorId": successor["agentId"], "note": "Continue this context"}, original["token"])
         transferred = send(f"/discussions/roles/{role['id']}/accept", {"revision": offered["revision"]}, successor["token"])
         assert transferred["generation"] == role["generation"] + 1
@@ -171,11 +177,11 @@ def test_restore_preserves_handoff_and_receipts_then_successor_manages_request(t
     with human_client(create_app(restored_dir, testing=True)) as client:
         restored_role = client.get("/api/v1/discussions/roles").json()["items"][0]
         assert restored_role == transferred
-        restored_receipt = client.get(f"/api/v1/discussions/messages/{incoming['id']}").json()
-        assert restored_receipt["request"]["receipts"] == received["request"]["receipts"]
-        assert restored_receipt["request"]["state"] == "satisfied"
+        assert client.get(f"/api/v1/discussions/messages/{incoming['id']}").json() == incoming
+        with client.app.state.db.read() as c:
+            assert c.execute("SELECT actor_id FROM discussion_acknowledgements").fetchone()[0] == original["agentId"]
         reissued = post(client, f"/credentials/{successor['id']}/rotate", {}).json()
-        cancelled = post(client, f"/discussions/messages/{outgoing['id']}/cancel", {}, token=reissued["token"])
-        assert cancelled.status_code == 200, cancelled.text
-        assert cancelled.json()["authorId"] == original["agentId"]
-        assert cancelled.json()["request"]["state"] == "cancelled"
+        reply = post(client, f"/discussions/{outgoing['discussionId']}/messages",
+                     {"text": "I have taken over", "onBehalfOfRoleId": role["id"]}, token=reissued["token"])
+        assert reply.status_code == 200, reply.text
+        assert reply.json()["ownershipGeneration"] == transferred["generation"]

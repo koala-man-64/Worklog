@@ -95,7 +95,7 @@ def test_two_way_live_push_and_offline_task_delivery(tmp_path, monkeypatch):
             request = post(api, claude, "/discussions", {
                 "text": "Please report the result here.",
                 "contexts": [{"type": "ticket", "id": ticket["id"]}],
-                "acknowledgement": {"targets": [{"kind": "agent", "id": codex["agentId"]}]},
+                "notify": [{"kind": "agent", "id": codex["agentId"]}],
             })
             message_id = request["message"]["id"]
             name, delivery = frame(codex_stream)
@@ -116,9 +116,9 @@ def test_two_way_live_push_and_offline_task_delivery(tmp_path, monkeypatch):
             assert write(api, "POST", path + "/receipt", receipt, headers=receipt_headers).json()["attemptCount"] == 1
             replay = write(api, "POST", path + "/claim", attempt, headers=claim_headers)
             assert replay.json()["acquired"] is False and replay.json()["delivery"]["state"] == "queued"
-            # Queue acceptance leaves the original acknowledgement for the recipient agent.
+            # The queue receipt belongs to transport. The message is ordinary conversation.
             message = api.get("/api/v1/discussions/messages/" + message_id, headers=bearer(claude["token"]))
-            assert message.json()["request"]["targets"][0]["delivery"] == "pending"
+            assert message.json()["request"] is None
 
         topic = request["discussion"]["id"]
         reply = post(api, codex, f"/discussions/{topic}/messages",
@@ -201,7 +201,7 @@ def test_claude_channel_cli_delivers_a_codex_request(tmp_path, monkeypatch):
                     assert "claude/channel" in init["result"]["capabilities"]["experimental"]
                     send({"method": "notifications/initialized"})
                     ask = post(api, codex, "/discussions", {"text": "This body stays in Worklog.",
-                               "acknowledgement": {"targets": [{"kind": "agent", "id": claude["agentId"]}]}})
+                               "notify": [{"kind": "agent", "id": claude["agentId"]}]})
                     notice = json.loads(output.get(timeout=15))
                     assert notice["method"] == "notifications/claude/channel"
                     assert ask["message"]["id"] in json.dumps(notice["params"])
@@ -242,11 +242,7 @@ def test_claude_channel_cli_delivers_a_codex_request(tmp_path, monkeypatch):
                     original = api.get(f"/api/v1/discussions/messages/{ask['message']['id']}",
                                        headers=bearer(codex["token"]))
                     original.raise_for_status()
-                    request = original.json()["request"]
-                    assert request["state"] == "pending" and request["receipts"] == []
-                    assert len(request["targets"]) == 1
-                    assert request["targets"][0]["acknowledged"] is False
-                    assert request["targets"][0]["acknowledgedAt"] is None
+                    assert original.json()["request"] is None
                     channel.stdin.close()
                     assert channel.wait(timeout=8) == 0
                 finally:
@@ -269,8 +265,7 @@ def test_retiring_the_recipient_closes_the_senders_outstanding_deliveries(tmp_pa
         sponsor = sponsor_for(url)
         sender, recipient = agent(api, sponsor, "codex"), agent(api, sponsor, "claude")
         with connected(api, recipient) as stream:
-            request = {"text": "Report the next checkpoint.", "acknowledgement": {
-                "targets": [{"kind": "agent", "id": recipient["agentId"]}]}}
+            request = {"text": "Report the next checkpoint.", "notify": [{"kind": "agent", "id": recipient["agentId"]}]}
             first = post(api, sender, "/discussions", request)["message"]["id"]
             delivery = frame(stream)[1]
             post(api, recipient, "/push/deliveries/" + delivery["id"] + "/claim",

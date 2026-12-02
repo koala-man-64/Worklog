@@ -14,7 +14,7 @@ def notice_text(fields: dict[str, str]) -> str | None:
         message_id = fields.get("message_id")
         if not message_id or fields.get("discussion_id") != fields["subject_id"]:
             return None
-        action = "request" if kind == "discussion.ask" else "reply"
+        action = "discussion message" if kind == "discussion.ask" else "reply"
         notice = f"Worklog {action}. Read message {message_id} in discussion {fields['subject_id']}."
         if kind == "discussion.ask":
             notice += f" To answer, reply in Worklog with --reply-to {message_id}."

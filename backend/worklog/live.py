@@ -18,7 +18,7 @@ from typing import Any
 from . import antigravity_sessions, proposal_targets, support
 from .active_sessions import ORDER
 from .common import LIVE_AGENT, AppError, now
-from .discussions import AWAITING_PERSON, DiscussionService
+from .discussions import DiscussionService
 from .leases import repository_slot_summaries
 from .transcripts import TranscriptReader
 
@@ -49,11 +49,10 @@ def brief(value: str | None) -> str:
 STATE_RANK = {"working": 0, "waiting": 1, "reporting": 2, "stale": 3, "idle": 4, "revoked": 5}
 WORK_VIA = ("participation", "role", "chat", "proposal", "discussion")
 REPO_VIA = ("participation", "chat", "update")
-COMM_RANK = {"ack_request": 0, "role_offer": 1, "shared_thread": 2, "sponsorship": 3}
+COMM_RANK = {"role_offer": 0, "shared_thread": 1, "sponsorship": 2}
 PULSE_RANK = {
     "update": 0,
     "message": 1,
-    "ack": 2,
     "offer": 3,
     "proposal": 4,
     "participation": 5,
@@ -487,25 +486,6 @@ class LiveService:
             for kind, tied_id in discussion_ties.get(message["discussion_id"], []):
                 add_work(message["author_id"], kind, tied_id, "discussion", message["created_at"])
 
-        request_rows = [
-            dict(r)
-            for r in c.execute(
-                "SELECT r.rowid AS _rowid,r.*,m.discussion_id,m.author_id,m.author_label,m.author_kind,m.created_at,"
-                + AWAITING_PERSON + " AS awaiting_person "
-                "FROM discussion_requests r JOIN discussion_messages m ON m.id=r.message_id"
-            )
-        ]
-        target_rows = [
-            dict(r)
-            for r in c.execute(
-                "SELECT dt.rowid AS _rowid,dt.*,da.created_at AS acknowledged_at,da.actor_id AS acknowledged_by,"
-                "da.actor_label AS acknowledged_by_label,da.actor_kind AS acknowledged_by_kind "
-                "FROM discussion_targets dt LEFT JOIN discussion_acknowledgements da ON da.target_id=dt.id"
-            )
-        ]
-        targets_by_message: dict[str, list[dict]] = defaultdict(list)
-        for target in target_rows:
-            targets_by_message[target["message_id"]].append(target)
         offers = [
             dict(r)
             for r in c.execute(
@@ -513,7 +493,6 @@ class LiveService:
                 "FROM discussion_role_offers o JOIN discussion_roles r ON r.id=o.role_id"
             )
         ]
-        roles_by_id = {role["id"]: role for role in roles}
 
         # An archived discussion counts nowhere, so a chosen roadmap can only narrow what is counted.
         included_discussions: set[str] = {
@@ -529,42 +508,9 @@ class LiveService:
             )
         }
 
-        # What waits, and on whom. A request waits on the person only where one of its targets is
-        # the person; where it names an agent or a role it waits on that agent, whoever asked. Each
-        # request counts once on each side, by its message, and neither count depends on the window.
-        pending_for: set[str] = set()  # agents something waits on
-        asking_person: set[str] = set()  # agents waiting on the person
-        person_requests: set[str] = set()
-        agent_requests: set[str] = set()
-        person_request_work: set[tuple[str, str]] = set()
-        for request in request_rows:
-            if request["state"] != "pending":
-                continue
-            counted = request["discussion_id"] in included_discussions
-            escalated = request["escalated_at"] is not None
-            if request["awaiting_person"]:
-                if request["author_kind"] == "agent":
-                    asking_person.add(request["author_id"])
-                if counted:
-                    person_requests.add(request["message_id"])
-                    person_request_work.update(discussion_contexts.get(request["discussion_id"], []))
-            for target in targets_by_message[request["message_id"]]:
-                if target["acknowledged_at"] is not None:
-                    continue
-                if target["kind"] == "agent":
-                    waited = target["recipient_id"]
-                elif target["kind"] == "role":
-                    role = roles_by_id.get(target["recipient_id"])
-                    waited = role["owner_id"] if role else None
-                else:
-                    waited = None
-                if waited:
-                    pending_for.add(waited)
-                    if counted and not escalated:
-                        agent_requests.add(request["message_id"])
         pending_offers = [offer for offer in offers if offer["state"] == "pending"]
-        pending_for.update(offer["to_id"] for offer in pending_offers)
-        waiting_on_agents = len(agent_requests) + sum(
+        pending_for = {offer["to_id"] for offer in pending_offers}
+        waiting_on_agents = sum(
             scoped is None or in_scope(offer["context_type"], offer["context_id"])
             for offer in pending_offers
         )
@@ -591,7 +537,7 @@ class LiveService:
         # shows, which enrich settles once it knows which agents those are. So every record with a
         # reason of its own or any tie is gathered here, and status alone brings nothing in: the
         # roadmap's own board shows what is in progress.
-        own: set[tuple[str, str]] = set(submitted_by_target) | person_request_work
+        own: set[tuple[str, str]] = set(submitted_by_target)
         own.update(
             target
             for message in messages
@@ -866,7 +812,6 @@ class LiveService:
                     live
                     and (
                         aid in pending_for
-                        or aid in asking_person
                         or any(p["status"] == "submitted" for p in proposals_by_agent[aid])
                     )
                 )
@@ -1201,11 +1146,7 @@ class LiveService:
                         "waitingProposals": int(len(proposal_ids)),
                         "waitingProposalIds": list(proposal_ids),
                         "agentCount": int(work_agent_counts.get(identity, 0)),
-                        "needsYou": bool(
-                            questions
-                            or proposal_ids
-                            or ("roadmap", identity) in person_request_work
-                        ),
+                        "needsYou": bool(questions or proposal_ids),
                         "href": _href("roadmaps", identity),
                         "_own": bool(
                             questions
@@ -1233,7 +1174,7 @@ class LiveService:
                         "waitingProposals": int(len(proposal_ids)),
                         "waitingProposalIds": list(proposal_ids),
                         "agentCount": int(work_agent_counts.get(identity, 0)),
-                        "needsYou": bool(proposal_ids or ("step", identity) in person_request_work),
+                        "needsYou": bool(proposal_ids),
                         "href": _href("step", identity, row["roadmap_id"]),
                         "_own": ("step", identity) in own,
                     }
@@ -1261,7 +1202,7 @@ class LiveService:
                         "waitingProposals": int(len(proposal_ids)),
                         "waitingProposalIds": list(proposal_ids),
                         "agentCount": int(work_agent_counts.get(identity, 0)),
-                        "needsYou": bool(proposal_ids or ("item", identity) in person_request_work),
+                        "needsYou": bool(proposal_ids),
                         "href": _href("work", identity),
                         "_own": ("item", identity) in own,
                     }
@@ -1273,73 +1214,7 @@ class LiveService:
             return "agent", identity, label or agent_labels.get(identity, identity)
 
         comm_edges: list[dict] = []
-        ack_discussions: set[str] = set()
         comm_seq = 0
-        for request in sorted(request_rows, key=lambda r: int(r["_rowid"])):
-            if request["discussion_id"] not in included_discussions:
-                continue
-            satisfied_recently = recent(request["terminal_at"])
-            if request["state"] != "pending" and not satisfied_recently:
-                continue
-            from_kind, from_id, from_label = actor(
-                request["author_kind"], request["author_id"], request["author_label"]
-            )
-            for target in sorted(
-                targets_by_message[request["message_id"]], key=lambda r: int(r["_rowid"])
-            ):
-                to_kind: str
-                to_id: str
-                to_label: str
-                label = "Acknowledgement"
-                if target["kind"] == "agent":
-                    to_kind, to_id = "agent", target["recipient_id"]
-                    to_label = agent_labels.get(to_id, to_id)
-                elif target["kind"] == "human":
-                    to_kind, to_id, to_label = "person", "local-user", "You"
-                elif target["kind"] == "role":
-                    role = roles_by_id.get(target["recipient_id"])
-                    if role is None or not role["owner_id"]:
-                        continue
-                    to_kind, to_id, to_label = (
-                        "agent",
-                        role["owner_id"],
-                        agent_labels.get(role["owner_id"], role["owner_id"]),
-                    )
-                    label = f"Ack ({role['label']})"
-                else:
-                    continue
-                if not ({from_id, to_id} & candidate_agent_ids):
-                    continue
-                status = (
-                    "pending"
-                    if target["acknowledged_at"] is None and request["state"] == "pending"
-                    else "satisfied"
-                )
-                if status == "satisfied" and not (
-                    recent(target["acknowledged_at"]) or satisfied_recently
-                ):
-                    continue
-                comm_seq += 1
-                comm_edges.append(
-                    {
-                        "id": f"ack:{request['message_id']}:{int(target['_rowid'])}",
-                        "fromKind": from_kind,
-                        "fromId": from_id,
-                        "fromLabel": from_label,
-                        "toKind": to_kind,
-                        "toId": to_id,
-                        "toLabel": to_label,
-                        "kind": "ack_request",
-                        "status": status,
-                        "label": label,
-                        "discussionId": request["discussion_id"],
-                        "messageId": request["message_id"],
-                        "lastAt": target["acknowledged_at"] or request["created_at"],
-                        "href": _href("discussions", request["discussion_id"]),
-                        "_seq": comm_seq,
-                    }
-                )
-                ack_discussions.add(request["discussion_id"])
         for offer in sorted(offers, key=lambda o: int(o["_rowid"])):
             at = offer["ended_at"] or offer["created_at"]
             if offer["state"] not in {"pending", "accepted", "declined"}:
@@ -1380,8 +1255,7 @@ class LiveService:
                 messages_by_discussion[message["discussion_id"]].append(message)
         for did, posted in messages_by_discussion.items():
             if (
-                did in ack_discussions
-                or did not in included_discussions
+                did not in included_discussions
                 or discussions.get(did, {}).get("archived")
             ):
                 continue
@@ -1586,7 +1460,6 @@ class LiveService:
                     "_rowid": int(update["_rowid"]),
                 }
             )
-        requests_by_message = {r["message_id"]: r for r in request_rows}
         for message in messages:
             if not recent(message["created_at"]) or not pulse_allowed(
                 None, message["discussion_id"]
@@ -1603,11 +1476,10 @@ class LiveService:
                 ),
                 None,
             )
-            requested = message["id"] in requests_by_message
             pulses.append(
                 {
                     "id": f"message:{message['id']}",
-                    "kind": "ack_requested" if requested else "message",
+                    "kind": "message",
                     "at": message["created_at"],
                     "actorKind": author_kind,
                     "actorId": author_id,
@@ -1624,43 +1496,6 @@ class LiveService:
                     "href": _href("discussions", message["discussion_id"]),
                     "_rank": PULSE_RANK["message"],
                     "_rowid": int(message["_rowid"]),
-                }
-            )
-        for target in target_rows:
-            if not recent(target["acknowledged_at"]):
-                continue
-            request = requests_by_message.get(target["message_id"])
-            if request is None or not pulse_allowed(None, request["discussion_id"]):
-                continue
-            target_kind, target_id, target_label = actor(
-                target["acknowledged_by_kind"] or "human",
-                target["acknowledged_by"] or "local-user",
-                target["acknowledged_by_label"] or "You",
-            )
-            pulses.append(
-                {
-                    "id": f"ack:{target['id']}",
-                    "kind": "ack_satisfied",
-                    "at": target["acknowledged_at"],
-                    "actorKind": target_kind,
-                    "actorId": target_id,
-                    "actorLabel": target_label,
-                    "targetActorId": request["author_id"]
-                    if request["author_kind"] == "agent"
-                    else "local-user",
-                    "targetActorLabel": request["author_label"]
-                    if request["author_kind"] == "agent"
-                    else "You",
-                    "workId": None,
-                    "workTitle": None,
-                    "repositoryId": None,
-                    "repositoryName": None,
-                    "discussionId": request["discussion_id"],
-                    "proposalId": None,
-                    "summary": "Acknowledgement received",
-                    "href": _href("discussions", request["discussion_id"]),
-                    "_rank": PULSE_RANK["ack"],
-                    "_rowid": int(target["_rowid"]),
                 }
             )
         for offer in offers:
@@ -1838,7 +1673,6 @@ class LiveService:
             "_includeIdle": bool(include_idle),
             "_cutoff": cutoff,
             "_workIndex": work_index,
-            "_pendingRequests": int(len(person_requests)),
             "_waitingOnAgents": int(waiting_on_agents),
             "_waitingProposals": int(len(waiting_proposals)),
         }
@@ -2076,7 +1910,6 @@ class LiveService:
 
         # What waits on the person was counted from the records themselves, so it is the same in
         # any window and whichever agents show; what waits on agents is kept apart from it.
-        pending = draft["_pendingRequests"]
         waiting_proposals = draft["_waitingProposals"]
         scoped_roadmaps = draft["_scopedRoadmaps"]
         open_questions = (
@@ -2115,11 +1948,11 @@ class LiveService:
             "overCapRepos": int(
                 sum(bool(repository["overWipCap"]) for repository in draft["repositories"])
             ),
-            "pendingRequests": int(pending),
+            "pendingRequests": 0,
             "waitingOnAgents": int(draft["_waitingOnAgents"]),
             "waitingProposals": int(waiting_proposals),
             "openQuestions": int(open_questions),
-            "needsYou": int(pending + waiting_proposals + open_questions),
+            "needsYou": int(waiting_proposals + open_questions),
         }
 
         def clean(record: dict) -> dict:

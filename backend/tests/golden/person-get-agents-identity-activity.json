@@ -2,17 +2,28 @@
   "body": {
     "items": [
       {
+        "chatId": null,
+        "chats": [],
+        "createdAt": "<time.ffffff+hh:mm>",
+        "discussionId": "<id2>",
+        "discussionTitle": "Parser",
+        "id": "<id1>",
+        "kind": "message",
+        "text": "Here is the revised plan",
+        "truncated": false
+      },
+      {
         "chatId": "chat-1",
         "chats": [
           {
-            "id": "<id3>",
+            "id": "<id4>",
             "title": "Build"
           }
         ],
         "createdAt": "<time.ffffff+hh:mm>",
         "discussionId": "<id2>",
         "discussionTitle": "Parser",
-        "id": "<id1>",
+        "id": "<id3>",
         "kind": "message",
         "text": "Starting with the tables",
         "truncated": false
@@ -23,19 +34,19 @@
             "archived": false,
             "branch": "",
             "checkoutPath": "",
-            "repositoryId": "<id7>",
+            "repositoryId": "<id8>",
             "repositoryName": "worklog",
             "worktreePath": ""
           }
         ],
         "createdAt": "<time.ffffff+hh:mm>",
-        "id": "<id4>",
+        "id": "<id5>",
         "item": {
-          "id": "<id6>",
+          "id": "<id7>",
           "title": "Parser"
         },
         "kind": "update",
-        "participationId": "<id5>",
+        "participationId": "<id6>",
         "runName": "Builder",
         "text": "Parser half done",
         "truncated": false,
@@ -44,7 +55,7 @@
     ],
     "limit": 50,
     "offset": 0,
-    "total": 2
+    "total": 3
   },
   "status": 200
 }

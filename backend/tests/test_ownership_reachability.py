@@ -16,7 +16,6 @@ import os
 import sqlite3
 import uuid
 from contextlib import closing, contextmanager
-from datetime import UTC, datetime, timedelta
 from urllib.error import HTTPError
 
 import pytest
@@ -29,7 +28,6 @@ from worklog import cli, migrations
 from worklog.app import create_app
 from worklog.coordination import commit_sha, pull_request
 from worklog.db import Database
-from worklog.discussions import DiscussionService
 
 # Version 33's documented downgrade to version 32: what agents reported producing, the seen marks, and
 # each request's deadline go; nothing else changes.
@@ -150,64 +148,21 @@ def test_the_t4_incident_answers_who_owns_it_whether_it_is_reachable_and_whether
             CODEX_THREAD, str(project), "codex", False)
         assert profile == run("--as", "canary-remediation", "discussions", "participant", codex["agentId"])
 
-        # 3. Did my message land: pending, seen, acknowledged, answered.
+        # 3. Send a directed message and read its reply through the shared inbox.
         asked = run("--as", "canary-remediation", "discussions", "reply", repo["discussionId"], "--text",
-                    "Production regression from T-4 PR 4849; your input is needed.", "--ask", codex["agentId"],
-                    "--deadline", "30m", "--request-id", "ask-codex-1")
-
-        def slot():
-            [sent] = run("--as", "canary-remediation", "requests", "list", "--sent", "--state", "all")["items"]
-            assert sent["message"]["id"] == asked["id"]
-            return sent["message"]["request"]["targets"][0]
-
-        assert slot()["delivery"] == "pending"
-        assert slot()["presence"] == {"active": True, "lastSeenAt": slot()["presence"]["lastSeenAt"], "stale": False, "openRuns": 1}
-        assert asked["request"]["deadlineAt"] is not None and asked["request"]["escalatedAt"] is None
+                    "Production regression from T-4 PR 4849. What do you recommend?", "--notify", codex["agentId"],
+                    "--request-id", "ask-codex-1")
+        assert asked["request"] is None
         cursor = run("--as", "canary-remediation", "inbox")["cursor"]
 
-        waiting = run("--as", "execution-delivery", "inbox")
-        assert ([item["message"]["id"] for item in waiting["received"]], waiting["unseen"]) == ([asked["id"]], 1)
-        assert slot()["delivery"] == "seen" and slot()["seenAt"] is not None
-        assert run("--as", "execution-delivery", "inbox")["unseen"] == 0
-
-        slot_id = waiting["received"][0]["message"]["request"]["actionableTargetIds"][0]
-        run("--as", "execution-delivery", "discussions", "ack", asked["id"], "--target", slot_id, "--request-id", "ack-codex-1")
-        assert slot()["delivery"] == "acknowledged"
-        # The request ended, so --sent lists it under ended now.
-        [ended] = run("--as", "canary-remediation", "requests", "list", "--sent", "--state", "ended")["items"]
-        assert ended["message"]["request"]["state"] == "satisfied"
-
+        inbox = run("--as", "execution-delivery", "inbox")
+        assert [item["message"]["id"] for item in inbox["received"]] == [asked["id"]]
         answer = run("--as", "execution-delivery", "discussions", "reply", repo["discussionId"], "--text",
-                     "Reverting is right; the journal is not deployed.", "--request-id", "answer-codex-1")
-        [after] = run("--as", "canary-remediation", "requests", "list", "--sent", "--state", "ended")["items"]
-        target = after["message"]["request"]["targets"][0]
-        assert (target["delivery"], target["answerMessageId"]) == ("answered", answer["id"])
+                     "Reverting is right. The journal is pending deployment.", "--reply-to", asked["id"],
+                     "--request-id", "answer-codex-1")
         back = run("--as", "canary-remediation", "inbox", "--since", cursor)
         assert [item["message"]["id"] for item in back["answers"]] == [answer["id"]]
-        assert [change["kind"] for change in back["changes"]] == ["discussion.acknowledge"]
-
-        # Unanswered by its deadline, a request escalates to the person, and Rudy's Live counts it as his.
-        before = ok(browser.get("/api/v1/live"))["summary"]
-        second = run("--as", "canary-remediation", "discussions", "reply", repo["discussionId"], "--text",
-                     "Confirm the journal rollout plan.", "--ask", codex["agentId"], "--deadline", "10s", "--request-id", "ask-codex-2")
-        service = DiscussionService(app.state.db)
-        with app.state.db.transaction() as c:
-            assert service.escalate_overdue(c) == []  # not yet due
-        later = datetime.now(UTC) + timedelta(seconds=11)
-        with app.state.db.transaction() as c:
-            assert service.overdue(c, later)
-            assert service.escalate_overdue(c, later) == [second["id"]]
-            assert service.escalate_overdue(c, later) == []  # once
-        [pending] = run("--as", "canary-remediation", "requests", "list", "--sent")["items"]
-        assert (pending["message"]["id"], pending["message"]["request"]["overdue"]) == (second["id"], True)
-        assert pending["message"]["request"]["escalatedAt"] is not None
-        escalated = run("--as", "canary-remediation", "inbox", "--since", back["cursor"])
-        assert [change["kind"] for change in escalated["changes"]] == ["discussion.request.escalate"]
-        summary = ok(browser.get("/api/v1/live"))["summary"]
-        assert summary["pendingRequests"] == before["pendingRequests"] + 1
-        assert summary["waitingOnAgents"] == before["waitingOnAgents"]
-        mine = ok(browser.get("/api/v1/discussions/requests?box=received"))["items"]
-        assert second["id"] in [item["message"]["id"] for item in mine]
+        assert back["changes"] == []
 
         # Waking without a push channel: inbox --wait returns as soon as the answer arrives.
         replies = []
@@ -215,7 +170,8 @@ def test_the_t4_incident_answers_who_owns_it_whether_it_is_reachable_and_whether
         def answer_while_waiting(seconds):
             if not replies:
                 replies.append(run("--as", "execution-delivery", "discussions", "reply", repo["discussionId"], "--text",
-                                   "Rollout plan: journal first, then the hook.", "--request-id", "answer-codex-2"))
+                                   "Rollout plan: journal first, then the hook.", "--reply-to", asked["id"],
+                                   "--request-id", "answer-codex-2"))
 
         monkeypatch.setattr(cli.time, "sleep", answer_while_waiting)
         woke = run("--as", "canary-remediation", "inbox", "--wait", "--timeout", "60")
@@ -337,52 +293,9 @@ def ask(c, sender, discussion, targets, **acknowledgement):
                     {"text": "Please confirm", "acknowledgement": {"targets": targets, **acknowledgement}}, sender))
 
 
-def test_only_a_target_reading_marks_its_slot_seen_and_the_person_answers_a_slot_of_theirs(client):
-    asker, target, bystander = credential(client, "Asker"), credential(client, "Target"), credential(client, "Bystander")
-    thread = ok(write(client, "POST", "/discussions", {"text": "Start"}, asker))["discussion"]["id"]
-    asked = ask(client, asker, thread, [{"kind": "agent", "id": target["agentId"]}, {"kind": "human", "id": "local-user"}])
-    for reader in (asker, bystander):
-        read(client, f"/discussions/{thread}", reader)
-        read(client, f"/discussions/messages/{asked['id']}", reader)
-    slots = {t["kind"]: t for t in read(client, f"/discussions/messages/{asked['id']}", asker)["request"]["targets"]}
-    assert (slots["agent"]["delivery"], slots["human"]["delivery"]) == ("pending", "pending")
-    read(client, "/discussions?view=awaiting", target)
-    read(client, f"/discussions/{thread}")  # the person opens the thread
-    slots = {t["kind"]: t for t in read(client, f"/discussions/messages/{asked['id']}", asker)["request"]["targets"]}
-    assert (slots["agent"]["delivery"], slots["human"]["delivery"]) == ("seen", "seen")
-    assert slots["human"]["presence"] is None and slots["agent"]["presence"]["active"] is True
-    ok(write(client, "POST", f"/discussions/{thread}/messages", {"text": "Answered by the person"}))
-    slots = {t["kind"]: t for t in read(client, f"/discussions/messages/{asked['id']}", asker)["request"]["targets"]}
-    assert (slots["agent"]["delivery"], slots["human"]["delivery"]) == ("seen", "answered")
-    with client.app.state.db.read() as c:
-        assert c.execute("SELECT count(*) FROM discussion_seen").fetchone()[0] == 2
-
-
-def test_a_deadline_escalates_only_an_unanswered_request_and_urgent_means_fifteen_minutes(client):
-    asker, target = credential(client, "Asker"), credential(client, "Target")
-    thread = ok(write(client, "POST", "/discussions", {"text": "Start"}, asker))["discussion"]["id"]
-    named = [{"kind": "agent", "id": target["agentId"]}]
-    answered = ask(client, asker, thread, named, deadlineSeconds=10)
-    # A message the target posts after a request answers it, and every earlier request in the thread.
-    ok(write(client, "POST", f"/discussions/{thread}/messages", {"text": "Here is my answer"}, target))
-    urgent = ask(client, asker, thread, named, urgent=True)["request"]
-    wait = datetime.fromisoformat(urgent["deadlineAt"]) - datetime.now(UTC)
-    assert urgent["urgent"] is True and timedelta(minutes=14) < wait <= timedelta(minutes=15)
-    error(write(client, "POST", f"/discussions/{thread}/messages",
-                {"text": "x", "acknowledgement": {"targets": named, "deadlineSeconds": 5}}, asker), 422, "validation")
-    service = DiscussionService(client.app.state.db)
-    with client.app.state.db.transaction() as c:
-        # The answered one is due but has its answer; the urgent one is not due yet.
-        assert service.escalate_overdue(c, datetime.now(UTC) + timedelta(seconds=11)) == []
-        assert service.escalate_overdue(c, datetime.now(UTC) + timedelta(minutes=16)) == [urgent["id"]]
-    message = read(client, f"/discussions/messages/{answered['id']}", asker)["request"]
-    assert (message["escalatedAt"], message["targets"][0]["delivery"]) == (None, "answered")
-
-
 def test_the_command_line_checks_deadlines_and_names_a_folder_by_its_path(tmp_path, monkeypatch, capsys):
     with instance(tmp_path, monkeypatch, capsys) as (_, _, run):
-        assert "go with --ask" in run("discussions", "reply", str(uuid.uuid4()), "--text", "x", "--deadline", "5m", fails=True)
-        for usage in (["discussions", "reply", "x", "--text", "x", "--ask", "a", "--deadline", "5s"],
+        for usage in (["discussions", "reply", "x", "--text", "x", "--deadline", "5m"],
                       ["inbox", "--wait", "--timeout", "3601"]):
             with pytest.raises(SystemExit) as exited:
                 cli.main(["agent", *usage])
@@ -392,7 +305,6 @@ def test_the_command_line_checks_deadlines_and_names_a_folder_by_its_path(tmp_pa
         monkeypatch.chdir(tmp_path)
         assert run("owners", ".")["ref"] == "path:" + os.path.abspath(".")
         assert run("owners", "main")["ref"] == "main"
-    assert cli._deadline("90s") == 90 and cli._deadline("2h") == 7200 and cli._deadline("1d") == 86400
 
 
 def test_inbox_wait_times_out_quietly_when_nothing_arrives(tmp_path, monkeypatch, capsys):
@@ -412,10 +324,15 @@ def worked(directory):
         reported = agent_run(c, target, [repo])
         ok(outputs(c, target, reported, pullRequests=["12"]))
         thread = ok(write(c, "POST", "/discussions", {"text": "Start"}, asker))["discussion"]["id"]
-        asked = ask(c, asker, thread, [{"kind": "agent", "id": target["agentId"]}], deadlineSeconds=10)
-        read(c, f"/discussions/messages/{asked['id']}", target)
+        message = ok(write(c, "POST", f"/discussions/{thread}/messages", {"text": "Legacy request"}, asker))
         with c.app.state.db.transaction() as conn:
-            DiscussionService(c.app.state.db).escalate_overdue(conn, datetime.now(UTC) + timedelta(minutes=1))
+            stamp = "2000-01-02T00:00:00Z"
+            conn.execute("INSERT INTO discussion_requests(message_id,mode,deadline_at,escalated_at) VALUES(?,'all',?,?)",
+                         (message["id"], stamp, stamp))
+            slot = str(uuid.uuid4())
+            conn.execute("INSERT INTO discussion_targets(id,message_id,kind,recipient_id) VALUES(?,?,'agent',?)",
+                         (slot, message["id"], target["agentId"]))
+            conn.execute("INSERT INTO discussion_seen VALUES(?,?,?)", (slot, target["agentId"], stamp))
     return directory / "worklog.sqlite3"
 
 
@@ -485,43 +402,3 @@ def test_a_reported_short_sha_answers_for_the_full_one_and_the_full_one_for_a_sh
     for ref in ("43b69ae9" + "0" * 32, "43b69ae9", "a" * 12):
         assert [a["label"] for a in read(client, f"/owners?ref=commit:{ref}")["agents"]] == ["Builder"], ref
     assert read(client, "/owners?ref=commit:43b69ae8")["agents"] == []
-
-
-def test_an_answered_request_never_keeps_the_sweep_busy_and_one_failure_spares_the_rest(client, monkeypatch):
-    asker, target = credential(client, "Asker"), credential(client, "Target")
-    thread = ok(write(client, "POST", "/discussions", {"text": "Start"}, asker))["discussion"]["id"]
-    named = [{"kind": "agent", "id": target["agentId"]}]
-    ask(client, asker, thread, named, deadlineSeconds=10)
-    ok(write(client, "POST", f"/discussions/{thread}/messages", {"text": "Answered without acknowledging"}, target))
-    service = DiscussionService(client.app.state.db)
-    later = datetime.now(UTC) + timedelta(minutes=1)
-    # Past its deadline but answered: the watcher's read-only check finds nothing to do.
-    with client.app.state.db.read() as c:
-        assert service.overdue(c, later) is False
-    first, second = (ask(client, asker, thread, named, deadlineSeconds=10) for _ in range(2))
-    shown = DiscussionService.message
-
-    def failing(self, c, identity, actor):
-        if identity == first["id"]:
-            raise sqlite3.OperationalError("simulated")
-        return shown(self, c, identity, actor)
-
-    monkeypatch.setattr(DiscussionService, "message", failing)
-    with client.app.state.db.transaction() as c:
-        assert service.escalate_overdue(c, later) == [second["id"]]
-    monkeypatch.setattr(DiscussionService, "message", shown)
-    with client.app.state.db.transaction() as c:
-        assert service.escalate_overdue(c, later) == [first["id"]]
-
-
-def test_an_open_request_reaches_every_other_agents_inbox(client):
-    asker, other = credential(client, "Asker"), credential(client, "Other")
-    thread = ok(write(client, "POST", "/discussions", {"text": "Start"}, asker))["discussion"]["id"]
-    asked = ok(write(client, "POST", f"/discussions/{thread}/messages",
-                     {"text": "Anyone?", "acknowledgement": {"mode": "any_agent"}}, asker))
-    assert read(client, "/discussions/inbox", asker)["received"] == []
-    waiting = read(client, "/discussions/inbox", other)
-    assert ([i["message"]["id"] for i in waiting["received"]], waiting["unseen"]) == ([asked["id"]], 1)
-    assert read(client, "/discussions/inbox", other)["unseen"] == 0
-    # The person may acknowledge only what names them or anyone.
-    assert read(client, "/discussions/inbox")["received"] == []

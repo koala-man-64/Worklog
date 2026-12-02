@@ -79,7 +79,7 @@ ERROR_FIELDS_LIMIT = 1000
 DEADLINE = re.compile(r"([1-9][0-9]{0,6})([smhd]?)")
 DEADLINE_UNITS = {"": 1, "s": 1, "m": 60, "h": 3600, "d": 86400}
 # How long `inbox --wait` waits by default and at most, in seconds; it polls after about 2 and 5
-# seconds, then every 10, as `discussions wait` does.
+# seconds, then every 10.
 INBOX_WAIT_S = 300
 INBOX_WAIT_MAX_S = 3600
 # What CreateProcess fails with when the caller's job does not allow CREATE_BREAKAWAY_FROM_JOB.
@@ -456,7 +456,6 @@ def serve(directory: Path, port: int = DEFAULT_PORT) -> None:
         finished = threading.Event()
 
         def watch() -> None:
-            from worklog.discussions import ESCALATION_SWEEP, DiscussionService
             from worklog.leases import SWEEP_INTERVAL_SECONDS
             from worklog.maintenance import prune_receipts
 
@@ -464,9 +463,7 @@ def serve(directory: Path, port: int = DEFAULT_PORT) -> None:
             next_backup = time.monotonic() + backup_wait(backup_failures)
             next_prune = time.monotonic() + 3600
             next_usage = time.monotonic() + FLUSH_S
-            next_escalation = time.monotonic() + ESCALATION_SWEEP
             next_lease_sweep = time.monotonic() + SWEEP_INTERVAL_SECONDS
-            requests = DiscussionService(app.state.db)
             while not finished.wait(0.2):
                 request = _json_file(marker)
                 if request.get("instanceId") == instance_id and request.get("dataId") == data_id:
@@ -494,16 +491,6 @@ def serve(directory: Path, port: int = DEFAULT_PORT) -> None:
                     # Never raises: counts a write could not add wait for the next one.
                     app.state.usage.flush()
                     next_usage = time.monotonic() + FLUSH_S
-                if time.monotonic() >= next_escalation:
-                    # Requests whose deadline passed unanswered escalate to the person. A busy database
-                    # waits for the next sweep; a failure is only logged.
-                    try:
-                        if app.state.db.snapshot(DiscussionService.overdue):
-                            with app.state.db.transaction() as conn:
-                                requests.escalate_overdue(conn)
-                    except Exception as exc:
-                        print(f"Escalating Worklog requests failed: {type(exc).__name__}", file=sys.stderr, flush=True)
-                    next_escalation = time.monotonic() + ESCALATION_SWEEP
                 if time.monotonic() >= next_lease_sweep:
                     try:
                         app.state.leases.sweep()
@@ -1222,9 +1209,6 @@ def agent_command(args: argparse.Namespace, port: int, redact: list[str]) -> Any
     if args.agent_action == "agents":
         # The participant profile: who it is and where to reach it.
         return client.request("GET", "/discussions/participants/" + args.id)
-    if args.agent_action == "requests":
-        return client.request("GET", "/discussions/requests?" + urlencode(
-            {"box": "sent" if args.sent else "received", "state": args.state, "limit": args.limit, "offset": args.offset}))
     if args.agent_action == "inbox":
         return _inbox(client, args.since, args.wait, args.timeout)
     if args.agent_action == "search":
@@ -1781,53 +1765,14 @@ def _discussion_query(args: argparse.Namespace, *names: str, kinds: tuple[str, .
     return "?" + urlencode(values) if values else ""
 
 
-def _wait_for_discussion(client: AgentClient, identity: str, timeout: float) -> dict:
-    """Observe one request, never consume the independent discovery feed."""
-    deadline = time.monotonic() + timeout
-    route = "/discussions/messages/" + identity
-    delay_index = 0
-    failures = 0
-    deadline_result: dict = {"outcome": "unavailable", "error": "Worklog did not answer before the wait deadline"}
-    while (remaining := deadline - time.monotonic()) > 0:
-        try:
-            message = client.request("GET", route, timeout=min(30, remaining), deadline=deadline)
-        except AgentRequestError as exc:
-            if exc.status in {401, 403}:
-                return {"outcome": "authentication_failed" if exc.status == 401 else "forbidden", "error": str(exc)}
-            if exc.status is not None and exc.status < 500:
-                raise
-            failures += 1
-            deadline_result = {"outcome": "unavailable", "error": str(exc)}
-            if failures >= 3:
-                return deadline_result
-        else:
-            failures = 0
-            request = message.get("request")
-            if not request:
-                raise ValueError("This message has no acknowledgement request")
-            state = request["state"]
-            if state != "pending":
-                return {"outcome": state, "timedOut": False, "message": message}
-            deadline_result = {"outcome": "pending", "timedOut": True, "message": message}
-        remaining = deadline - time.monotonic()
-        if remaining > 0:
-            delay = (2, 5, 10)[min(delay_index, 2)] * random.uniform(0.9, 1.1)
-            delay_index += 1
-            time.sleep(min(delay, remaining))
-    return deadline_result
-
-
 def _inbox(client: AgentClient, since: str | None, wait: bool, timeout: float) -> dict:
-    """What waits on you and what came back to you. With `wait`, return as soon as something new
-    arrives after the cursor (by default, the moment this started), or at once when a request waiting
-    on you has not been seen yet; otherwise when the timeout passes, with timedOut. Three failed polls
-    in a row end the wait with an error; a refused credential ends it at once."""
+    """Read recent directed messages and replies, or wait for new ones after a cursor."""
     route = "/discussions/inbox"
     deadline = time.monotonic() + timeout
     last = client.request("GET", route + ("?" + urlencode({"since": since}) if since else ""))
     if not wait:
         return last
-    if last["unseen"] or (since and (last["answers"] or last["changes"])):
+    if since and (last["received"] or last["answers"]):
         return {**last, "timedOut": False}
     cursor = last["cursor"]
     delay_index, failures = 0, 0
@@ -1849,7 +1794,8 @@ def _inbox(client: AgentClient, since: str | None, wait: bool, timeout: float) -
             continue
         failures = 0
         last = polled
-        if polled["unseen"] or polled["answers"] or polled["changes"]:
+        cursor = polled["cursor"]
+        if polled["received"] or polled["answers"]:
             return {**polled, "timedOut": False}
 
 
@@ -1862,14 +1808,6 @@ def _owner_ref(value: str) -> str:
     if not re.match(r"[A-Za-z][A-Za-z0-9+.-]*://", value) and not separator and os.path.isdir(value):
         return "path:" + os.path.abspath(value)
     return value
-
-
-def _deadline(value: str) -> int:
-    found = DEADLINE.fullmatch(value.strip().lower())
-    seconds = int(found[1]) * DEADLINE_UNITS[found[2]] if found else 0
-    if not 10 <= seconds <= 604_800:
-        raise argparse.ArgumentTypeError("A deadline is a number with s, m, h or d, from 10s to 7d, such as 30m")
-    return seconds
 
 
 def _inbox_timeout(value: str) -> float:
@@ -1902,8 +1840,6 @@ def discussion_command(client: AgentClient, args: argparse.Namespace) -> Any:
     if action == "read":
         route = base + ("/messages/" if args.message else "/") + args.id
         return client.request("GET", route + ("" if args.message else _discussion_query(args, "limit", "offset")))
-    if action == "wait":
-        return _wait_for_discussion(client, args.id, args.timeout)
     if action == "roles":
         verb = args.role_action
         if verb == "list":
@@ -1918,25 +1854,15 @@ def discussion_command(client: AgentClient, args: argparse.Namespace) -> Any:
             if getattr(args, "note", None) is not None:
                 payload["note"] = args.note
             route = base + "/roles/" + args.id + "/" + verb
-    elif action in {"ack", "cancel"}:
-        payload = {"targetIds": args.target} if action == "ack" and args.target else {}
-        route = base + "/messages/" + args.id + ("/acknowledge" if action == "ack" else "/cancel")
     else:
-        if args.ask and args.file:
-            raise ValueError("Give --ask with --text; a --file names its own acknowledgement")
-        if (args.deadline is not None or args.urgent) and not args.ask:
-            raise ValueError("--deadline and --urgent go with --ask; a --file gives acknowledgement.deadlineSeconds or urgent")
+        if args.notify and args.file:
+            raise ValueError("Give --notify with --text; a --file can include its own recipients")
         payload = _payload(args.file) if args.file else {"text": args.text}
-        if args.ask:
-            # Each named one must acknowledge: an agent by its identity, or the person, as person or local-user.
-            asked = dict.fromkeys("local-user" if who == "person" else who for who in args.ask)
-            payload["acknowledgement"] = {"mode": "all", "targets": [
-                {"kind": "human", "id": who} if who == "local-user" else {"kind": "agent", "id": who} for who in asked]}
-            # Unanswered by then, it escalates to the person (v33).
-            if args.deadline is not None:
-                payload["acknowledgement"]["deadlineSeconds"] = args.deadline
-            if args.urgent:
-                payload["acknowledgement"]["urgent"] = True
+        if args.notify:
+            recipients = dict.fromkeys("local-user" if who == "person" else who for who in args.notify)
+            payload["notify"] = [
+                {"kind": "human" if who == "local-user" else "agent", "id": who} for who in recipients
+            ]
         if args.as_role:
             payload["onBehalfOfRoleId"] = args.as_role
         if args.chat:
@@ -1955,13 +1881,6 @@ def discussion_command(client: AgentClient, args: argparse.Namespace) -> Any:
                                        for value in args.context]
         route = base if action == "post" else base + "/" + args.id + "/messages"
     return client.request("POST", route, payload, request_id=args.request_id)
-
-
-def _wait_timeout(value: str) -> float:
-    result = float(value)
-    if not 0 < result <= 60:
-        raise argparse.ArgumentTypeError("Wait timeout must be greater than 0 and at most 60 seconds")
-    return result
 
 
 def _discussion_parser(actions: Any) -> None:
@@ -1983,7 +1902,7 @@ def _discussion_parser(actions: Any) -> None:
     avatar.add_argument("name", help="An available name from `avatars`, such as teal-visor-antenna")
     write(avatar)
     listing = commands.add_parser("list")
-    listing.add_argument("--view", choices=("all", "awaiting", "awaiting_you", "archived"), default="all")
+    listing.add_argument("--view", choices=("all", "for_you", "archived"), default="all")
     listing.add_argument("--q")
     listing.add_argument("--repo", help="A free-text repository label older threads carry")
     listing.add_argument("--pinned", action="store_const", const="true", help="Only the threads the person pinned")
@@ -2005,21 +1924,15 @@ def _discussion_parser(actions: Any) -> None:
         if verb == "reply":
             command.add_argument("id")
         source = command.add_mutually_exclusive_group(required=True)
-        source.add_argument("--file", help="JSON object, or - for stdin; supports acknowledgement requests")
+        source.add_argument("--file", help="JSON object, or - for stdin")
         source.add_argument("--text")
         command.add_argument("--as-role")
         command.add_argument("--chat")
         if verb == "reply":
             command.add_argument("--reply-to", metavar="MESSAGE_ID",
                                  help="Reply to this specific message in the discussion")
-        command.add_argument("--ask", action="append", metavar="AGENT_ID|person",
-                             help="Ask this agent, or the person (person or local-user), to acknowledge the message; "
-                                  "repeat for more")
-        command.add_argument("--deadline", type=_deadline, metavar="DURATION",
-                             help="With --ask: escalate to the person if a target has neither acknowledged nor answered "
-                                  "by then, such as 30m (10s to 7d)")
-        command.add_argument("--urgent", action="store_true",
-                             help="With --ask: mark it urgent; without --deadline it escalates after 15 minutes")
+        command.add_argument("--notify", "--ask", action="append", metavar="AGENT_ID|person",
+                             help="Notify an agent or the person about this message; repeat for more")
         if verb == "post":
             command.add_argument("--title")
             command.add_argument("--context", action="append", metavar="TYPE:ID", help="Tag the thread with a record; repeat for more")
@@ -2029,15 +1942,6 @@ def _discussion_parser(actions: Any) -> None:
         command.add_argument("id")
         context(command, required=True)
         write(command)
-    for verb in ("ack", "cancel"):
-        command = commands.add_parser(verb)
-        command.add_argument("id")
-        if verb == "ack":
-            command.add_argument("--target", action="append", help="Explicit acknowledgement target slot ID; repeat for multiple slots")
-        write(command)
-    waiting = commands.add_parser("wait")
-    waiting.add_argument("id")
-    waiting.add_argument("--timeout", type=_wait_timeout, default=30)
     roles = commands.add_parser("roles").add_subparsers(dest="role_action", required=True)
     role_list = roles.add_parser("list")
     context(role_list)
@@ -2507,20 +2411,9 @@ def parser() -> argparse.ArgumentParser:
     agents.add_subparsers(dest="agents_action", required=True).add_parser(
         "show", help="Its chat, provider, directory, last activity, open runs, participation and outputs").add_argument(
         "id", help="An agentId, such as a message's authorId")
-    requests = actions.add_parser("requests", help="Acknowledgement requests you sent or that wait on you, "
-                                                   "with how far each got")
-    requests_actions = requests.add_subparsers(dest="requests_action", required=True)
-    listing = requests_actions.add_parser("list", help="Received unless --sent; pending unless --state says otherwise")
-    box = listing.add_mutually_exclusive_group()
-    box.add_argument("--sent", action="store_true", help="The requests you sent, or sent in the name of a role you own")
-    box.add_argument("--received", action="store_true", help="The requests with a slot for you (the default)")
-    listing.add_argument("--state", choices=("pending", "ended", "all"), default="pending")
-    listing.add_argument("--limit", type=int, default=50)
-    listing.add_argument("--offset", type=int, default=0)
-    inbox = actions.add_parser("inbox", help="What waits on you and what came back to you; --wait blocks until "
-                                             "something arrives")
+    inbox = actions.add_parser("inbox", help="Directed discussion messages and replies")
     inbox.add_argument("--wait", action="store_true",
-                       help="Return as soon as a request or an answer for you arrives, or the timeout passes")
+                       help="Wait for a new directed message or reply until the timeout")
     inbox.add_argument("--timeout", type=_inbox_timeout, default=INBOX_WAIT_S,
                        help=f"With --wait: seconds to wait (default {INBOX_WAIT_S}, at most {INBOX_WAIT_MAX_S})")
     inbox.add_argument("--since", metavar="CURSOR", help="Report what arrived after this cursor from an earlier inbox")

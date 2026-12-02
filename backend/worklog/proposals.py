@@ -870,10 +870,7 @@ class ProposalService:
                     "title": title,
                     "text": body,
                     "contexts": contexts,
-                    "acknowledgement": {
-                        "mode": "all",
-                        "targets": [{"kind": "agent", "id": agent["id"]}],
-                    },
+                    "notify": [{"kind": "agent", "id": agent["id"]}],
                 },
             )
         except AppError as exc:

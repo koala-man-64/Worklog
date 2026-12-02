@@ -8,14 +8,14 @@ from fastapi import Body, FastAPI, Query, Request
 from . import lease_models as lm
 from . import models as m
 from . import responses as out
-from .session_launches import AgentChats, SessionLauncher
+from .discussion_api import retired_discussion_request
+from .session_launches import SessionLauncher
 
 
-def install_session_routes(app: FastAPI, launcher: SessionLauncher, chats: AgentChats) -> None:
-    # Open the chat of the agent a pending request's slot waits on, with a message to paste (R11).
-    @app.post("/api/v1/discussions/messages/{identity}/open-chat", response_model=out.AgentChatOpened)
-    def open_agent_chat(identity: str, body: m.AgentChatOpen, request: Request) -> dict:
-        return chats.open(identity, body.targetId, request.state.actor)
+def install_session_routes(app: FastAPI, launcher: SessionLauncher) -> None:
+    @app.post("/api/v1/discussions/messages/{identity}/open-chat", response_model=out.AgentChatOpened, deprecated=True)
+    def open_agent_chat(identity: str, body: m.AgentChatOpen) -> dict:
+        raise retired_discussion_request()
 
     @app.post("/api/v1/work-items/{identity}/sessions", response_model=out.SessionLaunch, response_model_exclude_unset=True)
     def start_session(identity: str, body: m.SessionStart, request: Request) -> dict:

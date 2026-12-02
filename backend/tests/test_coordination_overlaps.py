@@ -256,26 +256,22 @@ def test_rule_11_from_the_command_line_an_agent_asks_the_one_whose_work_overlaps
     assert (profile["label"], profile["active"], profile["working"][0]["contexts"][0]["repositoryId"]) == ("Builder", True, repo["id"])
     asked = agent_command(capsys, "discussions", "reply", said["discussionId"], "--text", "I change the lexer too; may I take the reader?",
                           "--ask", said["authorId"], "--request-id", "overlap-ask-1")
-    assert [(t["kind"], t["recipientId"]) for t in asked["request"]["targets"]] == [("agent", builder["agentId"])]
-    assert [d["id"] for d in read(client, "/discussions?view=awaiting", reviewer)["items"]] == [repo["discussionId"]]
+    assert read(client, "/discussions?view=for_you", reviewer)["items"] == []
 
-    # The builder finds the request waiting on it, answers in the thread and acknowledges it.
-    assert [d["id"] for d in read(client, "/discussions?view=awaiting", builder)["items"]] == [repo["discussionId"]]
-    reply(client, repo["discussionId"], "Yes: I keep the lexer, you take the reader.", builder)
-    slots = read(client, f"/discussions/messages/{asked['id']}", builder)["request"]["actionableTargetIds"]
-    done = ok(write(client, "POST", f"/discussions/messages/{asked['id']}/acknowledge", {"targetIds": slots}, builder))
-    assert done["request"]["state"] == "satisfied"
-    assert read(client, "/discussions?view=awaiting", builder)["items"] == []
+    # Directed notification reaches the builder, who can respond in the shared thread.
+    inbox = read(client, "/discussions/inbox", builder)
+    assert [entry["message"]["id"] for entry in inbox["received"]] == [asked["id"]]
+    assert asked["request"] is None
+    reply(client, repo["discussionId"], "Yes, I keep the lexer. You take the reader.", builder)
 
     # The person is asked by either name, and nobody can ask themselves.
     person_asked = agent_command(capsys, "discussions", "reply", repo["discussionId"], "--text", "Which of us takes the parser docs?",
                                  "--ask", "person", "--ask", "local-user", "--request-id", "overlap-ask-person")
-    assert [(t["kind"], t["recipientId"]) for t in person_asked["request"]["targets"]] == [("human", "local-user")]
-    assert [d["id"] for d in read(client, "/discussions?view=awaiting")["items"]] == [repo["discussionId"]]
+    assert [entry["message"]["id"] for entry in read(client, "/discussions/inbox")["received"]] == [person_asked["id"]]
     code, refused = agent_command(capsys, "discussions", "reply", repo["discussionId"], "--text", "Note to self",
                                   "--ask", reviewer["agentId"], "--request-id", "overlap-ask-self")
-    assert code == 1 and "HTTP 422 validation: Nobody acknowledges their own message" in refused
-    assert '"acknowledgement.targets.0.id":"self"' in refused
+    assert code == 1 and "HTTP 422 validation: Choose a recipient other than the author" in refused
+    assert '"notify.0.id":"self"' in refused
     mine = {"text": "Me?", "acknowledgement": {"mode": "any", "targets": [{"kind": "agent", "id": builder["agentId"]},
                                                                          {"kind": "human", "id": "local-user"}]}}
     assert error(write(client, "POST", f"/discussions/{repo['discussionId']}/messages", mine), 422, "validation")["fields"] == {

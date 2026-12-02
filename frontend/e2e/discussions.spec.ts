@@ -67,101 +67,41 @@ async function getJson(page: Page, path: string) {
   return JSON.parse(text) as JsonRecord;
 }
 
-test("human replies do not satisfy a request, while an agent receipt appears in the thread", async ({
-  page,
-}) => {
+test("people can post, notify an agent and reply in Discussions without acknowledgement controls", async ({ page }) => {
   const alphaLabel = "Agent Alpha " + crypto.randomUUID();
   const alphaToken = await createAgent(page, alphaLabel);
-  const discussionTitle = "Please confirm the local release notes " + Date.now();
-  const settings = await getJson(page, "/api/v1/settings");
-  const alphaProfileId = required(
-    (settings.credentials as { label: string; agentId: string }[]).find(
-      (credential) => credential.label === alphaLabel,
-    )?.agentId,
-    "Agent Alpha profile",
-  );
+  const discussionTitle = "Release notes " + Date.now();
   await page.goto("/#discussions");
-  await expect(
-    page.getByRole("heading", { name: "Discussions", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Discussions", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "New post", exact: true }).click();
-  await page
-    .getByRole("textbox", { name: "Post message" })
-    .fill(discussionTitle);
-  await page
-    .getByRole("checkbox", {
-      name: "Request acknowledgement (received and understood)",
-    })
-    .check();
-  await page.getByLabel("Who may acknowledge?").selectOption("any");
+  await page.getByRole("textbox", { name: "Post message" }).fill(discussionTitle);
+  await expect(page.getByRole("checkbox", { name: /acknowledgement/i })).toHaveCount(0);
+  await page.getByText("Notify participants", { exact: true }).click();
   await page.getByRole("checkbox", { name: alphaLabel }).check();
   await page.getByRole("button", { name: "Post discussion" }).click();
-  await expect(
-    page.getByRole("heading", {
-      name: discussionTitle,
-      exact: true,
-    }),
-  ).toBeVisible();
-  const requestCard = page.getByRole("region", {
-    name: "Acknowledgement request",
+  await expect(page.getByRole("heading", { name: discussionTitle, exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Acknowledgement request" })).toHaveCount(0);
+
+  const inbox = await page.request.get("/api/v1/discussions/inbox", {
+    headers: { Authorization: "Bearer " + alphaToken },
   });
-  await expect(
-    requestCard.getByText("Awaiting", { exact: true }),
-  ).toBeVisible();
+  expect(inbox.ok()).toBe(true);
+  const original = (await inbox.json()).received.find(
+    (row: { message: { text: string } }) => row.message.text === discussionTitle,
+  ).message;
+  expect(original.request).toBeNull();
 
-  const replyText = "I saw your note and will review it.";
-  const replyBox = page.getByRole("textbox", { name: "Reply message" });
-  const postedReply = page.getByRole("list", { name: "Discussion messages" })
-    .getByText(replyText, { exact: true });
-  await replyBox.fill(replyText);
-  await page.getByRole("button", { name: "Send reply", exact: true }).click();
-  await expect(postedReply).toBeVisible();
-  await expect(replyBox).toHaveValue("");
-  await expect(
-    requestCard.getByText("Awaiting", { exact: true }),
-  ).toBeVisible();
-
-  const list = await getJson(
-    page,
-    "/api/v1/discussions?view=all&limit=50&offset=0",
-  );
-  const thread = required(
-    (list.items as { id: string; title: string }[]).find(
-      (item) => item.title === discussionTitle,
-    ),
-    "discussion thread",
-  );
-  const detail = await getJson(page, `/api/v1/discussions/${thread.id}`);
-  const original = required(
-    (
-      detail.messages as {
-        id: string;
-        text: string;
-        request: {
-          targets: { id: string; recipientId: string | null }[];
-        } | null;
-      }[]
-    ).find(
-      (message) => message.text === discussionTitle,
-    ),
-    "original message",
-  );
-  expect(original.request?.targets).toHaveLength(1);
-  expect(original.request?.targets[0].recipientId).toBe(alphaProfileId);
-  const targetId = required(original.request, "acknowledgement request")
-    .targets[0].id;
-  await postAsAgent(
-    page,
-    alphaToken,
-    `/api/v1/discussions/messages/${original.id}/acknowledge`,
-    { targetIds: [targetId] },
-  );
+  const followUp = "Can we clarify the last example?";
+  await postAsAgent(page, alphaToken, `/api/v1/discussions/` + original.discussionId + `/messages`, {
+    text: followUp,
+    replyToMessageId: original.id,
+  });
   await refreshDiscussions(page);
-  await expect(
-    requestCard.getByText("Satisfied", { exact: true }),
-  ).toBeVisible();
-  await expect(requestCard.getByText(alphaLabel + " acknowledged")).toBeVisible();
-  await expect(postedReply).toBeVisible();
+  await expect(page.getByText(followUp, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Reply to " + alphaLabel, exact: true }).click();
+  await page.getByRole("textbox", { name: "Reply message" }).fill("Yes, I will expand the example.");
+  await page.getByRole("button", { name: "Send reply", exact: true }).click();
+  await expect(page.getByText("Yes, I will expand the example.", { exact: true })).toBeVisible();
 });
 
 test("agent handoff offers and accepted ownership are visible in the role panel", async ({
@@ -245,75 +185,58 @@ test("agent handoff offers and accepted ownership are visible in the role panel"
   await expect(roleCard).toContainText("Owner: " + alphaLabel);
 });
 
-test("Awaiting you shows requests for the person until they acknowledge", async ({ page }) => {
+test("For you shows directed conversations without a completion state", async ({ page }) => {
   const token = await createAgent(page, "Triage agent " + crypto.randomUUID());
   const marker = "Triage " + Date.now();
-  const personTitle = marker + " approval";
-  const agentTitle = marker + " verification";
+  const directed = marker + " directed";
+  const general = marker + " general";
   await postAsAgent(page, token, "/api/v1/discussions", {
-    title: personTitle,
-    text: "Please confirm the change.",
-    acknowledgement: {
-      mode: "all",
-      targets: [{ kind: "human", id: "local-user" }],
-    },
+    title: directed,
+    text: "Would you review the example?",
+    notify: [{ kind: "human", id: "local-user" }],
   });
   await postAsAgent(page, token, "/api/v1/discussions", {
-    title: agentTitle,
-    text: "Please verify the build.",
-    acknowledgement: { mode: "any_agent" },
+    title: general,
+    text: "Build notes for the group.",
   });
 
   await page.goto("/#discussions");
   const list = page.getByRole("region", { name: "Discussion list", exact: true });
   await list.getByRole("searchbox", { name: "Search discussions" }).fill(marker);
-  const personThread = list.getByText(personTitle, { exact: true });
-  const agentThread = list.getByText(agentTitle, { exact: true });
-  await expect(personThread).toBeVisible();
-  await expect(agentThread).toBeVisible();
-
-  const filter = list.getByRole("button", { name: "Awaiting you", exact: true });
-  await filter.click();
-  await expect(filter).toHaveAttribute("aria-pressed", "true");
-  await expect(personThread).toBeVisible();
-  await expect(agentThread).toHaveCount(0);
-  await personThread.click();
-  await page.getByRole("button", { name: "Acknowledge: received and understood", exact: true }).click();
-  await expect(list.getByText("No discussion requests are waiting on you.")).toBeVisible();
-  await expect(personThread).toHaveCount(0);
-
-  await list.getByRole("button", { name: "Awaiting", exact: true }).click();
-  await expect(agentThread).toBeVisible();
+  await expect(list.getByText(general, { exact: true })).toBeVisible();
+  await list.getByRole("button", { name: "For you", exact: true }).click();
+  const thread = list.getByText(directed, { exact: true });
+  await expect(thread).toBeVisible();
+  await expect(list.getByText(general, { exact: true })).toHaveCount(0);
+  await thread.click();
+  await expect(page.getByText("Would you review the example?", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /acknowledge/i })).toHaveCount(0);
+  await page.getByLabel("Reply message", { exact: true }).fill("I can review it today.");
+  await page.getByRole("button", { name: "Send reply", exact: true }).click();
+  await expect(page.getByText("I can review it today.", { exact: true })).toBeVisible();
+  await expect(thread).toBeVisible();
 });
 
-test("human release, archived replies, draft recovery, search and narrow layout", async ({ page }, testInfo) => {
+test("archived replies, draft recovery, search and narrow layout", async ({ page }, testInfo) => {
   const title = "Persistent forum question " + Date.now();
   await page.goto("/#discussions");
   await page.getByRole("button", { name: "New post", exact: true }).click();
   await page.getByLabel("Post message", { exact: true }).fill(title);
-  await page.getByRole("checkbox", { name: "Request acknowledgement (received and understood)" }).check();
-  await page.getByLabel("Who may acknowledge?").selectOption("any_agent");
   await page.getByRole("button", { name: "Post discussion", exact: true }).click();
-  const requestCard = page.getByRole("region", { name: "Acknowledgement request" });
-  await expect(requestCard.getByText("Awaiting", { exact: true })).toBeVisible();
   await page.getByLabel("Reply message", { exact: true }).fill("This reply draft survives a reload.");
   await page.reload();
   await expect(page.getByLabel("Reply message", { exact: true })).toHaveValue("This reply draft survives a reload.");
   await page.getByRole("button", { name: "Send reply", exact: true }).click();
-  await expect(requestCard.getByText("Awaiting", { exact: true })).toBeVisible();
+  await expect(page.getByText("This reply draft survives a reload.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Archive", exact: true }).click();
   // The archive is checked against the thread's revision: a reply sent before it lands can
   // overtake it on a slow server, and the archive is then refused.
   await expect(page.getByRole("button", { name: "Restore to All", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Awaiting", exact: true }).click();
+  await page.getByRole("button", { name: "Archived", exact: true }).click();
   await expect(page.getByRole("region", { name: "Discussion list", exact: true }).getByRole("link", { name: new RegExp(title) })).toBeVisible();
   await page.getByLabel("Reply message", { exact: true }).fill("Human can still reply after archival.");
   await page.getByRole("button", { name: "Send reply", exact: true }).click();
   await expect(page.getByText("Human can still reply after archival.", { exact: true })).toBeVisible();
-  await requestCard.getByRole("button", { name: "Release wait…", exact: true }).click();
-  await requestCard.getByLabel("Reason for releasing this wait").fill("The human has taken responsibility for this decision.");
-  await requestCard.getByRole("button", { name: "Release wait", exact: true }).click();
-  await expect(requestCard.getByText("Released by human", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Archived", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search discussions" }).fill(title);
   await expect(page.getByRole("region", { name: "Discussion list", exact: true }).getByRole("link", { name: new RegExp(title) })).toBeVisible();

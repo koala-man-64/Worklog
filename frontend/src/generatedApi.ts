@@ -13,7 +13,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Open Agent Chat */
+        /**
+         * Open Agent Chat
+         * @deprecated
+         */
         post: operations["open_agent_chat_api_v1_discussions_messages__identity__open_chat_post"];
         delete?: never;
         options?: never;
@@ -3634,7 +3637,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Requests */
+        /**
+         * Requests
+         * @deprecated
+         */
         get: operations["requests_api_v1_discussions_requests_get"];
         put?: never;
         post?: never;
@@ -3687,7 +3693,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Acknowledge */
+        /**
+         * Acknowledge
+         * @deprecated
+         */
         post: operations["acknowledge_api_v1_discussions_messages__identity__acknowledge_post"];
         delete?: never;
         options?: never;
@@ -3704,7 +3713,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancel Request */
+        /**
+         * Cancel Request
+         * @deprecated
+         */
         post: operations["cancel_request_api_v1_discussions_messages__identity__cancel_post"];
         delete?: never;
         options?: never;
@@ -3721,7 +3733,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Release Request */
+        /**
+         * Release Request
+         * @deprecated
+         */
         post: operations["release_request_api_v1_discussions_messages__identity__release_post"];
         delete?: never;
         options?: never;
@@ -6627,6 +6642,9 @@ export interface components {
             chatId?: string | null;
             /** Onbehalfofroleid */
             onBehalfOfRoleId?: string | null;
+            /** Notify */
+            notify?: components["schemas"]["Target"][] | null;
+            /** @deprecated */
             acknowledgement?: components["schemas"]["Acknowledgement"] | null;
             /** Title */
             title?: string | null;
@@ -8517,6 +8535,9 @@ export interface components {
             chatId?: string | null;
             /** Onbehalfofroleid */
             onBehalfOfRoleId?: string | null;
+            /** Notify */
+            notify?: components["schemas"]["Target"][] | null;
+            /** @deprecated */
             acknowledgement?: components["schemas"]["Acknowledgement"] | null;
             /** Replytomessageid */
             replyToMessageId?: string | null;
@@ -22493,7 +22514,7 @@ export interface operations {
     list_discussions_api_v1_discussions_get: {
         parameters: {
             query?: {
-                view?: "all" | "awaiting" | "awaiting_you" | "archived";
+                view?: "all" | "for_you" | "awaiting" | "awaiting_you" | "archived";
                 q?: string;
                 contextType?: ("item" | "roadmap" | "step" | "repository" | "ticket" | "person" | "resource" | "question" | "decision") | null;
                 contextId?: string | null;

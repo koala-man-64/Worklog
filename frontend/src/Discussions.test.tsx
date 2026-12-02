@@ -7,7 +7,6 @@ import { AVATAR_COLORS } from "./Avatar";
 import { Discussions } from "./Discussions";
 import type {
   AcknowledgementRequest,
-  AgentChatOpened,
   DiscussionDetail,
   DiscussionList,
   DiscussionMessage,
@@ -63,7 +62,7 @@ function summary(fields: Partial<DiscussionSummary> = {}): DiscussionSummary {
     pinnedAt: null,
     contexts: [],
     repos: [],
-    pendingCount: 1,
+    pendingCount: 0,
     repository: null,
     ...fields,
   };
@@ -126,7 +125,7 @@ function message(fields: Partial<DiscussionMessage> = {}): DiscussionMessage {
     chatId: null,
     onBehalfOfRoleId: null,
     ownershipGeneration: null,
-    request: requestState(),
+    request: null,
     ...fields,
   };
 }
@@ -196,18 +195,7 @@ function serve({
       if (method === "GET") {
         if (path === "/discussions") {
           const view = url.searchParams.get("view");
-          const shown =
-            view === "awaiting"
-              ? currentSummary.pendingCount > 0
-                ? [currentSummary]
-                : []
-              : view === "archived"
-                ? currentSummary.archived
-                  ? [currentSummary]
-                  : []
-                : currentSummary.archived
-                  ? []
-                  : [currentSummary];
+          const shown = currentSummary.archived === (view === "archived") ? [currentSummary] : [];
           return json({
             items: shown,
             total: shown.length,
@@ -239,22 +227,11 @@ function serve({
         const created = summary({
           id: "created-discussion",
           title: String(body.title),
-          pendingCount: body.acknowledgement ? 1 : 0,
         });
         const createdMessage = message({
           id: "created-message",
           discussionId: created.id,
           text: String(body.text),
-          request: body.acknowledgement
-            ? requestState({
-                id: "created-message",
-                mode: (
-                  body.acknowledgement as {
-                    mode: "all" | "any" | "any_agent" | "anyone";
-                  }
-                ).mode,
-              })
-            : null,
         });
         currentSummary = created;
         currentMessages = [createdMessage];
@@ -265,7 +242,7 @@ function serve({
         const reply = message({
           id: "message-2",
           text: String(body.text),
-          request: null,
+          replyToMessageId: (body.replyToMessageId as string | undefined) ?? null,
           createdAt: "2026-11-01T10:05:00Z",
         });
         currentMessages = [...currentMessages, reply];
@@ -284,69 +261,6 @@ function serve({
           revision: currentSummary.revision + 1,
         };
         return json(currentSummary);
-      }
-
-      if (
-        method === "POST" &&
-        path === "/discussions/messages/message-1/release"
-      ) {
-        const updated = message({
-          request: requestState({
-            state: "released_by_human",
-            reason: String(body.reason),
-            terminalActorLabel: "You",
-          }),
-        });
-        currentMessages = currentMessages.map((entry) =>
-          entry.id === updated.id ? updated : entry,
-        );
-        currentSummary = {
-          ...currentSummary,
-          pendingCount: 0,
-          updatedAt: "2026-11-01T10:06:00Z",
-        };
-        return json(updated);
-      }
-
-      if (
-        method === "POST" &&
-        path === "/discussions/messages/message-1/open-chat"
-      ) {
-        // Agent Beta's chat opens; any other agent's chat is not on this computer.
-        const opened = body.targetId === "target-b";
-        return json({
-          messageId: "message-1",
-          targetId: String(body.targetId),
-          agentId: opened ? agentB.id : "agent-c",
-          agentLabel: opened ? agentB.label : "Agent Gamma",
-          chatId: "0190f4c2-7a5e-7d31-9b8a-3c6e2f1d4a07",
-          directory: "C:\\Projects\\control-plane",
-          provider: opened ? "codex" : null,
-          sessionId: opened ? "0190f4c2-7a5e-7d31-9b8a-3c6e2f1d4a07" : null,
-          opened,
-          message: opened
-            ? "Asked the Codex app to open Agent Beta's chat. Paste the message below into it and send it."
-            : "Worklog found no Claude or Codex chat with the ID Agent Gamma reported on this computer. Paste the message below where it works.",
-          paste:
-            "A Worklog request waits on you.\n1. Read it: worklog agent --as NAME discussions read message-1 --message",
-        } satisfies AgentChatOpened);
-      }
-
-      if (
-        method === "POST" &&
-        path === "/discussions/messages/message-1/cancel"
-      ) {
-        const updated = message({
-          request: requestState({
-            state: "cancelled",
-            terminalActorLabel: "You",
-          }),
-        });
-        currentMessages = currentMessages.map((entry) =>
-          entry.id === updated.id ? updated : entry,
-        );
-        currentSummary = { ...currentSummary, pendingCount: 0 };
-        return json(updated);
       }
 
       if (
@@ -396,7 +310,7 @@ beforeEach(() => {
   setDataContext("discussion-test-" + crypto.randomUUID());
 });
 
-it("posts plain text with a derived title and explicit named recipients, including an unassigned role", async () => {
+it("posts a discussion with a derived title and optional notification recipients", async () => {
   const user = userEvent.setup();
   const api = serve();
   renderPage();
@@ -407,25 +321,10 @@ it("posts plain text with a derived title and explicit named recipients, includi
     screen.getByRole("textbox", { name: "Post message" }),
     "Pack release files.\nKeep their hashes with the bundle.",
   );
-  // A new thread takes no free-text repository labels (schema v22).
-  expect(
-    screen.queryByLabelText("Repository labels (optional)"),
-  ).not.toBeInTheDocument();
-  await user.click(
-    screen.getByRole("checkbox", {
-      name: "Request acknowledgement (received and understood)",
-    }),
-  );
-  await user.selectOptions(
-    screen.getByLabelText("Who may acknowledge?"),
-    "all",
-  );
+  expect(screen.queryByLabelText(/acknowledgement/i)).not.toBeInTheDocument();
+  await user.click(screen.getByText("Notify participants", { selector: "summary" }));
   await user.click(screen.getByRole("checkbox", { name: "Agent Alpha" }));
-  await user.click(
-    screen.getByRole("checkbox", {
-      name: /Data steward.*Launch readiness.*unassigned/,
-    }),
-  );
+  await user.click(screen.getByRole("checkbox", { name: /Reviewer.*owned by Agent Beta/ }));
   await user.click(screen.getByRole("button", { name: "Post discussion" }));
 
   await screen.findByRole("heading", { name: "Pack release files." });
@@ -433,16 +332,14 @@ it("posts plain text with a derived title and explicit named recipients, includi
     (call) => call.path === "/discussions" && call.method === "POST",
   );
   expect(created?.body).not.toHaveProperty("repos");
+  expect(created?.body).not.toHaveProperty("acknowledgement");
   expect(created?.body).toMatchObject({
     title: "Pack release files.",
     text: "Pack release files.\nKeep their hashes with the bundle.",
-    acknowledgement: {
-      mode: "all",
-      targets: [
-        { kind: "agent", id: agentA.id },
-        { kind: "role", id: unassignedRole.id },
-      ],
-    },
+    notify: [
+      { kind: "agent", id: agentA.id },
+      { kind: "role", id: assignedRole.id },
+    ],
   });
 });
 
@@ -492,229 +389,29 @@ it("links each tag to its record by the title the discussion brings, whatever it
   ).toHaveAttribute("href", "#roadmaps/roadmap-1/step-1");
 });
 
-it("keeps human replies separate from acknowledgement and records a human release reason", async () => {
+it("renders legacy messages as conversation and can reply to a specific message", async () => {
   const user = userEvent.setup();
-  const api = serve();
-  renderPage();
-  await user.click(await screen.findByRole("link", { name: /Project notes/ }));
-  await screen.findByRole("heading", { name: "Project notes" });
-  const requestCard = screen.getByRole("region", {
-    name: "Acknowledgement request",
-  });
-  expect(within(requestCard).getByText("Awaiting")).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", {
-      name: "Acknowledge: received and understood",
-    }),
-  ).not.toBeInTheDocument();
-
-  await user.type(
-    screen.getByRole("textbox", { name: "Reply message" }),
-    "I reviewed the convention.",
-  );
-  await user.click(screen.getByRole("button", { name: "Send reply" }));
-  await screen.findByText("I reviewed the convention.");
-  await waitFor(() =>
-    expect(
-      api.calls.find(
-        (call) => call.path === "/discussions/discussion-1/messages",
-      )?.body,
-    ).toMatchObject({
-      text: "I reviewed the convention.",
-      acknowledgement: null,
-    }),
-  );
-  expect(within(requestCard).getByText("Awaiting")).toBeInTheDocument();
-
-  await user.click(screen.getByRole("button", { name: "Release wait…" }));
-  await user.type(
-    screen.getByRole("textbox", { name: "Reason for releasing this wait" }),
-    "The information is no longer needed.",
-  );
-  await user.click(screen.getByRole("button", { name: "Release wait" }));
-  await screen.findByText("Released by human");
-  expect(
-    api.calls.find(
-      (call) => call.path === "/discussions/messages/message-1/release",
-    )?.body,
-  ).toEqual({ reason: "The information is no longer needed." });
-});
-
-it("shows how far a request got, a stale agent, and a request escalated to the person", async () => {
-  const user = userEvent.setup();
-  const target = (
-    id: string,
-    label: string,
-    delivery: "seen" | "answered",
-    stale: boolean,
-  ) => ({
-    id,
-    kind: "agent" as const,
-    recipientId: id,
-    label,
-    ownerId: null,
-    ownershipGeneration: null,
-    acknowledged: false,
-    acknowledgedBy: null,
-    delivery,
-    seenAt: "2026-11-01T10:01:00Z",
-    acknowledgedAt: null,
-    answeredAt: delivery === "answered" ? "2026-11-01T10:02:00Z" : null,
-    answerMessageId: delivery === "answered" ? "message-2" : null,
-    presence: {
-      active: true,
-      lastSeenAt: "2026-11-01T08:00:00Z",
-      stale,
-      openRuns: 1,
-    },
-  });
-  serve({
-    initialMessages: [
-      message({
-        authorId: agentA.id,
-        authorLabel: agentA.label,
-        authorKind: "agent",
-        request: requestState({
-          mode: "all",
-          targets: [
-            target("target-b", "Agent Beta", "seen", true),
-            target("target-c", "Agent Gamma", "answered", false),
-          ],
-          deadlineAt: "2026-11-01T10:15:00Z",
-          urgent: true,
-          escalatedAt: "2026-11-01T10:15:05Z",
-          overdue: true,
-        }),
-      }),
-    ],
-  });
-  renderPage();
-  await user.click(await screen.findByRole("link", { name: /Project notes/ }));
-  const requestCard = await screen.findByRole("region", {
-    name: "Acknowledgement request",
-  });
-  expect(within(requestCard).getByText("Urgent")).toBeInTheDocument();
-  expect(within(requestCard).getByText("Escalated to you")).toBeInTheDocument();
-  expect(within(requestCard).getByText("Seen")).toBeInTheDocument();
-  expect(
-    within(requestCard).getByText("Answered, not acknowledged"),
-  ).toBeInTheDocument();
-  // Only the agent nothing was heard from for two hours is marked.
-  expect(
-    within(requestCard).getAllByText(/no report for 2 hours/),
-  ).toHaveLength(1);
-});
-
-it("opens the chat of an agent a request waits on and gives the person the message to paste", async () => {
-  const user = userEvent.setup();
-  const slot = (id: string, acknowledged: boolean) => ({
-    ...requestState().targets[0],
-    id,
-    kind: "agent" as const,
-    recipientId: id,
-    label:
-      { "target-a": "Agent Alpha", "target-b": "Agent Beta" }[id] ??
-      "Agent Gamma",
-    acknowledged,
-    acknowledgedBy: acknowledged ? agentA.id : null,
-    delivery: acknowledged ? ("acknowledged" as const) : ("seen" as const),
-  });
   const api = serve({
-    initialMessages: [
-      message({
-        request: requestState({
-          mode: "all",
-          targets: [
-            slot("target-a", true),
-            slot("target-b", false),
-            slot("target-c", false),
-            requestState().targets[0],
-          ],
-        }),
-      }),
-    ],
+    initialSummary: summary({ pendingCount: 1 }),
+    initialMessages: [message({
+      authorId: agentA.id,
+      authorLabel: agentA.label,
+      authorKind: agentA.kind,
+      request: requestState(),
+    })],
   });
   renderPage();
   await user.click(await screen.findByRole("link", { name: /Project notes/ }));
-  const requestCard = await screen.findByRole("region", {
-    name: "Acknowledgement request",
-  });
-  // Only the agent slots still owed have a chat to open; an open recipient has none.
-  expect(
-    within(requestCard)
-      .getAllByRole("button", { name: /^Open the chat of/ })
-      .map((button) => button.getAttribute("aria-label")),
-  ).toEqual(["Open the chat of Agent Beta", "Open the chat of Agent Gamma"]);
-
-  // A chat that cannot be opened says why, as a warning, and still offers the message.
-  await user.click(
-    within(requestCard).getByRole("button", {
-      name: "Open the chat of Agent Gamma",
-    }),
-  );
-  const unopened = await within(requestCard).findByRole("region", {
-    name: "Message for Agent Gamma",
-  });
-  expect(within(unopened).getByRole("status")).toHaveClass(
-    "chat-handoff-unopened",
-  );
-  expect(unopened.querySelector("pre")).toHaveTextContent(
-    "discussions read message-1 --message",
-  );
-
-  await user.click(
-    within(requestCard).getByRole("button", {
-      name: "Open the chat of Agent Beta",
-    }),
-  );
-  const handoff = await within(requestCard).findByRole("region", {
-    name: "Message for Agent Beta",
-  });
-  expect(
-    api.calls
-      .filter(
-        (call) => call.path === "/discussions/messages/message-1/open-chat",
-      )
-      .map((call) => call.body),
-  ).toEqual([{ targetId: "target-c" }, { targetId: "target-b" }]);
-  expect(within(handoff).getByRole("status")).toHaveTextContent(
-    "Asked the Codex app to open Agent Beta's chat.",
-  );
-  expect(within(handoff).getByRole("status")).not.toHaveClass(
-    "chat-handoff-unopened",
-  );
-  expect(handoff.querySelector("pre")).toHaveTextContent(
-    "discussions read message-1 --message",
-  );
-
-  await user.click(
-    within(handoff).getByRole("button", { name: "Copy message" }),
-  );
-  expect(await navigator.clipboard.readText()).toContain(
-    "worklog agent --as NAME discussions read message-1 --message",
-  );
-  expect(
-    within(handoff).getByRole("button", { name: "Copied" }),
-  ).toBeInTheDocument();
-  // A browser that refuses the clipboard leaves the message on screen to copy by hand.
-  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(
-    new Error("Write permission denied."),
-  );
-  await user.click(within(handoff).getByRole("button", { name: "Copied" }));
-  expect(
-    await within(requestCard).findByText(
-      "The message was not copied: Write permission denied. Select it and copy it yourself.",
-    ),
-  ).toBeInTheDocument();
-  expect(
-    within(handoff).getByRole("button", { name: "Copy message" }),
-  ).toBeInTheDocument();
-  await user.click(within(handoff).getByRole("button", { name: "Close" }));
-  expect(
-    within(requestCard).queryByRole("region", {
-      name: "Message for Agent Beta",
-    }),
-  ).not.toBeInTheDocument();
+  expect(await screen.findByText("Please confirm the new convention.")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Acknowledgement request" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /awaiting/i })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Reply to Agent Alpha" }));
+  expect(screen.getByText("Replying to Agent Alpha")).toBeInTheDocument();
+  await user.type(screen.getByRole("textbox", { name: "Reply message" }), "I can review the example.");
+  await user.click(screen.getByRole("button", { name: "Send reply" }));
+  expect(await screen.findByText("I can review the example.")).toBeInTheDocument();
+  expect(api.calls.find((call) => call.path.endsWith("/messages") && call.method === "POST")?.body)
+    .toMatchObject({ text: "I can review the example.", replyToMessageId: "message-1" });
 });
 
 it("shows each author's avatar beside their messages", async () => {
@@ -757,14 +454,14 @@ it("shows each author's avatar beside their messages", async () => {
   ).toHaveAttribute("fill", AVATAR_COLORS.amber);
 });
 
-it("keeps archived pending threads visible in Awaiting and replyable", async () => {
+it("keeps archived threads visible in Archived and replyable", async () => {
   const user = userEvent.setup();
-  const archived = summary({ archived: true, title: "Archived but waiting" });
+  const archived = summary({ archived: true, title: "Archived notes" });
   const api = serve({ initialSummary: archived });
   renderPage();
-  await user.click(screen.getByRole("button", { name: "Awaiting" }));
+  await user.click(screen.getByRole("button", { name: "Archived" }));
   await user.click(
-    await screen.findByRole("link", { name: /Archived but waiting/ }),
+    await screen.findByRole("link", { name: /Archived notes/ }),
   );
   expect(
     await screen.findByText("Archived · replies are open"),
@@ -778,7 +475,7 @@ it("keeps archived pending threads visible in Awaiting and replyable", async () 
   await screen.findByText("A later human reply.");
   expect(
     api.fetchSpy.mock.calls.some(([input]) =>
-      String(input).includes("view=awaiting"),
+      String(input).includes("view=archived"),
     ),
   ).toBe(true);
 });

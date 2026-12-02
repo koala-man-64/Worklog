@@ -30,16 +30,14 @@ const ROLE_PAGE = 100;
 const REFRESH_MS = 30_000;
 const VIEWS = [
   ["all", "All"],
-  ["awaiting", "Awaiting"],
-  ["awaiting_you", "Awaiting you"],
+  ["for_you", "For you"],
   ["archived", "Archived"],
 ] as const;
 
 type View = (typeof VIEWS)[number][0];
 
 const EMPTY_BY_VIEW: Partial<Record<View, string>> = {
-  awaiting: "No acknowledgement requests are waiting.",
-  awaiting_you: "No discussion requests are waiting on you.",
+  for_you: "No active discussions with messages for you.",
   archived: "No archived discussions.",
 };
 
@@ -388,7 +386,6 @@ export function Discussions({
         <h1>Discussions</h1>
         <p className="lede">
           Durable messages across work, roadmaps, agent chats, and repositories.
-          Agent checks are opt-in; a post does not wake anyone.
         </p>
       </header>
       {body}
@@ -418,18 +415,8 @@ function DiscussionListItem({
         <strong>{discussion.title || "Untitled discussion"}</strong>
         <small>{when(discussion.updatedAt || discussion.createdAt)}</small>
       </a>
-      {(discussion.pendingCount > 0 || discussion.archived) && (
-        <div className="discussion-states">
-          {discussion.pendingCount > 0 && (
-            <span className="discussion-pending-count">
-              {discussion.pendingCount} awaiting acknowledgement
-              {discussion.pendingCount === 1 ? "" : "s"}
-            </span>
-          )}
-          {discussion.archived && (
-            <span className="discussion-archived-label">Archived</span>
-          )}
-        </div>
+      {discussion.archived && (
+        <span className="discussion-archived-label">Archived</span>
       )}
       {discussion.contexts.length > 0 && (
         <div className="discussion-contexts" aria-label="Linked context">

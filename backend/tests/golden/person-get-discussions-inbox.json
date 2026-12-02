@@ -1,6 +1,27 @@
 {
   "body": {
-    "answers": [],
+    "answers": [
+      {
+        "discussion": {
+          "id": "<id1>",
+          "title": "Parser"
+        },
+        "message": {
+          "authorId": "<id4>",
+          "authorKind": "agent",
+          "authorLabel": "Builder",
+          "chatId": null,
+          "createdAt": "<time.ffffff+hh:mm>",
+          "discussionId": "<id1>",
+          "id": "<id2>",
+          "onBehalfOfRoleId": null,
+          "ownershipGeneration": null,
+          "replyToMessageId": "<id3>",
+          "request": null,
+          "text": "Here is the revised plan"
+        }
+      }
+    ],
     "changes": [],
     "cursor": "<cursor>",
     "received": [],

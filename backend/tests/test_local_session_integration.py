@@ -161,7 +161,7 @@ def test_chats_start_prepares_once_registers_child_and_delivers_parent_ask(
                 "/discussions",
                 {
                     "text": "Please check this new session's Worklog access.",
-                    "acknowledgement": {"targets": [{"kind": "agent", "id": created["agentId"]}]},
+                    "notify": [{"kind": "agent", "id": created["agentId"]}],
                 },
                 headers=bearer(parent_token),
             )
@@ -181,7 +181,7 @@ def test_chats_start_prepares_once_registers_child_and_delivers_parent_ask(
         )
         assert completed.returncode == 0, completed.stderr or completed.stdout
         inbox = json.loads(completed.stdout)
-        assert inbox["unseen"] == 1
+        assert inbox["unseen"] == 0
         [received] = inbox["received"]
         assert received["message"]["id"] == message["id"]
         assert received["message"]["text"] == "Please check this new session's Worklog access."

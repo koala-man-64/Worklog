@@ -1206,16 +1206,17 @@ def test_plan_change_and_reopen_notify_submitting_agent_and_allow_in_place_rebas
     ).json()
     assert revised["revision"] == 2
 
-    # 1. Agent receives an awaiting discussion request scoped to the roadmap.
-    awaiting = client.get(
+    # The submitting agent sees a directed message scoped to the roadmap.
+    directed = client.get(
         "/api/v1/discussions",
-        params={"view": "awaiting", "contextType": "roadmap", "contextId": roadmap["id"]},
+        params={"view": "for_you", "contextType": "roadmap", "contextId": roadmap["id"]},
         headers=agent,
     ).json()
-    assert awaiting["total"] == 1
-    assert proposal["title"] in awaiting["items"][0]["title"]
-    thread = client.get(f"/api/v1/discussions/{awaiting['items'][0]['id']}", headers=agent).json()
+    assert directed["total"] == 1
+    assert proposal["title"] in directed["items"][0]["title"]
+    thread = client.get(f"/api/v1/discussions/{directed['items'][0]['id']}", headers=agent).json()
     assert proposal["id"] in thread["messages"][0]["text"]
+    assert thread["messages"][0]["request"] is None
 
     # 2. The discussion is the whole notice: since v30 nothing writes into the agent's tracked chat.
     with client.app.state.db.read() as c:
