@@ -1,0 +1,15 @@
+{
+  "body": {
+    "archived": false,
+    "completedCount": 0,
+    "createdAt": "<time.ffffff+hh:mm>",
+    "id": "<id1>",
+    "itemCount": 0,
+    "items": [],
+    "revision": 1,
+    "roadmapId": "<id2>",
+    "title": "Release follow-ups",
+    "updatedAt": "<time.ffffff+hh:mm>"
+  },
+  "status": 200
+}

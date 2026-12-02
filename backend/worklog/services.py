@@ -16,6 +16,7 @@ from .items import Items
 from .people import People
 from .resources import ResourceService
 from .tickets import TicketService
+from .todos import TodoService
 from .waves import WaveService
 
 
@@ -28,6 +29,7 @@ class WorkService:
         self.db, self.plans, self.proposals = db, plans, proposals
         self.items, self.people = Items(db), People(db)
         self.deliverables = DeliverableService(db)
+        self.todos = TodoService(db)
         self.resources, self.tickets, self.waves = ResourceService(), TicketService(), WaveService(db)
 
     def apply(self, c: sqlite3.Connection, actor: dict, action: str, p: dict, *, proposed: bool = False) -> dict:
@@ -86,6 +88,12 @@ class WorkService:
             proposal_id = self.proposals.applying_id if proposed and self.proposals is not None else None
             result = self.deliverables.apply(c, author, action, p, proposal_id=proposal_id)
             if self.proposals is not None and not proposed and action != "deliverable.create":
+                self.proposals.notify_stale_proposals(c, result["roadmapId"])
+            return result
+        if action.startswith(("todo_list.", "todo_item.")):
+            author = proposer_identity(c, actor) if proposed else actor
+            result = self.todos.apply(c, author, action, p)
+            if self.proposals is not None and not proposed and not action.endswith(".create"):
                 self.proposals.notify_stale_proposals(c, result["roadmapId"])
             return result
         if action.startswith("wave."):

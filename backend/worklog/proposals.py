@@ -734,7 +734,7 @@ class ProposalService:
             elif action in {"progress.set", "step.update", "step.split"}:
                 kind = "step"
                 target = forecast.step(identity)
-            elif kind in {"deliverable", "gate", "blocker", "wave"} and expected is not None:
+            elif kind in {"deliverable", "gate", "blocker", "wave", "todo_list", "todo_item"} and expected is not None:
                 if not isinstance(identity, str):
                     continue
                 key = (kind, identity)
@@ -746,6 +746,9 @@ class ProposalService:
                         "blocker": ("SELECT b.id,s.roadmap_id,b.title,b.revision FROM step_blockers b "
                                     "JOIN steps s ON s.id=b.step_id WHERE b.id=?"),
                         "wave": "SELECT id,roadmap_id,name AS title,revision FROM waves WHERE id=? AND NOT archived",
+                        "todo_list": "SELECT id,roadmap_id,title,revision FROM roadmap_todo_lists WHERE id=?",
+                        "todo_item": ("SELECT i.id,l.roadmap_id,i.text AS title,i.revision FROM roadmap_todo_items i "
+                                      "JOIN roadmap_todo_lists l ON l.id=i.todo_list_id WHERE i.id=?"),
                     }[kind]
                     row = conn.execute(query, (identity,)).fetchone()
                     records[key] = dict(row) if row else None

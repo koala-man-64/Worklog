@@ -99,6 +99,7 @@ from .session_api import install_session_routes
 from .session_launches import AgentChats, SessionLauncher
 from .ticket_api import install_ticket_routes
 from .tickets import TicketService
+from .todo_api import install_todo_routes
 from .transcripts import MESSAGE_LIMIT, TranscriptReader, TranscriptRoots
 from .usage import FILE as USAGE_FILE
 from .usage import Usage, UsageMiddleware, catalog, live_report
@@ -342,6 +343,8 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     replays: dict[str, tuple[str, Callable[[sqlite3.Connection, dict, str], dict]]] = {
         "deliverable": ("deliverable", lambda c, actor, identity: work.deliverables.record(c, identity)),
         "roadmap": ("roadmap", lambda c, actor, identity: plans.saved(c, identity)),
+        "todo_list": ("todo_list", lambda c, actor, identity: work.todos.list_record(c, identity)),
+        "todo_item": ("todo_item", lambda c, actor, identity: work.todos.item_record(c, identity)),
         "progress.set": ("step", lambda c, actor, identity: plans.step_answer(c, identity)),
         "step.update": ("step", lambda c, actor, identity: plans.step_answer(c, identity, with_roadmap=True)),
     }
@@ -349,7 +352,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     def apply(request: Request, action: str, payload: dict, *, create: bool = False) -> dict:
         family = action.split(".", 1)[0]
         result = mutate(request, payload, lambda c, a: work.apply(c, a, action, payload), required_key=create,
-                        replay=replays.get(family if family in {"roadmap", "deliverable"} else action))
+                        replay=replays.get(action) or replays.get(family))
         if action.startswith("github."):
             result.setdefault("submittedBy", "")  # Receipts from v31 and earlier omit this field.
         return result
@@ -1128,6 +1131,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
 
     # Install concrete writes before the /{verb} routes.
     install_deliverable_routes(app, work.deliverables, apply)
+    install_todo_routes(app, work.todos, apply)
     install_gate_routes(app, db, apply)
     install_blocker_routes(app, db, mutate, apply)
     install_wave_routes(app, db, mutate, proposals)

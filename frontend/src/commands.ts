@@ -225,6 +225,42 @@ export const commands = {
     ),
 
   // Roadmaps and steps.
+  createTodoList: (roadmapId: string, body: Schema["TodoListCreate"]) =>
+    request<Answer<"/api/v1/roadmaps/{identity}/todo-lists", "post">>(
+      `/roadmaps/${encodeURIComponent(roadmapId)}/todo-lists`,
+      "POST",
+      body,
+    ),
+  updateTodoList: (id: string, body: Schema["TodoListUpdate"]) =>
+    request<Answer<"/api/v1/todo-lists/{identity}", "patch">>(
+      `/todo-lists/${encodeURIComponent(id)}`,
+      "PATCH",
+      body,
+    ),
+  setTodoListArchived: (id: string, archived: boolean, body: Schema["Expected"]) =>
+    request<Answer<"/api/v1/todo-lists/{identity}/archive", "post">>(
+      `/todo-lists/${encodeURIComponent(id)}/${verb(archived)}`,
+      "POST",
+      body,
+    ),
+  createTodoItem: (listId: string, body: Schema["TodoItemCreate"]) =>
+    request<Answer<"/api/v1/todo-lists/{identity}/items", "post">>(
+      `/todo-lists/${encodeURIComponent(listId)}/items`,
+      "POST",
+      body,
+    ),
+  updateTodoItem: (id: string, body: Schema["TodoItemUpdate"]) =>
+    request<Answer<"/api/v1/todo-items/{identity}", "patch">>(
+      `/todo-items/${encodeURIComponent(id)}`,
+      "PATCH",
+      body,
+    ),
+  setTodoItemArchived: (id: string, archived: boolean, body: Schema["Expected"]) =>
+    request<Answer<"/api/v1/todo-items/{identity}/archive", "post">>(
+      `/todo-items/${encodeURIComponent(id)}/${verb(archived)}`,
+      "POST",
+      body,
+    ),
   createDeliverable: (roadmapId: string, body: DeliverableCreateBody) =>
     request<Answer<"/api/v1/roadmaps/{identity}/deliverables", "post">>(
       `/roadmaps/${encodeURIComponent(roadmapId)}/deliverables`,

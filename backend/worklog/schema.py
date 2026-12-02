@@ -252,3 +252,13 @@ CREATE INDEX step_blockers_step_state ON step_blockers(step_id,resolved_at);
 """
 
 BASELINE += STEP_BLOCKERS_SCHEMA
+
+# Named roadmap todo lists and their ordered checkbox items (v44).
+ROADMAP_TODOS_SCHEMA = """
+CREATE TABLE roadmap_todo_lists(id TEXT PRIMARY KEY,roadmap_id TEXT NOT NULL REFERENCES roadmaps(id),title TEXT NOT NULL CHECK(length(trim(title))>0),position INTEGER NOT NULL CHECK(position>=0),archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,UNIQUE(roadmap_id,position));
+CREATE INDEX roadmap_todo_lists_roadmap ON roadmap_todo_lists(roadmap_id,archived,position,id);
+CREATE TABLE roadmap_todo_items(id TEXT PRIMARY KEY,todo_list_id TEXT NOT NULL REFERENCES roadmap_todo_lists(id),text TEXT NOT NULL CHECK(length(trim(text))>0),position INTEGER NOT NULL CHECK(position>=0),archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN(0,1)),revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,UNIQUE(todo_list_id,position));
+"""
+
+BASELINE += ROADMAP_TODOS_SCHEMA
+TODO_TABLES = frozenset({"roadmap_todo_lists", "roadmap_todo_items"})

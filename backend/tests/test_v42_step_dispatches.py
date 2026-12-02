@@ -13,7 +13,7 @@ from test_sealed_schemas import contents
 from worklog.db import Database
 from worklog.doctor import doctor_database
 from worklog.leases import LeaseService
-from worklog.migrations import invalidate_restored_presence
+from worklog.migrations import SCHEMA_VERSION, invalidate_restored_presence
 from worklog.recovery import validate_database
 
 
@@ -61,7 +61,7 @@ def test_v41_upgrade_preserves_item_dispatches_and_sets_v42_defaults(tmp_path):
     Database(db_path).initialize()
 
     after_version, after_shape, _ = contents(db_path)
-    assert (after_version, after_shape) == (43, sealed.current())
+    assert (after_version, after_shape) == (SCHEMA_VERSION, sealed.current())
     with closing(sqlite3.connect(db_path)) as conn:
         conn.row_factory = sqlite3.Row
         row = conn.execute("SELECT * FROM dispatch_queue WHERE id='dq-1'").fetchone()

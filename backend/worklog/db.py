@@ -22,6 +22,7 @@ DELIVERABLE_TABLES = frozenset({"deliverables", "deliverable_steps", "deliverabl
 GATE_TABLES = frozenset({"step_gates"})
 BLOCKER_TABLES = frozenset({"step_blockers"})
 NOTE_TAG_TABLES = frozenset({"note_tags"})
+TODO_TABLES = frozenset({"roadmap_todo_lists", "roadmap_todo_items"})
 
 
 class Database:
@@ -60,6 +61,7 @@ class Database:
                     | (GATE_TABLES if version >= 40 else frozenset())
                     | (BLOCKER_TABLES if version >= 41 else frozenset())
                     | (NOTE_TAG_TABLES if version >= 43 else frozenset())
+                    | (TODO_TABLES if version >= 44 else frozenset())
                 )
                 actual = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                 if not required <= actual:
@@ -80,7 +82,7 @@ class Database:
                     conn.execute("BEGIN IMMEDIATE")
                     upgrade(conn)
                     actual = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                    if (REQUIRED_TABLES | DELIVERABLE_TABLES | GATE_TABLES | BLOCKER_TABLES | NOTE_TAG_TABLES) - actual:
+                    if (REQUIRED_TABLES | DELIVERABLE_TABLES | GATE_TABLES | BLOCKER_TABLES | NOTE_TAG_TABLES | TODO_TABLES) - actual:
                         raise AppError(503, "database_invalid", "Database schema is incomplete")
                     if conn.execute("PRAGMA foreign_key_check").fetchone():
                         raise AppError(503, "database_invalid", "Database has invalid references")
@@ -96,7 +98,7 @@ class Database:
                     conn.execute("INSERT INTO settings(key,value) VALUES(?,?)", (key, json.dumps(value)))
                 conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
                 actual = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-                if (REQUIRED_TABLES | DELIVERABLE_TABLES | GATE_TABLES | BLOCKER_TABLES | NOTE_TAG_TABLES) - actual:
+                if (REQUIRED_TABLES | DELIVERABLE_TABLES | GATE_TABLES | BLOCKER_TABLES | NOTE_TAG_TABLES | TODO_TABLES) - actual:
                     raise AppError(503, "database_invalid", "Database schema is incomplete")
                 conn.commit()
             except Exception:

@@ -2425,3 +2425,169 @@ button.note-tag-chip.is-clickable:hover {
 .step-note-form {
   margin-bottom: 10px;
 }
+
+/* Roadmap to-do lists. */
+.roadmap-todos-split {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(0, 1.8fr);
+  align-items: start;
+  gap: 12px;
+}
+.roadmap-todos-list-head,
+.roadmap-todos-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.roadmap-todos-list-head h2,
+.roadmap-todos-detail-head h2 {
+  margin: 0;
+}
+.roadmap-todos-list-body,
+.roadmap-todos-detail-body {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.roadmap-todos-archive-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.roadmap-todo-create,
+.roadmap-todo-edit-title,
+.roadmap-todo-add-item,
+.roadmap-todo-item-edit {
+  display: grid;
+  gap: 6px;
+}
+.roadmap-todo-create > label,
+.roadmap-todo-edit-title > label,
+.roadmap-todo-add-item > label,
+.roadmap-todo-item-edit > label {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.roadmap-todo-create-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.roadmap-todo-create-row input,
+.roadmap-todo-create-row textarea {
+  min-width: 0;
+  flex: 1;
+}
+.roadmap-todo-lists,
+.roadmap-todo-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.roadmap-todo-lists > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.roadmap-todo-lists > li > a {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  color: var(--ink);
+  text-decoration: none;
+}
+.roadmap-todo-lists > li > a:hover .roadmap-todo-list-title,
+.roadmap-todo-lists > li > a[aria-current] .roadmap-todo-list-title {
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.roadmap-todo-list-title {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.roadmap-todo-lists small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.roadmap-todos-pager {
+  margin: 0;
+}
+.roadmap-todos-archive {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.roadmap-todos-archive > h3 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+}
+.roadmap-todos-detail-head {
+  align-items: center;
+}
+.roadmap-todo-progress {
+  margin: 3px 0 0;
+  font-size: 0.82rem;
+}
+.roadmap-todo-list-actions,
+.roadmap-todo-item-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0;
+}
+.roadmap-todo-items > li {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.roadmap-todo-item-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.roadmap-todo-item-check {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.roadmap-todo-item-check input {
+  flex: none;
+  margin-top: 3px;
+}
+.roadmap-todo-item-check span {
+  white-space: pre-wrap;
+}
+.roadmap-todo-item-check input:checked + span {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.roadmap-todo-items > li.is-archived {
+  color: var(--muted);
+}
+.roadmap-todo-item-edit .toolbar,
+.roadmap-todo-edit-title .toolbar {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .roadmap-todos-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .roadmap-todo-item-row {
+    flex-direction: column;
+  }
+  .roadmap-todo-item-actions {
+    justify-content: flex-start;
+  }
+}

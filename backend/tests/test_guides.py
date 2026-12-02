@@ -97,7 +97,7 @@ def test_operations_table_matches_the_proposal_schema():
     table = {}
     for line in AGENT_GUIDE.read_text(encoding="ascii").splitlines():
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if len(cells) == 3 and re.fullmatch(r"`[a-z]+\.[a-z]+`", cells[0]):
+        if len(cells) == 3 and re.fullmatch(r"`[a-z]+(?:_[a-z]+)*\.[a-z]+`", cells[0]):
             table[cells[0].strip("`")] = (names(cells[1]), names(cells[2]))
     assert table == {action: (required, allowed - required) for action, (required, allowed) in FIELDS.items()}
 

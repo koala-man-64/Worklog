@@ -373,6 +373,7 @@ const NAME_FIELDS = new Set([
   "repositoryIds",
   "stepIds",
   "deliverableId",
+  "todoListId",
   "upstreamIds",
 ]);
 function namesIn(key: string, value: unknown): string[] {
@@ -541,6 +542,9 @@ export function OperationDiff({
           staged={priorGate?.(target)}
         />
       )}
+      {preview && (action.startsWith("todo_list.") || action.startsWith("todo_item.")) && (
+        <TodoOperationContext preview={preview} />
+      )}
       {action.startsWith("deliverable.") && (
         <DeliverableOperationSummary
           action={action}
@@ -648,6 +652,31 @@ function GateOperationSummary({
       {note && <p>Verification note: {note}</p>}
       {reason && <p>Reason: {reason}</p>}
     </div>
+  );
+}
+
+function TodoOperationContext({ preview }: { preview: CurrentOperation }) {
+  const roadmap = preview.related?.find((record) => record.type === "roadmap");
+  const list = preview.target?.type === "todo_list"
+    ? preview.target
+    : preview.related?.find((record) => record.type === "todo_list");
+  if (!roadmap) return null;
+
+  const itemTitle = preview.target?.type === "todo_item" ? preview.target.title : null;
+  const roadmapHref = `#roadmaps/${encodeURIComponent(roadmap.id)}/todos`;
+  const roadmapTitle = roadmap.title || roadmap.id;
+  const listTitle = list?.title || list?.id;
+  const listHref = list && ![roadmap.id, list.id].some((id) => NAME.test(id))
+    ? `${roadmapHref}/${encodeURIComponent(list.id)}`
+    : null;
+  return (
+    <p className="muted">
+      {itemTitle && <span>Item {itemTitle} &middot; </span>}
+      {list && (
+        <>List {listHref ? <a href={listHref}>{listTitle}</a> : listTitle} &middot; </>
+      )}
+      Roadmap {NAME.test(roadmap.id) ? roadmapTitle : <a href={roadmapHref}>{roadmapTitle}</a>}
+    </p>
   );
 }
 

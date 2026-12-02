@@ -127,6 +127,16 @@ An agent can explicitly propose the full create → review → accept sequence i
 
 The person's Material view reads GET /roadmaps/{id}/attachments. It returns {items,total} with active attachment metadata, each file's ownerTitle, and its roadmapId and roadmapTitle. It includes the current roadmap and its active descendants, their current steps, and their active work items.
 
+## Roadmap to-do lists
+
+Each list belongs to one roadmap. Items are plain text with a completion checkbox. New items start unchecked, and lists and items appear in creation order.
+
+- `GET /roadmaps/{id}/todo-lists?archived=false&limit=50&offset=0` returns `{items,total,limit,offset}` for the named roadmap. Set `archived=true` for archived lists. Each summary includes `id`, `roadmapId`, `title`, `archived`, `revision`, `itemCount` and `completedCount`. The counts include active items only.
+- `GET /todo-lists/{id}` adds all list items, including archived items. `GET /todo-items/{id}` reads one item. Each item includes `id`, `todoListId`, `roadmapId`, `text`, `completed`, `archived` and `revision`.
+- The person creates a list with `POST /roadmaps/{id}/todo-lists` and `{title}`, and an item with `POST /todo-lists/{id}/items` and `{text}`. These creates require an idempotency key. `PATCH /todo-lists/{id}` renames a list with `{title,revision}`. `PATCH /todo-items/{id}` takes `revision` plus at least one of `text` and `completed`. `completed` is a boolean and `false` reopens the item.
+- Both record paths accept `POST /archive` and `POST /recover` with `{revision}`. Recover the owning roadmap before any writes and recover an archived list before writing to its items. Unknown records return `404`. Stale revisions and archive conflicts return `409`.
+- Agents read both record types and propose changes using `todo_list.create`, `todo_list.update`, `todo_item.create`, and `todo_item.update`. An item create can reference a list created earlier in the proposal by using its `@name` in `todoListId`. Worklog applies approved changes atomically. Archive and recover are person-only.
+
 ## Step gates
 
 Step gates (`step_gates`, schema v40) attach pre-completion requirements to any roadmap step (leaf or parent phase). Each gate is either manual or linked to one target record (`step`, `deliverable`, `ticket` or `question`) whose state auto-evaluates live:

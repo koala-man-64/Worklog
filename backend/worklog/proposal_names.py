@@ -25,14 +25,16 @@ from .operations import CREATE_ID, NAME_RULE, NAMED, is_name
 # The fields that name one record, by the kind of record each takes. ownerId and targetId take the
 # kind their payload's ownerType or targetType gives, parentId takes step on step.* actions and
 # roadmap otherwise, and an existing record's change takes its own `id`.
-KINDS = {"itemId": "item", "roadmapId": "roadmap", "personId": "person", "stepId": "step", "waveId": "wave"}
+KINDS = {"itemId": "item", "roadmapId": "roadmap", "personId": "person", "stepId": "step", "waveId": "wave",
+         "todoListId": "todo_list"}
 TYPED = {"ownerId": "ownerType", "targetId": "targetType"}
 LISTS = {"repositoryIds": "repository", "stepIds": "step", "upstreamIds": "repository"}
 DEPENDENCY_REFS = ("dependent", "prerequisite", "context")
 # The kind of record a change names by `id`, where it isn't the one its action starts with.
 OWN = {"progress": "step"}
 NAMEABLE = frozenset(action.partition(".")[0] for action in NAMED)
-LABELS = {"item": "work item", "chat": "tracked chat", "github": "GitHub reference"}
+LABELS = {"item": "work item", "chat": "tracked chat", "github": "GitHub reference",
+          "todo_list": "to-do list", "todo_item": "to-do item"}
 
 
 def _label(kind: Any) -> str:

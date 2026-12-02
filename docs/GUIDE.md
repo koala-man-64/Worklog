@@ -496,7 +496,7 @@ Plans broken into steps, with every saved version kept.
     - "Edit structure", "Live panel", and "Archive" or "Recover".
     - The progress bar.
     - "Nested under", the sub-roadmaps and "Add sub-roadmap".
-    - Its views, each at its own address: "Status", "Outline", "Notes", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Live", "Material" and "History".
+    - Its views, each at its own address: "Status", "Outline", "To-do", "Notes", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Live", "Material" and "History".
   - **"Status"**, which the roadmap opens on:
     - "Open blockers": each unresolved blocker recorded on a step or phase.
     - "Gates": open completion gates across the roadmap when any exist, naming human-only gates awaiting you and linking directly to each gated step.
@@ -521,6 +521,11 @@ Plans broken into steps, with every saved version kept.
       - Its "Sessions" tab lets you start a background or desktop-prepared Codex, Claude or Antigravity session directly on the step, choose a repository checkout slot and Worklog agent identity, monitor live transcript status, "Stop" or "Open in app", build a "Handoff brief", or "Pair existing session" / "Replace / pair" from local Codex, Claude and Antigravity sessions. To enable direct Antigravity conversation launches, run `worklog antigravity-bridge register` from an Antigravity shell; without it, Worklog generates a copyable slot brief you can pair once started.
       - "Agents": the agents whose work ties them to the step or to the steps under it, as "Status" lists them.
       - Its "Notes" (each with "Pin" or "Unpin", "Open in Notes", and "Add note"), its files, and "Activity history".
+  - **"To-do"**
+    - Create and name lists for this roadmap. Open a sub-roadmap to see its own lists.
+    - Add an item, edit its text, and select its checkbox to complete it. Clear the checkbox to reopen it. Each list shows its completed count.
+    - If the saved record changes while you edit, review its current text and choose "Keep draft" to save your edit against that version.
+    - Archive a list or an item to put it away. Use the archive controls to find and recover it. Recover a list before changing its items.
   - **"Notes":**
     - Split list and Markdown reader/editor for this roadmap's notes, rolling up notes on active steps and active sub-roadmaps under "Roadmap tree" (or "This roadmap only" for notes owned directly by this roadmap).
     - Filter with "Find notes", "All sources", "All categories" ("General", "Context", "Meeting", "Handoff", "Risk", "Reference"), "All tags", "Pinned only" and "Show archive".

@@ -118,6 +118,19 @@ def targets(conn: sqlite3.Connection, action: Any, payload: Any, applied: str | 
             row = conn.execute("SELECT step_id FROM step_gates WHERE id=?", (identity,)).fetchone() if identity else None
             if row:
                 add("roadmap", _step_roadmap(conn, row[0]))
+    elif action == "todo_list.create":
+        add("roadmap", payload.get("roadmapId"))
+    elif kind == "todo_list" or action == "todo_item.create":
+        identity = _named(payload.get("todoListId" if kind == "todo_item" else "id"))
+        row = conn.execute("SELECT roadmap_id FROM roadmap_todo_lists WHERE id=?", (identity,)).fetchone() if identity else None
+        if row:
+            add("roadmap", row[0])
+    elif kind == "todo_item":
+        identity = _named(payload.get("id"))
+        row = conn.execute("SELECT l.roadmap_id FROM roadmap_todo_items i "
+                           "JOIN roadmap_todo_lists l ON l.id=i.todo_list_id WHERE i.id=?", (identity,)).fetchone() if identity else None
+        if row:
+            add("roadmap", row[0])
     elif kind == "deliverable":
         if verb == "create":
             add("roadmap", payload.get("roadmapId"))

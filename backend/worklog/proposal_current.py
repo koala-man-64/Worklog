@@ -29,7 +29,7 @@ SUPPORT_TABLES = {
 }
 RECORD_KINDS = frozenset({
     *SUPPORT_TABLES, "blocker", "deliverable", "dependency", "gate", "item",
-    "note", "person", "repository", "resource", "roadmap", "step", "ticket", "wave",
+    "note", "person", "repository", "resource", "roadmap", "step", "ticket", "todo_item", "todo_list", "wave",
 })
 # The generic diff gets the proposed fields. Rich previews also read this context.
 CONTEXT_FIELDS = {
@@ -77,6 +77,8 @@ def _record(conn: sqlite3.Connection, work: WorkService, kind: str, identity: st
         "gate": gates.get_gate,
         "resource": work.resources.detail,
         "ticket": work.tickets.detail,
+        "todo_item": work.todos.item_record,
+        "todo_list": work.todos.list_record,
         "wave": work.waves.detail,
     }
     return readers[kind](conn, identity)
@@ -86,6 +88,8 @@ def _target(kind: str, record: dict) -> dict:
     title = record.get("name") if kind == "person" else (
         record.get("title") or record.get("name") or record.get("chatTitle") or record.get("question")
     )
+    if kind == "todo_item":
+        title = record.get("text")
     return {"type": kind, "id": record["id"], "title": title if isinstance(title, str) else None}
 
 
@@ -97,9 +101,15 @@ def _target_kind(action: str) -> str:
     return action.split(".", 1)[0]
 
 
-def _related(action: str, payload: dict) -> Iterable[tuple[str, Any]]:
-    if action in {"step.create", "wave.create", "deliverable.create", "question.create", "decision.create"}:
+def _related(action: str, payload: dict, target: dict | None) -> Iterable[tuple[str, Any]]:
+    if action in {"step.create", "wave.create", "deliverable.create", "question.create", "decision.create", "todo_list.create"}:
         yield "roadmap", payload.get("roadmapId")
+    elif action == "todo_list.update" and target is not None:
+        yield "roadmap", target.get("roadmapId")
+    elif action == "todo_item.create":
+        yield "todo_list", payload.get("todoListId")
+    elif action == "todo_item.update" and target is not None:
+        yield "todo_list", target.get("todoListId")
     elif action == "gate.create":
         yield "step", payload.get("stepId")
     elif action in {"note.create", "link.create", "chat.create", "github.create", "attachment.create"}:
@@ -158,21 +168,33 @@ class ProposalCurrent:
                 self.records[key] = None
         return self.records[key]
 
-    def related(self, action: str, payload: dict) -> tuple[list[dict], str | None]:
+    def related_record(self, kind: str, identity: str) -> dict | None:
+        identity = self.aliases.get(identity, identity)
+        current = self.read(kind, identity) if not is_name(identity) else None
+        previous = self.earlier.get((kind, identity))
+        return current if current is not None else (previous[1] if previous else None)
+
+    def related(self, action: str, payload: dict, target: dict | None) -> tuple[list[dict], str | None]:
         results = []
         missing = None
-        for kind, identity in _related(action, payload):
+        todo = action.startswith(("todo_list.", "todo_item."))
+        for kind, identity in _related(action, payload, target):
             if not isinstance(kind, str) or kind not in RECORD_KINDS or not isinstance(identity, str):
                 continue
-            identity = self.aliases.get(identity, identity)
-            current = self.read(kind, identity) if not is_name(identity) else None
-            previous = self.earlier.get((kind, identity))
-            if current is not None:
-                results.append(_target(kind, current))
-            elif previous is not None:
-                results.append(_target(kind, previous[1]))
-            elif missing is None:
-                missing = f"Related {kind} not found"
+            record = self.related_record(kind, identity)
+            label = "to-do list" if kind == "todo_list" else kind
+            if record is None:
+                missing = missing or f"Related {label} not found"
+                continue
+            results.append(_target(kind, record))
+            if todo and record.get("archived"):
+                missing = missing or f"Recover the {label} before changing its to-dos"
+            if kind == "todo_list" and isinstance(roadmap_id := record.get("roadmapId"), str):
+                roadmap = self.related_record("roadmap", roadmap_id)
+                if roadmap is not None:
+                    results.append(_target("roadmap", roadmap))
+                    if roadmap.get("archived"):
+                        missing = missing or "Recover the roadmap before changing its to-dos"
         return results, missing
 
     def operation(self, number: int, action: str, payload: dict) -> dict:
@@ -209,6 +231,10 @@ class ProposalCurrent:
                 current, created_by, state = self.existing(action, kind, identity)
                 if kind == "wave" and current is not None and current["archived"]:
                     state, issue = "unavailable", "Recover this wave before changing it"
+                if kind == "todo_item" and current is not None and current["archived"]:
+                    state, issue = "unavailable", "Recover this to-do item before changing it"
+                if kind == "todo_list" and current is not None and current["archived"]:
+                    state, issue = "unavailable", "Recover this to-do list before changing it"
             if action == "note.create" and payload.get("ownerType") == "item":
                 owner_id = payload.get("ownerId")
                 if isinstance(owner_id, str):
@@ -222,13 +248,13 @@ class ProposalCurrent:
             if error.status not in {404, 422}:
                 raise
             state, issue = ("unavailable" if error.status == 404 else "invalid"), error.message
-        related, missing_related = self.related(action, payload)
-        if missing_related is not None and state not in {"invalid", "unavailable"}:
-            state, issue = "unavailable", missing_related
-        forecast = self.revisions.get(number)
         before = current
         if created_by is not None:
             before = self.earlier[(kind, identity)][1]
+        related, missing_related = self.related(action, payload, before)
+        if missing_related is not None and state not in {"invalid", "unavailable"}:
+            state, issue = "unavailable", missing_related
+        forecast = self.revisions.get(number)
         canonical = _target(kind, before) if before is not None else None
         if canonical is None and state == "new" and isinstance(raw_id, str):
             canonical = _target(kind, {**payload, "id": raw_id})

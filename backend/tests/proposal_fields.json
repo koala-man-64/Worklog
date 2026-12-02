@@ -453,6 +453,52 @@
       "revision"
     ]
   },
+  "todo_list.create": {
+    "required": [
+      "roadmapId",
+      "title"
+    ],
+    "allowed": [
+      "id",
+      "roadmapId",
+      "title"
+    ]
+  },
+  "todo_list.update": {
+    "required": [
+      "id",
+      "revision",
+      "title"
+    ],
+    "allowed": [
+      "id",
+      "revision",
+      "title"
+    ]
+  },
+  "todo_item.create": {
+    "required": [
+      "text",
+      "todoListId"
+    ],
+    "allowed": [
+      "id",
+      "text",
+      "todoListId"
+    ]
+  },
+  "todo_item.update": {
+    "required": [
+      "id",
+      "revision"
+    ],
+    "allowed": [
+      "completed",
+      "id",
+      "revision",
+      "text"
+    ]
+  },
   "wave.create": {
     "required": [
       "name",

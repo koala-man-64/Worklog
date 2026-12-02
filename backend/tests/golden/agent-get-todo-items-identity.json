@@ -1,0 +1,14 @@
+{
+  "body": {
+    "archived": false,
+    "completed": true,
+    "createdAt": "<time.ffffff+hh:mm>",
+    "id": "<id1>",
+    "revision": 2,
+    "roadmapId": "<id3>",
+    "text": "Check the release notes",
+    "todoListId": "<id2>",
+    "updatedAt": "<time.ffffff+hh:mm>"
+  },
+  "status": 200
+}

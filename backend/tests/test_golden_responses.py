@@ -308,6 +308,11 @@ class World:
         path = f"/deliverables/{deliverable['id']}"
         ready = self.write(p, "POST", path + "/submit", {"revision": deliverable["revision"]})
         self.write(p, "POST", path + "/accept", {"revision": ready["revision"], "note": "Build reviewed"})
+        todo_list = self.write(p, "POST", f"/roadmaps/{roadmap['id']}/todo-lists", {"title": "Release follow-ups"})
+        ids["todo_list"] = todo_list["id"]
+        todo_item = self.write(p, "POST", f"/todo-lists/{todo_list['id']}/items", {"text": "Check the release notes"})
+        ids["todo_item"] = todo_item["id"]
+        self.write(p, "PATCH", f"/todo-items/{todo_item['id']}", {"revision": todo_item["revision"], "completed": True})
         gate = self.write(p, "POST", f"/steps/{child}/gates", {
             "title": "Security review signed off",
             "criteria": "Confirm auth boundary before marking done.",
@@ -347,7 +352,7 @@ def concrete(template: str, ids: dict[str, str], today: str) -> str:
                  ("/github/", "github"), ("/chats/", "chat"), ("/people/", "person"), ("/resources/", "resource"),
                  ("/repositories/", "repository"), ("/waves/", "wave"),
                  ("/dependencies/roadmaps/", "roadmap"), ("/dependencies/", "dependency"),
-                 ("/blockers/", "blocker"),
+                 ("/blockers/", "blocker"), ("/todo-lists/", "todo_list"), ("/todo-items/", "todo_item"),
                  ("/discussions/messages/", "message"),
                  ("/discussions/participants/", "agent"), ("/discussions/", "discussion"), ("/agents/", "agent"),
                  ("/agent-runs/", "run"), ("/participations/", "participation"), ("/leases/", "lease"), ("/proposals/", "proposal")]
@@ -441,6 +446,8 @@ def test_proposal_current_reads_each_existing_target_family(tmp_path):
         "blocker.update": ("blocker", {}, "blocker"),
         "gate.update": ("gate", {}, "gate"),
         "deliverable.update": ("deliverable", {}, "deliverable"),
+        "todo_list.update": ("todo_list", {"title": "Rename list"}, "todo_list"),
+        "todo_item.update": ("todo_item", {"completed": False}, "todo_item"),
         "wave.update": ("wave", {}, "wave"),
         "person.update": ("person", {}, "person"),
         "link.update": ("link", {}, "link"),
