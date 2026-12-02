@@ -14,7 +14,7 @@ export type KpiFilter =
   | "needsYou"
   | "activeAgents"
   | "overlaps"
-  | "overCap"
+  | "repositoryContention"
   | "waitingOnAgents";
 export type LiveFocus = {
   kind: "work" | "agent" | "repo" | "person" | "pulse";
@@ -291,9 +291,8 @@ function repoMatchesQuery(repo: LiveRepoNode, q: string) {
   );
 }
 
-function isRepoContended(repo: LiveRepoNode) {
+export function isRepoContended(repo: LiveRepoNode) {
   return (
-    repo.overWipCap ||
     repo.queuedLeases > 0 ||
     repo.dirtySlots > 0 ||
     Boolean(repo.frozenWaveName) ||
@@ -485,7 +484,7 @@ export function filterLiveSnapshot(
       for (const edge of workEdges) {
         if (keepAgents.has(edge.agentId)) keepWork.add(edge.workId);
       }
-    } else if (options.kpiFilter === "overCap") {
+    } else if (options.kpiFilter === "repositoryContention") {
       for (const repo of repositories) {
         if (isRepoContended(repo)) keepRepos.add(repo.id);
       }

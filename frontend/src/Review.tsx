@@ -940,10 +940,7 @@ function Registered({ holder, name }: { holder: Repository; name: string }) {
 }
 function ProposalGuardrails({ data }: { data: DispatchAdvisories }) {
   const flaggedRepos = (data.repositories ?? []).filter(
-    (r) =>
-      r.overWipCap ||
-      r.frozenWaves.length > 0 ||
-      r.pendingRepins.length > 0,
+    (r) => r.frozenWaves.length > 0 || r.pendingRepins.length > 0,
   );
   const multiRepo = data.multiRepoSteps ?? [];
   const competing = data.competingWaveSteps ?? [];
@@ -969,9 +966,6 @@ function ProposalGuardrails({ data }: { data: DispatchAdvisories }) {
             </a>
             :{" "}
             {[
-              repo.overWipCap && repo.effectiveWipCap !== null
-                ? `over WIP cap (${repo.doingSteps} doing, ${repo.activeWriters} writers, cap ${repo.effectiveWipCap})`
-                : null,
               ...repo.frozenWaves.map(
                 (w) =>
                   `${w.freezeStatus} in ${w.waveName}${w.frozenRef ? ` (${w.frozenRef})` : ""}`,

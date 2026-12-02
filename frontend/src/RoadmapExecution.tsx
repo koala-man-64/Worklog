@@ -366,7 +366,7 @@ export function StepSplitDialog({
 /**
  * Repo + Wave Execution / Dispatch view inside a roadmap (`#roadmaps/{id}/execution`).
  * Keeps phases as the planning hierarchy while organizing daily execution by repository lane,
- * WIP cap, work-class sequencing, and synchronized dependency-tier waves.
+ * checkout slots, work-class sequencing, and synchronized dependency-tier waves.
  */
 export function RoadmapExecution({
   roadmapId,
@@ -439,14 +439,10 @@ export function RoadmapExecution({
           <dt>Blocked</dt>
           <dd>{summary.blockedLeaves}</dd>
         </div>
-        <div className={summary.overCapRepos > 0 ? "is-warning" : undefined}>
-          <dt>Over-cap repos</dt>
-          <dd>{summary.overCapRepos}</dd>
-        </div>
         <div
           className={summary.competingDoingCount > 0 ? "is-warning" : undefined}
         >
-          <dt>Competing WIP</dt>
+          <dt>Doing outside wave</dt>
           <dd>{summary.competingDoingCount}</dd>
         </div>
         <div
@@ -661,8 +657,7 @@ export function RoadmapExecution({
             <span className="count">{unassignedLeaves.length}</span>
           </h3>
           <p className="muted">
-            Link each leaf step to its repository so it enters a repository lane
-            and respects WIP caps.
+            Link each leaf step to the repository where the work belongs.
           </p>
           <ul className="exec-step-list">
             {unassignedLeaves.map((st) => (
@@ -1309,10 +1304,6 @@ function RepoLaneCard({
   const pendingRepins = lane.repins.filter(
     (rp) => rp.status === "pending" || rp.status === "in_progress",
   ).length;
-  const atOrOverCap =
-    lane.effectiveWipCap !== null &&
-    (lane.doingCount >= lane.effectiveWipCap ||
-      lane.activeWriters >= lane.effectiveWipCap);
   const isFrozen = lane.freezeState?.freezeStatus === "frozen";
 
   const reorderQueue = (index: number, delta: number) => {
@@ -1451,12 +1442,10 @@ function RepoLaneCard({
               >
                 ↓
               </button>
-              {confirmStartId === step.id ? (
+              {isFrozen && confirmStartId === step.id ? (
                 <div className="exec-start-confirm" role="alert">
                   <small>
-                    {isFrozen
-                      ? `${lane.repositoryName} is frozen in ${activeWave?.name}.`
-                      : `${lane.repositoryName} is at or over its WIP cap (${lane.effectiveWipCap}).`}{" "}
+                    {lane.repositoryName} is frozen in {activeWave?.name}.{" "}
                     Start anyway?
                   </small>
                   <button
@@ -1489,7 +1478,7 @@ function RepoLaneCard({
                   type="button"
                   disabled={action.isPending}
                   onClick={() => {
-                    if (atOrOverCap || isFrozen) {
+                    if (isFrozen) {
                       setConfirmStartId(step.id);
                     } else {
                       action.mutate(() =>
@@ -1547,7 +1536,7 @@ function RepoLaneCard({
 
   return (
     <article
-      className={"exec-lane" + (lane.overWipCap ? " is-over-cap" : "")}
+      className="exec-lane"
       aria-label={`Repository lane ${lane.repositoryName}`}
     >
       <header className="exec-lane-head">
@@ -1561,12 +1550,8 @@ function RepoLaneCard({
             {lane.tier !== null && (
               <span className="exec-pill">Tier {lane.tier}</span>
             )}
-            <span
-              className={"exec-pill" + (lane.overWipCap ? " is-warning" : "")}
-            >
-              {lane.effectiveWipCap !== null
-                ? `WIP ${lane.doingCount}/${lane.effectiveWipCap} doing · ${lane.activeWriters}/${lane.effectiveWipCap} writers`
-                : `${lane.doingCount} doing · ${lane.activeWriters} writers`}
+            <span className="exec-pill">
+              {lane.doingCount} doing · {lane.activeWriters} writers
             </span>
             {lane.freezeState && lane.freezeState.freezeStatus !== "open" && (
               <span
@@ -1632,7 +1617,7 @@ function RepoLaneCard({
       {lane.competingWip.length > 0 && (
         <div className="exec-competing">
           <h5>
-            Competing Doing WIP (outside {activeWave?.name}){" "}
+            Doing outside {activeWave?.name}{" "}
             <span className="count">{lane.competingWip.length}</span>
           </h5>
           <ul className="exec-step-list">

@@ -6819,7 +6819,7 @@ export interface components {
         };
         /**
          * DispatchAdvisories
-         * @description Execution guardrails for overlaps and proposal review: WIP caps, freezes, re-pins, and multi-repo leaves.
+         * @description Execution guardrails for overlaps and proposal review: freezes, re-pins, and multi-repo leaves.
          */
         DispatchAdvisories: {
             /** Repositories */

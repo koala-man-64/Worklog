@@ -2977,7 +2977,7 @@ class SessionLauncher:
             # Gather step-linked repositories first, plus other active repositories with slot policies.
             step_repo_set = set(ctx["repositoryIds"])
             all_repo_rows = c.execute(
-                "SELECT r.id, r.name, r.wip_cap, "
+                "SELECT r.id, r.name, "
                 "COALESCE(p.base_checkout_path,'') AS base_checkout_path, "
                 "COALESCE(p.default_branch,'main') AS default_branch, "
                 "COALESCE(p.max_active_leases,2) AS max_active_leases "
@@ -3007,7 +3007,7 @@ class SessionLauncher:
                     "activeLeases": active_cnt,
                     "queuedLeases": queued_cnt,
                     "availableSlots": max(0, max_leases - active_cnt),
-                    "wipCap": r["wip_cap"],
+                    "wipCap": None,
                 })
             repo_options.sort(key=lambda item: (0 if item["linkedToStep"] else 1, item["name"].lower()))
 

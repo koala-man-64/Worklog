@@ -1248,12 +1248,6 @@
 .live-grid .grid-group th > * + * {
   margin-left: 8px;
 }
-.live-grid thead .is-over-cap {
-  background: var(--status-doing-bg);
-}
-.live-grid td.is-over-cap {
-  background: var(--status-doing-ring);
-}
 .live-grid .grid-head-button,
 .live-grid .grid-row-button {
   min-height: 0;

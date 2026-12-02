@@ -36,19 +36,10 @@ def _stale(last_seen_at: str) -> bool:
         return False
 
 
-def _effective_wip_cap(wip_cap: int | None, slot_summary: dict[str, Any]) -> int | None:
-    if wip_cap is not None:
-        return int(wip_cap)
-    if slot_summary.get("configured"):
-        return int(slot_summary["maxActiveLeases"])
-    return None
-
-
 def _active_writers_by_repo(conn: sqlite3.Connection, repo_ids: list[str]) -> tuple[dict[str, int], dict[str, list[dict[str, Any]]]]:
     """Open participations per repository, stale ones included and marked, plus distinct active writers:
     agents with a fresh participation or an offered or active lease. A participation with no report for
-    STALE_AFTER is listed but no longer counts toward a WIP cap, so an agent that never released one
-    cannot hold a repository over its cap."""
+    STALE_AFTER remains listed as stale and does not count as an active writer."""
     unique = list(dict.fromkeys(repo_ids))
     participations_by_repo: dict[str, list[dict[str, Any]]] = {rid: [] for rid in unique}
     writer_keys: dict[str, set[str]] = {rid: set() for rid in unique}
@@ -179,12 +170,11 @@ def dispatch_advisories(conn: sqlite3.Connection, repo_ids: list[str], step_ids:
         r["id"]: r
         for r in rows_in(
             conn,
-            "SELECT id,name,wip_cap,tier,archived,merged_into FROM repositories WHERE id IN ({})",
+            "SELECT id,name,tier,archived,merged_into FROM repositories WHERE id IN ({})",
             all_repo_ids,
         )
     } if all_repo_ids else {}
     live_repo_ids = [rid for rid, r in repo_rows.items() if not r["archived"] and not r["merged_into"]]
-    slot_summaries = repository_slot_summaries(conn, live_repo_ids) if live_repo_ids else {}
     writers, _ = _active_writers_by_repo(conn, live_repo_ids)
     doing = _doing_counts_by_repo(conn, live_repo_ids)
 
@@ -237,19 +227,17 @@ def dispatch_advisories(conn: sqlite3.Connection, repo_ids: list[str], step_ids:
     repo_advisories = []
     for rid in sorted(live_repo_ids, key=lambda x: (repo_rows[x]["name"].casefold(), x)):
         row = repo_rows[rid]
-        slot = slot_summaries.get(rid, {"configured": False, "maxActiveLeases": 2})
-        eff_cap = _effective_wip_cap(row["wip_cap"], slot)
         active_w = writers.get(rid, 0)
         doing_s = doing.get(rid, 0)
         repo_advisories.append({
             "repositoryId": rid,
             "repositoryName": row["name"],
-            "wipCap": row["wip_cap"],
-            "effectiveWipCap": eff_cap,
+            "wipCap": None,
+            "effectiveWipCap": None,
             "tier": row["tier"],
             "activeWriters": active_w,
             "doingSteps": doing_s,
-            "overWipCap": bool(eff_cap is not None and (active_w > eff_cap or doing_s > eff_cap)),
+            "overWipCap": False,
             "frozenWaves": frozen_by_repo.get(rid, []),
             "pendingRepins": repins_by_repo.get(rid, []),
         })
@@ -432,7 +420,7 @@ class DispatchService:
             r["id"]: r
             for r in rows_in(
                 conn,
-                "SELECT id,name,url,wip_cap,tier,archived,merged_into FROM repositories WHERE id IN ({})",
+                "SELECT id,name,url,tier,archived,merged_into FROM repositories WHERE id IN ({})",
                 lane_repo_ids,
             )
         } if lane_repo_ids else {}
@@ -492,7 +480,6 @@ class DispatchService:
         for rid in visible_repo_ids:
             repo = repo_rows[rid]
             slot = slot_summaries[rid]
-            eff_cap = _effective_wip_cap(repo["wip_cap"], slot)
             repo_leaves = [s for s in leaves if rid in step_repos.get(s["id"], ())]
 
             def sort_key(st: dict[str, Any], _rid: str = rid) -> tuple:
@@ -521,7 +508,6 @@ class DispatchService:
 
             active_w = writers_by_repo.get(rid, 0)
             doing_count = len(doing_all)
-            over_cap = bool(eff_cap is not None and (active_w > eff_cap or doing_count > eff_cap))
             freeze_entry = active_wave_repos.get(rid)
             wave_repins = [
                 rp for rp in (active_wave["repins"] if active_wave else [])
@@ -533,8 +519,8 @@ class DispatchService:
                 "repositoryName": repo["name"],
                 "url": repo["url"],
                 "discussionId": home_discussions.get(rid),
-                "wipCap": repo["wip_cap"],
-                "effectiveWipCap": eff_cap,
+                "wipCap": None,
+                "effectiveWipCap": None,
                 "tier": tier,
                 "upstreamIds": deps[rid]["upstreamIds"],
                 "downstreamIds": deps[rid]["downstreamIds"],
@@ -550,7 +536,7 @@ class DispatchService:
                 },
                 "activeWriters": active_w,
                 "doingCount": doing_count,
-                "overWipCap": over_cap,
+                "overWipCap": False,
                 "freezeState": freeze_entry,
                 "repins": wave_repins,
                 "doing": doing_in_wave,
@@ -563,7 +549,6 @@ class DispatchService:
                 "participations": parts_by_repo.get(rid, []),
             })
         repo_lanes.sort(key=lambda lane: (
-            0 if lane["overWipCap"] else 1,
             lane["tier"] if lane["tier"] is not None else 99,
             lane["repositoryName"].casefold(),
             lane["repositoryId"],
@@ -629,7 +614,7 @@ class DispatchService:
                 "doingLeaves": sum(1 for s in leaves if s["status"] == "doing"),
                 "blockedLeaves": sum(1 for s in leaves if s["status"] == "blocked" or held(s)),
                 "doneLeaves": sum(1 for s in leaves if s["status"] == "done"),
-                "overCapRepos": sum(1 for lane in repo_lanes if lane["overWipCap"]),
+                "overCapRepos": 0,
                 "competingDoingCount": competing_doing_total,
                 "multiRepoLeafCount": len(multi_repo_leaves),
                 "unassignedLeafCount": len(unassigned_leaves),
@@ -650,7 +635,6 @@ class DispatchService:
         repo = conn.execute("SELECT * FROM repositories WHERE id=?", (repository_id,)).fetchone()
         if repo is None:
             raise AppError(404, "not_found", "Repository not found")
-        slot = repository_slot_summaries(conn, [repository_id])[repository_id]
         deps = repository_dependencies(conn, [repository_id])[repository_id]
         writers, parts_by_repo = _active_writers_by_repo(conn, [repository_id])
 
@@ -777,19 +761,18 @@ class DispatchService:
         done_rows = [r for r in rows if r["status"] == "done"]
         done = [entry(r) for r in sorted(done_rows, key=order)] if include_done else []
 
-        eff_cap = _effective_wip_cap(repo["wip_cap"], slot)
         active_w = writers.get(repository_id, 0)
         return {
             "repositoryId": repository_id,
             "repositoryName": repo["name"],
-            "wipCap": repo["wip_cap"],
-            "effectiveWipCap": eff_cap,
+            "wipCap": None,
+            "effectiveWipCap": None,
             "tier": repo["tier"],
             "upstreamIds": deps["upstreamIds"],
             "downstreamIds": deps["downstreamIds"],
             "activeWriters": active_w,
             "doingCount": len(doing),
-            "overWipCap": bool(eff_cap is not None and (active_w > eff_cap or len(doing) > eff_cap)),
+            "overWipCap": False,
             "freezes": freezes,
             "repins": repins,
             "participations": parts_by_repo.get(repository_id, []),

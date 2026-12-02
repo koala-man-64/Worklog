@@ -91,7 +91,7 @@ def repository_record(row: Any) -> dict:
                   if row["registered_by_kind"] else None)
     return {"id": row["id"], "name": row["name"], "url": row["url"],
             "remoteIdentity": row["remote_identity"], "duplicateOf": row["duplicate_of"], "mergedInto": row["merged_into"],
-            "description": row["description"], "wipCap": row["wip_cap"], "tier": row["tier"],
+            "description": row["description"], "wipCap": None, "tier": row["tier"],
             "archived": bool(row["archived"]),
             "registeredBy": registrant, "reviewed": bool(row["reviewed"]),
             "revision": row["revision"], "createdAt": row["created_at"], "updatedAt": row["updated_at"]}
@@ -314,14 +314,14 @@ def _registered(c: sqlite3.Connection, key: str) -> Any:
 
 
 def _register(c: sqlite3.Connection, actor: dict, name: str, url: str, description: str, *, reviewed: bool,
-              wip_cap: int | None = None, tier: int | None = None) -> str:
+              tier: int | None = None) -> str:
     # An agent is recorded by its identity, which outlives the credential that registered.
     agent = c.execute("SELECT a.id,a.label FROM communication_agents a JOIN communication_credentials cc ON cc.agent_id=a.id"
                       " WHERE cc.credential_id=?", (actor["id"],)).fetchone() if actor["kind"] == "agent" else None
     identity, stamp = uid(), now()
-    c.execute("INSERT INTO repositories(id,name,url,remote_identity,description,wip_cap,tier,archived,revision,created_at,updated_at,"
-              "registered_by_kind,registered_by_label,registered_by_agent,reviewed) VALUES(?,?,?,?,?,?,?,0,1,?,?,?,?,?,?)",
-              (identity, name, url, repository_identity(url), description, wip_cap, tier, stamp, stamp, actor["kind"],
+    c.execute("INSERT INTO repositories(id,name,url,remote_identity,description,tier,archived,revision,created_at,updated_at,"
+              "registered_by_kind,registered_by_label,registered_by_agent,reviewed) VALUES(?,?,?,?,?,?,0,1,?,?,?,?,?,?)",
+              (identity, name, url, repository_identity(url), description, tier, stamp, stamp, actor["kind"],
                agent["label"] if agent else actor["label"], agent["id"] if agent else None, int(reviewed)))
     # Every new repository gets its own discussion, whoever registers it and however (v22).
     DiscussionService(None).open_repository_discussion(c, identity, name)
@@ -396,14 +396,13 @@ def repository_apply(c: sqlite3.Connection, actor: dict, action: str, p: dict) -
             DiscussionService(None).open_repository_discussion(c, before["id"], before["name"])
         identity = before["id"]
     else:
-        values = {"name": "", "url": "", "description": "", "wipCap": None, "tier": None} if before is None else dict(before)
-        for field in ("name", "url", "description", "wipCap", "tier"):
+        values = {"name": "", "url": "", "description": "", "tier": None} if before is None else dict(before)
+        for field in ("name", "url", "description", "tier"):
             if field in p:
                 values[field] = p[field]
         name = text(values["name"], "name", required=True, limit=200)
         url = _repository_url(values["url"])
         description = text(values["description"], "description", limit=10000)
-        wip_cap = _int_bound(values["wipCap"], "wipCap", 1, 100)
         tier = _int_bound(values["tier"], "tier", 1, 9)
         key = repository_identity(url)
         old_key = before["remoteIdentity"] if before else None
@@ -412,7 +411,7 @@ def repository_apply(c: sqlite3.Connection, actor: dict, action: str, p: dict) -
             if holder:
                 # Registering a repository again links to the record it already has.
                 return {**with_discussion(c, repository_record(holder)), "created": False}
-            identity = _register(c, actor, name, url, description, reviewed=True, wip_cap=wip_cap, tier=tier)
+            identity = _register(c, actor, name, url, description, reviewed=True, tier=tier)
             if p.get("upstreamIds"):
                 replace_repository_dependencies(c, identity, p["upstreamIds"])
         else:
@@ -421,9 +420,9 @@ def repository_apply(c: sqlite3.Connection, actor: dict, action: str, p: dict) -
                 raise AppError(409, "repository_duplicate", f"That repository is already registered as {holder['name']}"
                                + (" (archived)" if holder["archived"] else ""), {"repositoryId": holder["id"]})
             identity, duplicate_of = before["id"], before["duplicateOf"] if key == old_key else None
-            c.execute("UPDATE repositories SET name=?,url=?,remote_identity=?,duplicate_of=?,description=?,wip_cap=?,tier=?,reviewed=1,"
+            c.execute("UPDATE repositories SET name=?,url=?,remote_identity=?,duplicate_of=?,description=?,tier=?,reviewed=1,"
                       "revision=revision+1,updated_at=? WHERE id=?",
-                      (name, url, key, duplicate_of, description, wip_cap, tier, now(), identity))
+                      (name, url, key, duplicate_of, description, tier, now(), identity))
             if "upstreamIds" in p and p["upstreamIds"] is not None:
                 replace_repository_dependencies(c, identity, p["upstreamIds"])
             if old_key and key != old_key and before["duplicateOf"] is None:

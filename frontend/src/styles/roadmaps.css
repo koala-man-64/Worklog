@@ -910,10 +910,6 @@ section.step-outcome > h3 {
   background: var(--paper);
   min-inline-size: 0;
 }
-.exec-lane.is-over-cap {
-  border-color: var(--status-doing-border);
-  box-shadow: 0 0 0 2px var(--status-doing-ring);
-}
 .exec-lane-head {
   display: flex;
   justify-content: space-between;

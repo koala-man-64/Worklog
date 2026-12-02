@@ -47,7 +47,7 @@
         "maxActiveLeases": 2,
         "name": "worklog",
         "queuedLeases": 0,
-        "wipCap": 1
+        "wipCap": null
       }
     ],
     "step": {

@@ -434,7 +434,7 @@ describe("Live", () => {
     );
   });
 
-  it("marks a repository a step plans that nobody works in, and tints one over its cap", async () => {
+  it("marks a planned repository and filters for a queued checkout", async () => {
     const user = userEvent.setup();
     mocks.useData.mockReturnValue({
       data: {
@@ -446,8 +446,7 @@ describe("Live", () => {
             ...snapshot.repositories[0],
             id: "repo-2",
             name: "Contracts",
-            effectiveWipCap: 1,
-            overWipCap: true,
+            queuedLeases: 0,
             overlapCount: 0,
           },
         ],
@@ -459,12 +458,17 @@ describe("Live", () => {
     await user.click(screen.getByRole("button", { name: "Grid" }));
     const grid = screen.getByRole("region", { name: "Steps by repository" });
     const contracts = within(grid).getByRole("columnheader", { name: /Contracts/ });
-    expect(contracts).toHaveClass("is-over-cap");
+    expect(contracts).toHaveTextContent("Contracts");
     const step = within(grid).getByRole("rowheader", { name: /Visualize agent work/ });
     const cells = within(step.closest("tr")!).getAllByRole("cell");
     expect(cells[1]).toHaveTextContent("Planned");
-    expect(cells[1]).toHaveClass("is-over-cap");
     expect(cells[0]).not.toHaveTextContent("Planned");
+    await user.click(screen.getByRole("button", { name: /Repository contention/ }));
+    const filteredGrid = screen.getByRole("region", { name: "Steps by repository" });
+    expect(within(filteredGrid).getByRole("columnheader", { name: /Worklog/ })).toBeVisible();
+    expect(
+      within(filteredGrid).queryByRole("columnheader", { name: /Contracts/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("filters to specific roadmap trees, toggles old/revoked agents, and updates polling state", async () => {

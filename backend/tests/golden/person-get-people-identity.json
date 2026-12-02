@@ -35,7 +35,7 @@
           "tier": 1,
           "updatedAt": "<time.ffffff+hh:mm>",
           "url": "https://github.com/example/worklog",
-          "wipCap": 1
+          "wipCap": null
         },
         "repositoryId": "<id8>"
       }

@@ -61,7 +61,7 @@ def step_context(conn: sqlite3.Connection, step_id: str, *, require_active: bool
     ancestors.reverse()
 
     repo_rows = conn.execute(
-        "SELECT r.id, r.name, r.wip_cap, r.tier, sr.position, "
+        "SELECT r.id, r.name, r.tier, sr.position, "
         "COALESCE(p.base_checkout_path, '') AS base_checkout_path, "
         "COALESCE(p.default_branch, 'main') AS default_branch, "
         "COALESCE(p.max_active_leases, 2) AS max_active_leases "
@@ -76,7 +76,7 @@ def step_context(conn: sqlite3.Connection, step_id: str, *, require_active: bool
         {
             "id": r["id"],
             "name": r["name"],
-            "wipCap": r["wip_cap"],
+            "wipCap": None,
             "tier": r["tier"],
             "baseCheckoutPath": r["base_checkout_path"],
             "defaultBranch": r["default_branch"],
@@ -142,22 +142,6 @@ def build_step_advisories(conn: sqlite3.Connection, ctx: dict[str, Any]) -> list
     for repo in ctx["repositories"]:
         repo_id = repo["id"]
         repo_name = repo["name"]
-        wip_cap = repo["wipCap"]
-        if wip_cap is not None:
-            doing_count = int(
-                conn.execute(
-                    "SELECT count(DISTINCT s.id) FROM step_repositories sr "
-                    "JOIN steps s ON s.id=sr.step_id JOIN roadmaps rm ON rm.id=s.roadmap_id "
-                    "WHERE sr.repository_id=? AND s.status='doing' AND s.retired=0 AND rm.archived=0 AND s.id<>?",
-                    (repo_id, ctx["id"]),
-                ).fetchone()[0]
-            )
-            if doing_count >= wip_cap:
-                advisories.append({
-                    "kind": "wip_cap",
-                    "severity": "warning",
-                    "message": f"{repo_name} already has {doing_count} active step(s) against its WIP cap of {wip_cap}.",
-                })
         frozen_rows = conn.execute(
             "SELECT w.name, wr.freeze_status FROM wave_repositories wr "
             "JOIN waves w ON w.id=wr.wave_id "

@@ -33,17 +33,11 @@ export function RepoChips({ repo }: { repo: LiveRepoNode }) {
         </div>
       )}
       {(repo.tier != null ||
-        repo.effectiveWipCap != null ||
+        repo.doingStepCount > 0 ||
         repo.frozenWaveName ||
         repo.pendingRepinsCount > 0) && (
         <div className="live-chips">
           {repo.tier != null && <span>Tier {repo.tier}</span>}
-          {repo.effectiveWipCap != null && (
-            <span className={repo.overWipCap ? "live-warning" : undefined}>
-              {repo.overWipCap ? "Over cap: " : "WIP "}
-              {repo.agentCount}/{repo.effectiveWipCap}
-            </span>
-          )}
           {repo.doingStepCount > 0 && <span>{repo.doingStepCount} doing</span>}
           {repo.frozenWaveName && (
             <span className="live-warning">Frozen: {repo.frozenWaveName}</span>
@@ -53,7 +47,7 @@ export function RepoChips({ repo }: { repo: LiveRepoNode }) {
           )}
         </div>
       )}
-      {repo.overlapCount >= 2 && repo.effectiveWipCap == null && (
+      {repo.overlapCount >= 2 && (
         <strong className="live-warning">Overlap: {repo.overlapCount} agents</strong>
       )}
     </>

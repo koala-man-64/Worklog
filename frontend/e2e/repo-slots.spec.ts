@@ -1,20 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-test("sets and inherits the WIP cap alongside checkout-slot settings", async ({
+test("saves checkout capacity and dependency tier independently", async ({
   page,
 }) => {
-  const repoName = "WipCap-" + crypto.randomUUID().slice(0, 8);
+  const repoName = "SlotPolicy-" + crypto.randomUUID().slice(0, 8);
   await page.goto("/#repositories");
   await page.getByRole("textbox", { name: "Repository name" }).fill(repoName);
   await page.getByRole("button", { name: "Add repository" }).click();
   await page.getByRole("link", { name: repoName, exact: true }).click();
 
   const slots = page.getByRole("region", { name: "Checkout slots and queue" });
-  const wipCap = slots.getByRole("spinbutton", {
-    name: "WIP cap",
-    exact: true,
-  });
-  const saveWipCap = slots.getByRole("button", { name: "Save WIP cap" });
   const maxSlots = slots.getByRole("spinbutton", { name: "Max active slots" });
   const executionPolicy = page.getByRole("region", {
     name: "Execution policy",
@@ -23,52 +18,36 @@ test("sets and inherits the WIP cap alongside checkout-slot settings", async ({
     name: "Dependency tier",
   });
 
-  await expect(slots).toContainText("Configured WIP cap Inherits default");
-  await expect(slots).toContainText("Effective WIP cap No cap");
-  await expect(wipCap).toHaveValue("");
-  await expect(saveWipCap).toBeDisabled();
-  await expect(executionPolicy.getByRole("spinbutton")).toHaveCount(0);
+  await expect(slots.getByRole("spinbutton", { name: "WIP cap", exact: true })).toHaveCount(0);
 
   await maxSlots.fill("4");
-  await slots.getByRole("button", { name: "Save slot policy" }).click();
-  await expect(slots).toContainText("Effective WIP cap 4");
-
-  await wipCap.fill("101");
-  await expect(saveWipCap).toBeDisabled();
-  await wipCap.fill("3");
-  await saveWipCap.click();
-  await expect(slots).toContainText("Configured WIP cap 3");
-  await expect(slots).toContainText("Effective WIP cap 3");
+  const [slotUpdate] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" &&
+        response.url().endsWith("/slot-policy"),
+    ),
+    slots.getByRole("button", { name: "Save slot policy" }).click(),
+  ]);
+  expect(slotUpdate.ok(), await slotUpdate.text()).toBeTruthy();
 
   await tier.selectOption("2");
-  await executionPolicy
-    .getByRole("button", { name: "Save execution policy" })
-    .click();
-  await expect(
-    executionPolicy.getByRole("button", { name: "Save execution policy" }),
-  ).toBeDisabled();
+  const [tierUpdate] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === "PATCH" &&
+        /\/api\/v1\/repositories\/[^/]+$/.test(response.url()),
+    ),
+    executionPolicy.getByRole("button", { name: "Save execution policy" }).click(),
+  ]);
+  expect(tierUpdate.ok(), await tierUpdate.text()).toBeTruthy();
   await page.reload();
-  await expect(wipCap).toHaveValue("3");
-  await expect(slots).toContainText("Effective WIP cap 3");
-  await expect(maxSlots).toHaveValue("4");
-  await expect(tier).toHaveValue("2");
-
-  await slots.getByRole("button", { name: "Use default", exact: true }).click();
-  await expect(wipCap).toHaveValue("");
-  await saveWipCap.click();
-  await expect(slots).toContainText("Configured WIP cap Inherits default");
-  await expect(slots).toContainText("Effective WIP cap 4");
-
-  await page.reload();
-  await expect(wipCap).toHaveValue("");
-  await expect(slots).toContainText("Effective WIP cap 4");
   await expect(maxSlots).toHaveValue("4");
   await expect(tier).toHaveValue("2");
 
   await maxSlots.fill("0");
   await slots.getByRole("button", { name: "Save slot policy" }).click();
   await expect(slots).toContainText("Frozen (0 active slots)");
-  await expect(slots).toContainText("Effective WIP cap 0");
 });
 
 test("sets a repository's checkout slot count from its row in the list", async ({
