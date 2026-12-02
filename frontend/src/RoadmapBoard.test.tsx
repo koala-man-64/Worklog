@@ -458,6 +458,7 @@ it("links each view at its own address and marks the one shown", async () => {
   expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
     ["Status", `#roadmaps/${ROADMAP}`],
     ["Outline", `#roadmaps/${ROADMAP}/outline`],
+    ["To-do", `#roadmaps/${ROADMAP}/todos`],
     ["Notes", `#roadmaps/${ROADMAP}/notes`],
     ["Deliverables", `#roadmaps/${ROADMAP}/deliverables`],
     ["Execution", `#roadmaps/${ROADMAP}/execution`],
@@ -469,7 +470,9 @@ it("links each view at its own address and marks the one shown", async () => {
     ["Material", `#roadmaps/${ROADMAP}/material`],
     ["History", `#roadmaps/${ROADMAP}/history`],
   ]);
-  expect(links[5]).toHaveAccessibleName("Questions and decisions, 1 open");
+  expect(within(views).getByRole("link", { name: /^Questions and decisions/ })).toHaveAccessibleName(
+    "Questions and decisions, 1 open",
+  );
   const current = () =>
     within(views)
       .getAllByRole("link")
@@ -483,6 +486,9 @@ it("links each view at its own address and marks the one shown", async () => {
     await screen.findByRole("region", { name: "Material" }),
   ).toBeInTheDocument();
   expect(current()).toEqual(["Material"]);
+  rerender(page("todos"));
+  expect(await screen.findByRole("region", { name: /^To-do lists$/ })).toBeVisible();
+  expect(current()).toEqual(["To-do"]);
   // A step's page is the outline's, with the step beside it.
   rerender(page(id(3)));
   expect(

@@ -72,6 +72,7 @@ import {
   RoadmapPinnedNotes,
   StepNotes,
 } from "./RoadmapNotes";
+import { RoadmapTodos } from "./RoadmapTodos";
 import {
   EMPTY_GATE_SUMMARY,
   GateBadge,
@@ -271,6 +272,7 @@ export function Roadmaps({
 const VIEWS = [
   { id: "status", label: "Status" },
   { id: "outline", label: "Outline" },
+  { id: "todos", label: "To-do" },
   { id: "notes", label: "Notes" },
   { id: "deliverables", label: "Deliverables" },
   { id: "execution", label: "Execution" },
@@ -1511,6 +1513,12 @@ export function RoadmapDetail({
               </div>
             ) : view === "notes" ? (
               <RoadmapNotes
+                roadmapId={id}
+                selectedId={chat}
+                archivedRoadmap={road.archived}
+              />
+            ) : view === "todos" ? (
+              <RoadmapTodos
                 roadmapId={id}
                 selectedId={chat}
                 archivedRoadmap={road.archived}

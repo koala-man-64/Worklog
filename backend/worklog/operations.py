@@ -29,6 +29,7 @@ from . import coordination_models as cm
 from . import dependency_models as dm
 from . import gate_models as gm
 from . import models as m
+from . import todo_models as tm
 from .common import AppError
 
 
@@ -97,6 +98,10 @@ OPERATIONS: dict[str, Spec] = {
     "deliverable.submit": _existing(m.Expected),
     "deliverable.accept": _existing(m.DeliverableAccept),
     "deliverable.reopen": _existing(m.DeliverableReopen),
+    "todo_list.create": Spec(tm.TodoListCreate, frozenset({"roadmapId"})),
+    "todo_list.update": _existing(tm.TodoListUpdate),
+    "todo_item.create": Spec(tm.TodoItemCreate, frozenset({"todoListId"})),
+    "todo_item.update": _existing(tm.TodoItemUpdate),
     "wave.create": Spec(m.WaveCreate, frozenset({"roadmapId"})),
     "wave.update": _existing(m.WaveUpdate),
     "wave.steps": _existing(m.WaveStepsUpdate),
@@ -146,6 +151,7 @@ SERVER_ONLY = frozenset({
     "roadmap.restore", "roadmap.archive", "roadmap.recover",
     "ticket.archive", "ticket.recover",
     "deliverable.archive", "deliverable.recover",
+    "todo_list.archive", "todo_list.recover", "todo_item.archive", "todo_item.recover",
     "gate.waive", "gate.archive", "gate.recover",
     "wave.archive", "wave.recover", "wave.status", "wave.freeze", "wave.repin.verify",
     "repository.queue.reorder",

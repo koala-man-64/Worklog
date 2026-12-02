@@ -32,7 +32,7 @@ $env:WORKLOG_AGENT_TOKEN = [Environment]::GetEnvironmentVariable('WORKLOG_AGENT_
 3. **Act as yourself.** Every later command MUST give `--as NAME` before the group. Your runs, reports, messages, tickets and proposals then carry your own identity.
 4. **One request ID per write.** Give each write a stable `--request-id`: 8-200 printable ASCII characters without spaces. After an uncertain result, rerun with the same ID and the identical payload; it cannot apply twice. A new operation MUST get a new ID. Proposal commands take none (section 7).
 5. **Current revisions.** A revision-checked command MUST carry the revision from your latest read. On `409 conflict`, read the record again and decide afresh; never reapply blindly.
-6. **Proposals for the person's records.** Work items, day entries, scratchpads and notes, roadmaps, step progress and step gates, deliverables, people, links, tracked chats, GitHub references, questions, decisions, repository edits, resources (the person's reference pages) and the files attached to the person's records change only through a proposal the person approves (section 6). You write tickets, discussions, your own runs, participation and updates, and repository registrations directly, and you track your own chat on the work you do (section 5.4); a proposal can also file or change a ticket that belongs with what it creates.
+6. **Proposals for the person's records.** Work items, day entries, scratchpads and notes, roadmaps, step progress and step gates, deliverables, to-do lists and items, people, links, tracked chats, GitHub references, questions, decisions, repository edits, resources (the person's reference pages) and the files attached to the person's records change only through a proposal the person approves (section 6). You write tickets, discussions, your own runs, participation and updates, and repository registrations directly, and you track your own chat on the work you do (section 5.4); a proposal can also file or change a ticket that belongs with what it creates.
 7. **Advisory, not authority.** Participation, ticket assignment, roles and discussion tags reserve nothing and lock nothing, and a fresh report does not prove an agent is running. An acknowledgement means "received and understood", never approval.
 8. **Search first.** Before you investigate a failure, search past tickets, closed ones included: `tickets list --status all --q 'WORDS'`. File a ticket for an issue worth tracking, comment as you learn, and close it with a resolution that says what fixed it.
 9. **Never work around a refusal.** `401` means your identity was revoked: by the person, by the retirement of the agent that registered you, or by a restore. Stop, tell the person, and register again only if they agree. `403 agent_scope` is outside agent authority: propose the change or ask. `429 agent_limit`: report it and do not retry. `403 repository_registration_off`: propose `repository.create`. Section 8 lists every code.
@@ -58,6 +58,7 @@ $env:WORKLOG_AGENT_TOKEN = [Environment]::GetEnvironmentVariable('WORKLOG_AGENT_
 | Blocker | UUID on a roadmap step or phase | title, owner, reporter, open or resolved state and revision | you report directly, and propose edits, resolution or reopening |
 | Step gate | UUID on a roadmap step | `title`, `criteria`, `kind` (`manual`, `approval`, `verification` or `prerequisite`), `humanOnly`, optional linked `target` (`step`, `deliverable`, `ticket` or `question`), effective `state` (`open`, `passed`, `waived` or `unavailable`), `revision` and `archived` | proposal (`gate.create`, `gate.update`, `gate.pass`, `gate.reopen`) unless `humanOnly`; only the person edits, passes or reopens `humanOnly` gates, waives, archives or recovers |
 | Deliverable | UUID on its owning roadmap | `title`, `description`, `stepIds`, checklist `requirements`, `inputs`, `outputs`, state (`planned`, `ready_for_review` or `accepted`), `revision` and `archived` | proposal (`deliverable.create`, `deliverable.update`, `deliverable.submit`, `deliverable.accept`, `deliverable.reopen`). The person archives or recovers. |
+| To-do list and item | List UUID on its owning roadmap, item UUID on its list | List `title` and items with `text` and `completed`. Lists and items each have `revision` and `archived` | proposal (`todo_list.create`, `todo_list.update`, `todo_item.create`, `todo_item.update`). The person archives or recovers. |
 | Wave | UUID | `name`, `summary`, `status` planning, active, completed or cancelled; `repositories` (`tier`, `freezeStatus` open, batching or frozen, `frozenRef`); `steps`; consumer `repins` (`pending`, `in_progress`, `verified` or `waived`); `archived` | proposal (`wave.create`, `wave.update`, `wave.steps`); you report `waves repin`; only the person changes status, freezes, verifies/waives or archives |
 | Question, decision | UUID | a question is open or answered | proposal |
 | Person | UUID | `name`, `title`, `team`, `description`, contact details (`email`, `phone`, `chat`, `location`), `notes` (Markdown); tied to work items, roadmaps and repositories, each with a `relationship` (their role there) | proposal (`person.*`) |
@@ -82,13 +83,15 @@ Records are archived, never deleted, and only the person archives or recovers th
 
 | Action | The person | You directly | You by proposal |
 |---|---|---|---|
-| Read work, days, roadmaps, steps, step gates, blockers, deliverables, dispatch views, waves, repository queues, people, notes, tickets, resources, discussions, repositories, runs and proposals | yes | yes | - |
+| Read work, days, roadmaps, steps, step gates, blockers, deliverables, to-do lists, dispatch views, waves, repository queues, people, notes, tickets, resources, discussions, repositories, runs and proposals | yes | yes | - |
 | Read chat transcripts, the Claude Code sessions running on the person's machine, the Agents page, Settings, credentials, backups or the export | yes | no | - |
 | Prepare a Codex or Claude desktop session from a work item; read launch status or open that session | yes | no | - |
 | Start a local Codex or Claude child chat under your registered identity with `chats start` | - | yes | - |
 | Change work items, day entries, notes, roadmaps, progress, steps (including `step.create`, `step.split`, `step.move`), waves (`wave.create`, `wave.update`, `wave.steps`), people, links, tracked chats, GitHub references, questions or decisions | yes | no | yes |
 | Create, edit, submit, accept or reopen deliverables | yes | no | yes |
 | Archive or recover deliverables | yes | no | no |
+| Create or edit to-do lists and items | yes | no | yes |
+| Archive or recover to-do lists and items | yes | no | no |
 | Create, edit, pass or reopen step gates (when not `humanOnly` and not human-waived) | yes | no | yes |
 | Edit, pass or reopen a `humanOnly` step gate, reopen a waived gate, or waive, archive or recover any gate | yes | no | no |
 | Report consumer re-pin progress against a frozen wave repository (`waves repin`) | yes | yes (`in_progress`) | - |
@@ -300,6 +303,8 @@ worklog agent --as NAME retire
 | `roadmap deliverables ID` | `[--own] [--archived] [--limit 50] [--offset 0]` | `{items,total,counts}`: deliverables owned by this roadmap and its descendants unless `--own`, with owner path and checklist counts. Use `--archived` to list archived records |
 | `roadmap deliverable ID` | - | the full deliverable with its requirements, linked steps, inputs, outputs and reference availability |
 | `roadmap deliverable-history ID` | `[--limit 50] [--offset 0]` | `{items,total,events}` with paged acceptance snapshots and up to 50 recent lifecycle events |
+| `roadmap todo-lists ID` | `[--archived] [--limit 50] [--offset 0]` | `{items,total,limit,offset}` with that roadmap's named lists and completion counts. `--archived` returns archived lists |
+| `roadmap todo-list ID` | - | one list with its items in creation order, including archived items |
 | `step deliverables ID` | `[--limit 50] [--offset 0]` | `{items,total}` with active deliverables linked to the step from its roadmap or an active ancestor |
 | `step blockers ID` | - | `{items,inherited}`: direct blockers and open blockers from ancestor phases |
 | `blocker show ID` | - | one blocker, its reporter and revision |
@@ -327,6 +332,8 @@ worklog agent --as NAME roadmap outline ROADMAP_ID
 worklog agent --as NAME roadmap dispatch ROADMAP_ID --wave WAVE_ID --repo REPOSITORY_ID --include-done
 worklog agent --as NAME roadmap show ROADMAP_ID
 worklog agent --as NAME roadmap deliverables ROADMAP_ID --limit 50
+worklog agent --as NAME roadmap todo-lists ROADMAP_ID
+worklog agent --as NAME roadmap todo-list LIST_ID
 worklog agent --as NAME roadmap deliverable DELIVERABLE_ID
 worklog agent --as NAME roadmap deliverable-history DELIVERABLE_ID
 worklog agent --as NAME roadmap blockers ROADMAP_ID
@@ -878,6 +885,10 @@ A proposal is a JSON file with a title (up to 1,000 bytes), a rationale for the 
 | `deliverable.submit` | `id`, `revision` | - |
 | `deliverable.accept` | `id`, `revision` | `note` |
 | `deliverable.reopen` | `id`, `revision`, `reason` | - |
+| `todo_list.create` | `roadmapId`, `title` | `id` |
+| `todo_list.update` | `id`, `revision`, `title` | - |
+| `todo_item.create` | `todoListId`, `text` | `id` |
+| `todo_item.update` | `id`, `revision` | `text`, `completed` |
 | `wave.create` | `roadmapId`, `name` | `id`, `summary`, `stepIds`, `repositories`, `openDiscussion` |
 | `wave.update` | `id`, `revision` | `name`, `summary`, `position`, `repositories` |
 | `wave.steps` | `id`, `revision` | `mode`, `stepIds` |
@@ -972,6 +983,7 @@ Any other field is refused. On a create, `id` is not an ID but a name for the ne
   - Within one deliverable create/update operation, repeated use of the same proposal upload across requirements, inputs and outputs makes one copy. Each unique upload copied by each create/update operation counts as one additional application operation toward the proposal's 500-operation limit. Repeated use in another operation counts again.
   - The states are `planned`, `ready_for_review` and `accepted`. `deliverable.submit` and `deliverable.accept` each require the complete checklist with proof or verification. Acceptance is independent of roadmap, step and dispatch status. `deliverable.reopen` from `ready_for_review` returns to `planned` and keeps checks. Reopening an accepted deliverable returns it to `planned`, clears its checks and keeps the proof references. Reopen before changing an accepted deliverable.
   - A proposal can name a new deliverable with `id:'@name'`, then refer to that name in a later operation in the same proposal. Each operation uses the revision left by the preceding operation. A new deliverable starts at revision 1. Submit and accept each advance it once. Acceptance history records the reviewed revision. The current record advances by one when acceptance applies. Acceptance can be proposed; the proposal follows the same approval setting as any other proposal.
+- **To-do lists.** Create a named list on a roadmap with `todo_list.create`. Use `todo_item.create` with the list ID to add an unchecked item. A single proposal can give a new list `id:"@list"` and add items with `todoListId:"@list"`. A `todo_item.update` sets `text`, `completed`, or both. Use `completed:false` to reopen an item. Give each edit that record's current revision. Changes to an item advance only its own revision. The person archives or recovers lists and items.
 - **Step gates.** `gate.create` attaches a pre-completion gate to any active roadmap step (leaf or parent phase). `kind` is `manual` (default for manual gates), `approval`, `verification` or `prerequisite` (default for linked gates). `target` is optional `{type, id}` where `type` is `step`, `deliverable`, `ticket` or `question`.
   - Linked gates auto-evaluate live: `passed` when the linked step or ticket is `done` (and for a step, also has no unsatisfied gates of its own or on done descendants), the deliverable is `accepted`, or the question is `answered`; `unavailable` when the target is archived, retired or missing; otherwise `open`. `gate.pass` is refused (`409 conflict`) on linked gates.
   - Leaf step completion: `progress.set` to `done` is refused with `409 open_gates` while any active gate on the step is unsatisfied (`open` or `unavailable`). Parent steps hold at `doing` instead of rolling up to `done` while any active gate on the parent (or on a descendant leaf already marked `done`) is unsatisfied.
@@ -1257,6 +1269,8 @@ Point the person to the page that matters:
 | `tickets list --status active` | `status=active` | "Open, doing or blocked" |
 | resource | `/resources` | a page under "Pages" on Resources |
 | deliverable | `/deliverables/{id}` | a roadmap's "Deliverables" view, with requirements, delivery steps, inputs, outputs and history |
+| to-do list | `/todo-lists/{id}` | the owning roadmap's "To-do" tab, with items and completion counts |
+| to-do item | `/todo-items/{id}` | an item in a roadmap's to-do list, with its text and completion state |
 | deliverable requirement | a numbered checklist row with a completion checkbox, `verificationNote` and `evidence` | the row's number and checkbox |
 | step progress | `/steps/{id}/progress` | the progress control beside each step |
 | step gate | `/gates/{id}`, `/steps/{id}/gates`, `/roadmaps/{id}/gates` | "Gates" on a step, the "Gates" rollup on Status, and "Open gates only" on the outline |

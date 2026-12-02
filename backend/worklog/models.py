@@ -549,6 +549,7 @@ class Operation(Command):
                     "blocker.update", "blocker.resolve", "blocker.reopen",
                     "gate.create", "gate.update", "gate.pass", "gate.reopen",
                     "deliverable.create", "deliverable.update", "deliverable.submit", "deliverable.accept", "deliverable.reopen",
+                    "todo_list.create", "todo_list.update", "todo_item.create", "todo_item.update",
                     "wave.create", "wave.update", "wave.steps",
                     "person.create", "person.update", "person.archive", "person.recover",
                     "person.link", "person.unlink",

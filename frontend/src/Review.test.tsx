@@ -74,6 +74,26 @@ it("reports a failed proposal-list read without an empty or loading message", as
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
 
+it("shows the list and roadmap alongside a proposed to-do update", () => {
+  const item = "6f1c0a52-3c4e-4b7a-9d1e-2a5b8c7d9e01";
+  show("todo_item.update", { id: item, revision: 1, completed: true }, {
+    target: { type: "todo_item", id: item, title: "Check the artifact" },
+    current: { id: item, revision: 1, completed: false },
+    related: [
+      { type: "todo_list", id: OTHER_ID, title: "Release follow-ups" },
+      { type: "roadmap", id: ID, title: "Release plan" },
+    ],
+  });
+
+  expect(screen.getByRole("link", { name: "Release follow-ups" })).toHaveAttribute(
+    "href", `#roadmaps/${ID}/todos/${OTHER_ID}`,
+  );
+  expect(screen.getByRole("link", { name: "Release plan" })).toHaveAttribute("href", `#roadmaps/${ID}/todos`);
+  expect(screen.getByText(/Item Check the artifact/)).toBeVisible();
+  expect(screen.getByText("false")).toBeVisible();
+  expect(screen.getByText("true")).toBeVisible();
+});
+
 it("warns about malformed targets from the snapshot without a target request", () => {
   show("entry.upsert", { itemId: ID, date: "../export" }, { state: "invalid" });
   expect(screen.getByText(/^Malformed target/)).toBeInTheDocument();

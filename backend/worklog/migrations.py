@@ -14,10 +14,10 @@ import sqlite3
 
 from .common import now, setting, today, uid
 
-SCHEMA_VERSION = 43
+SCHEMA_VERSION = 44
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42})
+                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43})
 
 # v43: roadmap and step note pinning, categories (kind), and tags.
 NOTES_METADATA_SCHEMA = """
@@ -48,6 +48,13 @@ CREATE TABLE step_blockers(
     CHECK((resolved_at IS NULL)=(resolution_note IS NULL))
 );
 CREATE INDEX step_blockers_step_state ON step_blockers(step_id,resolved_at);
+"""
+
+# v44: named roadmap todo lists and ordered, independently revisioned items.
+ROADMAP_TODOS_SCHEMA = """
+CREATE TABLE roadmap_todo_lists(id TEXT PRIMARY KEY,roadmap_id TEXT NOT NULL REFERENCES roadmaps(id),title TEXT NOT NULL CHECK(length(trim(title))>0),position INTEGER NOT NULL CHECK(position>=0),archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,UNIQUE(roadmap_id,position));
+CREATE INDEX roadmap_todo_lists_roadmap ON roadmap_todo_lists(roadmap_id,archived,position,id);
+CREATE TABLE roadmap_todo_items(id TEXT PRIMARY KEY,todo_list_id TEXT NOT NULL REFERENCES roadmap_todo_lists(id),text TEXT NOT NULL CHECK(length(trim(text))>0),position INTEGER NOT NULL CHECK(position>=0),archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN(0,1)),revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,UNIQUE(todo_list_id,position));
 """
 
 # v36's delivery tables start empty. Keep this DDL here, separate from schema.BASELINE, so a
@@ -1176,6 +1183,8 @@ def upgrade(conn: sqlite3.Connection) -> None:
         upgrade_v42_step_dispatches(conn)
     if version < 43:
         execute_schema(conn, NOTES_METADATA_SCHEMA)
+    if version < 44:
+        execute_schema(conn, ROADMAP_TODOS_SCHEMA)
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 

@@ -15,7 +15,7 @@ PACKAGE = Path(__file__).resolve().parents[1] / "worklog"
 ORDER = [
     # Nothing of Worklog's below them, where the data lives, the current schema and the route policy
     # among them, then the record kinds discussion tags name.
-    "__init__", "locations", "push_events", "common", "antigravity_bridge", "models", "dependency_models", "gate_models", "blocker_models", "responses", "avatars", "transcripts", "active_sessions", "antigravity_sessions", "local_session_discovery", "maintenance", "schema", "policy",
+    "__init__", "locations", "push_events", "common", "antigravity_bridge", "models", "dependency_models", "gate_models", "blocker_models", "responses", "todo_models", "avatars", "transcripts", "active_sessions", "antigravity_sessions", "local_session_discovery", "maintenance", "schema", "policy",
     "record_kinds",
     # Search, scratchpads, repository links, request shapes, the operation registry, the names a
     # proposal gives its new records, and what an applied change counts toward.
@@ -34,13 +34,13 @@ ORDER = [
     # Schema history, proposals, then backup and restore, offline compaction and the read-only doctor.
     "migrations", "proposals", "recovery", "compaction", "doctor",
     # Work: the shapes the domains share, supporting records, items, people, and the proposal preview.
-    "records", "support", "deliverables", "items", "people", "services", "proposal_current",
+    "records", "support", "deliverables", "todos", "items", "people", "services", "proposal_current",
     # Sessions and what reached each repository's default branch.
     "session_identities", "session_context", "session_launches", "live", "live_plans", "git_activity",
     # HTTP: the routes of each domain, the request guard in front of them all, the usage counts kept
     # inside it, and the app.
     "coordination_api", "lease_api", "wave_api", "dependency_api", "gate_api", "blocker_api", "discussion_api", "registry_api",
-    "resource_api", "ticket_api", "deliverable_api", "session_api", "live_api", "push_api", "guard", "usage", "app",
+    "resource_api", "ticket_api", "deliverable_api", "todo_api", "session_api", "live_api", "push_api", "guard", "usage", "app",
     # The command line.
     "push_notice", "push_providers", "push_channel", "push_cli", "local_sessions", "cli",
 ]

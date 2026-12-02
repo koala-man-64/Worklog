@@ -8,6 +8,7 @@ import sealed
 from test_sealed_schemas import contents
 from test_step_update import approve, change, client, ok, read, refused, submit, write
 from worklog.db import Database
+from worklog.migrations import SCHEMA_VERSION
 
 __all__ = ["client"]
 
@@ -178,7 +179,9 @@ def test_v40_upgrade_preserves_existing_progress_and_gates(tmp_path):
     Database(path).initialize()
 
     version, signature, after = contents(path)
-    assert (version, signature) == (43, sealed.current())
+    assert (version, signature) == (SCHEMA_VERSION, sealed.current())
     assert after.pop("step_blockers") == []
     assert after.pop("note_tags") == []
+    assert after.pop("roadmap_todo_items") == []
+    assert after.pop("roadmap_todo_lists") == []
     assert after == before

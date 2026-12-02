@@ -291,6 +291,7 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/roadmaps/{identity}/revisions": {"POST": HUMAN},
     "/roadmaps/{identity}/revisions/{number}": {"GET": READ},
     "/roadmaps/{identity}/steps": {"POST": HUMAN},
+    "/roadmaps/{identity}/todo-lists": {"GET": READ, "POST": HUMAN},
     "/roadmaps/{identity}/waves": {"GET": READ, "POST": HUMAN},
     "/roadmaps/{identity}/{verb}": {"POST": HUMAN},
 
@@ -315,6 +316,14 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/tickets/{ref}": {"GET": READ, "PATCH": TICKET},
     "/tickets/{ref}/comments": {"POST": TICKET},
     "/tickets/{ref}/{verb}": {"POST": HUMAN},
+
+    "/todo-items/{identity}": {"GET": READ, "PATCH": HUMAN},
+    "/todo-items/{identity}/archive": {"POST": HUMAN},
+    "/todo-items/{identity}/recover": {"POST": HUMAN},
+    "/todo-lists/{identity}": {"GET": READ, "PATCH": HUMAN},
+    "/todo-lists/{identity}/archive": {"POST": HUMAN},
+    "/todo-lists/{identity}/items": {"POST": HUMAN},
+    "/todo-lists/{identity}/recover": {"POST": HUMAN},
 
     "/usage": {"GET": HUMAN},
 
