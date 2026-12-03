@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from . import dependencies
+from . import dependencies, record_kinds
 from .common import AppError
 from .discussions import identity_chat
 from .dispatch import _active_writers_by_repo
@@ -60,6 +60,10 @@ def step_context(conn: sqlite3.Connection, step_id: str, *, require_active: bool
         ancestors.append({"id": parent["id"], "title": parent["title"], "status": parent["status"]})
         parent_id = parent["parent_id"]
     ancestors.reverse()
+    if ancestors:
+        ancestor_statuses = record_kinds.derived_step_statuses(conn, [a["id"] for a in ancestors])
+        for ancestor in ancestors:
+            ancestor["status"] = ancestor_statuses.get(ancestor["id"], ancestor["status"])
 
     repo_rows = conn.execute(
         "SELECT r.id, r.name, r.wip_cap, r.tier, sr.position, "

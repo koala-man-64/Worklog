@@ -8,6 +8,7 @@ from bisect import bisect_left
 
 from . import blockers
 from .common import AppError, event, now, read_events, require_revision, uid
+from .record_kinds import derive_step_statuses
 from .repository_links import (
     linked_repositories,
     replace_repository_associations,
@@ -439,36 +440,6 @@ def rewrites(row, payload):
     if isinstance(given["title"], str):
         given["title"] = given["title"].strip()
     return any(value is not None and value != row[key] for key, value in given.items())
-
-
-def derive_step_statuses(steps):
-    """Derive each active parent step's status from its active children in-place."""
-    active = {s["id"]: s for s in steps if not s.get("retired")}
-    children: dict[str | None, list[dict]] = {}
-    for step in active.values():
-        children.setdefault(step["parentId"], []).append(step)
-
-    def derive(step):
-        descendants = children.get(step["id"], [])
-        if not descendants:
-            return step["status"]
-        states = [derive(child) for child in descendants]
-        if all(s == "done" for s in states):
-            step["status"] = "done"
-        elif all(s in {"done", "parked"} for s in states):
-            step["status"] = "parked"
-        else:
-            live = [s for s in states if s != "parked"]
-            if "blocked" in live:
-                step["status"] = "blocked"
-            elif any(s in {"doing", "done"} for s in live):
-                step["status"] = "doing"
-            else:
-                step["status"] = "open"
-        return step["status"]
-
-    for root in [step for step in active.values() if step["parentId"] not in active]:
-        derive(root)
 
 
 def step_leaf_counts(steps):

@@ -15,7 +15,7 @@ from pathlib import PureWindowsPath
 from typing import Any
 from urllib.parse import urlsplit
 
-from . import scratchpad, search
+from . import record_kinds, scratchpad, search
 from .common import (
     FILE_LIMIT,
     LIVE_AGENT,
@@ -241,11 +241,18 @@ def chat_overview(c: sqlite3.Connection, archived: bool = False) -> builtins.lis
         return chain[::-1]
     steps: dict[str, builtins.list[dict]] = {ch["id"]: [] for ch in chats}
     if chats:
-        for r in c.execute(
+        step_rows = c.execute(
             f"SELECT cs.chat_id,s.id,s.title,s.status,s.retired FROM chat_steps cs JOIN steps s ON s.id=cs.step_id WHERE cs.chat_id IN ({','.join('?' for _ in chats)}) ORDER BY cs.created_at,s.position,s.id",
             [ch["id"] for ch in chats],
-        ):
-            steps[r["chat_id"]].append({"id": r["id"], "title": r["title"], "status": r["status"], "retired": bool(r["retired"])})
+        ).fetchall()
+        derived = record_kinds.derived_step_statuses(c, [r["id"] for r in step_rows])
+        for r in step_rows:
+            steps[r["chat_id"]].append({
+                "id": r["id"],
+                "title": r["title"],
+                "status": derived.get(r["id"], r["status"]),
+                "retired": bool(r["retired"]),
+            })
     # A tracked chat names only the agents tied to its own chat ID, compared exactly, as runs report it.
     agents = chat_agents(c, [ch["chatId"] for ch in chats], exact=True)
     return [{**ch, "owner": owners.get((ch["ownerType"], ch["ownerId"]), {"type": ch["ownerType"], "id": ch["ownerId"], "title": "", "archived": False}),
