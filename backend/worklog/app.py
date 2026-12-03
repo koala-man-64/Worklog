@@ -50,7 +50,7 @@ from .dependency_api import install_dependency_routes
 from .discussion_api import install_discussion_routes
 from .discussions import bind_credential, communication_actor, registered_by, registered_chats
 from .dispatch_api import install_dispatch_routes
-from .guard import RequestGuard, error_response, read_body
+from .guard import RequestGuard, error_response, log_server_error, read_body, route_template
 from .lease_api import install_lease_routes
 from .leases import LeaseService
 from .live_api import install_live_routes
@@ -241,6 +241,8 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
 
     @app.exception_handler(AppError)
     async def on_domain_error(request: Request, exc: AppError) -> Response:
+        if exc.status >= 500:
+            log_server_error(exc.status, request.method, route_template(request.scope, app.router.routes), exc.code)
         return error_response(exc)
 
     @app.exception_handler(RequestValidationError)
@@ -250,14 +252,16 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
 
     @app.exception_handler(sqlite3.Error)
     async def on_database_error(request: Request, exc: sqlite3.Error) -> Response:
+        template = route_template(request.scope, app.router.routes)
         if isinstance(exc, sqlite3.OperationalError) and any(s in str(exc) for s in ("locked", "busy")):
+            log_server_error(503, request.method, template, "database_busy")
             return error_response(AppError(503, "database_busy", "Database is busy; retry this change"))
-        logger.error("Database request failed (%s)", type(exc).__name__)
+        log_server_error(503, request.method, template, "database_error")
         return error_response(AppError(503, "database_error", "The database operation failed; no partial change was committed"))
 
     @app.exception_handler(OSError)
     async def on_storage_error(request: Request, exc: OSError) -> Response:
-        logger.error("Storage request failed (%s)", type(exc).__name__)
+        log_server_error(503, request.method, route_template(request.scope, app.router.routes), "storage_error")
         return error_response(AppError(503, "storage_error", "Storage operation failed. Check free disk space and folder permissions, then retry."))
 
     def worklog_timezone() -> str:

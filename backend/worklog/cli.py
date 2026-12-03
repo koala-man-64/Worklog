@@ -6,6 +6,8 @@ import argparse
 import ctypes
 import io
 import json
+import logging
+import logging.config
 import mimetypes
 import os
 import random
@@ -20,6 +22,7 @@ import threading
 import time
 import uuid
 from contextlib import closing
+from datetime import UTC, datetime
 from http.client import HTTPConnection, HTTPException, HTTPResponse
 from pathlib import Path
 from typing import Any, cast
@@ -50,7 +53,10 @@ START_WAIT_S = 60
 # on requests still open, which leaves room to spare.
 STOP_WAIT_S = 15
 SHUTDOWN_GRACE_S = 5
+SERVER_LOG_MAX_BYTES = 5 * 1024 * 1024
+SERVER_LOG_BACKUPS = 3
 WAIT_RESPONSE_LIMIT = 8_000_000
+logger = logging.getLogger("worklog.cli")
 # Tokens of agents registered from this OS account, under the data directory; see _token_store.
 AGENT_TOKENS = "agent-tokens"
 AGENT_NAME = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
@@ -371,6 +377,7 @@ def start(directory: Path, port: int = DEFAULT_PORT, *,
         # The server never needs the invoking agent credential.
         environment.pop("WORKLOG_AGENT_TOKEN", None)
         command = [sys.executable, "-m", "worklog.cli", "--data-dir", str(directory), "--port", str(port), "serve"]
+        _rotate_server_log(directory)
         with (directory / "server.log").open("ab") as log:
             process, warning = _launch_server(command, log, environment)
         deadline = time.monotonic() + START_WAIT_S
@@ -411,11 +418,85 @@ def stop(directory: Path, port: int = DEFAULT_PORT) -> dict[str, Any]:
         raise RuntimeError("Graceful shutdown did not finish; no process was forcefully terminated")
 
 
+class _IsoFormatter(logging.Formatter):
+    """Format every server log line with an ISO-8601 UTC timestamp."""
+
+    def formatTime(self, record: logging.LogRecord, datefmt: str | None = None) -> str:
+        dt = datetime.fromtimestamp(record.created, tz=UTC)
+        return dt.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _uvicorn_log_config() -> dict[str, Any]:
+    """Logging dictConfig that timestamps every Uvicorn and worklog log line in ISO-8601 UTC."""
+    return {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "formatters": {
+            "default": {
+                "()": "worklog.cli._IsoFormatter",
+                "fmt": "%(asctime)s %(levelname)s %(name)s: %(message)s",
+            },
+        },
+        "handlers": {
+            "default": {
+                "class": "logging.StreamHandler",
+                "stream": "ext://sys.stderr",
+                "formatter": "default",
+            },
+        },
+        "loggers": {
+            "uvicorn": {"handlers": ["default"], "level": "INFO", "propagate": False},
+            "uvicorn.error": {"handlers": ["default"], "level": "INFO", "propagate": False},
+            "uvicorn.access": {"handlers": ["default"], "level": "INFO", "propagate": False},
+            "worklog": {"handlers": ["default"], "level": "INFO", "propagate": False},
+        },
+    }
+
+
+def configure_server_logging() -> None:
+    """Apply the timestamped server logging configuration before startup work runs."""
+    logging.config.dictConfig(_uvicorn_log_config())
+
+
+def _rotate_server_log(
+    directory: Path,
+    max_bytes: int | None = None,
+    keep: int = SERVER_LOG_BACKUPS,
+) -> Path | None:
+    """Rotate server.log before opening it when oversized and no server is running."""
+    limit = SERVER_LOG_MAX_BYTES if max_bytes is None else max_bytes
+    log_path = directory / "server.log"
+    if not log_path.is_file() or log_path.stat().st_size <= limit:
+        return None
+    if keep < 1:
+        log_path.unlink(missing_ok=True)
+        return None
+    oldest = directory / f"server.log.{keep}"
+    if oldest.exists():
+        oldest.unlink()
+    for index in range(keep - 1, 0, -1):
+        older = directory / f"server.log.{index}"
+        if older.exists():
+            older.replace(directory / f"server.log.{index + 1}")
+    rotated = directory / "server.log.1"
+    log_path.replace(rotated)
+    return rotated
+
+
 def _server(app: Any, port: int, grace: int = SHUTDOWN_GRACE_S) -> Any:
     """Uvicorn that cuts any request still open `grace` seconds into shutdown, so stop's wait can rely on an exit."""
     import uvicorn
 
-    return uvicorn.Server(uvicorn.Config(app, host=HOST, port=port, access_log=False, timeout_graceful_shutdown=grace))
+    return uvicorn.Server(
+        uvicorn.Config(
+            app,
+            host=HOST,
+            port=port,
+            access_log=False,
+            log_config=_uvicorn_log_config(),
+            timeout_graceful_shutdown=grace,
+        )
+    )
 
 
 BACKUP_CHECK_S = 60
@@ -434,6 +515,7 @@ def serve(directory: Path, port: int = DEFAULT_PORT) -> None:
     from worklog.app import create_app, daily_backup
     from worklog.usage import FLUSH_S, catalog
 
+    configure_server_logging()
     os.environ["WORKLOG_DATA_DIR"] = str(directory)
     os.environ["WORKLOG_PORT"] = str(port)
     os.environ["WORKLOG_INSTANCE_ID"] = instance_id = str(uuid.uuid4())
@@ -476,8 +558,10 @@ def serve(directory: Path, port: int = DEFAULT_PORT) -> None:
                         backup_failures = 0
                     else:
                         backup_failures += 1
-                        print(f"Automatic Worklog backup failed; Settings shows it. Next try in "
-                              f"{backup_wait(backup_failures)} s", file=sys.stderr, flush=True)
+                        logger.warning(
+                            "Automatic Worklog backup failed; Settings shows it. Next try in %d s",
+                            backup_wait(backup_failures),
+                        )
                     next_backup = time.monotonic() + backup_wait(backup_failures)
                 if time.monotonic() >= next_prune:
                     try:
@@ -485,7 +569,7 @@ def serve(directory: Path, port: int = DEFAULT_PORT) -> None:
                             prune_receipts(conn)
                     except Exception as exc:
                         # A busy database waits for the next hour; startup prunes as well.
-                        print(f"Pruning Worklog receipts failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+                        logger.warning("Pruning Worklog receipts failed: %s", type(exc).__name__)
                     next_prune = time.monotonic() + 3600
                 if time.monotonic() >= next_usage:
                     # Never raises: counts a write could not add wait for the next one.
@@ -496,7 +580,7 @@ def serve(directory: Path, port: int = DEFAULT_PORT) -> None:
                         app.state.leases.sweep()
                         app.state.session_launcher.drain_promoted()
                     except Exception as exc:
-                        print(f"Sweeping Worklog leases failed: {type(exc).__name__}", file=sys.stderr, flush=True)
+                        logger.warning("Sweeping Worklog leases failed: %s", type(exc).__name__)
                     next_lease_sweep = time.monotonic() + SWEEP_INTERVAL_SECONDS
 
         watcher = threading.Thread(target=watch, daemon=True)

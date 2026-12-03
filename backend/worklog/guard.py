@@ -23,6 +23,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import cookie_parser
+from starlette.routing import BaseRoute
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import policy
@@ -49,6 +50,24 @@ def error_response(exc: AppError) -> JSONResponse:
     return JSONResponse({"error": {"code": exc.code, "message": exc.message,
                                   **({"fields": exc.fields} if exc.fields is not None else {})}},
                         status_code=exc.status, headers={"Retry-After": "1"} if exc.code == "database_busy" else None)
+
+
+def route_template(scope: Scope, routes: Iterable[BaseRoute] | None = None) -> str:
+    """The matched FastAPI route template (never raw record IDs or query text), or '(unmatched)'."""
+    route = scope.get("route")
+    path = getattr(route, "path", None)
+    if isinstance(path, str) and path:
+        return path
+    if routes is not None:
+        found = policy.served(routes, scope)
+        if found is not None and found[0]:
+            return found[0]
+    return "(unmatched)"
+
+
+def log_server_error(status: int, method: str, template: str, code: str) -> None:
+    """Log one 5xx HTTP response with method, route template and error code only (no IDs or text)."""
+    logger.error("HTTP %d %s %s code=%s", status, method, template, code)
 
 
 def find_credential(db: Database, digest: str) -> Any:
@@ -158,13 +177,16 @@ class RequestGuard:
         except AppError as exc:
             if started:
                 raise
+            if exc.status >= 500:
+                log_server_error(exc.status, scope["method"], route_template(scope, self.owner.router.routes), exc.code)
             await error_response(exc)(scope, receive, secured)
         except Exception:
             if started:
                 raise
             # Unhandled failures still get the error envelope and the security headers.
             incident = uid()
-            logger.exception("Unhandled request failure (incident %s)", incident)
+            template = route_template(scope, self.owner.router.routes)
+            logger.exception("HTTP 500 %s %s code=internal_error incident=%s", scope["method"], template, incident)
             await error_response(AppError(500, "internal_error", f"Unexpected server error. Reference {incident}."))(
                 scope, receive, secured)
 
