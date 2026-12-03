@@ -36,6 +36,7 @@ import { TicketsSection } from "./Tickets";
 import { Icon } from "./icons";
 import { RankButton, RankPicker, useRank } from "./StackRank";
 import { StartSession } from "./StartSession";
+import { ago } from "./Chats";
 export function CreateItem({ day }: { day?: string }) {
   const [title, setTitle] = useState("");
   const [repositoryIds, setRepositoryIds] = useState<string[]>([]);
@@ -519,6 +520,14 @@ export function ItemDetail({ id }: { id: string }) {
             <a href={item.adoUrl} target="_blank" rel="noreferrer">
               Open work item ↗
             </a>
+          )}
+          {item.boards && (
+            <p className="muted">
+              Azure Boards: <strong>{item.boards.state}</strong>
+              {item.boards.workItemType && " · " + item.boards.workItemType}
+              {" · checked " + ago(item.boards.fetchedAt) + ". "}
+              Done follows Azure Boards.
+            </p>
           )}
           <RepositoryPicker
             value={item.repositoryIds ?? []}

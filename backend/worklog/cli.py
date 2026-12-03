@@ -2238,6 +2238,62 @@ def _repo_parser(commands: Any) -> None:
     status.add_argument("--repo", help="Catalog repository ID (omit for all active repositories)")
 
 
+def boards_command(directory: Path, args: argparse.Namespace, redact: list[str]) -> dict[str, Any]:
+    """The person's `worklog boards sync`: read the Azure Boards state of every linked work item and
+    make each item's done or not done follow it. The one command that calls Azure; the server never does."""
+    from worklog import boards, boards_azure
+    from worklog.common import AppError, now
+    from worklog.db import Database
+    from worklog.migrations import SCHEMA_VERSION
+
+    path = directory / "worklog.sqlite3"
+    if not path.is_file():
+        raise ValueError("No Worklog database here; start Worklog first")
+    if (directory / ".restore-in-progress.json").exists() or any(directory.glob(".compact-*.sqlite3*")):
+        # Either replaces the database file: a change written now could be lost with the old one.
+        raise ValueError("A restore or compaction of this data is under way or was interrupted; boards sync changed nothing")
+    with closing(sqlite3.connect(path)) as conn:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version != SCHEMA_VERSION:
+        # Never upgrade from here: the checkout that serves this data does that, at its own start.
+        raise ValueError(f"The database is at schema {version} and this checkout expects {SCHEMA_VERSION}; "
+                         "start Worklog from this checkout before syncing")
+    db = Database(path)
+    linked = boards.targets(db)
+    read_at = now()  # before Azure is read, so a slower overlapping sync never passes for the newer one
+    states: list[dict[str, Any]] = []
+    not_found: list[dict[str, Any]] = []
+    if linked:
+        token = boards_azure.azure_cli_token()
+        redact.append(token)
+        by_organization: dict[str, list[dict[str, Any]]] = {}
+        for target in linked:
+            by_organization.setdefault(target["organization"], []).append(target)
+        for organization, group in sorted(by_organization.items()):
+            found = boards_azure.fetch_states(organization, [target["boardsId"] for target in group], token)
+            for target in group:
+                state = found.get(target["boardsId"])
+                if state is None:
+                    not_found.append({"itemId": target["itemId"], "title": target["title"], "boardsId": target["boardsId"],
+                                      "organization": organization})
+                else:
+                    states.append({"itemId": target["itemId"], "boardsId": target["boardsId"], **state})
+    try:
+        result = boards.apply_states(db, states, fetched_at=read_at, dry_run=args.dry_run)
+    except AppError as exc:
+        raise RuntimeError(exc.message) from exc
+    return {"linked": len(linked), **result, "notFound": not_found}
+
+
+def _boards_parser(commands: Any) -> None:
+    boards = commands.add_parser("boards", help="Azure Boards: make linked work items follow the Boards state")
+    boards.add_argument("--data-dir", default=argparse.SUPPRESS)
+    actions = boards.add_subparsers(dest="boards_action", required=True)
+    sync = actions.add_parser("sync", help="Read each linked Boards item with your Azure CLI sign-in, record its state, "
+                                           "and make the work item done exactly when Boards closed it")
+    sync.add_argument("--dry-run", action="store_true", help="Read Boards and report what would change, writing nothing")
+
+
 def antigravity_bridge_command(directory: Path, args: argparse.Namespace, redact: list[str]) -> dict[str, Any]:
     from worklog import antigravity_bridge
     from worklog.common import AppError
@@ -2356,6 +2412,7 @@ def parser() -> argparse.ArgumentParser:
             sub.add_argument("--days", type=_report_days, default=30,
                              help="How many days to today the report covers (default 30)")
     _repo_parser(commands)
+    _boards_parser(commands)
     _antigravity_bridge_parser(commands)
     agent = commands.add_parser(
         "agent", help="Agent commands; start with `worklog agent guide`",
@@ -2616,6 +2673,8 @@ def main(argv: list[str] | None = None) -> int:
                 result = doctor_database(database)
             elif args.command == "repo":
                 result = repo_command(directory, args)
+            elif args.command == "boards":
+                result = boards_command(directory, args, redact)
             elif args.command == "antigravity-bridge":
                 result = antigravity_bridge_command(directory, args, redact)
             elif args.command == "usage":
@@ -2631,6 +2690,9 @@ def main(argv: list[str] | None = None) -> int:
         # ASCII JSON: \u escapes reach the reader intact whatever code page a pipe or console uses.
         print(_redacted(json.dumps(result, indent=2), redact))
         # The doctor's report goes to stdout either way; finding problems is a failure for a script.
+        if args.command == "boards":
+            # A work item the sync could not change is in the report; it is still a failure for a script.
+            return 1 if result["failed"] else 0
         return 1 if args.command == "doctor" and not result["ok"] else 0
     except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
         print("Worklog: " + _redacted(str(exc), redact), file=sys.stderr)

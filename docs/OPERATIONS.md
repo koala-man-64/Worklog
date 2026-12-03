@@ -62,6 +62,30 @@ Only then does it rename the copy into the database's place, and it prints what 
 
 It runs SQLite's integrity and foreign-key checks and the search index's own check. It also finds records that name a type their table never takes or a record that is gone, steps whose parent is gone or on another roadmap, a chat tracked twice on one record, and search keys that disagree with their rows. It prints each check's count of problems with up to five examples, and exits with 1 when it finds any.
 
+## Follow Azure Boards
+
+Azure Boards owns the delivery status of every work item whose Azure DevOps link names a Boards item (`https://dev.azure.com/ORG/PROJECT/_workitems/edit/N`, or the `ORG.visualstudio.com` form). `boards sync` reads the state of each of those items and makes the work item follow it:
+
+```powershell
+./.venv/Scripts/worklog.exe boards sync --dry-run
+./.venv/Scripts/worklog.exe boards sync
+```
+
+- **What it changes.** Azure DevOps gives every state one of five categories, whatever the state is called, and the sync reads that category for each item's own type, so a custom state such as Accepted or Cancelled is never guessed from its name. A work item becomes Done when its Boards item's state is in the Completed or Removed category, and stops being Done when it is not: it becomes Doing when the category is In Progress or Resolved, and Open when it is Proposed. Open, Doing, Waiting and Blocked are yours, and the sync leaves them alone while Boards keeps the item open. Each status it sets is an ordinary change in the work item's history, under the name Azure Boards. It also records the state it read, which the work item's page shows.
+- **Marking Done by hand.** A linked work item you mark Done while Boards keeps its item open goes back at the next sync. Close the item in Boards instead.
+- **What it reads with.** Your own Azure CLI sign-in (`az login`). Worklog stores no Azure credential. The token goes only to `dev.azure.com` or `ORG.visualstudio.com`, never to a redirect, and is never printed. This is the one Worklog command that reaches the internet; the server never does.
+- **When Azure cannot be read.** The command fails with exit code 1 and changes nothing. That includes a state whose category Azure did not give. It also refuses, changing nothing, while a restore or a compaction holds the data.
+- **What it reports.** JSON: `linked` (work items with a Boards link), `recorded` (states stored), `changed` (each status it set, or with `--dry-run` would set, with `from` and `to`), `skipped` (a work item archived or relinked while it ran, or one a sync that read Azure later has already recorded), `failed` (a work item Worklog refused to change, with the `reason`; it is left exactly as it was, the others are still applied, and the command ends with exit code 1) and `notFound` (a link whose Boards item Azure did not return: deleted, or outside your access). A `notFound` work item is left exactly as it was; fix or clear its link.
+- **Which checkout.** Run it from the checkout that serves your data. It refuses a database at another schema version and never upgrades one.
+- **Keeping it current.** Nothing runs it for you. To run it every 15 minutes, register it with Windows Task Scheduler under your own account, which holds the Azure sign-in:
+
+```powershell
+$worklog = (Resolve-Path ./.venv/Scripts/worklog.exe).Path
+schtasks /Create /TN "Worklog Boards sync" /SC MINUTE /MO 15 /TR "`"$worklog`" boards sync"
+```
+
+Changing or clearing a work item's Azure DevOps link forgets the state read for the old link; the next sync reads the new one. Archived work items, roadmap steps and tickets are not synced.
+
 ## See what you use
 
 Worklog counts which of its features get used, so you can see what earns its place and what nothing uses. Every API call counts once for its method and route, such as `POST /work-items` or `POST /proposals/{identity}/approve`, as yours or an agent's, and as failed when it is answered with an error. A call refused before it reaches a route, such as one without a session or an agent's call to a route that is yours alone, counts for nothing. Each visit to a page counts once, however you get there, and the Guide's views for you and for agents count apart; moving between a page's records or sections doesn't. A count holds the feature's name and the day, never a record, its text, a search or anything else you typed.

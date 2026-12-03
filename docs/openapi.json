@@ -17614,6 +17614,46 @@
         ],
         "title": "BlockerUpdate"
       },
+      "BoardsState": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "workItemType": {
+            "type": "string",
+            "title": "Workitemtype"
+          },
+          "closed": {
+            "type": "boolean",
+            "title": "Closed"
+          },
+          "changedAt": {
+            "type": "string",
+            "title": "Changedat"
+          },
+          "fetchedAt": {
+            "type": "string",
+            "title": "Fetchedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "workItemType",
+          "closed",
+          "changedAt",
+          "fetchedAt"
+        ],
+        "title": "BoardsState",
+        "description": "The Azure Boards state `worklog boards sync` last read for a work item's ADO link (v46)."
+      },
       "CallUnused": {
         "properties": {
           "call": {
@@ -43204,6 +43244,16 @@
             "type": "boolean",
             "title": "Agentactive"
           },
+          "boards": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardsState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "dailyEntries": {
             "items": {
               "$ref": "#/components/schemas/DailyEntry"
@@ -43258,6 +43308,7 @@
           "references",
           "people",
           "agentActive",
+          "boards",
           "dailyEntries",
           "linkedRoadmap",
           "linkedStep"

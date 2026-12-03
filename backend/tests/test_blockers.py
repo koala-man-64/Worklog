@@ -184,4 +184,5 @@ def test_v40_upgrade_preserves_existing_progress_and_gates(tmp_path):
     assert after.pop("note_tags") == []
     assert after.pop("roadmap_todo_items") == []
     assert after.pop("roadmap_todo_lists") == []
+    assert after.pop("boards_states") == []
     assert after == before

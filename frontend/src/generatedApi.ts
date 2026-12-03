@@ -5226,6 +5226,24 @@ export interface components {
             details?: string | null;
             owner?: components["schemas"]["BlockerOwner"] | null;
         };
+        /**
+         * BoardsState
+         * @description The Azure Boards state `worklog boards sync` last read for a work item's ADO link (v46).
+         */
+        BoardsState: {
+            /** Id */
+            id: number;
+            /** State */
+            state: string;
+            /** Workitemtype */
+            workItemType: string;
+            /** Closed */
+            closed: boolean;
+            /** Changedat */
+            changedAt: string;
+            /** Fetchedat */
+            fetchedAt: string;
+        };
         /** CallUnused */
         CallUnused: {
             /** Call */
@@ -13753,6 +13771,7 @@ export interface components {
             people: components["schemas"]["RecordPerson"][];
             /** Agentactive */
             agentActive: boolean;
+            boards: components["schemas"]["BoardsState"] | null;
             /** Dailyentries */
             dailyEntries: components["schemas"]["DailyEntry"][];
             linkedRoadmap: components["schemas"]["LinkedRoadmap"] | null;

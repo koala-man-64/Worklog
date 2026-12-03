@@ -262,3 +262,13 @@ CREATE TABLE roadmap_todo_items(id TEXT PRIMARY KEY,todo_list_id TEXT NOT NULL R
 
 BASELINE += ROADMAP_TODOS_SCHEMA
 TODO_TABLES = frozenset({"roadmap_todo_lists", "roadmap_todo_items"})
+
+# The Azure Boards state last read for the item a work item's ADO link names (v46). Boards owns
+# delivery status: only the person's `worklog boards sync` writes a row, apart from the item's
+# own revision.
+BOARDS_STATES_SCHEMA = """
+CREATE TABLE boards_states(item_id TEXT PRIMARY KEY REFERENCES work_items(id),boards_id INTEGER NOT NULL CHECK(boards_id>0),state TEXT NOT NULL CHECK(length(trim(state))>0),work_item_type TEXT NOT NULL DEFAULT '',closed INTEGER NOT NULL CHECK(closed IN(0,1)),changed_at TEXT NOT NULL DEFAULT '',fetched_at TEXT NOT NULL);
+"""
+
+BASELINE += BOARDS_STATES_SCHEMA
+BOARDS_TABLES = frozenset({"boards_states"})
