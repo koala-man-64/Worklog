@@ -306,8 +306,10 @@ class TicketService:
                          [*args, limit, offset]).fetchall()
         return {"items": self.records(c, rows), "total": total, "limit": limit, "offset": offset}
 
-    def detail(self, c: sqlite3.Connection, ref: str, comments: int = 200) -> dict:
-        """The whole ticket with its latest comments, oldest first, and who changed it when.
+    def detail(self, c: sqlite3.Connection, ref: str, comments: int = 200,
+               comments_offset: int | None = None) -> dict:
+        """The whole ticket with its latest comments (or an explicit oldest-first page), oldest
+        first, and who changed it when.
 
         History leaves out each change's before and after records: they repeat the whole
         ticket, so a long description edited often would run to megabytes in every read.
@@ -315,9 +317,13 @@ class TicketService:
         """
         row = self.resolve(c, ref)
         total = c.execute("SELECT count(*) FROM ticket_comments WHERE ticket_id=?", (row["id"],)).fetchone()[0]
-        latest = c.execute("SELECT * FROM (SELECT * FROM ticket_comments WHERE ticket_id=? ORDER BY created_at DESC,id DESC LIMIT ?) "
-                           "ORDER BY created_at,id", (row["id"], comments)).fetchall()
+        if comments_offset is None:
+            selected = c.execute("SELECT * FROM (SELECT * FROM ticket_comments WHERE ticket_id=? ORDER BY created_at DESC,id DESC LIMIT ?) "
+                                 "ORDER BY created_at,id", (row["id"], comments)).fetchall()
+        else:
+            selected = c.execute("SELECT * FROM ticket_comments WHERE ticket_id=? ORDER BY created_at,id LIMIT ? OFFSET ?",
+                                 (row["id"], comments, comments_offset)).fetchall()
         history = [{key: e[key] for key in ("id", "kind", "actorId", "actorLabel", "actorKind", "createdAt")}
                    for e in read_events(c, row["id"])]
-        return {**self.records(c, [row], full=True)[0], "comments": {"items": self._comments(c, latest), "total": total},
+        return {**self.records(c, [row], full=True)[0], "comments": {"items": self._comments(c, selected), "total": total},
                 "history": history}

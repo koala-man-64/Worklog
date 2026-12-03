@@ -35,8 +35,9 @@ def install_ticket_routes(app: FastAPI, db: Database, mutate: Callable) -> None:
             item_id=itemId, assignee_id=assigneeId, archived=archived, sort=sort, limit=limit, offset=offset))
 
     @app.get("/api/v1/tickets/{ref}", response_model=out.Ticket)
-    def ticket(ref: str, comments: int = Query(200, ge=1, le=1000)) -> dict:
-        return read(lambda c: service.detail(c, ref, comments))
+    def ticket(ref: str, comments: int = Query(200, ge=1, le=1000),
+               commentsOffset: int | None = Query(None, ge=0)) -> dict:
+        return read(lambda c: service.detail(c, ref, comments, commentsOffset))
 
     @app.post("/api/v1/tickets", response_model=out.TicketListed)
     def ticket_create(request: Request, body: m.TicketCreate) -> dict:

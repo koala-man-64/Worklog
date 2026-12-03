@@ -366,3 +366,62 @@ it("loads a ticket's full change records only when its history is opened", async
   expect(paths).toContain("/history?entityId=" + ID);
   expect(paths).toContain(`/history?entityId=${ID}&eventId=event-1`);
 });
+
+it("pages back to earlier ticket comments and persists comment drafts across remounts", async () => {
+  const user = userEvent.setup();
+  const makeComment = (n: number) => ({
+    id: `comment-${n}`,
+    ticketId: ID,
+    text: `Comment number ${n}`,
+    createdAt: `2026-11-02T09:${String(n % 60).padStart(2, "0")}:00Z`,
+    author: {
+      id: agent.id,
+      label: agent.label,
+      kind: "agent" as const,
+      avatar: agent.avatar,
+    },
+  });
+  const all = Array.from({ length: 240 }, (_, i) => makeComment(i + 1));
+  const paths: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = new URL(String(input), "http://worklog.test");
+    const path = url.pathname.replace("/api/v1", "") + url.search;
+    paths.push(path);
+    if (url.pathname === `/api/v1/tickets/${ID}`) {
+      const limit = Number(url.searchParams.get("comments") ?? "200");
+      const rawOffset = url.searchParams.get("commentsOffset");
+      const items =
+        rawOffset === null
+          ? all.slice(-limit)
+          : all.slice(Number(rawOffset), Number(rawOffset) + limit);
+      return json(detail({ comments: { items, total: all.length } }));
+    }
+    if (url.pathname === "/api/v1/discussions/participants") {
+      return json(participants);
+    }
+    return json({ items: [], total: 0 });
+  });
+
+  const view = show(<Tickets selected={ID} />);
+  expect(await screen.findByText("Showing the latest 200 of 240.")).toBeInTheDocument();
+  expect(screen.getByText("Comment number 240")).toBeInTheDocument();
+  expect(screen.queryByText("Comment number 1")).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Earlier comments" }));
+  expect(await screen.findByText("Comment number 1")).toBeInTheDocument();
+  expect(screen.getByText("Showing comments 1–200 of 240.")).toBeInTheDocument();
+  expect(paths).toContain(`/tickets/${ID}?comments=200&commentsOffset=0`);
+
+  await user.click(screen.getByRole("button", { name: "Latest comments" }));
+  expect(await screen.findByText("Comment number 240")).toBeInTheDocument();
+
+  // Unsaved comment text survives leaving and reopening the ticket.
+  const box = screen.getByRole("textbox", { name: "Add a comment" });
+  await user.type(box, "Draft note kept on reload");
+  view.unmount();
+
+  show(<Tickets selected={ID} />);
+  expect(
+    await screen.findByRole("textbox", { name: "Add a comment" }),
+  ).toHaveValue("Draft note kept on reload");
+});
