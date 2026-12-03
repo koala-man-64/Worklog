@@ -16,7 +16,6 @@
       }
     ],
     "dispatchAdvisories": {
-      "competingWaveSteps": [],
       "multiRepoSteps": [],
       "repositories": []
     },

@@ -46,12 +46,11 @@ def world(tmp_path):
         note = call(c, "POST", "/notes", {"ownerType": "item", "ownerId": item["id"], "title": "Scratch", "text": "Notes"})
         link = call(c, "POST", "/links", {"ownerType": "item", "ownerId": item["id"], "url": "https://example.com/spec"})
         chat = call(c, "POST", "/chats", {"ownerType": "item", "ownerId": item["id"], "chatId": "chat-1", "title": "Build"})
-        reference = call(c, "POST", "/references", {"itemId": item["id"], "path": "C:/work/spec.md"})
         parent, child = str(uuid.uuid4()), str(uuid.uuid4())
         roadmap = call(c, "POST", "/roadmaps", {"title": "Plan", "steps": [{"id": parent, "title": "Parent"},
                                                                            {"id": child, "title": "Child", "parentId": parent}]})
         ticket = call(c, "POST", "/tickets", {"title": "Check the parser"})
-    names = {"item": item["id"], "note": note["id"], "link": link["id"], "chat": chat["id"], "reference": reference["id"],
+    names = {"item": item["id"], "note": note["id"], "link": link["id"], "chat": chat["id"],
              "roadmap": roadmap["id"], "child": child, "ticket": ticket["id"]}
     return data, data / "worklog.sqlite3", names
 
@@ -67,8 +66,8 @@ def test_a_clean_database_reports_nothing_and_is_not_changed(world):
         reader.execute("ROLLBACK")
     assert report["ok"] is True
     assert {name: check["problems"] for name, check in report["checks"].items()} == {
-        "integrity": 0, "references": 0, "dependencies": 0, "stepGates": 0, "steps": 0, "trackedChats": 0,
-        "searchIndex": 0, "searchKeys": 0, "leases": 0, "waves": 0}
+        "integrity": 0, "references": 0, "dependencies": 0, "steps": 0, "trackedChats": 0,
+        "searchIndex": 0, "searchKeys": 0, "leases": 0, "repositoryDependencies": 0}
     assert digest(database) == original
     assert list(data.glob("*doctor*")) == []
 
@@ -87,8 +86,8 @@ def test_each_check_finds_what_the_schema_cannot_refuse(world):
         conn.execute("UPDATE steps SET parent_id='gone-step' WHERE id=?", (names["child"],))
         tracked = dict(conn.execute("SELECT * FROM agent_chats WHERE id=?", (names["chat"],)).fetchone(), id="chat-again")
         conn.execute(f"INSERT INTO agent_chats({','.join(tracked)}) VALUES({','.join('?' for _ in tracked)})", tuple(tracked.values()))
-        # A file reference whose work item is gone breaks a foreign key.
-        conn.execute("UPDATE file_references SET item_id='gone-item' WHERE id=?", (names["reference"],))
+        # A work item whose roadmap is gone breaks a foreign key.
+        conn.execute("UPDATE work_items SET roadmap_id='gone-roadmap' WHERE id=?", (names["item"],))
         # A key whose row is gone, a row with no key, and a key whose record is gone.
         (link_doc,), = conn.execute("SELECT doc FROM search_keys WHERE entity_id=?", (names["link"],))
         conn.execute("DELETE FROM search_index WHERE rowid=?", (link_doc,))
@@ -123,10 +122,10 @@ def test_each_check_finds_what_the_schema_cannot_refuse(world):
     assert checks["steps"]["examples"] == [{"step": names["child"], "parent": "gone-step",
                                            "problem": "its parent is gone or on another roadmap"}]
     assert checks["trackedChats"]["examples"] == [{"ownerType": "item", "ownerId": names["item"], "chatId": "chat-1", "times": 2}]
-    # SQLite's own check finds the CHECK the note breaks, and the file reference's broken foreign key.
+    # SQLite's own check finds the CHECK the note breaks, and the work item's broken foreign key.
     integrity = checks["integrity"]["examples"]
     assert [e for e in integrity if isinstance(e, str) and "CHECK constraint failed in notes" in e]
-    assert [(e["table"], e["references"]) for e in integrity if isinstance(e, dict)] == [("file_references", "work_items")]
+    assert [(e["table"], e["references"]) for e in integrity if isinstance(e, dict)] == [("work_items", "roadmaps")]
     keys = {(e.get("entityId"), e["problem"]) for e in checks["searchKeys"]["examples"]}
     assert (names["link"], "its row is gone") in keys
     assert ("stray", "a row with no key") in keys

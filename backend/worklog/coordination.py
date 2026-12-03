@@ -271,23 +271,8 @@ def repository_merge(c: sqlite3.Connection, actor: dict, identity: str, p: dict)
                                      (survivor["id"], source["id"])).rowcount
     # Move checkout slot policies, leases and queued dispatches to the survivor.
     moved["leases"] = merge_repository_leases(c, source["id"], survivor["id"])
-    # Move catalog dependencies, wave freeze records, and consumer re-pins (dropping self-edges/cycles).
+    # Move catalog dependencies (dropping self-edges/cycles).
     moved["dependencies"] = merge_repository_dependencies(c, source["id"], survivor["id"])
-    moved["waves"] = c.execute("SELECT count(*) FROM wave_repositories WHERE repository_id=?", (source["id"],)).fetchone()[0]
-    c.execute("UPDATE OR IGNORE wave_repositories SET repository_id=? WHERE repository_id=?", (survivor["id"], source["id"]))
-    c.execute("DELETE FROM wave_repositories WHERE repository_id=?", (source["id"],))
-    moved["repins"] = c.execute(
-        "SELECT count(*) FROM wave_repins WHERE upstream_repo_id=? OR consumer_repo_id=?",
-        (source["id"], source["id"]),
-    ).fetchone()[0]
-    c.execute(
-        "DELETE FROM wave_repins WHERE (upstream_repo_id=? AND consumer_repo_id=?) OR (upstream_repo_id=? AND consumer_repo_id=?)",
-        (source["id"], survivor["id"], survivor["id"], source["id"]),
-    )
-    c.execute("UPDATE OR IGNORE wave_repins SET upstream_repo_id=? WHERE upstream_repo_id=?", (survivor["id"], source["id"]))
-    c.execute("DELETE FROM wave_repins WHERE upstream_repo_id=?", (source["id"],))
-    c.execute("UPDATE OR IGNORE wave_repins SET consumer_repo_id=? WHERE consumer_repo_id=?", (survivor["id"], source["id"]))
-    c.execute("DELETE FROM wave_repins WHERE consumer_repo_id=?", (source["id"],))
     before = repository_record(source)
     c.execute("UPDATE repositories SET archived=1,duplicate_of=NULL,merged_into=?,revision=revision+1,updated_at=? WHERE id=?",
               (survivor["id"], now(), source["id"]))

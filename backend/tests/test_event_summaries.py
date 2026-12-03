@@ -90,27 +90,29 @@ def test_each_transition_records_a_summary_on_both_sides(client, agent):
     assert approve[2]["operationCount"] == 3 and approve[2]["title"] == "Plan the parser"
 
 
-def test_an_edit_keeps_its_new_content_and_summarises_the_old(client, agent):
+def test_an_edit_records_summaries_without_duplicating_operations(client, agent):
     draft = drafted(client, agent, items(2, 10))
-    edited = write(client, "PATCH", f"/proposals/{draft['id']}", {"revision": draft["revision"], "operations": items(4, 10)},
-                   agent)
+    write(client, "PATCH", f"/proposals/{draft['id']}", {"revision": draft["revision"], "operations": items(4, 10)},
+          agent)
     [(_, before, after)] = events(client, draft["id"], "proposal.update")
     assert set(before) == SUMMARY and before["operationCount"] == 2
-    assert after["operations"] == edited["operations"] and len(after["operations"]) == 4
+    assert set(after) == SUMMARY and after["operationCount"] == 4
 
 
-def test_creating_a_proposal_keeps_its_content(client, agent):
+def test_creating_a_proposal_records_a_lean_summary_with_directory(client, agent):
     draft = drafted(client, agent, items(2, 10))
     [(_, before, after)] = events(client, draft["id"], "proposal.create")
-    assert before is None and after["operations"] == draft["operations"]
+    assert before is None
+    assert set(after) == SUMMARY | {"actorDirectory"}
+    assert after["operationCount"] == 2 and "operations" not in after
 
 
-def test_submitting_and_approving_a_megabyte_proposal_adds_under_2_kb(client, agent):
+def test_creating_submitting_and_approving_a_megabyte_proposal_stays_under_2_kb_in_events(client, agent):
     draft = drafted(client, agent, items(100, 10_000))
     created = stored_bytes(client, draft["id"])
-    assert created > 1_000_000
+    assert created < 1024
     advance(client, advance(client, draft, "submit", agent), "approve")
-    assert stored_bytes(client, draft["id"]) - created < 2048
+    assert stored_bytes(client, draft["id"]) < 2048
 
 
 def test_archiving_recovering_and_moving_a_roadmap_record_what_changed(client):

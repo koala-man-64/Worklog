@@ -35,8 +35,6 @@ CREATE UNIQUE INDEX notes_item_scratchpad ON notes(owner_id) WHERE owner_type='i
 CREATE INDEX notes_owner ON notes(owner_type,owner_id,archived);
 CREATE TABLE note_tags(note_id TEXT NOT NULL REFERENCES notes(id),tag TEXT NOT NULL,PRIMARY KEY(note_id,tag));
 CREATE INDEX note_tags_tag ON note_tags(tag,note_id);
-CREATE TABLE file_references(id TEXT PRIMARY KEY,item_id TEXT NOT NULL REFERENCES work_items(id),path TEXT NOT NULL,archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),revision INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL);
-CREATE INDEX file_references_item ON file_references(item_id,archived);
 CREATE TABLE attachments(id TEXT PRIMARY KEY,owner_type TEXT NOT NULL CHECK(owner_type IN('item','roadmap','step','proposal','repository','resource')),owner_id TEXT NOT NULL,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,sha256 TEXT NOT NULL,content BLOB NOT NULL,archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),revision INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL);
 CREATE INDEX files_owner ON attachments(owner_type,owner_id,archived);
 CREATE TABLE web_links(id TEXT PRIMARY KEY,owner_type TEXT NOT NULL CHECK(owner_type IN('item','roadmap')),owner_id TEXT NOT NULL,url TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',description TEXT NOT NULL DEFAULT '',archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),revision INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
@@ -107,12 +105,6 @@ CREATE TABLE discussion_role_offers(id TEXT PRIMARY KEY,role_id TEXT NOT NULL RE
 CREATE UNIQUE INDEX discussion_role_pending_offer ON discussion_role_offers(role_id) WHERE state='pending';
 CREATE TABLE discussion_messages(id TEXT PRIMARY KEY,discussion_id TEXT NOT NULL REFERENCES discussions(id),text TEXT NOT NULL,author_id TEXT NOT NULL,author_label TEXT NOT NULL,author_kind TEXT NOT NULL CHECK(author_kind IN('agent','human')),created_at TEXT NOT NULL,chat_id TEXT,on_behalf_of_role_id TEXT REFERENCES discussion_roles(id),ownership_generation INTEGER, reply_to_message_id TEXT REFERENCES discussion_messages(id));
 CREATE INDEX discussion_messages_discussion ON discussion_messages(discussion_id,created_at,id);
-CREATE TABLE discussion_requests(message_id TEXT PRIMARY KEY REFERENCES discussion_messages(id),mode TEXT NOT NULL CHECK(mode IN('all','any','any_agent','anyone')),state TEXT NOT NULL DEFAULT 'pending' CHECK(state IN('pending','satisfied','released_by_human','cancelled')),terminal_at TEXT,terminal_actor_id TEXT,terminal_actor_label TEXT,terminal_actor_kind TEXT,reason TEXT,authority_role_id TEXT REFERENCES discussion_roles(id),authority_generation INTEGER, deadline_at TEXT, urgent INTEGER NOT NULL DEFAULT 0 CHECK(urgent IN(0,1)), escalated_at TEXT);
-CREATE INDEX discussion_requests_deadline ON discussion_requests(deadline_at) WHERE state='pending' AND deadline_at IS NOT NULL AND escalated_at IS NULL;
-CREATE TABLE discussion_targets(id TEXT PRIMARY KEY,message_id TEXT NOT NULL REFERENCES discussion_requests(message_id),kind TEXT NOT NULL CHECK(kind IN('agent','human','role','open_agent','open_any')),recipient_id TEXT NOT NULL,UNIQUE(message_id,kind,recipient_id));
-CREATE INDEX discussion_targets_recipient ON discussion_targets(kind,recipient_id,message_id);
-CREATE TABLE discussion_acknowledgements(id TEXT PRIMARY KEY,target_id TEXT NOT NULL REFERENCES discussion_targets(id),actor_id TEXT NOT NULL,actor_label TEXT NOT NULL,actor_kind TEXT NOT NULL CHECK(actor_kind IN('agent','human')),role_id TEXT REFERENCES discussion_roles(id),ownership_generation INTEGER,created_at TEXT NOT NULL,late INTEGER NOT NULL CHECK(late IN(0,1)),UNIQUE(target_id,actor_id));
-CREATE TABLE discussion_seen(target_id TEXT NOT NULL REFERENCES discussion_targets(id),actor_id TEXT NOT NULL,seen_at TEXT NOT NULL,PRIMARY KEY(target_id,actor_id));
 CREATE TABLE discussion_changes(seq INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT NOT NULL UNIQUE REFERENCES events(id),kind TEXT NOT NULL,discussion_id TEXT REFERENCES discussions(id),message_id TEXT REFERENCES discussion_messages(id),role_id TEXT REFERENCES discussion_roles(id),created_at TEXT NOT NULL);
 CREATE TABLE discussion_change_contexts(seq INTEGER NOT NULL REFERENCES discussion_changes(seq),context_type TEXT NOT NULL CHECK(context_type IN('item','roadmap','step','repository','ticket','release','person','resource','question','decision')),context_id TEXT NOT NULL,PRIMARY KEY(seq,context_type,context_id));
 CREATE INDEX discussion_change_contexts_context ON discussion_change_contexts(context_type,context_id,seq);
@@ -172,19 +164,11 @@ CREATE INDEX dispatch_queue_repo_status ON dispatch_queue(repository_id,status,c
 CREATE INDEX dispatch_queue_item ON dispatch_queue(item_id,created_at) WHERE item_id IS NOT NULL;
 CREATE INDEX dispatch_queue_step ON dispatch_queue(step_id,created_at) WHERE step_id IS NOT NULL;
 
--- Repo execution topology, step-repo links, and synchronized waves (v35).
+-- Repo execution topology and step-repo links (v35; synchronized waves dropped in v46).
 CREATE TABLE repository_dependencies(upstream_id TEXT NOT NULL REFERENCES repositories(id),downstream_id TEXT NOT NULL REFERENCES repositories(id),created_at TEXT NOT NULL,PRIMARY KEY(upstream_id,downstream_id),CHECK(upstream_id<>downstream_id));
 CREATE INDEX repository_dependencies_downstream ON repository_dependencies(downstream_id,upstream_id);
 CREATE TABLE step_repositories(step_id TEXT NOT NULL REFERENCES steps(id),repository_id TEXT NOT NULL REFERENCES repositories(id),position INTEGER,created_at TEXT NOT NULL,PRIMARY KEY(step_id,repository_id));
 CREATE INDEX step_repositories_repository ON step_repositories(repository_id,position,step_id);
-CREATE TABLE waves(id TEXT PRIMARY KEY,roadmap_id TEXT NOT NULL REFERENCES roadmaps(id),name TEXT NOT NULL,summary TEXT NOT NULL DEFAULT '',status TEXT NOT NULL DEFAULT 'planning' CHECK(status IN('planning','active','completed','cancelled')),position INTEGER NOT NULL DEFAULT 0,discussion_id TEXT REFERENCES discussions(id),archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,activated_at TEXT,completed_at TEXT);
-CREATE INDEX waves_roadmap ON waves(roadmap_id,archived,position);
-CREATE TABLE wave_steps(wave_id TEXT NOT NULL REFERENCES waves(id),step_id TEXT NOT NULL REFERENCES steps(id),position INTEGER NOT NULL DEFAULT 0,added_at TEXT NOT NULL,PRIMARY KEY(wave_id,step_id));
-CREATE INDEX wave_steps_step ON wave_steps(step_id);
-CREATE TABLE wave_repositories(wave_id TEXT NOT NULL REFERENCES waves(id),repository_id TEXT NOT NULL REFERENCES repositories(id),tier INTEGER NOT NULL DEFAULT 2 CHECK(tier BETWEEN 1 AND 9),freeze_status TEXT NOT NULL DEFAULT 'open' CHECK(freeze_status IN('open','batching','frozen')),frozen_ref TEXT NOT NULL DEFAULT '',frozen_at TEXT,frozen_by_label TEXT NOT NULL DEFAULT '',notes TEXT NOT NULL DEFAULT '',revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),updated_at TEXT NOT NULL,PRIMARY KEY(wave_id,repository_id));
-CREATE INDEX wave_repositories_repo ON wave_repositories(repository_id,wave_id);
-CREATE TABLE wave_repins(wave_id TEXT NOT NULL REFERENCES waves(id),upstream_repo_id TEXT NOT NULL REFERENCES repositories(id),consumer_repo_id TEXT NOT NULL REFERENCES repositories(id),status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('pending','in_progress','verified','waived')),pinned_ref TEXT NOT NULL DEFAULT '',pr_url TEXT NOT NULL DEFAULT '',commit_sha TEXT NOT NULL DEFAULT '',reported_by_label TEXT NOT NULL DEFAULT '',verified_at TEXT,revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),updated_at TEXT NOT NULL,PRIMARY KEY(wave_id,upstream_repo_id,consumer_repo_id),CHECK(upstream_repo_id<>consumer_repo_id));
-CREATE INDEX wave_repins_consumer ON wave_repins(consumer_repo_id,wave_id);
 
 -- Typed work dependencies and agent waits (v37).
 CREATE TABLE dependencies(id TEXT PRIMARY KEY,dependent_type TEXT NOT NULL CHECK(dependent_type IN('repository','step','item','ticket','agent')),dependent_id TEXT NOT NULL,prerequisite_type TEXT NOT NULL CHECK(prerequisite_type IN('repository','step','item','ticket','agent')),prerequisite_id TEXT NOT NULL,context_type TEXT CHECK(context_type IS NULL OR context_type IN('repository','step','item','ticket')),context_id TEXT,reported_by_agent_id TEXT REFERENCES communication_agents(id),condition TEXT NOT NULL DEFAULT '',confirmed_at TEXT,confirmed_by_id TEXT,confirmed_by_label TEXT,confirmation_note TEXT NOT NULL DEFAULT '',archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,CHECK(dependent_type<>prerequisite_type OR dependent_id<>prerequisite_id),CHECK((context_type IS NULL)=(context_id IS NULL)),CHECK((dependent_type='agent')=(context_type IS NOT NULL)),CHECK((confirmed_at IS NULL AND confirmed_by_id IS NULL AND confirmed_by_label IS NULL) OR (confirmed_at IS NOT NULL AND confirmed_by_id IS NOT NULL AND confirmed_by_label IS NOT NULL)));
@@ -217,16 +201,6 @@ CREATE TABLE deliverable_acceptances(deliverable_id TEXT NOT NULL REFERENCES del
 """
 
 BASELINE += DELIVERABLES_SCHEMA
-
-# Pre-completion gates attached to roadmap steps (v40).
-STEP_GATES_SCHEMA = """
-CREATE TABLE step_gates(id TEXT PRIMARY KEY,step_id TEXT NOT NULL REFERENCES steps(id),title TEXT NOT NULL,criteria TEXT NOT NULL DEFAULT '',kind TEXT NOT NULL DEFAULT 'manual' CHECK(kind IN('manual','approval','verification','prerequisite')),human_only INTEGER NOT NULL DEFAULT 0 CHECK(human_only IN(0,1)),target_type TEXT CHECK(target_type IS NULL OR target_type IN('step','deliverable','ticket','question')),target_id TEXT,status TEXT NOT NULL DEFAULT 'open' CHECK(status IN('open','passed','waived')),resolution_note TEXT NOT NULL DEFAULT '',resolved_at TEXT,resolved_by_id TEXT,resolved_by_label TEXT,resolved_by_kind TEXT CHECK(resolved_by_kind IS NULL OR resolved_by_kind IN('human','agent')),proposal_id TEXT REFERENCES proposals(id),position INTEGER NOT NULL DEFAULT 0 CHECK(position>=0),archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1),created_at TEXT NOT NULL,updated_at TEXT NOT NULL,CHECK((target_type IS NULL)=(target_id IS NULL)),CHECK(target_type IS NULL OR status IN('open','waived')),CHECK(target_type IS NULL OR target_type<>'step' OR target_id<>step_id),CHECK((status='open' AND resolved_at IS NULL AND resolved_by_id IS NULL AND resolved_by_label IS NULL AND resolved_by_kind IS NULL AND proposal_id IS NULL) OR (status IN('passed','waived') AND resolved_at IS NOT NULL AND resolved_by_id IS NOT NULL AND resolved_by_label IS NOT NULL AND resolved_by_kind IS NOT NULL)));
-CREATE INDEX step_gates_step ON step_gates(step_id,archived,position,created_at,id);
-CREATE INDEX step_gates_target ON step_gates(target_type,target_id,archived) WHERE target_type IS NOT NULL;
-CREATE UNIQUE INDEX step_gates_active_target ON step_gates(step_id,target_type,target_id) WHERE archived=0 AND target_type IS NOT NULL;
-"""
-
-BASELINE += STEP_GATES_SCHEMA
 
 STEP_BLOCKERS_SCHEMA = """
 CREATE TABLE step_blockers(

@@ -118,9 +118,10 @@ def test_v45_upgrade_adds_an_empty_boards_table_and_changes_no_record(tmp_path):
     Database(path).initialize()
 
     version, shape, after = contents(path)
-    assert (version, shape) == (SCHEMA_VERSION, sealed.current()) == (46, sealed.shape(46))
+    assert (version, shape) == (SCHEMA_VERSION, sealed.current())
     assert after.pop("boards_states") == []
-    assert after == before
+    from test_repo_execution_schema import V47_DROPPED_TABLES
+    assert after == {t: r for t, r in before.items() if t not in V47_DROPPED_TABLES}
     with closing(sqlite3.connect(path)) as conn:
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     validate_database(path)
@@ -130,7 +131,7 @@ def test_the_documented_rollback_returns_a_v46_database_to_the_sealed_v45_shape(
     # docs/UPGRADING.md: drop the one table v46 added and set the version back. No other record
     # depends on it, so the result is a database the v45 release opens.
     path = tmp_path / "worklog.sqlite3"
-    Database(path).initialize()
+    sealed.build(path, 46)
     with closing(sqlite3.connect(path)) as conn:
         conn.execute("DROP TABLE boards_states")
         conn.execute("PRAGMA user_version=45")

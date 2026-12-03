@@ -6,7 +6,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
-from . import blockers, dependencies, gates, search, support
+from . import blockers, dependencies, search, support
 from .common import AppError
 from .coordination import repository_apply
 from .db import Database
@@ -17,12 +17,11 @@ from .people import People
 from .resources import ResourceService
 from .tickets import TicketService
 from .todos import TodoService
-from .waves import WaveService
 
 
 class WorkService:
     """Runs each command on the records it names: work items and their days, people, supporting
-    records, repositories, roadmaps and waves. Approved proposals reach every one of them through
+    records, repositories and roadmaps. Approved proposals reach every one of them through
     apply, and resources and tickets as well, which the person's own routes write directly."""
 
     def __init__(self, db: Database, plans: Any, proposals: Any = None):
@@ -30,7 +29,7 @@ class WorkService:
         self.items, self.people = Items(db), People(db)
         self.deliverables = DeliverableService(db)
         self.todos = TodoService(db)
-        self.resources, self.tickets, self.waves = ResourceService(), TicketService(), WaveService(db)
+        self.resources, self.tickets = ResourceService(), TicketService()
 
     def apply(self, c: sqlite3.Connection, actor: dict, action: str, p: dict, *, proposed: bool = False) -> dict:
         """`proposed` is true only for a change an approved proposal makes (app.dispatch)."""
@@ -53,7 +52,7 @@ class WorkService:
             return self.items.apply(c, actor, action, p)
         if action == "entry.upsert":
             return self.items.upsert_entry(c, actor, p)
-        if action.startswith(("note.", "reference.", "attachment.", "link.", "chat.", "github.", "question.", "decision.")):
+        if action.startswith(("note.", "attachment.", "link.", "chat.", "github.", "question.", "decision.")):
             return support.apply(c, actor, action, p)
         if action.startswith(("roadmap.", "progress.", "step.")):
             result = self.plans.apply(c, actor, action, p)
@@ -76,13 +75,6 @@ class WorkService:
             if self.proposals is not None and not proposed:
                 self.proposals.notify_stale_proposals(c, result["roadmapId"])
             return result
-        if action.startswith("gate."):
-            author = proposer_identity(c, actor) if proposed else actor
-            proposal_id = self.proposals.applying_id if proposed and self.proposals is not None else None
-            result = gates.apply(c, author, action, p, proposed=proposed, proposal_id=proposal_id)
-            if self.proposals is not None and not proposed and action != "gate.create":
-                self.proposals.notify_stale_proposals(c, result["roadmapId"])
-            return result
         if action.startswith("deliverable."):
             author = proposer_identity(c, actor) if proposed else actor
             proposal_id = self.proposals.applying_id if proposed and self.proposals is not None else None
@@ -96,8 +88,6 @@ class WorkService:
             if self.proposals is not None and not proposed and not action.endswith(".create"):
                 self.proposals.notify_stale_proposals(c, result["roadmapId"])
             return result
-        if action.startswith("wave."):
-            return self.waves.apply(c, actor, action, p)
         if action.startswith("person."):
             return self.people.apply(c, actor, action, p)
         raise AppError(422, "operation", "Unsupported operation")

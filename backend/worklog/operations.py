@@ -27,7 +27,6 @@ from pydantic import ValidationError
 from . import blocker_models as bm
 from . import coordination_models as cm
 from . import dependency_models as dm
-from . import gate_models as gm
 from . import models as m
 from . import todo_models as tm
 from .common import AppError
@@ -89,10 +88,6 @@ OPERATIONS: dict[str, Spec] = {
     "blocker.update": _existing(bm.BlockerUpdate),
     "blocker.resolve": _existing(bm.BlockerTransition),
     "blocker.reopen": _existing(bm.BlockerTransition),
-    "gate.create": Spec(gm.GateCreate, frozenset({"stepId"})),
-    "gate.update": _existing(gm.GateUpdate),
-    "gate.pass": _existing(gm.GatePass),
-    "gate.reopen": _existing(gm.GateReopen),
     "deliverable.create": Spec(m.DeliverableCreate, frozenset({"roadmapId"})),
     "deliverable.update": _existing(m.DeliverableUpdate),
     "deliverable.submit": _existing(m.Expected),
@@ -102,9 +97,6 @@ OPERATIONS: dict[str, Spec] = {
     "todo_list.update": _existing(tm.TodoListUpdate),
     "todo_item.create": Spec(tm.TodoItemCreate, frozenset({"todoListId"})),
     "todo_item.update": _existing(tm.TodoItemUpdate),
-    "wave.create": Spec(m.WaveCreate, frozenset({"roadmapId"})),
-    "wave.update": _existing(m.WaveUpdate),
-    "wave.steps": _existing(m.WaveStepsUpdate),
     "person.create": _new(m.PersonCreate),
     "person.update": _existing(m.PersonUpdate),
     "person.archive": _existing(m.Expected),
@@ -145,15 +137,12 @@ OPERATIONS: dict[str, Spec] = {
 # Operations only the person's own routes run. A proposal can't carry one: they are absent above,
 # so creating, updating, submitting or approving a proposal that names one is refused.
 SERVER_ONLY = frozenset({
-    "reference.create", "reference.archive", "reference.recover",
     "attachment.archive", "attachment.recover",
     "note.archive", "note.recover",
     "roadmap.restore", "roadmap.archive", "roadmap.recover",
     "ticket.archive", "ticket.recover",
     "deliverable.archive", "deliverable.recover",
     "todo_list.archive", "todo_list.recover", "todo_item.archive", "todo_item.recover",
-    "gate.waive", "gate.archive", "gate.recover",
-    "wave.archive", "wave.recover", "wave.status", "wave.freeze", "wave.repin.verify",
     "repository.queue.reorder",
 })
 

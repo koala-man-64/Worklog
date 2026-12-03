@@ -71,6 +71,41 @@ V43_TABLES = ("note_tags",)
 V43_NOTE_COLUMNS = ("pinned_at", "kind")
 V44_TABLES = ("roadmap_todo_lists", "roadmap_todo_items")
 V46_TABLES = ("boards_states",)
+V47_DROPPED_TABLES = (
+    "file_references",
+    "discussion_seen",
+    "discussion_acknowledgements",
+    "discussion_targets",
+    "discussion_requests",
+    "waves",
+    "wave_steps",
+    "wave_repositories",
+    "wave_repins",
+    "step_gates",
+)
+V46_DROPPED_TABLES = V47_DROPPED_TABLES
+
+
+def to_v46(path):
+    """Recreate the empty tables dropped in v47 so older migration fixtures can walk back from v47."""
+    with closing(sqlite3.connect(path)) as conn:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version == 46:
+            return
+        if version != 47:
+            raise ValueError(f"Expected a v46 or v47 schema shape, got version {version}")
+        shape = sealed.shape(46)
+        existing_tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        existing_indexes = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='index'")}
+        conn.execute("BEGIN")
+        for table in V47_DROPPED_TABLES:
+            if table not in existing_tables:
+                conn.execute(shape["table", table])
+        for (kind, name), sql in shape.items():
+            if kind == "index" and name not in existing_indexes:
+                conn.execute(sql)
+        conn.execute("PRAGMA user_version=46")
+        conn.commit()
 
 
 def to_v43(path):
@@ -80,15 +115,19 @@ def to_v43(path):
         tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if version == 43 and not set(V44_TABLES) & tables:
             return
-        if version not in {44, 45, 46} or not set(V44_TABLES) <= tables:
-            raise ValueError(f"Expected a v43, v44, v45 or v46 schema shape, got version {version}")
+        if version not in {44, 45, 46, 47} or not set(V44_TABLES) <= tables:
+            raise ValueError(f"Expected a v43, v44, v45, v46 or v47 schema shape, got version {version}")
         populated = [table for table in V44_TABLES if conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()]
         if populated:
             raise ValueError("The v44 roadmap todo tables must be empty for the v43 fixture: " + ", ".join(populated))
         if version >= 45 and conn.execute("SELECT 1 FROM attachments WHERE owner_type='resource' LIMIT 1").fetchone():
             raise ValueError("Resource attachments must be absent for the v43 fixture")
-        if version == 46 and conn.execute("SELECT 1 FROM boards_states LIMIT 1").fetchone():
+        if version >= 46 and conn.execute("SELECT 1 FROM boards_states LIMIT 1").fetchone():
             raise ValueError("The v46 boards_states table must be empty for the v43 fixture")
+    if version == 47:
+        to_v46(path)
+    with closing(sqlite3.connect(path)) as conn:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
         conn.execute("BEGIN")
         if version == 46:
             conn.execute("DROP TABLE boards_states")
@@ -107,10 +146,10 @@ def to_v43(path):
 
 
 def to_v42(path):
-    """Project a v44/v43 fixture back to v42 when later additive fields are unused."""
+    """Project a v47..v43 fixture back to v42 when later additive fields are unused."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {44, 45, 46}:
+    if version in {44, 45, 46, 47}:
         to_v43(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -133,10 +172,10 @@ def to_v42(path):
 
 
 def to_v41(path):
-    """Project a v44/v43/v42 fixture back to v41 when later fields are unused."""
+    """Project a v47..v42 fixture back to v41 when later fields are unused."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {43, 44, 45, 46}:
+    if version in {43, 44, 45, 46, 47}:
         to_v42(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -194,7 +233,7 @@ def to_v40(path):
     """Project an empty blocker table away to obtain the previous sealed fixture."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {42, 43, 44, 45, 46}:
+    if version in {42, 43, 44, 45, 46, 47}:
         to_v41(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -214,7 +253,7 @@ def to_v39(path):
     """Drop the v40 step_gates table only when empty to recover the v39 fixture shape."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {41, 42, 43, 44, 45, 46}:
+    if version in {41, 42, 43, 44, 45, 46, 47}:
         to_v40(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -235,7 +274,7 @@ def to_v38(path):
     """Drop the v39 deliverable tables only when empty to recover the v38 fixture shape."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {40, 41, 42, 43, 44, 45, 46}:
+    if version in {40, 41, 42, 43, 44, 45, 46, 47}:
         to_v39(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -256,10 +295,10 @@ def to_v38(path):
 
 
 def to_v37(path):
-    """Project a v44/v43/v42/v41/v40/v39/v38 fixture back to v37 only while additions are empty."""
+    """Project a v47..v38 fixture back to v37 only while additions are empty."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {39, 40, 41, 42, 43, 44, 45, 46}:
+    if version in {39, 40, 41, 42, 43, 44, 45, 46, 47}:
         to_v38(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -327,9 +366,12 @@ def to_v34(path):
 
 
 def before_v38(rows):
-    """Rows present in v37, excluding the v39 through v44 tables and empty additive fields."""
+    """Rows present in v37, excluding the v39 through v46 tables and empty additive fields."""
     kept = {table: values for table, values in rows.items()
             if table not in (*V39_TABLES, *V40_TABLES, *V41_TABLES, *V43_TABLES, *V44_TABLES, *V46_TABLES)}
+    for table in V47_DROPPED_TABLES:
+        if table not in V40_TABLES and table not in kept:
+            kept[table] = []
     if "repository_leases" in kept:
         kept["repository_leases"] = [row[:-2] for row in kept["repository_leases"]]
     if "notes" in kept:
@@ -431,7 +473,7 @@ def test_v38_preserves_pathless_managed_and_historical_lease_rows(tmp_path):
 
     version, signature, after = contents(db_path)
     assert (version, signature) == (SCHEMA_VERSION, sealed.current())
-    assert all(after[table] == [] for table in (*V39_TABLES, *V40_TABLES, *V41_TABLES))
+    assert all(after[table] == [] for table in (*V39_TABLES, *V41_TABLES))
     assert before_v38(after) == before
     assert all(row[-2:] == (None, None) for row in after["repository_leases"])
 
@@ -512,7 +554,7 @@ def test_the_latest_way_back_chain_gives_v34s_exact_shape_and_upgrades_again(tmp
     Database(db_path).initialize()
     version, signature, after = contents(db_path)
     assert (version, signature) == (migrations.SCHEMA_VERSION, sealed.current())
-    for table in (*V35_TABLES, *V36_TABLES, *V37_TABLES):
+    for table in ("repository_dependencies", "step_repositories", *V36_TABLES, *V37_TABLES):
         assert after[table] == []
     assert before_v35(after) == before
 
@@ -575,7 +617,9 @@ def test_v36_way_back_drops_push_state_and_reupgrade_does_not_replay_it(tmp_path
     for table in (*V36_TABLES, *V37_TABLES):
         assert reupgraded_rows[table] == []
     for table, rows in v35_rows.items():
-        if table == "discussion_messages":
+        if table in V46_DROPPED_TABLES:
+            assert rows == []
+        elif table == "discussion_messages":
             assert [row[:-1] for row in reupgraded_rows[table]] == rows
             assert [row[-1] for row in reupgraded_rows[table]] == [None] * len(rows)
         else:
@@ -617,7 +661,7 @@ def test_v34_upgrades_cleanly_to_current_and_passes_doctor(tmp_path):
         assert conn.execute("SELECT count(*) FROM dependencies").fetchone()[0] == 0
     report = doctor_database(db_path)
     assert report["ok"] is True, report
-    assert report["checks"]["waves"]["problems"] == 0
+    assert report["checks"]["repositoryDependencies"]["problems"] == 0
 
 
 def test_v35_upgrades_populated_data_without_changing_existing_records(client):
@@ -632,18 +676,13 @@ def test_v35_upgrades_populated_data_without_changing_existing_records(client):
         "upstreamIds": [upstream["id"]],
     }))
     step_id = str(uuid.uuid4())
-    roadmap = ok(write(client, "POST", "/roadmaps", {
+    ok(write(client, "POST", "/roadmaps", {
         "title": "Populated v35 migration", "overview": "",
         "steps": [{"id": step_id, "title": "Adopt the contract", "position": 0,
                    "repositoryIds": [consumer["id"]]}],
     }))
     ok(write(client, "POST", "/work-items", {"title": "Work item preserved"}))
     ok(write(client, "POST", "/tickets", {"title": "Ticket preserved"}))
-    wave = ok(write(client, "POST", f"/roadmaps/{roadmap['id']}/waves", {
-        "name": "Migration wave", "stepIds": [step_id],
-        "repositories": [{"repositoryId": upstream["id"]}, {"repositoryId": consumer["id"]}],
-    }))
-    assert wave["stepIds"] == [step_id]
 
     db_path = client.app.state.db.path
     to_v35(db_path)
@@ -651,8 +690,6 @@ def test_v35_upgrades_populated_data_without_changing_existing_records(client):
     assert (version, signature) == (35, sealed.shape(35))
     assert before["repository_dependencies"]
     assert before["step_repositories"]
-    assert before["waves"]
-    assert before["wave_steps"]
 
     Database(db_path).initialize()
     version, signature, after = contents(db_path)
@@ -686,21 +723,12 @@ def test_repository_dependencies_reject_cycles_and_merge_migrates_execution_reco
         "revision": r_a["revision"], "upstreamIds": [r_c["id"]],
     }), 422, "validation")
 
-    # Link a step, wave, and freeze/re-pin to r_dup, then merge r_dup into r_c.
+    # Link a step to r_dup, then merge r_dup into r_c.
     step_id = str(uuid.uuid4())
-    rm = ok(write(client, "POST", "/roadmaps", {
+    ok(write(client, "POST", "/roadmaps", {
         "title": "Merge Test",
         "overview": "",
         "steps": [{"id": step_id, "title": "Adopt contracts", "position": 0, "repositoryIds": [r_dup["id"]]}],
-    }))
-    w = ok(write(client, "POST", f"/roadmaps/{rm['id']}/waves", {
-        "name": "Wave 1",
-        "stepIds": [step_id],
-        "repositories": [{"repositoryId": r_a["id"], "tier": 1}, {"repositoryId": r_dup["id"], "tier": 2}],
-    }))
-    w = ok(write(client, "POST", f"/waves/{w['id']}/status", {"revision": w["revision"], "status": "active"}))
-    ok(write(client, "POST", f"/waves/{w['id']}/freeze", {
-        "revision": w["revision"], "repositoryId": r_a["id"], "freezeStatus": "frozen", "frozenRef": "v1.0",
     }))
 
     r_dup_now = ok(read(client, f"/repositories/{r_dup['id']}"))
@@ -711,12 +739,8 @@ def test_repository_dependencies_reject_cycles_and_merge_migrates_execution_reco
         "intoRevision": r_c_now["revision"],
     }))
 
-    # Step repo link, dependency (A -> C), wave_repositories, and wave_repins all moved to survivor r_c cleanly.
+    # Step repo link and dependency (A -> C) moved to survivor r_c cleanly.
     assert ok(read(client, f"/steps/{step_id}"))["repositoryIds"] == [r_c["id"]]
     c_after = ok(read(client, f"/repositories/{r_c['id']}"))
     assert set(c_after["upstreamIds"]) == {r_a["id"], r_b["id"]}
-    w_after = ok(read(client, f"/waves/{w['id']}"))
-    assert r_c["id"] in {r["repositoryId"] for r in w_after["repositories"]}
-    assert r_dup["id"] not in {r["repositoryId"] for r in w_after["repositories"]}
-    assert any(rp["upstreamRepoId"] == r_a["id"] and rp["consumerRepoId"] == r_c["id"] for rp in w_after["repins"])
     assert doctor_database(client.db_path)["ok"] is True

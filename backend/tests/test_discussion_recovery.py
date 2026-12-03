@@ -140,7 +140,7 @@ def test_rotation_preserves_identity_and_retry_namespace_then_restore_revokes(tm
         assert post(client, "/discussions", {"text": "Resumed after restore"}, token=reissued["token"]).status_code == 200
 
 
-def test_restore_preserves_roles_messages_and_legacy_receipts(tmp_path):
+def test_restore_preserves_roles_and_messages(tmp_path):
     app = create_app(tmp_path / "live", testing=True)
     with human_client(app) as client:
         def send(path, body, token=None):
@@ -155,13 +155,6 @@ def test_restore_preserves_roles_messages_and_legacy_receipts(tmp_path):
         assert role["contextTitle"] == "Continued work"
         role = send(f"/discussions/roles/{role['id']}/claim", {"revision": role["revision"]}, original["token"])
         incoming = send("/discussions", {"text": "Legacy conversation"})["message"]
-        with app.state.db.transaction() as c:
-            c.execute("INSERT INTO discussion_requests(message_id,mode,state) VALUES(?,'all','satisfied')",
-                      (incoming["id"],))
-            c.execute("INSERT INTO discussion_targets VALUES('legacy-target',?,'role',?)", (incoming["id"], role["id"]))
-            c.execute("INSERT INTO discussion_acknowledgements VALUES(?,?,?,?,?,?,?,?,?)",
-                      ("legacy-receipt", "legacy-target", original["agentId"], "Original", "agent",
-                       role["id"], role["generation"], incoming["createdAt"], 0))
         outgoing = send("/discussions", {"text": "Input requested", "onBehalfOfRoleId": role["id"]}, original["token"])["message"]
         offered = send(f"/discussions/roles/{role['id']}/offer", {"revision": role["revision"], "successorId": successor["agentId"], "note": "Continue this context"}, original["token"])
         transferred = send(f"/discussions/roles/{role['id']}/accept", {"revision": offered["revision"]}, successor["token"])
@@ -169,8 +162,6 @@ def test_restore_preserves_roles_messages_and_legacy_receipts(tmp_path):
     with zipfile.ZipFile(io.BytesIO(recovery.export_database(app.state.db.path))) as exported:
         roles = json.loads(exported.read("records/discussion_roles.json"))
         assert roles[0]["owner_id"] == successor["agentId"]
-        receipts = json.loads(exported.read("records/discussion_acknowledgements.json"))
-        assert receipts[0]["actor_id"] == original["agentId"]
     backup = recovery.backup_database(app.state.db.path, tmp_path / "backups")
     restored_dir = tmp_path / "restored"
     recovery.restore_database(restored_dir / "worklog.sqlite3", tmp_path / "backups" / backup["name"], tmp_path / "restore-backups")
@@ -178,8 +169,6 @@ def test_restore_preserves_roles_messages_and_legacy_receipts(tmp_path):
         restored_role = client.get("/api/v1/discussions/roles").json()["items"][0]
         assert restored_role == transferred
         assert client.get(f"/api/v1/discussions/messages/{incoming['id']}").json() == incoming
-        with client.app.state.db.read() as c:
-            assert c.execute("SELECT actor_id FROM discussion_acknowledgements").fetchone()[0] == original["agentId"]
         reissued = post(client, f"/credentials/{successor['id']}/rotate", {}).json()
         reply = post(client, f"/discussions/{outgoing['discussionId']}/messages",
                      {"text": "I have taken over", "onBehalfOfRoleId": role["id"]}, token=reissued["token"])

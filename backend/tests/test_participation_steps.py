@@ -19,20 +19,11 @@ def _roadmap(c, title="Platform", steps=None):
 
 def test_participation_step_links_auto_track_chat_and_surface_in_live_and_agents(client):
     r1 = _repo(client, "contracts", tier=1, wipCap=1)
-    r2 = _repo(client, "service", tier=2, wipCap=1, upstreamIds=[r1["id"]])
+    _repo(client, "service", tier=2, wipCap=1, upstreamIds=[r1["id"]])
     s1 = str(uuid.uuid4())
     rm = _roadmap(client, steps=[
         {"id": s1, "title": "Stabilize API schema", "position": 0, "repositoryIds": [r1["id"]]},
     ])
-    # Freeze r1 in active wave so Live reflects frozenWaveName + pendingRepinsCount.
-    w = ok(write(client, "POST", f"/roadmaps/{rm['id']}/waves", {
-        "name": "Wave Alpha", "stepIds": [s1],
-        "repositories": [{"repositoryId": r1["id"], "tier": 1}, {"repositoryId": r2["id"], "tier": 2}],
-    }))
-    w = ok(write(client, "POST", f"/waves/{w['id']}/status", {"revision": w["revision"], "status": "active"}))
-    ok(write(client, "POST", f"/waves/{w['id']}/freeze", {
-        "revision": w["revision"], "repositoryId": r1["id"], "freezeStatus": "frozen", "frozenRef": "v1",
-    }))
 
     # Sponsor issues credential; two agents register with chatIds and report participation on s1 in r1 (2 writers > cap 1).
     sponsor = ok(write(client, "POST", "/credentials", {"label": "Sponsor"}))
@@ -92,15 +83,13 @@ def test_participation_step_links_auto_track_chat_and_surface_in_live_and_agents
     worker_labels = {w["label"] for w in roster["items"]}
     assert {"Writer One", "Writer Two"} <= worker_labels
 
-    # Live snapshot reflects step-linked work node, cap-aware overWipCap, frozenWaveName, and pendingRepinsCount.
+    # Live snapshot reflects step-linked work node and live-writer overWipCap.
     live = ok(read(client, f"/live?roadmapId={rm['id']}"))
     assert live["summary"]["overCapRepos"] == 1
     repo_node = next(r for r in live["repositories"] if r["id"] == r1["id"])
     assert repo_node["wipCap"] == 1
     assert repo_node["effectiveWipCap"] == 1
     assert repo_node["overWipCap"] is True
-    assert repo_node["frozenWaveName"] == "Wave Alpha"
-    assert repo_node["pendingRepinsCount"] == 1
     assert any(node["kind"] == "step" and node["id"] == s1 for node in live["work"])
 
     # Dispatch shows activeAgents on s1 card and 2 activeWriters on r1 lane.

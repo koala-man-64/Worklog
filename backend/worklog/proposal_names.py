@@ -25,7 +25,7 @@ from .operations import CREATE_ID, NAME_RULE, NAMED, is_name
 # The fields that name one record, by the kind of record each takes. ownerId and targetId take the
 # kind their payload's ownerType or targetType gives, parentId takes step on step.* actions and
 # roadmap otherwise, and an existing record's change takes its own `id`.
-KINDS = {"itemId": "item", "roadmapId": "roadmap", "personId": "person", "stepId": "step", "waveId": "wave",
+KINDS = {"itemId": "item", "roadmapId": "roadmap", "personId": "person", "stepId": "step",
          "todoListId": "todo_list"}
 TYPED = {"ownerId": "ownerType", "targetId": "targetType"}
 LISTS = {"repositoryIds": "repository", "stepIds": "step", "upstreamIds": "repository"}
@@ -63,18 +63,11 @@ def _uses(action: str, payload: dict) -> Iterator[tuple[str, Any, Any]]:
             ref = payload.get(field)
             if isinstance(ref, dict):
                 yield field, ref.get("id"), ref.get("type")
-    if action in {"gate.create", "gate.update"} and isinstance(payload.get("target"), dict):
-        ref = payload["target"]
-        yield "target", ref.get("id"), ref.get("type")
     if action == "step.split" and isinstance(payload.get("children"), list):
         for child in payload["children"]:
             if isinstance(child, dict) and isinstance(child.get("repositoryIds"), list):
                 for value in child["repositoryIds"]:
                     yield "repositoryIds", value, "repository"
-    if action in {"wave.create", "wave.update"} and isinstance(payload.get("repositories"), list):
-        for entry in payload["repositories"]:
-            if isinstance(entry, dict) and "repositoryId" in entry:
-                yield "repositoryId", entry["repositoryId"], "repository"
 
 
 def first_problem(operations: list[dict]) -> tuple[int, str, AppError] | None:
@@ -152,19 +145,10 @@ def resolve(action: str, payload: dict, names: dict[str, str]) -> tuple[dict, st
             ref = resolved.get(field)
             if isinstance(ref, dict) and "id" in ref:
                 resolved[field] = {**ref, "id": known(field, ref["id"])}
-    if action in {"gate.create", "gate.update"} and isinstance(resolved.get("target"), dict) and "id" in resolved["target"]:
-        ref = resolved["target"]
-        resolved["target"] = {**ref, "id": known("target", ref["id"])}
     if action == "step.split" and isinstance(resolved.get("children"), list):
         resolved["children"] = [
             {**child, "repositoryIds": [known("repositoryIds", v) for v in child["repositoryIds"]]}
             if isinstance(child, dict) and isinstance(child.get("repositoryIds"), list) else child
             for child in resolved["children"]
-        ]
-    if action in {"wave.create", "wave.update"} and isinstance(resolved.get("repositories"), list):
-        resolved["repositories"] = [
-            {**entry, "repositoryId": known("repositoryId", entry["repositoryId"])}
-            if isinstance(entry, dict) and "repositoryId" in entry else entry
-            for entry in resolved["repositories"]
         ]
     return resolved, declared

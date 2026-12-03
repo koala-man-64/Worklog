@@ -40,13 +40,6 @@ def test_step_create_split_and_move_preserve_phase_and_cut_no_version(client):
         },
     ])
     versions_before = len(rm["versions"])
-    # Create an active wave containing the multi-repo leaf.
-    wave = ok(write(client, "POST", f"/roadmaps/{rm['id']}/waves", {
-        "name": "Wave 1",
-        "stepIds": [leaf_id],
-        "repositories": [{"repositoryId": r_contracts["id"], "tier": 1}],
-    }))
-    ok(write(client, "POST", f"/waves/{wave['id']}/status", {"revision": wave["revision"], "status": "active"}))
 
     # Attach a work item and active participation to the leaf to test rehomeToChildIndex.
     work_item = ok(write(client, "POST", "/work-items", {
@@ -67,7 +60,6 @@ def test_step_create_split_and_move_preserve_phase_and_cut_no_version(client):
     split = ok(write(client, "POST", f"/steps/{leaf_id}/split", {
         "revision": step_before["revision"],
         "clearParentRepositories": True,
-        "inheritWaves": True,
         "rehomeToChildIndex": 0,
         "children": [
             {
@@ -91,11 +83,6 @@ def test_step_create_split_and_move_preserve_phase_and_cut_no_version(client):
     assert c0["repositoryIds"] == [r_contracts["id"]]
     assert c1["repositoryIds"] == [r_cp["id"]]
     assert c1["workClass"] == "critical_path"  # inherited from parent when omitted
-
-    # Wave inherited onto children and removed from parent; c1's repo auto-added to wave_repositories.
-    wave_after = ok(read(client, f"/waves/{wave['id']}"))
-    assert set(wave_after["stepIds"]) == {c0["id"], c1["id"]}
-    assert {r["repositoryId"] for r in wave_after["repositories"]} == {r_contracts["id"], r_cp["id"]}
 
     # Work item & active participation rehomed to child 0.
     assert ok(read(client, f"/work-items/{work_item['id']}"))["stepId"] == c0["id"]

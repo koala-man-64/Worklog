@@ -73,8 +73,8 @@ ROUTES: dict[str, dict[str, str | Only]] = {
 
     "/blockers/{identity}": {"GET": READ, "PATCH": HUMAN},
     "/blockers/{identity}/history": {"GET": READ},
-    "/blockers/{identity}/resolve": {"POST": HUMAN},
-    "/blockers/{identity}/reopen": {"POST": HUMAN},
+    "/blockers/{identity}/resolve": {"POST": COORDINATE},
+    "/blockers/{identity}/reopen": {"POST": COORDINATE},
 
     "/attachments": {"GET": READ, "POST": Only(PROPOSE, "ownerType", frozenset({"proposal"}), query=True)},
     "/attachments/{identity}": {"GET": READ},
@@ -132,7 +132,7 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/credentials/{identity}/rotate": {"POST": HUMAN},
 
     "/days/{date}": {"GET": READ},
-    "/days/{date}/entries/{item_id}": {"PUT": HUMAN},
+    "/days/{date}/entries/{item_id}": {"PUT": COORDINATE},
     "/days/{date}/entries/{item_id}/remove": {"POST": HUMAN},
     "/days/{date}/reorder": {"POST": HUMAN},
     "/days/{date}/reschedule": {"POST": HUMAN},
@@ -156,13 +156,8 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/push/deliveries/{identity}/claim": {"POST": COORDINATE},
     "/push/deliveries/{identity}/receipt": {"POST": COORDINATE},
     "/discussions/messages/{identity}": {"GET": READ},
-    "/discussions/messages/{identity}/acknowledge": {"POST": DISCUSS},
-    "/discussions/messages/{identity}/cancel": {"POST": DISCUSS},
-    "/discussions/messages/{identity}/open-chat": {"POST": HUMAN},
-    "/discussions/messages/{identity}/release": {"POST": HUMAN},
     "/discussions/participants": {"GET": READ},
     "/discussions/participants/{identity}": {"GET": READ},
-    "/discussions/requests": {"GET": READ},
     "/discussions/resume": {"GET": READ},
     "/discussions/roles": {"GET": READ, "POST": DISCUSS},
     "/discussions/roles/{identity}/accept": {"POST": DISCUSS},
@@ -181,16 +176,8 @@ ROUTES: dict[str, dict[str, str | Only]] = {
 
     "/export": {"GET": HUMAN},
 
-    "/gates/{identity}": {"GET": READ, "PATCH": HUMAN},
-    "/gates/{identity}/archive": {"POST": HUMAN},
-    "/gates/{identity}/history": {"GET": READ},
-    "/gates/{identity}/pass": {"POST": HUMAN},
-    "/gates/{identity}/recover": {"POST": HUMAN},
-    "/gates/{identity}/reopen": {"POST": HUMAN},
-    "/gates/{identity}/waive": {"POST": HUMAN},
-
-    "/github": {"POST": HUMAN},
-    "/github/{identity}": {"GET": READ, "PATCH": HUMAN},
+    "/github": {"POST": COORDINATE},
+    "/github/{identity}": {"GET": READ, "PATCH": COORDINATE},
     "/github/{identity}/archive": {"POST": HUMAN},
     "/github/{identity}/recover": {"POST": HUMAN},
     "/pull-requests": {"GET": HUMAN},
@@ -207,15 +194,15 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/leases/{identity}/release": {"POST": COORDINATE},
     "/leases/{identity}/rescue": {"POST": HUMAN},
 
-    "/links": {"POST": HUMAN},
-    "/links/{identity}": {"GET": READ, "PATCH": HUMAN},
+    "/links": {"POST": COORDINATE},
+    "/links/{identity}": {"GET": READ, "PATCH": COORDINATE},
     "/links/{identity}/archive": {"POST": HUMAN},
     "/links/{identity}/recover": {"POST": HUMAN},
 
     "/live": {"GET": HUMAN},
 
-    "/notes": {"POST": HUMAN},
-    "/notes/{identity}": {"GET": READ, "PATCH": HUMAN},
+    "/notes": {"POST": COORDINATE},
+    "/notes/{identity}": {"GET": READ, "PATCH": COORDINATE},
     "/notes/{identity}/archive": {"POST": HUMAN},
     "/notes/{identity}/recover": {"POST": HUMAN},
 
@@ -246,15 +233,10 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/proposals/{identity}/guardrails": {"GET": READ},
     "/proposals/{identity}/{verb}": {"POST": Only(PROPOSE, "verb", frozenset({"submit", "withdraw", "reopen"}))},
 
-    "/questions": {"POST": HUMAN},
+    "/questions": {"POST": COORDINATE},
     "/questions/{identity}": {"GET": READ, "PATCH": HUMAN},
     "/questions/{identity}/archive": {"POST": HUMAN},
     "/questions/{identity}/recover": {"POST": HUMAN},
-
-    "/references": {"POST": HUMAN},
-    "/references/{identity}": {"GET": READ},
-    "/references/{identity}/archive": {"POST": HUMAN},
-    "/references/{identity}/recover": {"POST": HUMAN},
 
     "/repositories": {"GET": READ, "POST": HUMAN},
     "/repositories/ensure": {"POST": COORDINATE},
@@ -282,7 +264,6 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/roadmaps/{identity}/deliverable-options": {"GET": READ},
     "/roadmaps/{identity}/deliverables": {"GET": READ, "POST": HUMAN},
     "/roadmaps/{identity}/dispatch": {"GET": READ},
-    "/roadmaps/{identity}/gates": {"GET": READ},
     "/roadmaps/{identity}/move": {"POST": HUMAN},
     "/roadmaps/{identity}/notes": {"GET": READ},
     "/roadmaps/{identity}/outline": {"GET": READ},
@@ -292,7 +273,6 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/roadmaps/{identity}/revisions/{number}": {"GET": READ},
     "/roadmaps/{identity}/steps": {"POST": HUMAN},
     "/roadmaps/{identity}/todo-lists": {"GET": READ, "POST": HUMAN},
-    "/roadmaps/{identity}/waves": {"GET": READ, "POST": HUMAN},
     "/roadmaps/{identity}/{verb}": {"POST": HUMAN},
 
     "/search": {"GET": READ},
@@ -301,13 +281,12 @@ ROUTES: dict[str, dict[str, str | Only]] = {
 
     "/settings": {"GET": HUMAN, "PATCH": HUMAN},
 
-    "/steps/{identity}": {"GET": READ, "PATCH": HUMAN},
+    "/steps/{identity}": {"GET": READ, "PATCH": COORDINATE},
     "/steps/{identity}/blockers": {"GET": READ, "POST": COORDINATE},
     "/steps/{identity}/deliverables": {"GET": READ},
-    "/steps/{identity}/gates": {"GET": READ, "POST": HUMAN},
     "/steps/{identity}/history": {"GET": READ},
     "/steps/{identity}/move": {"POST": HUMAN},
-    "/steps/{identity}/progress": {"PATCH": HUMAN},
+    "/steps/{identity}/progress": {"PATCH": COORDINATE},
     "/steps/{identity}/sessions": {"GET": HUMAN, "POST": HUMAN},
     "/steps/{identity}/sessions/pair": {"POST": HUMAN},
     "/steps/{identity}/split": {"POST": HUMAN},
@@ -327,17 +306,9 @@ ROUTES: dict[str, dict[str, str | Only]] = {
 
     "/usage": {"GET": HUMAN},
 
-    "/waves/{identity}": {"GET": READ, "PATCH": HUMAN},
-    "/waves/{identity}/freeze": {"POST": HUMAN},
-    "/waves/{identity}/repins/report": {"POST": COORDINATE},
-    "/waves/{identity}/repins/verify": {"POST": HUMAN},
-    "/waves/{identity}/status": {"POST": HUMAN},
-    "/waves/{identity}/steps": {"POST": HUMAN},
-    "/waves/{identity}/{verb}": {"POST": HUMAN},
-
     "/work-items": {"GET": READ, "POST": HUMAN},
     "/work-items/reorder": {"POST": HUMAN},
-    "/work-items/{identity}": {"GET": READ, "PATCH": HUMAN},
+    "/work-items/{identity}": {"GET": READ, "PATCH": COORDINATE},
     "/work-items/{identity}/move": {"POST": HUMAN},
     "/work-items/{identity}/proposals": {"GET": READ},
     "/work-items/{identity}/rank": {"POST": HUMAN},

@@ -5,7 +5,7 @@ import { applicableBlockers, BlockerReasonLink } from "./StepBlockers";
 import { useData, useWrites } from "./hooks";
 import { RepositoryPicker } from "./RepositoryControls";
 import { Empty, ErrorMessage } from "./ui/Messages";
-import { STATUSES, StatusSelect } from "./ui/Status";
+import { STEP_STATUSES, StatusSelect } from "./ui/Status";
 import type {
   Answer,
   DispatchRepoLane,
@@ -13,9 +13,7 @@ import type {
   DispatchUnassignedStepCard,
   Repository,
   RoadmapDispatch,
-  WaveDetail,
-  WaveRepin,
-  WaveTierRepo,
+  StepStatus,
 } from "./apiTypes";
 
 const DISPATCH_REFRESH = 30_000;
@@ -38,19 +36,6 @@ export function workClassLabel(value: string): string {
   );
 }
 
-const WAVE_STATUSES = [
-  { value: "planning", label: "Planning" },
-  { value: "active", label: "Active" },
-  { value: "completed", label: "Completed" },
-  { value: "cancelled", label: "Cancelled" },
-] as const;
-
-const FREEZE_STATUSES = [
-  { value: "open", label: "Open" },
-  { value: "batching", label: "Batching" },
-  { value: "frozen", label: "Frozen" },
-] as const;
-
 type SplitChildDraft = {
   key: string;
   title: string;
@@ -61,7 +46,7 @@ type SplitChildDraft = {
 
 /**
  * Native modal `<dialog>` for splitting a multi-repo leaf step into single-repo child steps
- * while keeping the parent's phase/milestone position and inheriting active/planning wave membership.
+ * while keeping the parent's phase/milestone position.
  */
 export function StepSplitDialog({
   step,
@@ -104,7 +89,6 @@ export function StepSplitDialog({
     });
   });
   const [clearParentRepos, setClearParentRepos] = useState(true);
-  const [inheritWaves, setInheritWaves] = useState(true);
   const [rehomeIndex, setRehomeIndex] = useState<string>("");
 
   useEffect(() => {
@@ -168,7 +152,6 @@ export function StepSplitDialog({
               commands.splitStep(step.id, {
                 revision: step.revision,
                 clearParentRepositories: clearParentRepos,
-                inheritWaves,
                 rehomeToChildIndex: Number.isNaN(rehome as number)
                   ? null
                   : rehome,
@@ -313,14 +296,6 @@ export function StepSplitDialog({
             Clear parent step repository links
           </label>
           <label>
-            <input
-              type="checkbox"
-              checked={inheritWaves}
-              onChange={(e) => setInheritWaves(e.target.checked)}
-            />{" "}
-            Move active/planning wave membership to children
-          </label>
-          <label>
             Move linked work items &amp; active participations to
             <select
               value={rehomeIndex}
@@ -364,9 +339,9 @@ export function StepSplitDialog({
 }
 
 /**
- * Repo + Wave Execution / Dispatch view inside a roadmap (`#roadmaps/{id}/execution`).
+ * Repository Execution / Dispatch view inside a roadmap (`#roadmaps/{id}/execution`).
  * Keeps phases as the planning hierarchy while organizing daily execution by repository lane,
- * WIP cap, work-class sequencing, and synchronized dependency-tier waves.
+ * live WIP cap, and work-class sequencing.
  */
 export function RoadmapExecution({
   roadmapId,
@@ -377,18 +352,17 @@ export function RoadmapExecution({
   archived: boolean;
   openByStep?: Record<string, number>;
 }) {
-  const [selectedWaveId, setSelectedWaveId] = useState("");
   const [repoFilter, setRepoFilter] = useState("");
   const [includeDone, setIncludeDone] = useState(false);
-  const [creatingWave, setCreatingWave] = useState(false);
+  const [includeParked, setIncludeParked] = useState(false);
   const [splittingStep, setSplittingStep] = useState<DispatchStepCard | null>(
     null,
   );
 
   const params = new URLSearchParams();
-  if (selectedWaveId) params.set("waveId", selectedWaveId);
   if (repoFilter) params.set("repositoryId", repoFilter);
   if (includeDone) params.set("includeDone", "true");
+  if (includeParked) params.set("includeParked", "true");
   const queryStr = params.toString();
 
   const dispatchQuery = useData<RoadmapDispatch>(
@@ -413,7 +387,7 @@ export function RoadmapExecution({
     );
   }
 
-  const { summary, waves, activeWave, repoLanes, multiRepoLeaves, unassignedLeaves, gates } = data;
+  const { summary, repoLanes, multiRepoLeaves, unassignedLeaves, gates } = data;
   const openDependencyCount = Object.values(openByStep).reduce((total, count) => total + count, 0);
 
   return (
@@ -439,15 +413,15 @@ export function RoadmapExecution({
           <dt>Blocked</dt>
           <dd>{summary.blockedLeaves}</dd>
         </div>
+        {summary.parkedLeaves > 0 && (
+          <div>
+            <dt>Parked</dt>
+            <dd>{summary.parkedLeaves}</dd>
+          </div>
+        )}
         <div className={summary.overCapRepos > 0 ? "is-warning" : undefined}>
           <dt>Over-cap repos</dt>
           <dd>{summary.overCapRepos}</dd>
-        </div>
-        <div
-          className={summary.competingDoingCount > 0 ? "is-warning" : undefined}
-        >
-          <dt>Competing WIP</dt>
-          <dd>{summary.competingDoingCount}</dd>
         </div>
         <div
           className={summary.multiRepoLeafCount > 0 ? "is-warning" : undefined}
@@ -459,33 +433,9 @@ export function RoadmapExecution({
           <dt>Unassigned</dt>
           <dd>{summary.unassignedLeafCount}</dd>
         </div>
-        <div
-          className={summary.pendingRepinCount > 0 ? "is-warning" : undefined}
-        >
-          <dt>Pending re-pins</dt>
-          <dd>{summary.pendingRepinCount}</dd>
-        </div>
       </dl>
 
       <div className="toolbar exec-toolbar">
-        <label>
-          Wave
-          <select
-            aria-label="Active wave"
-            value={selectedWaveId || activeWave?.id || ""}
-            onChange={(e) => setSelectedWaveId(e.target.value)}
-          >
-            {waves.length === 0 ? (
-              <option value="">No waves yet</option>
-            ) : (
-              waves.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({w.status})
-                </option>
-              ))
-            )}
-          </select>
-        </label>
         <label>
           Repository
           <select
@@ -509,47 +459,15 @@ export function RoadmapExecution({
           />{" "}
           Show done steps
         </label>
-        {!archived && (
-          <button
-            type="button"
-            className="primary exec-push-end"
-            onClick={() => setCreatingWave((open) => !open)}
-          >
-            {creatingWave ? "Close wave form" : "New wave"}
-          </button>
-        )}
+        <label>
+          <input
+            type="checkbox"
+            checked={includeParked}
+            onChange={(e) => setIncludeParked(e.target.checked)}
+          />{" "}
+          Show parked steps
+        </label>
       </div>
-
-      {creatingWave && !archived && (
-        <NewWaveForm
-          roadmapId={roadmapId}
-          repositories={repositories}
-          onCreated={(wave) => {
-            setSelectedWaveId(wave.id);
-            setCreatingWave(false);
-          }}
-          onCancel={() => setCreatingWave(false)}
-        />
-      )}
-
-      {activeWave ? (
-        <WavePanel
-          wave={activeWave}
-          archived={archived}
-          repositories={repositories}
-        />
-      ) : (
-        !creatingWave && (
-          <section className="exec-card">
-            <h3>Synchronized waves</h3>
-            <Empty>
-              No wave created for this roadmap yet. Create a wave to batch
-              upstream contract changes, freeze tiers, and track consumer
-              re-pins.
-            </Empty>
-          </section>
-        )
-      )}
 
       <section aria-label="Repository execution lanes">
         <div className="section-heading">
@@ -569,9 +487,9 @@ export function RoadmapExecution({
                 key={lane.repositoryId}
                 roadmapId={roadmapId}
                 lane={lane}
-                activeWave={activeWave}
                 archived={archived}
                 includeDone={includeDone}
+                includeParked={includeParked}
                 openByStep={openByStep}
                 onSplit={setSplittingStep}
               />
@@ -734,6 +652,9 @@ export function RoadmapExecution({
                     {phase.blockedLeaves > 0
                       ? ` · ${phase.blockedLeaves} blocked`
                       : ""}
+                    {phase.parkedLeaves > 0
+                      ? ` · ${phase.parkedLeaves} parked`
+                      : ""}
                   </small>
                 </a>
               ))}
@@ -753,567 +674,28 @@ export function RoadmapExecution({
   );
 }
 
-function NewWaveForm({
-  roadmapId,
-  repositories,
-  onCreated,
-  onCancel,
-}: {
-  roadmapId: string;
-  repositories: Repository[];
-  onCreated: (wave: WaveDetail) => void;
-  onCancel: () => void;
-}) {
-  const action = useWrites();
-  const [name, setName] = useState("");
-  const [summary, setSummary] = useState("");
-  const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
-  const [openDiscussion, setOpenDiscussion] = useState(false);
-
-  return (
-    <form
-      className="exec-card roadmap-record-form"
-      aria-label="Create wave"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (!name.trim() || action.isPending) return;
-        await action
-          .mutateAsync(() =>
-            commands.createWave(roadmapId, {
-              name: name.trim(),
-              summary,
-              stepIds: [],
-              repositories: selectedRepos.map((rid) => {
-                const repo = repositories.find((r) => r.id === rid);
-                return { repositoryId: rid, tier: repo?.tier ?? null };
-              }),
-              openDiscussion,
-            }),
-          )
-          .then((created) => onCreated(created as WaveDetail))
-          .catch(() => undefined);
-      }}
-    >
-      <h3>New synchronized wave</h3>
-      <label>
-        Wave name
-        <input
-          required
-          maxLength={200}
-          placeholder="e.g. Wave 1 — Contracts & Runtime Freeze"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <label>
-        Summary
-        <textarea
-          rows={2}
-          maxLength={10000}
-          placeholder="Scope, freeze criteria, and target readiness gate"
-          value={summary}
-          onChange={(e) => setSummary(e.target.value)}
-        />
-      </label>
-      <RepositoryPicker
-        label="Wave repositories"
-        value={selectedRepos}
-        onChange={setSelectedRepos}
-      />
-      <label>
-        <input
-          type="checkbox"
-          checked={openDiscussion}
-          onChange={(e) => setOpenDiscussion(e.target.checked)}
-        />{" "}
-        Open a dedicated coordination discussion for this wave
-      </label>
-      <ErrorMessage error={action.error} />
-      <div className="toolbar">
-        <button
-          type="submit"
-          className="primary"
-          disabled={!name.trim() || action.isPending}
-        >
-          Create wave
-        </button>
-        <button type="button" className="quiet" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
-}
-
-function WavePanel({
-  wave,
-  archived,
-  repositories,
-}: {
-  wave: WaveDetail;
-  archived: boolean;
-  repositories: Repository[];
-}) {
-  const action = useWrites();
-  const repinHeadingId = useId();
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(wave.name);
-  const [summary, setSummary] = useState(wave.summary);
-  const [waveRepoIds, setWaveRepoIds] = useState(
-    wave.repositories.map((r) => r.repositoryId),
-  );
-  const [freezeRepoId, setFreezeRepoId] = useState<string | null>(null);
-  const editable =
-    !archived && !wave.archived && wave.status !== "completed" && wave.status !== "cancelled";
-
-  return (
-    <section className="exec-card exec-wave-panel" aria-label={`Wave ${wave.name}`}>
-      <div className="exec-wave-head">
-        <div>
-          <h3>
-            {wave.name}{" "}
-            <span className={`exec-pill wave-${wave.status}`}>{wave.status}</span>
-          </h3>
-          {wave.summary && <p className="muted">{wave.summary}</p>}
-          <small className="muted">
-            {wave.doneStepCount}/{wave.stepCount} steps done ·{" "}
-            {wave.frozenRepoCount} frozen · {wave.pendingRepinCount} pending
-            re-pin{wave.pendingRepinCount === 1 ? "" : "s"}
-            {wave.discussionId && (
-              <>
-                {" "}
-                · <a href={`#discussions/${wave.discussionId}`}>Wave thread</a>
-              </>
-            )}
-          </small>
-        </div>
-        {!archived && (
-          <div className="toolbar">
-            <label>
-              <span className="visually-hidden">Wave status</span>
-              <select
-                aria-label="Wave status"
-                value={wave.status}
-                disabled={action.isPending}
-                onChange={(e) =>
-                  action.mutate(() =>
-                    commands.setWaveStatus(wave.id, {
-                      revision: wave.revision,
-                      status: e.target.value as WaveDetail["status"],
-                    }),
-                  )
-                }
-              >
-                {WAVE_STATUSES.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => {
-                setName(wave.name);
-                setSummary(wave.summary);
-                setWaveRepoIds(wave.repositories.map((r) => r.repositoryId));
-                setEditing((v) => !v);
-              }}
-            >
-              {editing ? "Close edit" : "Edit wave"}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {editing && !archived && (
-        <form
-          className="roadmap-record-form exec-subform"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!name.trim() || action.isPending) return;
-            await action
-              .mutateAsync(() =>
-                commands.updateWave(wave.id, {
-                  revision: wave.revision,
-                  name: name.trim(),
-                  summary,
-                  repositories: waveRepoIds.map((rid) => {
-                    const existing = wave.repositories.find(
-                      (r) => r.repositoryId === rid,
-                    );
-                    const catalog = repositories.find((r) => r.id === rid);
-                    return {
-                      repositoryId: rid,
-                      tier: existing?.tier ?? catalog?.tier ?? null,
-                    };
-                  }),
-                }),
-              )
-              .then(() => setEditing(false))
-              .catch(() => undefined);
-          }}
-        >
-          <label>
-            Wave name
-            <input
-              required
-              maxLength={200}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <label>
-            Summary
-            <textarea
-              rows={2}
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-            />
-          </label>
-          <RepositoryPicker
-            label="Wave repositories"
-            value={waveRepoIds}
-            onChange={setWaveRepoIds}
-          />
-          <div className="toolbar">
-            <button type="submit" className="primary" disabled={action.isPending}>
-              Save wave
-            </button>
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => setEditing(false)}
-            >
-              Cancel
-            </button>
-          </div>
-        </form>
-      )}
-
-      <ErrorMessage error={action.error} />
-
-      {wave.tierPipeline.length > 0 && (
-        <div className="exec-tier-pipeline" aria-label="Dependency tier pipeline">
-          {wave.tierPipeline.map((group) => (
-            <div className="exec-tier-col" key={String(group.tier)}>
-              <h4>{group.tier !== null ? `Tier ${group.tier}` : "Untiered"}</h4>
-              <div className="exec-tier-repos">
-                {group.repositories.map((repo) => (
-                  <TierRepoTile
-                    key={repo.repositoryId}
-                    wave={wave}
-                    repo={repo}
-                    editable={editable}
-                    editingFreeze={freezeRepoId === repo.repositoryId}
-                    onToggleFreeze={() =>
-                      setFreezeRepoId((cur) =>
-                        cur === repo.repositoryId ? null : repo.repositoryId,
-                      )
-                    }
-                    onCloseFreeze={() => setFreezeRepoId(null)}
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {wave.repins.length > 0 && (
-        <div className="exec-repins">
-          <h4 id={repinHeadingId}>
-            Consumer re-pins <span className="count">{wave.repins.length}</span>
-          </h4>
-          <div
-            className="exec-table-wrapper"
-            tabIndex={0}
-            role="region"
-            aria-labelledby={repinHeadingId}
-          >
-            <table className="exec-repin-table">
-              <thead>
-                <tr>
-                  <th scope="col">Upstream → Consumer</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Ref / PR / SHA</th>
-                  <th scope="col">Reported by</th>
-                  {!archived && <th scope="col">Action</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {wave.repins.map((rp) => (
-                  <RepinRow
-                    key={`${rp.upstreamRepoId}:${rp.consumerRepoId}`}
-                    waveId={wave.id}
-                    repin={rp}
-                    archived={archived}
-                  />
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-
-function TierRepoTile({
-  wave,
-  repo,
-  editable,
-  editingFreeze,
-  onToggleFreeze,
-  onCloseFreeze,
-}: {
-  wave: WaveDetail;
-  repo: WaveTierRepo;
-  editable: boolean;
-  editingFreeze: boolean;
-  onToggleFreeze: () => void;
-  onCloseFreeze: () => void;
-}) {
-  const action = useWrites();
-  const [freezeStatus, setFreezeStatus] = useState(repo.freezeStatus);
-  const [frozenRef, setFrozenRef] = useState(repo.frozenRef);
-  const [notes, setNotes] = useState(repo.notes);
-
-  return (
-    <div className={`exec-tier-repo freeze-${repo.freezeStatus}`}>
-      <div className="exec-tier-repo-top">
-        <a href={"#repositories/" + repo.repositoryId}>
-          <strong>{repo.repositoryName}</strong>
-        </a>
-        <span className={`exec-pill freeze-${repo.freezeStatus}`}>
-          {repo.freezeStatus}
-        </span>
-      </div>
-      <small className="muted">
-        {repo.doneCount}/{repo.stepCount} done
-        {repo.doingCount > 0 ? ` · ${repo.doingCount} doing` : ""}
-        {repo.blockedCount > 0 ? ` · ${repo.blockedCount} blocked` : ""}
-      </small>
-      {repo.frozenRef && <code className="exec-ref">{repo.frozenRef}</code>}
-      {repo.pendingDownstreamRepins > 0 && (
-        <small className="exec-warn-text">
-          {repo.pendingDownstreamRepins} downstream re-pin
-          {repo.pendingDownstreamRepins === 1 ? "" : "s"} pending
-        </small>
-      )}
-      {repo.pendingUpstreamRepins > 0 && (
-        <small className="exec-warn-text">
-          Needs {repo.pendingUpstreamRepins} upstream re-pin
-          {repo.pendingUpstreamRepins === 1 ? "" : "s"}
-        </small>
-      )}
-      {editable && (
-        <button
-          type="button"
-          className="quiet"
-          onClick={() => {
-            setFreezeStatus(repo.freezeStatus);
-            setFrozenRef(repo.frozenRef);
-            setNotes(repo.notes);
-            onToggleFreeze();
-          }}
-        >
-          {editingFreeze
-            ? "Cancel freeze edit"
-            : repo.freezeStatus === "frozen"
-              ? "Update freeze"
-              : "Freeze / batch"}
-        </button>
-      )}
-      {editingFreeze && editable && (
-        <form
-          className="exec-freeze-form"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            await action
-              .mutateAsync(() =>
-                commands.setWaveFreeze(wave.id, {
-                  revision: wave.revision,
-                  repositoryId: repo.repositoryId,
-                  freezeStatus,
-                  frozenRef: frozenRef.trim(),
-                  notes: notes.trim(),
-                }),
-              )
-              .then(onCloseFreeze)
-              .catch(() => undefined);
-          }}
-        >
-          <label>
-            Freeze state
-            <select
-              aria-label={`Freeze state for ${repo.repositoryName}`}
-              value={freezeStatus}
-              onChange={(e) =>
-                setFreezeStatus(e.target.value as WaveTierRepo["freezeStatus"])
-              }
-            >
-              {FREEZE_STATUSES.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Frozen ref / tag / SHA
-            <input
-              placeholder="e.g. v1.4.0 or commit SHA"
-              value={frozenRef}
-              maxLength={500}
-              onChange={(e) => setFrozenRef(e.target.value)}
-            />
-          </label>
-          <label>
-            Notes
-            <input
-              placeholder="Optional freeze notes"
-              value={notes}
-              maxLength={4000}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </label>
-          <ErrorMessage error={action.error} />
-          <div className="toolbar">
-            <button type="submit" className="primary" disabled={action.isPending}>
-              Save freeze
-            </button>
-          </div>
-        </form>
-      )}
-    </div>
-  );
-}
-
-function RepinRow({
-  waveId,
-  repin,
-  archived,
-}: {
-  waveId: string;
-  repin: WaveRepin;
-  archived: boolean;
-}) {
-  const action = useWrites();
-  const verify = (status: WaveRepin["status"]) =>
-    action.mutate(() =>
-      commands.verifyWaveRepin(waveId, {
-        revision: repin.revision,
-        upstreamRepoId: repin.upstreamRepoId,
-        consumerRepoId: repin.consumerRepoId,
-        status,
-      }),
-    );
-
-  return (
-    <tr>
-      <th scope="row">
-        <a href={"#repositories/" + repin.upstreamRepoId}>
-          {repin.upstreamRepoName}
-        </a>{" "}
-        →{" "}
-        <a href={"#repositories/" + repin.consumerRepoId}>
-          {repin.consumerRepoName}
-        </a>
-      </th>
-      <td>
-        <span className={`exec-pill repin-${repin.status}`}>
-          {repin.status.replace("_", " ")}
-        </span>
-      </td>
-      <td>
-        {repin.pinnedRef && <code>{repin.pinnedRef}</code>}{" "}
-        {repin.prUrl && (
-          <a href={repin.prUrl} target="_blank" rel="noreferrer">
-            PR
-          </a>
-        )}{" "}
-        {repin.commitSha && <code>{repin.commitSha.slice(0, 10)}</code>}
-        {!repin.pinnedRef && !repin.prUrl && !repin.commitSha && (
-          <span className="muted">—</span>
-        )}
-      </td>
-      <td>{repin.reportedByLabel || <span className="muted">—</span>}</td>
-      {!archived && (
-        <td>
-          <div className="toolbar">
-            {repin.status !== "verified" && (
-              <button
-                type="button"
-                className="primary"
-                disabled={action.isPending}
-                onClick={() => verify("verified")}
-              >
-                Verify
-              </button>
-            )}
-            {repin.status !== "waived" && repin.status !== "verified" && (
-              <button
-                type="button"
-                className="quiet"
-                disabled={action.isPending}
-                onClick={() => verify("waived")}
-              >
-                Waive
-              </button>
-            )}
-            {(repin.status === "verified" || repin.status === "waived") && (
-              <button
-                type="button"
-                className="quiet"
-                disabled={action.isPending}
-                onClick={() => verify("pending")}
-              >
-                Reopen
-              </button>
-            )}
-          </div>
-          <ErrorMessage error={action.error} />
-        </td>
-      )}
-    </tr>
-  );
-}
-
 function RepoLaneCard({
   roadmapId,
   lane,
-  activeWave,
   archived,
   includeDone,
+  includeParked,
   openByStep,
   onSplit,
 }: {
   roadmapId: string;
   lane: DispatchRepoLane;
-  activeWave: WaveDetail | null;
   archived: boolean;
   includeDone: boolean;
+  includeParked: boolean;
   openByStep: Readonly<Record<string, number>>;
   onSplit: (step: DispatchStepCard) => void;
 }) {
   const action = useWrites();
   const [confirmStartId, setConfirmStartId] = useState<string | null>(null);
-  const waveEditable =
-    !archived &&
-    activeWave !== null &&
-    !activeWave.archived &&
-    activeWave.status !== "completed" &&
-    activeWave.status !== "cancelled";
-  const pendingRepins = lane.repins.filter(
-    (rp) => rp.status === "pending" || rp.status === "in_progress",
-  ).length;
   const atOrOverCap =
     lane.effectiveWipCap !== null &&
-    (lane.doingCount >= lane.effectiveWipCap ||
-      lane.activeWriters >= lane.effectiveWipCap);
-  const isFrozen = lane.freezeState?.freezeStatus === "frozen";
+    lane.activeWriters >= lane.effectiveWipCap;
 
   const reorderQueue = (index: number, delta: number) => {
     const ids = lane.queued.map((s) => s.id);
@@ -1325,22 +707,10 @@ function RepoLaneCard({
     );
   };
 
-  const toggleWave = (step: DispatchStepCard) => {
-    if (!activeWave) return;
-    action.mutate(() =>
-      commands.setWaveSteps(activeWave.id, {
-        revision: activeWave.revision,
-        mode: step.inActiveWave ? "remove" : "add",
-        stepIds: [step.id],
-      }),
-    );
-  };
-
   const renderStepRow = (
     step: DispatchStepCard,
     options: {
       queueIndex?: number;
-      competing?: boolean;
     } = {},
   ) => (
     <li className="exec-step-item" key={step.id}>
@@ -1379,9 +749,6 @@ function RepoLaneCard({
                 {workClassLabel(step.workClass)}
               </span>
             )}
-            {step.inActiveWave && activeWave && (
-              <span className="exec-pill in-wave">{activeWave.name}</span>
-            )}
             {step.multiRepo && (
               <span className="exec-pill is-warning">
                 Multi-repo ({step.repositoryIds.length})
@@ -1401,34 +768,7 @@ function RepoLaneCard({
 
       {!archived && (
         <div className="exec-step-actions">
-          {options.competing ? (
-            <>
-              <button
-                type="button"
-                disabled={action.isPending}
-                onClick={() =>
-                  action.mutate(() =>
-                    commands.setStepProgress(step.id, {
-                      revision: step.revision,
-                      status: "open",
-                    }),
-                  )
-                }
-              >
-                Pause to open
-              </button>
-              {waveEditable && (
-                <button
-                  type="button"
-                  className="quiet"
-                  disabled={action.isPending}
-                  onClick={() => toggleWave(step)}
-                >
-                  Add to wave
-                </button>
-              )}
-            </>
-          ) : options.queueIndex !== undefined ? (
+          {options.queueIndex !== undefined ? (
             <>
               <button
                 type="button"
@@ -1454,9 +794,7 @@ function RepoLaneCard({
               {confirmStartId === step.id ? (
                 <div className="exec-start-confirm" role="alert">
                   <small>
-                    {isFrozen
-                      ? `${lane.repositoryName} is frozen in ${activeWave?.name}.`
-                      : `${lane.repositoryName} is at or over its WIP cap (${lane.effectiveWipCap}).`}{" "}
+                    {`${lane.repositoryName} is at or over its WIP cap (${lane.effectiveWipCap} live writers).`}{" "}
                     Start anyway?
                   </small>
                   <button
@@ -1489,7 +827,7 @@ function RepoLaneCard({
                   type="button"
                   disabled={action.isPending}
                   onClick={() => {
-                    if (atOrOverCap || isFrozen) {
+                    if (atOrOverCap) {
                       setConfirmStartId(step.id);
                     } else {
                       action.mutate(() =>
@@ -1509,8 +847,8 @@ function RepoLaneCard({
             <StatusSelect
               disabled={action.isPending}
               label={"Progress for " + step.title}
-              value={step.status as (typeof STATUSES)[number]}
-              options={STATUSES}
+              value={step.status as StepStatus}
+              options={STEP_STATUSES}
               onChange={(status) =>
                 action.mutate(() =>
                   commands.setStepProgress(step.id, {
@@ -1528,16 +866,6 @@ function RepoLaneCard({
               onClick={() => onSplit(step)}
             >
               Split by repo
-            </button>
-          )}
-          {waveEditable && !options.competing && (
-            <button
-              type="button"
-              className="quiet"
-              disabled={action.isPending}
-              onClick={() => toggleWave(step)}
-            >
-              {step.inActiveWave ? "Leave wave" : "Add to wave"}
             </button>
           )}
         </div>
@@ -1565,23 +893,11 @@ function RepoLaneCard({
               className={"exec-pill" + (lane.overWipCap ? " is-warning" : "")}
             >
               {lane.effectiveWipCap !== null
-                ? `WIP ${lane.doingCount}/${lane.effectiveWipCap} doing · ${lane.activeWriters}/${lane.effectiveWipCap} writers`
-                : `${lane.doingCount} doing · ${lane.activeWriters} writers`}
+                ? `WIP ${lane.activeWriters}/${lane.effectiveWipCap} writers · ${lane.doingCount} doing`
+                : `${lane.activeWriters} writers · ${lane.doingCount} doing`}
             </span>
-            {lane.freezeState && lane.freezeState.freezeStatus !== "open" && (
-              <span
-                className={`exec-pill freeze-${lane.freezeState.freezeStatus}`}
-              >
-                {lane.freezeState.freezeStatus}
-                {lane.freezeState.frozenRef
-                  ? ` @ ${lane.freezeState.frozenRef}`
-                  : ""}
-              </span>
-            )}
-            {pendingRepins > 0 && (
-              <span className="exec-pill is-warning">
-                {pendingRepins} re-pin{pendingRepins === 1 ? "" : "s"} pending
-              </span>
+            {lane.parkedCount > 0 && (
+              <span className="exec-pill">{lane.parkedCount} parked</span>
             )}
           </div>
         </div>
@@ -1616,9 +932,7 @@ function RepoLaneCard({
 
       <div className="exec-lane-section">
         <h5>
-          Doing{" "}
-          {activeWave ? "(Active wave & stabilization)" : ""}{" "}
-          <span className="count">{lane.doing.length}</span>
+          Doing <span className="count">{lane.doing.length}</span>
         </h5>
         {lane.doing.length > 0 ? (
           <ul className="exec-step-list">
@@ -1628,20 +942,6 @@ function RepoLaneCard({
           <p className="muted exec-empty">No steps currently doing.</p>
         )}
       </div>
-
-      {lane.competingWip.length > 0 && (
-        <div className="exec-competing">
-          <h5>
-            Competing Doing WIP (outside {activeWave?.name}){" "}
-            <span className="count">{lane.competingWip.length}</span>
-          </h5>
-          <ul className="exec-step-list">
-            {lane.competingWip.map((step) =>
-              renderStepRow(step, { competing: true }),
-            )}
-          </ul>
-        </div>
-      )}
 
       <div className="exec-lane-section">
         <h5>
@@ -1665,6 +965,17 @@ function RepoLaneCard({
           </h5>
           <ul className="exec-step-list">
             {lane.blocked.map((step) => renderStepRow(step))}
+          </ul>
+        </div>
+      )}
+
+      {includeParked && lane.parked.length > 0 && (
+        <div className="exec-lane-section">
+          <h5>
+            Parked <span className="count">{lane.parked.length}</span>
+          </h5>
+          <ul className="exec-step-list">
+            {lane.parked.map((step) => renderStepRow(step))}
           </ul>
         </div>
       )}

@@ -113,6 +113,9 @@
 .status-bar > .blocked {
   background: var(--status-blocked-border);
 }
+.status-bar > .parked {
+  background: var(--status-parked-border);
+}
 /* The roadmap's steps by status: compact proportion bar beside its step count and breakdown. */
 .roadmap-progress > .status-bar {
   flex: 0 0 96px;

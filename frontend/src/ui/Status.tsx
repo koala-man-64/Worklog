@@ -1,6 +1,14 @@
-import type { ItemStatus, Status } from "../apiTypes";
-/** A ticket's or a roadmap step's statuses, in the order menus list them. */
+import type { ItemStatus, Status, StepStatus } from "../apiTypes";
+/** A ticket's statuses, in the order menus list them. */
 export const STATUSES: readonly Status[] = ["open", "doing", "blocked", "done"];
+/** A roadmap step's statuses: Parked defers a step out of active dispatch and default views. */
+export const STEP_STATUSES: readonly StepStatus[] = [
+  "open",
+  "doing",
+  "blocked",
+  "parked",
+  "done",
+];
 /** A work item's statuses: Waiting is work that waits on someone else. */
 export const ITEM_STATUSES: readonly ItemStatus[] = [
   "open",
@@ -44,8 +52,8 @@ export function ActiveBadge({ active }: { active?: boolean }) {
     </span>
   );
 }
-/** A status menu over `options`: ITEM_STATUSES for work, STATUSES for tickets and steps. */
-export function StatusSelect<S extends ItemStatus>({
+/** A status menu over `options`: ITEM_STATUSES for work, STATUSES for tickets, STEP_STATUSES for steps. */
+export function StatusSelect<S extends string>({
   value,
   options,
   onChange,

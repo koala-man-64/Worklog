@@ -64,14 +64,17 @@ export function useData<T>(
   {
     keepPrevious,
     conditional = false,
+    enabled = true,
   }: {
     keepPrevious?: boolean;
     /** Send the last answer's tag, and keep that answer when the server says it is unchanged. */
     conditional?: boolean;
+    enabled?: boolean;
   } = {},
 ) {
   return useQuery({
     ...dataQuery<T>(path, conditional),
+    enabled,
     refetchInterval:
       typeof refreshMs === "function"
         ? (query) => refreshMs(query.state.data as T | undefined)

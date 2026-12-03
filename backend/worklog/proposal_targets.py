@@ -57,12 +57,6 @@ def _step_roadmap(conn: sqlite3.Connection, step_id: Any) -> str | None:
     return row[0] if row else None
 
 
-def _wave_roadmap(conn: sqlite3.Connection, wave_id: Any) -> str | None:
-    wave = _named(wave_id)
-    row = conn.execute("SELECT roadmap_id FROM waves WHERE id=?", (wave,)).fetchone() if wave else None
-    return row[0] if row else None
-
-
 def _holder(conn: sqlite3.Connection, owner_type: Any, owner_id: Any) -> tuple[str, str] | None:
     """The work item or roadmap a supporting record's owner is: a step's roadmap for a step."""
     identity = _named(owner_id)
@@ -110,14 +104,6 @@ def targets(conn: sqlite3.Connection, action: Any, payload: Any, applied: str | 
         row = conn.execute("SELECT step_id FROM step_blockers WHERE id=?", (identity,)).fetchone() if identity else None
         if row:
             add("roadmap", _step_roadmap(conn, row[0]))
-    elif kind == "gate":
-        if verb == "create":
-            add("roadmap", _step_roadmap(conn, payload.get("stepId")))
-        else:
-            identity = _named(payload.get("id"))
-            row = conn.execute("SELECT step_id FROM step_gates WHERE id=?", (identity,)).fetchone() if identity else None
-            if row:
-                add("roadmap", _step_roadmap(conn, row[0]))
     elif action == "todo_list.create":
         add("roadmap", payload.get("roadmapId"))
     elif kind == "todo_list" or action == "todo_item.create":
@@ -139,10 +125,6 @@ def targets(conn: sqlite3.Connection, action: Any, payload: Any, applied: str | 
             row = conn.execute("SELECT roadmap_id FROM deliverables WHERE id=?", (identity,)).fetchone() if identity else None
             if row:
                 add("roadmap", row[0])
-    elif action == "wave.create":
-        add("roadmap", payload.get("roadmapId"))
-    elif action in {"wave.update", "wave.steps"}:
-        add("roadmap", _wave_roadmap(conn, payload.get("id")))
     elif action == "entry.upsert":
         add("item", payload.get("itemId"))
     elif action in {"person.link", "person.unlink"}:

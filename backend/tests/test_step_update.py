@@ -126,7 +126,7 @@ def step(client, sid):
 
 
 def roadmap(client, plan):
-    return ok(read(client, f"/roadmaps/{plan['id']}"))
+    return ok(read(client, f"/roadmaps/{plan['id']}?includeDone=true&includeParked=true&includeText=true"))
 
 
 def test_the_person_changes_one_steps_text_and_nothing_else(client, plan):
@@ -192,7 +192,10 @@ def test_a_retired_step_or_one_on_an_archived_roadmap_cannot_change(client, plan
 
 def test_an_agent_proposes_it_and_approval_writes_only_that_step(client, plan):
     ids = plan["ids"]
-    refused(write(client, "PATCH", f"/steps/{ids['A2']}", {"revision": 1, "title": "Mine"}, plan["Planner"]), 403, "agent_scope")
+    # Structural roadmap revision still requires proposal approval; direct step bookkeeping is allowed.
+    refused(write(client, "POST", f"/roadmaps/{plan['id']}/revisions",
+                  {"revision": roadmap(client, plan)["revision"], "title": "Direct", "overview": "", "steps": []},
+                  plan["Planner"]), 403, "agent_scope")
     proposal = submit(client, plan["Planner"], "Record the predecessor",
                       [change("step.update", id=ids["A2"], revision=1, description="AB#1559, for #3072 only")])
     before = snapshot(client, plan["id"])

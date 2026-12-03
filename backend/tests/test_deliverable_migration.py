@@ -5,7 +5,7 @@ from contextlib import closing
 
 import pytest
 import sealed
-from test_repo_execution_schema import to_v38
+from test_repo_execution_schema import V46_DROPPED_TABLES, to_v38
 from test_sealed_schemas import contents
 from worklog.db import Database
 from worklog.migrations import SCHEMA_VERSION
@@ -38,11 +38,13 @@ def test_v38_upgrade_adds_deliverable_tables_and_preserves_existing_plan(tmp_pat
 
     after_version, after_shape, after = contents(db_path)
     assert (after_version, after_shape) == (SCHEMA_VERSION, sealed.current())
-    new_tables = {"deliverables", "deliverable_steps", "deliverable_acceptances", "step_gates", "step_blockers", "note_tags",
+    new_tables = {"deliverables", "deliverable_steps", "deliverable_acceptances", "step_blockers", "note_tags",
                   "roadmap_todo_lists", "roadmap_todo_items", "boards_states"}
     assert set(after) - set(before) == new_tables
     assert all(after[table] == [] for table in new_tables)
-    assert {table: rows for table, rows in after.items() if table not in new_tables} == before
+    assert {table: rows for table, rows in after.items() if table not in new_tables} == {
+        table: rows for table, rows in before.items() if table not in V46_DROPPED_TABLES
+    }
     with closing(sqlite3.connect(db_path)) as conn:
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     validate_database(db_path)

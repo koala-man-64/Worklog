@@ -91,8 +91,6 @@ export type RepositorySlotSummary = Schema["RepositorySlotSummary"];
 export type DispatchItem = Schema["DispatchItem"];
 export type DispatchQueue = Schema["DispatchQueue"];
 export type RepositoryQueue = Schema["RepositoryQueue"];
-export type RepositoryQueueFreeze = Schema["RepositoryQueueFreeze"];
-export type RepositoryQueueRepin = Schema["RepositoryQueueRepin"];
 export type RepositoryQueueStep = Schema["RepositoryQueueStep"];
 export type DispatchAdvisories = Schema["DispatchAdvisories"];
 export type RepoAdvisory = Schema["RepoAdvisory"];
@@ -145,8 +143,10 @@ export type SearchResults = Schema["SearchResults"];
 // Work, days and the records they hold.
 /** A work item's status, which can also be waiting on someone else. */
 export type ItemStatus = Schema["WorkItemRecord"]["status"];
-/** A ticket's status, and the statuses a step's menu offers. */
+/** A ticket's status. */
 export type Status = Schema["TicketListed"]["status"];
+/** A roadmap step's status, including parked (deferred out of active dispatch). */
+export type StepStatus = Schema["Progress"]["status"];
 /** A work item as other records embed it. */
 export type Item = Schema["WorkItemRecord"];
 /** A work item as the work list shows it, with its stack rank. */
@@ -164,7 +164,6 @@ export type NoteDetail = Schema["NoteDetail"];
 export type RoadmapNoteListed = Schema["RoadmapNoteListed"];
 export type RoadmapNotesAnswer = Answer<"/api/v1/roadmaps/{identity}/notes">;
 export type Attachment = Schema["Attachment"];
-export type Reference = Schema["FileReference"];
 export type WebLink = Schema["WebLink"];
 /** A tracked agent chat on a work item or roadmap. */
 export type AgentChat = Schema["TrackedChat"];
@@ -183,6 +182,8 @@ export type ActivityPullRequest = Schema["ActivityPullRequest"];
 export type Roadmap = Schema["Roadmap"];
 export type RoadmapListed = Schema["RoadmapListed"];
 export type Step = Schema["RoadmapStep"];
+export type StepDetail = Schema["Step"];
+export type StepCounts = Schema["StepCounts"];
 /** A step's own fields, without its notes and files, as the structure editor drafts them. */
 export type PlanStep = Schema["PlanStep"];
 /** A work item on a roadmap's page, with the people tied to it. */
@@ -190,21 +191,8 @@ export type RoadmapWorkItem = Schema["RoadmapWorkItem"];
 export type RoadmapRef = Schema["FamilyRoadmap"];
 export type RoadmapQuestion = Schema["Question"];
 export type RoadmapDecision = Schema["Decision"];
-export type GateSummary = Schema["GateSummary"];
-export type GateTarget = Schema["GateTarget"];
-export type GateResolution = Schema["GateResolution"];
-export type StepGate = Schema["StepGate"];
-export type RoadmapGate = Schema["RoadmapGate"];
-export type StepGatesAnswer = Answer<"/api/v1/steps/{identity}/gates">;
-export type RoadmapGatesAnswer = Answer<"/api/v1/roadmaps/{identity}/gates">;
 export type CreatedStep = Schema["CreatedStep"];
 export type SplitStepResult = Schema["SplitStepResult"];
-export type WaveSummary = Schema["WaveSummary"];
-export type WaveDetail = Schema["WaveDetail"];
-export type WaveRepository = Schema["WaveRepository"];
-export type WaveRepin = Schema["WaveRepin"];
-export type WaveTierRepo = Schema["WaveTierRepo"];
-export type WaveTierGroup = Schema["WaveTierGroup"];
 export type RoadmapDispatch = Schema["RoadmapDispatch"];
 export type DispatchRepoLane = Schema["DispatchRepoLane"];
 export type DispatchStepCard = Schema["DispatchStepCard"];

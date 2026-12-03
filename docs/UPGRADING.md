@@ -6,7 +6,7 @@ restores.
 
 ## Upgrade
 
-Keep the previous checkout and its dependencies available for rollback. Stop Worklog, make and [verify a manual backup](#verify-a-backup) with the installed version, run `Setup.ps1` in the new checkout, then start and check Worklog. Use the same data directory and port throughout. On first startup, v44 takes an automatic pre-migration snapshot and upgrades a supported v1 through v43 database in one transaction.
+Keep the previous checkout and its dependencies available for rollback. Stop Worklog, make and [verify a manual backup](#verify-a-backup) with the installed version, run `Setup.ps1` in the new checkout, then start and check Worklog. Use the same data directory and port throughout. On first startup, v47 takes an automatic pre-migration snapshot and upgrades a supported v1 through v46 database in one transaction.
 
 `./scripts/Run.ps1` does the stop, backup, setup, and start in one step from a checkout with Worklog already installed. It checks shared dependencies and serving ownership before stopping Worklog. Use the manual sequence to compare the backup hash before starting the upgrade. To intentionally change serving checkouts, use `./scripts/Worklog.ps1 start -Force` in the manual sequence or `./scripts/Run.ps1 -Force` with an existing installation. Both record the new serving checkout for the same data directory.
 
@@ -31,7 +31,14 @@ Keep the path and the original SHA-256 from the backup receipt. `./scripts/Workl
 
 ## What each version changes
 
+- **Version 47** simplifies Worklog's governance and execution model while keeping roadmaps, deliverables, to-do lists, Azure Boards sync, checkout slot leases, and per-repository lanes intact:
+  - Preserves open completion gates on unfinished active steps and planning/active wave summaries as FTS-indexed `reference` Markdown notes before dropping ten unused/legacy tables (`step_gates`, `waves`, `wave_steps`, `wave_repositories`, `wave_repins`, `file_references`, `discussion_seen`, `discussion_acknowledgements`, `discussion_targets`, and `discussion_requests`). The pre-migration snapshot retains the pre-upgrade tables if you need historical wave or gate rows.
+  - Adds the `parked` step status (`open`, `doing`, `blocked`, `parked`, `done`) with parent status derivation and `cascade: true` subtree parking/unparking, excluding parked and done steps from default roadmap outlines, completion bars, and execution queues.
+  - Bases repository `overWipCap` alerts strictly on live `activeWriters` (active/offered checkout leases and non-stale participations within 2 hours) instead of stale static `doing` counts.
+  - Allows agents to write routine bookkeeping directly with an audit trail (step progress/updates, notes, open questions, blocker resolution/reopening, links, GitHub refs, work item updates) while keeping structural/scope changes (roadmaps, step create/split/move, decisions, deliverables, to-do lists, people, resources, attachments) proposal-gated on Review.
+  - Bounds default `GET /roadmaps/{id}` and `GET /roadmaps/{id}/outline` payloads to active steps (adding `stepCounts`, `noteCount`, `attachmentCount`, `ETag`/`304`, `parentId`, and `limit`), stops duplicating full proposal `operations` payloads into `events` (reclaim legacy blobs with `worklog compact`), and distills `docs/AGENT-GUIDE.md` into a compact workflow guide backed by `docs/AGENT-REFERENCE.md`.
 - **Version 46** adds `boards_states`: the Azure Boards state that `boards sync` last read for a work item's Azure DevOps link. The table starts empty and the upgrade changes no record. No work item's status changes until you run `boards sync` yourself; see [Operating Worklog](OPERATIONS.md).
+- **Version 45** extends `attachments` so Reference pages (`resources`) can hold attached files (`owner_type='resource'`). Existing attachments keep all data unchanged.
 - **Version 44** creates `roadmap_todo_lists` and `roadmap_todo_items` for named lists and their ordered checkbox items. Both tables start empty, so existing roadmaps open with empty To-do views.
 - **Version 43** adds pinning (`notes.pinned_at`), categories (`notes.kind`: `general`, `context`, `meeting`, `handoff`, `risk`, or `reference`), and freeform tags (`note_tags`) to roadmap and step notes. Existing notes and work-item scratchpads keep all their text and revision history with `pinned_at` null, `kind='general'`, and no tags.
 - **Version 42** extends `dispatch_queue` so sessions can target either a work item or a roadmap step, run in the background (`running` / `stopped` states, `launch_mode`, `permission_mode`, `background_handle`), and bind a Worklog agent identity (`agent_id`). Existing work-item dispatches keep all their data with `launch_mode='prepare'`, empty `permission_mode` and `background_handle`, and null `step_id` and `agent_id`.
@@ -71,6 +78,10 @@ Keep the path and the original SHA-256 from the backup receipt. `./scripts/Workl
 ## Roll back
 
 Keep the previous version and its manual backup until verification succeeds. To roll back, stop Worklog, switch to the previous version and run its setup, then use that version’s `restore` command with the pre-upgrade backup. Start and check Worklog again. Restoring returns the data to the time of the snapshot, creates a new data identity, and revokes the restored credentials.
+
+### Version 47 to 46
+
+Use a verified v46 snapshot taken before the upgrade (manual backup or the automatic `worklog-pre-migration-*.sqlite3` snapshot). Stop Worklog from the v47 checkout, take and verify a v47 backup first so work done after the upgrade is preserved, then restore the verified v46 snapshot using a prepared v46 checkout (`restore`, `start -Force -NoBrowser`, `check`) and issue new agent credentials in Settings.
 
 ### Version 46 to 45
 

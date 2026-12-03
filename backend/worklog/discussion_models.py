@@ -63,20 +63,8 @@ class MessageCreate(MessageFields):
     replyToMessageId: str | None = Field(default=None, min_length=1, max_length=200)
 
 
-class Acknowledge(Command):
-    targetIds: list[str] | None = Field(default=None, min_length=1, max_length=100)
-
-
-class Empty(Command):
-    pass
-
-
 class AvatarChoice(Command):
     avatar: str = Field(min_length=1, max_length=100)
-
-
-class ReleaseRequest(Command):
-    reason: str = Field(min_length=1, max_length=2000)
 
 
 class Archive(Command):

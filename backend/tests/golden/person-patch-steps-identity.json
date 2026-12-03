@@ -1,15 +1,6 @@
 {
   "body": {
     "description": "",
-    "gateSummary": {
-      "blocking": 0,
-      "humanOnlyBlocking": 0,
-      "open": 0,
-      "passed": 0,
-      "total": 0,
-      "unavailable": 0,
-      "waived": 0
-    },
     "id": "<id1>",
     "outcome": "",
     "parentId": "<id2>",
@@ -22,7 +13,6 @@
     "roadmapId": "<id4>",
     "status": "open",
     "title": "Child",
-    "waveIds": [],
     "workClass": "critical_path"
   },
   "status": 200

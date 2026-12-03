@@ -8,7 +8,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from . import gates, record_kinds
+from . import record_kinds
 from .common import LIVE_AGENT, AppError, event, now, require_revision, rows_in, text, uid
 from .repository_links import repository_dependencies
 
@@ -64,20 +64,14 @@ def _records(conn: sqlite3.Connection, keys: Iterable[Key]) -> dict[Key, _Record
     for kind, identity in keys:
         by_type[kind].add(identity)
     result: dict[Key, _Record] = {}
-    step_done_map = (
-        gates.steps_effectively_done(conn, by_type["step"], include_archived_roadmaps=True)
-        if by_type.get("step")
-        else {}
-    )
     for kind, ids in by_type.items():
         for row in rows_in(conn, _RECORD_NODES[kind], ids):
             info = dict(row)
             identity = info["id"]
-            done = step_done_map.get(identity, False) if kind == "step" else bool(info.get("done"))
             result[(kind, identity)] = _Record({
                 "type": kind, "id": identity, "title": info["title"], "available": not info["archived"],
                 "roadmapId": info.get("roadmapId"), "mergedInto": info.get("mergedInto"),
-            }, done)
+            }, bool(info.get("done")))
     return result
 
 
@@ -253,9 +247,7 @@ def pending_waits(
               "WHERE s.roadmap_id IN (SELECT id FROM scope) AND s.retired=0 "
               "UNION SELECT ir.repository_id FROM item_repositories ir JOIN work_items w ON w.id=ir.item_id "
               "LEFT JOIN steps s ON s.id=w.step_id "
-              "WHERE coalesce(s.roadmap_id,w.roadmap_id) IN (SELECT id FROM scope) AND w.archived=0 "
-              "UNION SELECT wr.repository_id FROM wave_repositories wr JOIN waves w ON w.id=wr.wave_id "
-              "WHERE w.roadmap_id IN (SELECT id FROM scope) AND w.archived=0 AND w.status IN ('planning','active')", family,
+              "WHERE coalesce(s.roadmap_id,w.roadmap_id) IN (SELECT id FROM scope) AND w.archived=0", family,
     )}
     waits = []
     for edge in edges:

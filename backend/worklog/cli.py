@@ -522,7 +522,7 @@ def _discussion_route_allowed(method: str, route: str) -> bool:
     if route in {"/discussions", "/discussions/roles"}:
         return method in {"GET", "POST"}
     if route in {"/discussions/participants", "/discussions/avatars", "/discussions/changes", "/discussions/resume",
-                 "/discussions/requests", "/discussions/inbox"}:
+                 "/discussions/inbox"}:
         return method == "GET"
     if route == "/discussions/avatar":
         return method == "POST"
@@ -546,8 +546,6 @@ def _discussion_route_allowed(method: str, route: str) -> bool:
     if len(parts) == 5 and parts[1] == "discussions" and valid_id(parts[2]) and parts[3:] == ["tags", "remove"]:
         return method == "POST"
     if len(parts) == 5 and parts[1] == "discussions" and valid_id(parts[3]):
-        if parts[2] == "messages" and parts[4] in {"acknowledge", "cancel"}:
-            return method == "POST"
         if parts[2] == "roles" and parts[4] in {"claim", "release", "offer", "accept", "decline", "withdraw"}:
             return method == "POST"
     return False
@@ -659,29 +657,49 @@ def _ticket_route_allowed(method: str, route: str) -> bool:
     return method == "POST" and parts[3] == "comments"
 
 
-def _wave_route_allowed(method: str, route: str) -> bool:
-    """Agents read dispatch/waves/queues/guardrails and report consumer re-pin progress;
-    wave freezes, lifecycle changes, verification and queue reorders stay with the person."""
+def _dispatch_route_allowed(method: str, route: str) -> bool:
+    """Agents read dispatch views, repository queues, and proposal guardrails; queue reorders stay with the person."""
     if not route.startswith("/") or route.endswith("/"):
         return False
     parts = route.strip("/").split("/")
-    if len(parts) < 2:
+    if len(parts) != 3:
         return False
     try:
         if str(uuid.UUID(parts[1])) != parts[1].lower():
             return False
     except ValueError:
         return False
-    if len(parts) == 2 and parts[0] == "waves":
-        return method == "GET"
-    if len(parts) == 3 and parts[0] == "roadmaps" and parts[2] in {"dispatch", "waves"}:
-        return method == "GET"
-    if len(parts) == 3 and parts[0] == "repositories" and parts[2] == "queue":
-        return method == "GET"
-    if len(parts) == 3 and parts[0] == "proposals" and parts[2] == "guardrails":
-        return method == "GET"
-    if len(parts) == 4 and parts[0] == "waves" and parts[2:] == ["repins", "report"]:
+    return method == "GET" and (
+        parts[0] == "roadmaps" and parts[2] == "dispatch"
+        or parts[0] == "repositories" and parts[2] == "queue"
+        or parts[0] == "proposals" and parts[2] == "guardrails"
+    )
+
+
+def _bookkeeping_route_allowed(method: str, route: str) -> bool:
+    """Routine execution bookkeeping routes agents can call directly with audit logging."""
+    if not route.startswith("/") or route.endswith("/"):
+        return False
+    if route in {"/notes", "/github", "/links", "/questions"}:
         return method == "POST"
+    parts = route.strip("/").split("/")
+
+    def valid_id(value: str) -> bool:
+        try:
+            return str(uuid.UUID(value)) == value.lower()
+        except ValueError:
+            return False
+
+    if len(parts) == 2 and valid_id(parts[1]):
+        if parts[0] in {"steps", "notes", "github", "links", "work-items"}:
+            return method in {"GET", "PATCH"}
+    if len(parts) == 3 and valid_id(parts[1]):
+        if parts[0] == "steps" and parts[2] == "progress":
+            return method == "PATCH"
+        if parts[0] == "blockers" and parts[2] in {"resolve", "reopen"}:
+            return method == "POST"
+    if len(parts) == 4 and parts[0] == "days" and parts[2] == "entries" and valid_id(parts[3]):
+        return method == "PUT" and bool(re.fullmatch(r"\d{4}-\d{2}-\d{2}", parts[1]))
     return False
 
 
@@ -719,14 +737,14 @@ class AgentClient:
         if len(segments) == 3 and segments[0] == "proposals" and segments[2] in {"submit", "withdraw", "reopen"}:
             allowed = method == "POST" and valid_id(segments[1])
         if len(segments) == 2 and segments[0] in {
-            "roadmaps", "steps", "resources", "deliverables", "gates", "blockers", "notes", "todo-lists",
+            "roadmaps", "steps", "resources", "deliverables", "blockers", "notes", "todo-lists",
         }:
             allowed = method == "GET" and valid_id(segments[1])
-        roadmap_reads = {"outline", "deliverables", "deliverable-options", "gates", "blockers", "notes", "todo-lists"}
+        roadmap_reads = {"outline", "deliverables", "deliverable-options", "blockers", "notes", "todo-lists"}
         if len(segments) == 3 and (
             segments[0] == "roadmaps" and segments[2] in roadmap_reads
-            or segments[0] == "steps" and segments[2] in {"deliverables", "gates"}
-            or segments[0] in {"deliverables", "gates", "blockers"} and segments[2] == "history"
+            or segments[0] == "steps" and segments[2] == "deliverables"
+            or segments[0] in {"deliverables", "blockers"} and segments[2] == "history"
         ):
             allowed = method == "GET" and valid_id(segments[1])
         step_blockers = len(segments) == 3 and segments[0] == "steps" and segments[2] == "blockers"
@@ -743,9 +761,9 @@ class AgentClient:
         allowed = (allowed or _discussion_route_allowed(method, route) or _push_route_allowed(method, route)
                    or _coordination_route_allowed(method, route) or _dependency_route_allowed(method, route)
                    or _lease_route_allowed(method, route) or _ticket_route_allowed(method, route)
-                   or _wave_route_allowed(method, route))
+                   or _dispatch_route_allowed(method, route) or _bookkeeping_route_allowed(method, route))
         if not allowed:
-            raise ValueError("Agent command is outside proposal/read scope")
+            raise ValueError("Agent command is outside allowed agent scope")
         headers = {"Authorization": "Bearer " + self.token, "Accept": "application/json"}
         data = raw
         if raw is not None:
@@ -753,10 +771,12 @@ class AgentClient:
         elif payload is not None:
             data = json.dumps(payload).encode("utf-8")
             headers["Content-Type"] = "application/json"
-        coordination_write = method in {"POST", "PATCH"} and (
+        coordination_write = method in {"POST", "PATCH", "PUT"} and (
             step_blockers
             or route.startswith(("/repositories", "/agent-runs", "/participations", "/tickets",
-                                 "/chats/track", "/leases", "/waves", "/push", "/dependencies"))
+                                 "/chats/track", "/leases", "/push", "/dependencies",
+                                 "/steps", "/notes", "/github", "/links", "/questions",
+                                 "/work-items", "/days", "/blockers"))
         )
         if method == "POST" or coordination_write:
             request_id = request_id or str(uuid.uuid4())
@@ -1216,7 +1236,14 @@ def agent_command(args: argparse.Namespace, port: int, redact: list[str]) -> Any
                                                             "archived": str(args.archived).lower()}))
     if args.agent_action == "roadmap":
         if args.roadmap_action == "outline":
-            return client.request("GET", f"/roadmaps/{args.id}/outline")
+            params: dict[str, Any] = {
+                "includeDone": str(args.includeDone).lower(),
+                "includeParked": str(args.includeParked).lower(),
+                "limit": args.limit,
+            }
+            if args.parentId:
+                params["parentId"] = args.parentId
+            return client.request("GET", f"/roadmaps/{args.id}/outline?{urlencode(params)}")
         if args.roadmap_action == "deliverables":
             query = urlencode({"scope": "own" if args.own else "tree", "archived": str(args.archived).lower(),
                                "limit": args.limit, "offset": args.offset})
@@ -1232,54 +1259,50 @@ def agent_command(args: argparse.Namespace, port: int, redact: list[str]) -> Any
         if args.roadmap_action == "todo-list":
             return client.request("GET", f"/todo-lists/{args.id}")
         if args.roadmap_action == "dispatch":
-            query = _coordination_query(args, "waveId", "repositoryId", "includeDone")
+            query = _coordination_query(args, "repositoryId", "includeDone", "includeParked")
             return client.request("GET", f"/roadmaps/{args.id}/dispatch" + query)
         if args.roadmap_action == "blockers":
             return client.request("GET", f"/roadmaps/{args.id}/blockers")
-        if args.roadmap_action == "gates":
-            query = urlencode({"archived": str(args.archived).lower(), "onlyOpen": str(args.open).lower()})
-            return client.request("GET", f"/roadmaps/{args.id}/gates?{query}")
         if args.roadmap_action == "notes":
-            params: dict[str, Any] = {
+            note_params: dict[str, Any] = {
                 "scope": "own" if args.own else "tree",
                 "archived": str(args.archived).lower(),
                 "limit": args.limit,
                 "offset": args.offset,
             }
             if args.ownerType:
-                params["ownerType"] = args.ownerType
+                note_params["ownerType"] = args.ownerType
             if args.kind:
-                params["kind"] = args.kind
+                note_params["kind"] = args.kind
             if args.tag:
-                params["tag"] = args.tag
+                note_params["tag"] = args.tag
             if args.pinned:
-                params["pinned"] = "true"
+                note_params["pinned"] = "true"
             if args.q:
-                params["q"] = args.q
-            return client.request("GET", f"/roadmaps/{args.id}/notes?{urlencode(params)}")
-        return client.request("GET", "/roadmaps/" + args.id)
-    if args.agent_action == "waves":
-        if args.wave_action == "list":
-            wave_query = _coordination_query(args, "status", "archived")
-            return client.request("GET", f"/roadmaps/{args.roadmap}/waves" + wave_query)
-        if args.wave_action == "show":
-            return client.request("GET", "/waves/" + args.id)
-        payload = {"upstreamRepoId": args.upstream, "consumerRepoId": args.consumer}
-        if args.ref:
-            payload["pinnedRef"] = args.ref
-        if args.pr:
-            payload["prUrl"] = args.pr
-        if args.commit:
-            payload["commitSha"] = args.commit
-        return client.request("POST", f"/waves/{args.id}/repins/report", payload, request_id=args.request_id)
+                note_params["q"] = args.q
+            return client.request("GET", f"/roadmaps/{args.id}/notes?{urlencode(note_params)}")
+        show_query = _coordination_query(args, "includeDone", "includeParked", "includeRetired", "includeText")
+        return client.request("GET", f"/roadmaps/{args.id}{show_query}")
     if args.agent_action == "step":
+        if args.step_action == "progress":
+            payload: dict[str, Any] = {"revision": args.revision, "status": args.status}
+            if args.cascade:
+                payload["cascade"] = True
+            return client.request("PATCH", f"/steps/{args.id}/progress", payload, request_id=args.request_id)
+        if args.step_action == "update":
+            payload = {"revision": args.revision}
+            for field in ("title", "description", "outcome", "workClass"):
+                value = getattr(args, field, None)
+                if value is not None:
+                    payload[field] = value
+            if args.repositoryIds is not None:
+                payload["repositoryIds"] = args.repositoryIds
+            return client.request("PATCH", f"/steps/{args.id}", payload, request_id=args.request_id)
         route = "/steps/" + args.id
         if args.step_action == "deliverables":
             route += "/deliverables" + _coordination_query(args, "limit", "offset")
         elif args.step_action == "blockers":
             route += "/blockers"
-        elif args.step_action == "gates":
-            route += "/gates?" + urlencode({"archived": str(args.archived).lower()})
         return client.request("GET", route)
     if args.agent_action == "blocker":
         if args.blocker_action == "report":
@@ -1288,17 +1311,71 @@ def agent_command(args: argparse.Namespace, port: int, redact: list[str]) -> Any
                 kind, identity = args.owner
                 payload["owner"] = {"kind": kind, "id": identity}
             return client.request("POST", f"/steps/{args.step}/blockers", payload, request_id=args.request_id)
+        if args.blocker_action in {"resolve", "reopen"}:
+            payload = {"revision": args.revision, "note": args.note}
+            return client.request("POST", f"/blockers/{args.id}/{args.blocker_action}", payload, request_id=args.request_id)
         route = "/blockers/" + args.id
         if args.blocker_action == "history":
             route += "/history" + _coordination_query(args, "limit", "offset")
         return client.request("GET", route)
-    if args.agent_action == "gate":
-        route = "/gates/" + args.id
-        if args.gate_action == "history":
-            route += "/history" + _coordination_query(args, "limit", "offset")
-        return client.request("GET", route)
     if args.agent_action == "note":
+        if args.note_action == "add":
+            payload = {
+                "ownerType": args.ownerType,
+                "ownerId": args.ownerId,
+                "title": args.title,
+                "text": args.text,
+                "kind": args.kind,
+                "tags": args.tags or [],
+                "pinned": bool(args.pinned),
+            }
+            return client.request("POST", "/notes", payload, request_id=args.request_id)
+        if args.note_action == "update":
+            payload = {"revision": args.revision}
+            for field in ("title", "text", "kind"):
+                value = getattr(args, field, None)
+                if value is not None:
+                    payload[field] = value
+            if args.tags is not None:
+                payload["tags"] = args.tags
+            if args.pinned is not None:
+                payload["pinned"] = args.pinned
+            return client.request("PATCH", f"/notes/{args.id}", payload, request_id=args.request_id)
         return client.request("GET", "/notes/" + args.id)
+    if args.agent_action == "question":
+        payload = {"roadmapId": args.roadmap, "title": args.title, "details": args.details}
+        return client.request("POST", "/questions", payload, request_id=args.request_id)
+    if args.agent_action == "github":
+        payload = {
+            "ownerType": args.ownerType,
+            "ownerId": args.ownerId,
+            "kind": args.kind,
+            "url": args.targetUrl,
+            "reference": args.reference,
+            "title": args.title,
+            "description": args.description,
+            "chatId": args.chat,
+            "submittedBy": args.submittedBy,
+        }
+        return client.request("POST", "/github", payload, request_id=args.request_id)
+    if args.agent_action == "link":
+        payload = {
+            "ownerType": args.ownerType,
+            "ownerId": args.ownerId,
+            "url": args.targetUrl,
+            "title": args.title,
+            "description": args.description,
+        }
+        return client.request("POST", "/links", payload, request_id=args.request_id)
+    if args.agent_action == "item":
+        if args.item_action == "update":
+            payload = {"revision": args.revision}
+            for field in ("title", "description", "status"):
+                value = getattr(args, field, None)
+                if value is not None:
+                    payload[field] = value
+            return client.request("PATCH", f"/work-items/{args.id}", payload, request_id=args.request_id)
+        return client.request("GET", "/work-items/" + args.id)
     if args.agent_action == "proposals":
         proposal_query = {**({"status": args.status} if args.status else {}), "limit": args.limit, "offset": args.offset}
         return client.request("GET", "/proposals?" + urlencode(proposal_query))
@@ -1384,7 +1461,7 @@ def coordination_command(client: AgentClient, args: argparse.Namespace) -> Any:
     if action == "show":
         return client.request("GET", base + "/" + args.id)
     if group == "repositories" and action == "queue":
-        return client.request("GET", f"/repositories/{args.id}/queue" + _coordination_query(args, "includeDone"))
+        return client.request("GET", f"/repositories/{args.id}/queue" + _coordination_query(args, "includeDone", "includeParked"))
     payload = _payload(args.file) if getattr(args, "file", None) else {}
     route = base
     method = "POST"
@@ -1475,6 +1552,7 @@ def _coordination_parser(actions: Any) -> None:
     repo_queue = repositories.add_parser("queue", help="Show this repository's prioritized execution queue across roadmaps")
     repo_queue.add_argument("id")
     repo_queue.add_argument("--include-done", dest="includeDone", action="store_true")
+    repo_queue.add_argument("--include-parked", dest="includeParked", action="store_true")
     ensure = repositories.add_parser("ensure", help="Register a remote, or find the record that already holds it")
     source = ensure.add_mutually_exclusive_group(required=True)
     # Not --url: the agent command's own --url names the Worklog instance.
@@ -2490,8 +2568,18 @@ def parser() -> argparse.ArgumentParser:
     # context lists roadmaps without their steps and search shows snippets; these read the whole text.
     roadmap = actions.add_parser("roadmap", help="Read roadmaps, outlines, dispatch boards, deliverables, and to-do lists")
     roadmap_actions = roadmap.add_subparsers(dest="roadmap_action", required=True)
-    roadmap_actions.add_parser("outline", help="Each step's ID, title, status, parent, position, workClass, repos and wave").add_argument("id")
-    roadmap_actions.add_parser("show", help="The roadmap with the full text of every step").add_argument("id")
+    roadmap_outline = roadmap_actions.add_parser("outline", help="Active-only bounded step outline (ID, title, status, parent, repos, counts)")
+    roadmap_outline.add_argument("id")
+    roadmap_outline.add_argument("--include-done", dest="includeDone", action="store_true")
+    roadmap_outline.add_argument("--include-parked", dest="includeParked", action="store_true")
+    roadmap_outline.add_argument("--parent", dest="parentId", help="Restrict outline to one parent step's subtree")
+    roadmap_outline.add_argument("--limit", type=int, default=200)
+    roadmap_show = roadmap_actions.add_parser("show", help="Read a roadmap (active steps by default; use flags for done/parked/retired/text)")
+    roadmap_show.add_argument("id")
+    roadmap_show.add_argument("--include-done", dest="includeDone", action="store_true")
+    roadmap_show.add_argument("--include-parked", dest="includeParked", action="store_true")
+    roadmap_show.add_argument("--include-retired", dest="includeRetired", action="store_true")
+    roadmap_show.add_argument("--include-text", dest="includeText", action="store_true")
     deliverable_list = roadmap_actions.add_parser("deliverables", help="List a roadmap's deliverables and their status")
     deliverable_list.add_argument("id")
     deliverable_list.add_argument("--own", action="store_true", help="List only this roadmap's deliverables")
@@ -2509,16 +2597,12 @@ def parser() -> argparse.ArgumentParser:
     todo_lists.add_argument("--limit", type=int, default=50)
     todo_lists.add_argument("--offset", type=int, default=0)
     roadmap_actions.add_parser("todo-list", help="Read one to-do list and its items").add_argument("id")
-    dispatch_p = roadmap_actions.add_parser("dispatch", help="Repo + Wave execution dispatch view: WIP caps, freezes, re-pins, and queues")
+    dispatch_p = roadmap_actions.add_parser("dispatch", help="Per-repository execution dispatch view: live WIP caps and queues")
     dispatch_p.add_argument("id")
-    dispatch_p.add_argument("--wave", dest="waveId", help="Focus on a specific wave ID")
     dispatch_p.add_argument("--repo", dest="repositoryId", help="Filter to one repository ID")
     dispatch_p.add_argument("--include-done", dest="includeDone", action="store_true")
+    dispatch_p.add_argument("--include-parked", dest="includeParked", action="store_true")
     roadmap_actions.add_parser("blockers", help="List open blockers attached to steps on a roadmap").add_argument("id")
-    roadmap_gates = roadmap_actions.add_parser("gates", help="List pre-completion gates across a roadmap's steps")
-    roadmap_gates.add_argument("id")
-    roadmap_gates.add_argument("--open", action="store_true", help="List only unsatisfied gates")
-    roadmap_gates.add_argument("--archived", action="store_true", help="List archived gates")
     roadmap_notes = roadmap_actions.add_parser("notes", help="List notes across a roadmap tree, pinned first, with excerpts")
     roadmap_notes.add_argument("id")
     roadmap_notes.add_argument("--own", action="store_true", help="List only notes owned directly by this roadmap")
@@ -2531,34 +2615,30 @@ def parser() -> argparse.ArgumentParser:
     roadmap_notes.add_argument("--archived", action="store_true", help="List archived notes")
     roadmap_notes.add_argument("--limit", type=int, default=50)
     roadmap_notes.add_argument("--offset", type=int, default=0)
-    waves_p = actions.add_parser("waves", help="Inspect synchronized release/contract waves and report consumer re-pins")
-    wave_actions = waves_p.add_subparsers(dest="wave_action", required=True)
-    wave_list = wave_actions.add_parser("list", help="List waves on a roadmap")
-    wave_list.add_argument("--roadmap", required=True, help="Roadmap ID")
-    wave_list.add_argument("--status", choices=("planning", "active", "completed", "cancelled"))
-    wave_list.add_argument("--archived", action="store_true")
-    wave_actions.add_parser("show", help="Show wave tier pipeline, freezes, steps and consumer re-pins").add_argument("id")
-    wave_repin = wave_actions.add_parser("repin", help="Report consumer re-pin progress against a frozen upstream repo")
-    wave_repin.add_argument("id", help="Wave ID")
-    wave_repin.add_argument("--upstream", required=True, help="Frozen upstream repository ID")
-    wave_repin.add_argument("--consumer", required=True, help="Consumer repository ID being re-pinned")
-    wave_repin.add_argument("--ref", help="Pinned ref, version or tag")
-    wave_repin.add_argument("--pr", help="Pull request URL or number")
-    wave_repin.add_argument("--commit", help="Commit SHA")
-    wave_repin.add_argument("--request-id", required=True,
-                            help="Stable operation key; reuse with the same payload after an uncertain result")
-    step = actions.add_parser("step", help="Read a roadmap step, its linked deliverables, or its gates")
+    step = actions.add_parser("step", help="Read or update a roadmap step, its progress, deliverables, or blockers")
     step_actions = step.add_subparsers(dest="step_action", required=True)
-    step_actions.add_parser("show", help="Read a step's text, progress, gates, notes, tracked chats and place in the roadmap").add_argument("id")
+    step_actions.add_parser("show", help="Read a step's text, progress, notes, tracked chats and place in the roadmap").add_argument("id")
+    step_progress = step_actions.add_parser("progress", help="Set a leaf step's status directly, or park/unpark a subtree with --cascade")
+    step_progress.add_argument("id")
+    step_progress.add_argument("--status", required=True, choices=("open", "doing", "blocked", "parked", "done"))
+    step_progress.add_argument("--revision", required=True, type=int)
+    step_progress.add_argument("--cascade", action="store_true", help="Park or unpark descendant leaves under a parent step")
+    step_progress.add_argument("--request-id", help="Optional idempotency key for safe retries")
+    step_update = step_actions.add_parser("update", help="Update a step's title, description, outcome, workClass, or repositories directly")
+    step_update.add_argument("id")
+    step_update.add_argument("--revision", required=True, type=int)
+    step_update.add_argument("--title")
+    step_update.add_argument("--description")
+    step_update.add_argument("--outcome")
+    step_update.add_argument("--work-class", dest="workClass", choices=("", "stabilization", "critical_path", "standard", "refactor", "gate"))
+    step_update.add_argument("--repo", dest="repositoryIds", action="append", help="Repeat to set linked repository IDs")
+    step_update.add_argument("--request-id", help="Optional idempotency key for safe retries")
     step_deliverables = step_actions.add_parser("deliverables", help="List active deliverables linked to a step")
     step_deliverables.add_argument("id")
     step_deliverables.add_argument("--limit", type=int, default=50)
     step_deliverables.add_argument("--offset", type=int, default=0)
     step_actions.add_parser("blockers", help="List direct blockers and open inherited blockers").add_argument("id")
-    step_gates = step_actions.add_parser("gates", help="List pre-completion gates attached to a step")
-    step_gates.add_argument("id")
-    step_gates.add_argument("--archived", action="store_true", help="List archived gates")
-    blocker = actions.add_parser("blocker", help="Report a step blocker or read one and its history")
+    blocker = actions.add_parser("blocker", help="Report, resolve, reopen, or read a step blocker and its history")
     blocker_actions = blocker.add_subparsers(dest="blocker_action", required=True)
     blocker_actions.add_parser("show", help="Read one blocker").add_argument("id")
     blocker_history = blocker_actions.add_parser("history", help="Read blocker lifecycle events")
@@ -2571,16 +2651,74 @@ def parser() -> argparse.ArgumentParser:
     blocker_report.add_argument("--details", default="")
     blocker_report.add_argument("--owner", nargs=2, metavar=("KIND", "ID"), help="Owner kind (person or agent) and record ID")
     blocker_report.add_argument("--request-id", required=True)
-    gate = actions.add_parser("gate", help="Read one step gate or its history")
-    gate_actions = gate.add_subparsers(dest="gate_action", required=True)
-    gate_actions.add_parser("show", help="Read a gate's criteria, target, effective state and resolution").add_argument("id")
-    gate_history = gate_actions.add_parser("history", help="Read lifecycle events for a step gate")
-    gate_history.add_argument("id")
-    gate_history.add_argument("--limit", type=int, default=50)
-    gate_history.add_argument("--offset", type=int, default=0)
-    note = actions.add_parser("note", help="Read one note in full")
+    for verb in ("resolve", "reopen"):
+        blocker_tx = blocker_actions.add_parser(verb, help=f"{verb.title()} a blocker directly")
+        blocker_tx.add_argument("id")
+        blocker_tx.add_argument("--revision", required=True, type=int)
+        blocker_tx.add_argument("--note", required=True)
+        blocker_tx.add_argument("--request-id", help="Optional idempotency key for safe retries")
+    note = actions.add_parser("note", help="Read, add, or update notes directly")
     note_actions = note.add_subparsers(dest="note_action", required=True)
     note_actions.add_parser("show", help="Read a note's full Markdown text, category, tags, pin state and owner").add_argument("id")
+    note_add = note_actions.add_parser("add", help="Add a note on a roadmap, step, or work item directly")
+    note_add.add_argument("--owner-type", dest="ownerType", required=True, choices=("roadmap", "step", "item"))
+    note_add.add_argument("--owner-id", dest="ownerId", required=True)
+    note_add.add_argument("--title", default="")
+    note_add.add_argument("--text", required=True)
+    note_add.add_argument("--kind", choices=NOTE_KINDS, default="general")
+    note_add.add_argument("--tag", dest="tags", action="append", help="Repeat to add tags")
+    note_add.add_argument("--pinned", action="store_true")
+    note_add.add_argument("--request-id", required=True)
+    note_upd = note_actions.add_parser("update", help="Update a note directly")
+    note_upd.add_argument("id")
+    note_upd.add_argument("--revision", required=True, type=int)
+    note_upd.add_argument("--title")
+    note_upd.add_argument("--text")
+    note_upd.add_argument("--kind", choices=NOTE_KINDS)
+    note_upd.add_argument("--tag", dest="tags", action="append", help="Repeat to replace tags")
+    pin_group = note_upd.add_mutually_exclusive_group()
+    pin_group.add_argument("--pinned", dest="pinned", action="store_true", default=None)
+    pin_group.add_argument("--unpinned", dest="pinned", action="store_false")
+    note_upd.add_argument("--request-id", help="Optional idempotency key for safe retries")
+    question = actions.add_parser("question", help="Ask a roadmap question directly")
+    question_actions = question.add_subparsers(dest="question_action", required=True)
+    question_ask = question_actions.add_parser("ask", help="Add an open question on a roadmap")
+    question_ask.add_argument("--roadmap", required=True)
+    question_ask.add_argument("--title", required=True)
+    question_ask.add_argument("--details", default="")
+    question_ask.add_argument("--request-id", required=True)
+    github_p = actions.add_parser("github", help="Attach a PR or commit link directly")
+    github_actions = github_p.add_subparsers(dest="github_action", required=True)
+    github_add = github_actions.add_parser("add", help="Attach a PR or commit reference to a roadmap or work item")
+    github_add.add_argument("--owner-type", dest="ownerType", required=True, choices=("roadmap", "item"))
+    github_add.add_argument("--owner-id", dest="ownerId", required=True)
+    github_add.add_argument("--kind", choices=("pr", "commit"), default="pr")
+    github_add.add_argument("--url", dest="targetUrl", required=True)
+    github_add.add_argument("--reference", default="")
+    github_add.add_argument("--title", default="")
+    github_add.add_argument("--description", default="")
+    github_add.add_argument("--chat")
+    github_add.add_argument("--submitted-by", dest="submittedBy", default="")
+    github_add.add_argument("--request-id", required=True)
+    link_p = actions.add_parser("link", help="Attach a web link directly")
+    link_actions = link_p.add_subparsers(dest="link_action", required=True)
+    link_add = link_actions.add_parser("add", help="Attach a web link to a roadmap or work item")
+    link_add.add_argument("--owner-type", dest="ownerType", required=True, choices=("roadmap", "item"))
+    link_add.add_argument("--owner-id", dest="ownerId", required=True)
+    link_add.add_argument("--url", dest="targetUrl", required=True)
+    link_add.add_argument("--title", default="")
+    link_add.add_argument("--description", default="")
+    link_add.add_argument("--request-id", required=True)
+    item_p = actions.add_parser("item", help="Read or update a work item directly")
+    item_actions = item_p.add_subparsers(dest="item_action", required=True)
+    item_actions.add_parser("show", help="Read a work item").add_argument("id")
+    item_upd = item_actions.add_parser("update", help="Update a work item's title, description, or status directly")
+    item_upd.add_argument("id")
+    item_upd.add_argument("--revision", required=True, type=int)
+    item_upd.add_argument("--title")
+    item_upd.add_argument("--description")
+    item_upd.add_argument("--status", choices=("open", "doing", "waiting", "blocked", "done"))
+    item_upd.add_argument("--request-id", help="Optional idempotency key for safe retries")
     proposals = actions.add_parser("proposals", help="Proposals you may see, oldest first, 50 at a time by default")
     proposals.add_argument("--status")
     proposals.add_argument("--limit", type=int, default=50)

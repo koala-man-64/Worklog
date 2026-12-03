@@ -91,15 +91,6 @@ class NoteDetail(Note):
     ownerArchived: bool
 
 
-class FileReference(Answer):
-    id: str
-    itemId: str
-    path: str
-    archived: bool
-    revision: int
-    createdAt: str
-
-
 class WebLink(Answer):
     id: str
     ownerType: Literal["item", "roadmap"]
@@ -461,22 +452,6 @@ class HandoffBrief(Answer):
     brief: str
 
 
-class AgentChatOpened(Answer):
-    """The person's handoff of a pending request to the agent its slot waits on: whether Worklog asked
-    the agent's desktop app to open its chat, why not, and the message for the person to paste there."""
-    messageId: str
-    targetId: str
-    agentId: str
-    agentLabel: str
-    chatId: str | None
-    directory: str | None
-    provider: Literal["codex", "claude"] | None
-    sessionId: str | None
-    opened: bool
-    message: str
-    paste: str
-
-
 class GithubReference(Answer):
     id: str
     ownerType: Literal["item", "roadmap"]
@@ -766,7 +741,6 @@ class WorkItem(Answer):
     links: list[WebLink]
     chats: list[TrackedChat]
     github: list[ListedGithubReference]
-    references: list[FileReference]
     people: list[RecordPerson]
     # The calculated Active status (agent_activity): an agent reported work on it within two hours
     # while its status is open or doing. Worked out on each read and never stored.
@@ -907,86 +881,6 @@ class Person(PersonRecord):
     repositories: list[PersonRepository]
 
 
-class GateSummary(Answer):
-    """Counts of active pre-completion gates on one roadmap step."""
-
-    total: int
-    open: int
-    passed: int
-    waived: int
-    unavailable: int
-    blocking: int
-    humanOnlyBlocking: int
-
-
-class GateTarget(Answer):
-    """The Worklog record a linked gate auto-evaluates against."""
-
-    type: Literal["step", "deliverable", "ticket", "question"]
-    id: str
-    title: str
-    status: str
-    available: bool
-    roadmapId: str | None
-    href: str | None
-
-
-class GateResolution(Answer):
-    """Who passed or waived a gate, when, and with what note or reason."""
-
-    resolvedAt: str
-    actorId: str
-    actorLabel: str
-    actorKind: Literal["human", "agent"]
-    proposalId: str | None
-    note: str
-
-
-class StepGate(Answer):
-    """One pre-completion gate attached to a roadmap step, with live effective state."""
-
-    id: str
-    stepId: str
-    roadmapId: str
-    stepTitle: str
-    title: str
-    criteria: str
-    kind: Literal["manual", "approval", "verification", "prerequisite"]
-    humanOnly: bool
-    target: GateTarget | None
-    storedStatus: Literal["open", "passed", "waived"]
-    state: Literal["open", "passed", "waived", "unavailable"]
-    satisfied: bool
-    autoEvaluated: bool
-    resolution: GateResolution | None
-    position: int
-    archived: bool
-    revision: int
-    createdAt: str
-    updatedAt: str
-
-
-class RoadmapGate(StepGate):
-    """One step gate listed at the roadmap level, with step status and phase context."""
-
-    stepStatus: str
-    isParent: bool
-    phaseId: str
-    phaseTitle: str
-
-
-class StepGates(Answer):
-    items: list[StepGate]
-    total: int
-    summary: GateSummary
-
-
-class RoadmapGates(Answer):
-    items: list[RoadmapGate]
-    total: int
-    summary: GateSummary
-
-
 class BlockerSummary(Answer):
     directOpen: int
     inheritedOpen: int
@@ -1032,6 +926,17 @@ class StepBlockers(Answer):
     inherited: list[StepBlocker]
 
 
+class StepCounts(Answer):
+    """Counts of active (non-retired) leaf steps by status."""
+
+    open: int
+    doing: int
+    blocked: int
+    parked: int
+    done: int
+    total: int
+
+
 class PlanStep(Answer):
     """A step's own fields, as a roadmap's steps and its saved revisions give them. A parent's
     status is derived from its leaves."""
@@ -1049,15 +954,13 @@ class PlanStep(Answer):
     retired: bool
     workClass: str
     repositoryIds: list[str]
-    waveIds: list[str]
-    gateSummary: GateSummary
 
 
 class RoadmapStep(PlanStep):
-    """A step as its roadmap lists it, with its notes and files."""
+    """A step as its roadmap lists it, with note/attachment counts instead of eager full payloads."""
 
-    notes: list[Note]
-    attachments: list[Attachment]
+    noteCount: int
+    attachmentCount: int
     # The calculated Active status (agent_activity): its status, a parent's derived, is open or doing,
     # and an agent reported work within two hours on it, on a work item on it, or on a step under it
     # that shows Active. Never for a retired step. Worked out on each read and never stored.
@@ -1099,6 +1002,7 @@ class Roadmap(Answer):
     archived: bool
     createdAt: str
     updatedAt: str
+    stepCounts: StepCounts
     steps: list[RoadmapStep]
     versions: list[RoadmapVersion]
     notes: list[Note]
@@ -1127,10 +1031,14 @@ class SiblingStep(NearbyStep):
     position: int
 
 
-class Step(RoadmapStep):
+class Step(PlanStep):
     """A step as its own read returns it: with its roadmap, retired or not, where it sits in the plan,
-    and the tracked chats on it."""
+    its notes and files, and the tracked chats on it."""
 
+    agentActive: bool
+    blockerSummary: BlockerSummary
+    notes: list[Note]
+    attachments: list[Attachment]
     roadmapId: str
     # The steps above it, from the top of the plan down; none for a top-level step.
     ancestors: list[NearbyStep]
@@ -1138,8 +1046,6 @@ class Step(RoadmapStep):
     siblings: list[SiblingStep]
     # The roadmap's tracked chats assigned to it, archived ones included, in the order they were put there.
     chats: list[TrackedChat]
-    # Active pre-completion gates on this step, evaluated live.
-    gates: list[StepGate]
 
 
 class DeliverableRoadmap(Answer):
@@ -1330,19 +1236,19 @@ class OutlineStep(Answer):
     position: int
     workClass: str
     repositoryIds: list[str]
-    waveId: str | None
-    gateSummary: GateSummary
     blockerSummary: BlockerSummary
 
 
 class RoadmapOutline(Answer):
-    """A roadmap's plan without its text: each step in it, retired ones aside, depth-first in outline
+    """A roadmap's plan without its text: active-only and bounded by default, depth-first in outline
     order, each before its children."""
 
     id: str
     title: str
     archived: bool
     revision: int
+    counts: StepCounts
+    truncated: bool
     steps: list[OutlineStep]
 
 
@@ -2329,24 +2235,6 @@ class OverlapTicket(Answer):
     assignee: Participant | None
 
 
-class FrozenWaveRef(Answer):
-    waveId: str
-    waveName: str
-    roadmapId: str
-    freezeStatus: Literal["open", "batching", "frozen"]
-    frozenRef: str
-
-
-class PendingRepinRef(Answer):
-    waveId: str
-    waveName: str
-    upstreamRepoId: str
-    upstreamRepoName: str
-    consumerRepoId: str
-    consumerRepoName: str
-    status: Literal["pending", "in_progress", "verified", "waived"]
-
-
 class RepoAdvisory(Answer):
     repositoryId: str
     repositoryName: str
@@ -2356,8 +2244,6 @@ class RepoAdvisory(Answer):
     activeWriters: int
     doingSteps: int
     overWipCap: bool
-    frozenWaves: list[FrozenWaveRef]
-    pendingRepins: list[PendingRepinRef]
 
 
 class MultiRepoStepRef(Answer):
@@ -2367,20 +2253,11 @@ class MultiRepoStepRef(Answer):
     repositoryIds: list[str]
 
 
-class CompetingWaveStepRef(Answer):
-    stepId: str
-    stepTitle: str
-    roadmapId: str
-    activeWaveId: str
-    activeWaveName: str
-
-
 class DispatchAdvisories(Answer):
-    """Execution guardrails for overlaps and proposal review: WIP caps, freezes, re-pins, and multi-repo leaves."""
+    """Execution guardrails for overlaps and proposal review: live WIP caps and multi-repo leaves."""
 
     repositories: list[RepoAdvisory]
     multiRepoSteps: list[MultiRepoStepRef]
-    competingWaveSteps: list[CompetingWaveStepRef]
 
 
 class Overlaps(Answer):
@@ -3232,91 +3109,6 @@ class SplitStepResult(Answer):
     roadmapRevision: int
 
 
-class WaveSummary(Answer):
-    id: str
-    roadmapId: str
-    name: str
-    summary: str
-    status: Literal["planning", "active", "completed", "cancelled"]
-    position: int
-    discussionId: str | None
-    archived: bool
-    revision: int
-    createdAt: str
-    updatedAt: str
-    activatedAt: str | None
-    completedAt: str | None
-    stepCount: int
-    doneStepCount: int
-    frozenRepoCount: int
-    pendingRepinCount: int
-
-
-class Waves(Answer):
-    items: list[WaveSummary]
-    total: int
-
-
-class WaveStep(Answer):
-    id: str
-    title: str
-    status: str
-    workClass: str
-    parentId: str | None
-    repositoryIds: list[str]
-
-
-class WaveRepository(Answer):
-    repositoryId: str
-    repositoryName: str
-    tier: int | None
-    freezeStatus: Literal["open", "batching", "frozen"]
-    frozenRef: str
-    frozenAt: str | None
-    frozenByLabel: str
-    notes: str
-    revision: int
-    updatedAt: str
-
-
-class WaveRepin(Answer):
-    waveId: str
-    upstreamRepoId: str
-    upstreamRepoName: str
-    consumerRepoId: str
-    consumerRepoName: str
-    status: Literal["pending", "in_progress", "verified", "waived"]
-    pinnedRef: str
-    prUrl: str
-    commitSha: str
-    reportedByLabel: str
-    verifiedAt: str | None
-    revision: int
-    updatedAt: str
-
-
-class WaveTierRepo(WaveRepository):
-    stepCount: int
-    doingCount: int
-    doneCount: int
-    blockedCount: int
-    pendingDownstreamRepins: int
-    pendingUpstreamRepins: int
-
-
-class WaveTierGroup(Answer):
-    tier: int | None
-    repositories: list[WaveTierRepo]
-
-
-class WaveDetail(WaveSummary):
-    stepIds: list[str]
-    steps: list[WaveStep]
-    repositories: list[WaveRepository]
-    repins: list[WaveRepin]
-    tierPipeline: list[WaveTierGroup]
-
-
 class DispatchRoadmapRef(Answer):
     id: str
     title: str
@@ -3328,12 +3120,11 @@ class DispatchSummary(Answer):
     totalLeaves: int
     doingLeaves: int
     blockedLeaves: int
+    parkedLeaves: int
     doneLeaves: int
     overCapRepos: int
-    competingDoingCount: int
     multiRepoLeafCount: int
     unassignedLeafCount: int
-    pendingRepinCount: int
 
 
 class DispatchPhaseLink(Answer):
@@ -3356,12 +3147,9 @@ class DispatchStepCard(Answer):
     workClass: str
     repositoryIds: list[str]
     multiRepo: bool
-    waveId: str | None
-    inActiveWave: bool
     queuePosition: int | None
     phasePath: list[DispatchPhaseLink]
     activeAgents: list[DispatchStepAgent]
-    gateSummary: GateSummary
     blockerSummary: BlockerSummary
 
 
@@ -3398,14 +3186,13 @@ class DispatchRepoLane(Answer):
     activeWriters: int
     doingCount: int
     overWipCap: bool
-    freezeState: WaveRepository | None
-    repins: list[WaveRepin]
     doing: list[DispatchStepCard]
-    competingWip: list[DispatchStepCard]
     queued: list[DispatchStepCard]
     blocked: list[DispatchStepCard]
+    parked: list[DispatchStepCard]
     done: list[DispatchStepCard]
     blockedCount: int
+    parkedCount: int
     doneCount: int
     participations: list[DispatchParticipation]
 
@@ -3419,6 +3206,7 @@ class DispatchPhaseRollup(Answer):
     doingLeaves: int
     blockedLeaves: int
     openLeaves: int
+    parkedLeaves: int
 
 
 class DispatchGates(Answer):
@@ -3429,41 +3217,10 @@ class DispatchGates(Answer):
 class RoadmapDispatch(Answer):
     roadmap: DispatchRoadmapRef
     summary: DispatchSummary
-    waves: list[WaveSummary]
-    activeWave: WaveDetail | None
     repoLanes: list[DispatchRepoLane]
     multiRepoLeaves: list[DispatchStepCard]
     unassignedLeaves: list[DispatchUnassignedStepCard]
     gates: DispatchGates
-
-
-class RepositoryQueueFreeze(Answer):
-    waveId: str
-    waveName: str
-    roadmapId: str
-    roadmapTitle: str
-    tier: int | None
-    freezeStatus: Literal["open", "batching", "frozen"]
-    frozenRef: str
-    frozenAt: str | None
-    notes: str
-
-
-class RepositoryQueueRepin(Answer):
-    waveId: str
-    waveName: str
-    upstreamRepoId: str
-    upstreamRepoName: str
-    consumerRepoId: str
-    consumerRepoName: str
-    status: Literal["pending", "in_progress", "verified", "waived"]
-    pinnedRef: str
-    prUrl: str
-    commitSha: str
-    reportedByLabel: str
-    verifiedAt: str | None
-    revision: int
-    updatedAt: str
 
 
 class RepositoryQueueStep(Answer):
@@ -3475,9 +3232,6 @@ class RepositoryQueueStep(Answer):
     revision: int
     workClass: str
     queuePosition: int | None
-    waveId: str | None
-    waveName: str | None
-    waveStatus: str | None
     multiRepo: bool
     blockerSummary: BlockerSummary
 
@@ -3493,13 +3247,13 @@ class RepositoryQueue(Answer):
     activeWriters: int
     doingCount: int
     overWipCap: bool
-    freezes: list[RepositoryQueueFreeze]
-    repins: list[RepositoryQueueRepin]
     participations: list[DispatchParticipation]
     doing: list[RepositoryQueueStep]
     queued: list[RepositoryQueueStep]
     blocked: list[RepositoryQueueStep]
+    parked: list[RepositoryQueueStep]
     done: list[RepositoryQueueStep]
+    parkedCount: int
     doneCount: int
 
 
@@ -3771,7 +3525,7 @@ class LiveWorkNode(Answer):
     id: str
     kind: Literal["roadmap", "step", "item"]
     title: str
-    status: Literal["open", "doing", "waiting", "blocked", "done"]
+    status: Literal["open", "doing", "waiting", "blocked", "parked", "done"]
     roadmapId: str | None
     roadmapTitle: str | None
     parentId: str | None
@@ -3846,8 +3600,6 @@ class LiveRepoNode(Answer):
     tier: int | None
     doingStepCount: int
     overWipCap: bool
-    frozenWaveName: str | None
-    pendingRepinsCount: int
     maxActiveLeases: int
     activeLeases: int
     queuedLeases: int

@@ -32,10 +32,7 @@ export function RepoChips({ repo }: { repo: LiveRepoNode }) {
           )}
         </div>
       )}
-      {(repo.tier != null ||
-        repo.effectiveWipCap != null ||
-        repo.frozenWaveName ||
-        repo.pendingRepinsCount > 0) && (
+      {(repo.tier != null || repo.effectiveWipCap != null) && (
         <div className="live-chips">
           {repo.tier != null && <span>Tier {repo.tier}</span>}
           {repo.effectiveWipCap != null && (
@@ -45,12 +42,6 @@ export function RepoChips({ repo }: { repo: LiveRepoNode }) {
             </span>
           )}
           {repo.doingStepCount > 0 && <span>{repo.doingStepCount} doing</span>}
-          {repo.frozenWaveName && (
-            <span className="live-warning">Frozen: {repo.frozenWaveName}</span>
-          )}
-          {repo.pendingRepinsCount > 0 && (
-            <span className="live-warning">{repo.pendingRepinsCount} re-pin pending</span>
-          )}
         </div>
       )}
       {repo.overlapCount >= 2 && repo.effectiveWipCap == null && (

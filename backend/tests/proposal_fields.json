@@ -230,6 +230,7 @@
       "status"
     ],
     "allowed": [
+      "cascade",
       "id",
       "revision",
       "status"
@@ -279,7 +280,6 @@
       "children",
       "clearParentRepositories",
       "id",
-      "inheritWaves",
       "rehomeToChildIndex",
       "revision"
     ]
@@ -330,61 +330,6 @@
     "allowed": [
       "id",
       "note",
-      "revision"
-    ]
-  },
-  "gate.create": {
-    "required": [
-      "stepId",
-      "title"
-    ],
-    "allowed": [
-      "criteria",
-      "humanOnly",
-      "id",
-      "kind",
-      "position",
-      "stepId",
-      "target",
-      "title"
-    ]
-  },
-  "gate.update": {
-    "required": [
-      "id",
-      "revision"
-    ],
-    "allowed": [
-      "criteria",
-      "humanOnly",
-      "id",
-      "kind",
-      "position",
-      "revision",
-      "target",
-      "title"
-    ]
-  },
-  "gate.pass": {
-    "required": [
-      "id",
-      "revision"
-    ],
-    "allowed": [
-      "id",
-      "note",
-      "revision"
-    ]
-  },
-  "gate.reopen": {
-    "required": [
-      "id",
-      "reason",
-      "revision"
-    ],
-    "allowed": [
-      "id",
-      "reason",
       "revision"
     ]
   },
@@ -497,47 +442,6 @@
       "id",
       "revision",
       "text"
-    ]
-  },
-  "wave.create": {
-    "required": [
-      "name",
-      "roadmapId"
-    ],
-    "allowed": [
-      "id",
-      "name",
-      "openDiscussion",
-      "repositories",
-      "roadmapId",
-      "stepIds",
-      "summary"
-    ]
-  },
-  "wave.update": {
-    "required": [
-      "id",
-      "revision"
-    ],
-    "allowed": [
-      "id",
-      "name",
-      "position",
-      "repositories",
-      "revision",
-      "summary"
-    ]
-  },
-  "wave.steps": {
-    "required": [
-      "id",
-      "revision"
-    ],
-    "allowed": [
-      "id",
-      "mode",
-      "revision",
-      "stepIds"
     ]
   },
   "person.create": {

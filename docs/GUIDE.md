@@ -103,11 +103,11 @@ Everything lives in one database file, `worklog.sqlite3`, in your data folder: y
 Agents act with credentials you issue in Settings (see [Bring an AI agent in](#bring-an-ai-agent-in)). They can:
 
 - read your work, roadmaps and resources
-- report what they work on and where, and put their own chat on that work
-- talk in Discussions
-- file and work tickets
+- report what they work on and where, acquire repository checkout slot leases, and put their own chat on that work
+- handle routine execution bookkeeping directly (with an audit trail in Activity history): update step progress (including parking/unparking subtrees), edit a step's title/outcome/description/repositories, add or update notes, ask roadmap questions, report/resolve/reopen blockers, attach links and GitHub references, and update work items
+- talk in Discussions and file, update and close tickets
 
-They never change your work items, days, roadmaps, people, repositories or resources directly, nor attach files to them. They propose those changes, and you approve or reject each proposal on Review. You can turn approval off in Settings; then a proposal applies as soon as its agent submits it. A proposal can also file or change tickets beside the work it creates.
+Structural and scope changes — revising roadmap structure, adding/splitting/moving steps, creating work items, recording decisions, creating or accepting deliverables, managing to-do lists, editing people, repositories or resources, and attaching files — still go through proposals on **Review** so you approve or reject them first. You can turn approval off in Settings; then proposals apply as soon as their agent submits them.
 
 ## How to
 
@@ -187,9 +187,7 @@ Open the item from **Work**. Its page holds, from top to bottom:
 - **"Agent chats"**: chats an agent works in for this item ([Follow a chat and its agents](#follow-a-chat-and-its-agents)).
 - **"GitHub commits & PRs"** displays the commits and pull requests linked to the work. For a PR, you can enter the submitter's name or handle in "Submitted by". Use "Add GitHub ref" to save the link.
 - **"Tickets"**: "File ticket" files a ticket tied to this item.
-- **"Files"**: under "How to add a file", either:
-  - "Attach a copy" stores the file in Worklog, up to 25 MB.
-  - "Reference a local file" keeps only its path. "Copy path" copies it for you to open yourself; Worklog never opens local paths.
+- **"Files"**: use "Attach a file" to store a copy in Worklog, up to 25 MB.
 
 Below these come the item's "Daily record" (every day it was planned or worked), "Participants" and "Recent updates" (what agents report about it), "Archived supporting records", "Applied proposals" (see [Activity history](#activity-history)) and "Activity history".
 
@@ -225,11 +223,11 @@ Shared links between non-agent records and a step, work item or ticket prerequis
    - move it up or down
    - "Retire step"
 3. Add a "Version note" and press "Save new version". Each saved version is kept for good under "Immutable versions" in the roadmap's "History", where "Restore as new version" brings an old one back.
-4. Set progress on leaf steps (Open, Doing, Blocked or Done) in "Plan & progress", the roadmap's "Outline". A parent step follows its children: Done when all are done, Blocked if any is blocked, otherwise Doing once any has started. A step shows **Active**, as work items do, while it is Open or Doing and an agent reports work on it, on a work item on it, or on an Active step under it; the outline marks it with an "Active" badge under its title. The bar at the top fills in status colours, with how many steps are done, active, in progress, blocked and open beside it (an Active step counts as Active, not Open or Doing), and the roadmap's "Status" shows where each phase stands.
-5. To change one step's title, outcome or description, open the step, press "Edit step", then "Save step". It saves that step alone, without a new version, so agents working on other steps carry on undisturbed. Agents propose the same change for one step.
+4. Set progress on leaf steps (Open, Doing, Blocked, Parked or Done) in "Plan & progress", the roadmap's "Outline". Parked steps represent deferred work and are hidden by default from the outline, completion bars and execution queues (tick "Hide parked steps" off to inspect them). On a parent step, use "Park subtree" or "Unpark subtree" to park or reopen every non-done leaf under it at once. A parent step follows its children: Done when all are done (or only done and parked remain), Parked when all are parked, Blocked if any live child is blocked, otherwise Doing once any live child has started. A step shows **Active**, as work items do, while it is Open or Doing and an agent reports work on it, on a work item on it, or on an Active step under it; the outline marks it with an "Active" badge under its title. The bar at the top fills in status colours, with how many steps are done, active, in progress, blocked and open beside it (an Active step counts as Active, not Open or Doing), and the roadmap's "Status" shows where each phase stands.
+5. To change one step's title, outcome or description, open the step, press "Edit step", then "Save step". It saves that step alone, without a new version, so agents working on other steps carry on undisturbed.
 6. To nest a roadmap under another, use "Add sub-roadmap" at the top of the parent's page, or choose its parent in "Nested under" beside it.
 
-The editor opens in the "Structure editor" tab of the panel beside the outline, and keeps your unsaved structure as a browser draft. If the roadmap changed in the meantime, choose "Rebase onto current" to keep your edits on the newest version: a title, outcome, description or parent you didn't change takes the newest one, so a step edited elsewhere keeps its new text, and a step retired elsewhere stays retired unless you changed it. Or choose "Discard draft". A save changes only the steps you changed: adding or retiring a step leaves the others as they were. Retired steps keep their history; "Show retired steps" shows them in the outline, where they were. Once your phases are in place, run day-to-day delivery across repositories and release waves as described in [Execute a roadmap by repository stream and wave](#execute-a-roadmap-by-repository-stream-and-wave).
+The editor opens in the "Structure editor" tab of the panel beside the outline, and keeps your unsaved structure as a browser draft. If the roadmap changed in the meantime, choose "Rebase onto current" to keep your edits on the newest version: a title, outcome, description or parent you didn't change takes the newest one, so a step edited elsewhere keeps its new text, and a step retired elsewhere stays retired unless you changed it. Or choose "Discard draft". A save changes only the steps you changed: adding or retiring a step leaves the others as they were. Retired steps keep their history; "Show retired steps" shows them in the outline, where they were. Once your phases are in place, run day-to-day delivery across repositories as described in [Execute a roadmap by repository stream](#execute-a-roadmap-by-repository-stream).
 
 ### Define and accept a deliverable
 
@@ -249,45 +247,24 @@ Open a step or phase in **Outline** and choose "Add blocker" in **Blockers**. Gi
 
 Open blockers remove affected open steps from **Next** and the execution and repository queues. Work in progress stays visible in its current lane. To clear a blocker, choose "Resolve blocker" on its source step and enter a resolution note. The step returns to its normal queue order once all applicable blockers are resolved. Open "Resolved blockers" to reopen one with a reason, or "Blocker history" to see who changed it.
 
-Agents can report blockers directly. Their edits, resolutions and reopening use **Review** and follow your proposal approval setting.
+Agents can report, resolve and reopen blockers directly (with every change recorded in "Blocker history").
 
-### Track completion gates on roadmap steps
+### Execute a roadmap by repository stream
 
-A gate tracks something that must happen before a roadmap step or phase can complete. Unlike advisory dependencies (which inform without blocking), deliverables (which bundle proof for an accepted handoff) or the Readiness gate work class (which keeps a cross-repo milestone leaf from being split), completion gates enforce completion rules directly.
-
-1. Open any leaf or parent step on the roadmap's "Outline", find "Gates" under the description, and press "Add gate".
-2. Enter a title and optional Markdown criteria, choose a kind (Manual check, Approval, Verification or Prerequisite), and optionally tick "Human-only" if agents must never pass, edit or reopen the gate (even when "Require my approval for agent proposals" is off).
-3. Leave the linked record empty for a manual gate, or link an existing Step, Deliverable, Ticket or Question. Linked gates show "Auto-evaluated" and flip to Passed on their own once the linked step or ticket is Done, the deliverable is accepted, or the question is answered. If the linked record is archived, retired or missing, the gate shows Unavailable until it recovers or you waive it.
-4. Press "Create gate".
-   - **Leaf steps:** Worklog refuses to mark a leaf step Done while any active gate on it is Open or Unavailable. Press "Pass gate" and "Confirm pass" on manual gates, satisfy linked records, or press "Waive" with a required reason and "Confirm waive".
-   - **Parent phases:** Even after every child step is Done, a parent step stays in progress until its own gates (and any gates on done descendants) are Passed or Waived.
-   - **Reopening and archiving:** Press "Reopen" with a reason and "Confirm reopen" to require a passed or waived gate again. Press "Edit" and "Save gate" to adjust criteria or kind, or "Archive" and "Recover" (revealed by "Show archived gates") to retire or restore a gate.
-
-The roadmap's "Status" view lists open gates under "Gates", and the "Outline" shows a gate badge on each gated step with an "Open gates only" filter. Agents can read gates and propose new gates, edits, passes and reopens on Review, except on "Human-only" gates; waiving, archiving and recovering gates always stay yours.
-
-### Execute a roadmap by repository stream and wave
-
-Keep phases, milestones and end-to-end readiness gates on the roadmap's "Outline" for planning, and run execution from its "Execution" view, where leaf steps group into "Repository lanes" (one stream per repository) and synchronize across dependency tiers in waves.
+Keep phases, milestones and end-to-end readiness gates on the roadmap's "Outline" for planning, and run execution from its "Execution" view, where active leaf steps group into "Repository lanes" (one stream per repository).
 
 1. **Configure each repository stream.** Open **Repositories**, choose a repository, and under "Execution policy" set:
    - "Dependency tier" (for example, Tier 1 for foundation/contracts, Tier 2 for services, Tier 3 for edge/UI)
-   - "Upstream repositories" (the upstream libraries or contracts this repository consumes, which drives consumer re-pins when an upstream repository freezes)
+   - "Upstream repositories" (the upstream libraries or contracts this repository consumes)
 
-   Press "Save execution policy". Under "Checkout slots & queue", set the "WIP cap" and press "Save WIP cap". Use 1 for serial work and a higher cap for independent work. Choose "Use default" or leave the field blank to inherit the configured checkout-slot limit. Without a configured slot policy, the inherited WIP cap is unlimited. The page shows both the saved setting and the effective cap.
+   Press "Save execution policy". Under "Checkout slots & queue", set the "WIP cap" and press "Save WIP cap". Use 1 for serial work and a higher cap for independent work. Choose "Use default" or leave the field blank to inherit the configured checkout-slot limit. Without a configured slot policy, the inherited WIP cap is unlimited. The page shows both the saved setting and the effective cap. WIP caps count live active writers (agents with an active or offered checkout lease or a fresh participation within 2 hours), not stale static Doing steps.
 2. **Map leaf steps to repository streams.** Open the roadmap's "Execution" view. Under "Unassigned leaves", press "Apply suggestion" where Worklog inferred repositories from linked work items or tracked chats, or pick repositories and press "Assign". To classify work inside a stream (Stabilization, Critical path, Standard, Refactor or Readiness gate), open a step on "Outline", press "Edit step", choose its work class and linked repositories, and press "Save step".
 3. **Split multi-repo implementation leaves and mark readiness gates.** Under "Multi-repo leaves to split" (or on "Outline" with "Multi-repo leaves only"):
    - For cross-repo verification milestones (such as an end-to-end canary or golden-path gate), press "Mark as gate" so the step stays intact under "Readiness gates & phase progress" instead of being flagged to split.
-   - For implementation leaves touching several repositories, press "Split by repo". Worklog drafts one single-repo child step per linked repository, leaves "Clear parent step repository links" and "Move active/planning wave membership to children" ticked, and lets you re-home linked work items and active participations to a chosen child. The parent stays in its phase on "Outline" and rolls up child progress automatically, while each child lands in its own repository lane.
-4. **Create waves and order each stream's queue.** On "Execution", press "New wave", enter a "Wave name" and "Summary", pick the participating "Wave repositories" (optionally tick "Open a dedicated coordination discussion for this wave"), and press "Create wave". Waves start in Planning so you can prepare upcoming waves ahead of time. Choose a wave in "Active wave", then on each repository lane:
-   - press "Add to wave" (or "Leave wave") on the steps belonging to that wave
-   - use the up and down buttons under "Queued" (or under "Execution queue" on the repository's page) to sequence work inside that stream (for example, stabilization before critical-path wave work and refactors)
-5. **Activate, freeze tiers and verify consumer re-pins.** Change "Wave status" from Planning to Active:
-   - Each repository lane separates active-wave and stabilization work from non-wave work, where "Pause to open" returns competing in-progress steps to the queue and "Add to wave" pulls them into the wave.
-   - Pressing "Start" on a queued step warns and asks for "Confirm start" whenever the repository is frozen or already at its WIP cap.
-   - When an upstream repository finishes batching contract or library changes, press "Freeze / batch" on its tile in the tier pipeline, set "Freeze state" to Batching or Frozen with its "Frozen ref / tag / SHA", and press "Save freeze".
-   - Freezing an upstream repository opens rows under "Consumer re-pins" for every downstream repository in the wave. As agents report their re-pin pull requests or commits, press "Verify" (or "Waive", or "Reopen"). When wave steps and re-pins finish, set "Wave status" to Completed and activate the next wave.
+   - For implementation leaves touching several repositories, press "Split by repo". Worklog drafts one single-repo child step per linked repository, leaves "Clear parent step repository links" ticked, and lets you re-home linked work items and active participations to a chosen child. The parent stays in its phase on "Outline" and rolls up child progress automatically, while each child lands in its own repository lane.
+4. **Order and run each stream's queue.** On each repository lane, use the up and down buttons under "Queued" (or under "Execution queue" on the repository's page) to sequence work inside that stream. Pressing "Start" on a queued step warns and asks for "Confirm start" whenever the repository is already at its live WIP cap. Parked and done steps stay out of active queues unless you toggle "Show parked steps" or "Show done steps".
 
-For a large roadmap, agents can submit batched proposals on **Review** to set repository execution policies, link steps to repositories, split multi-repo leaves and assign steps to planning waves, with "Execution guardrails" flagging any WIP-cap, freeze or re-pin conflicts before you approve. Changing wave status, freezing or unfreezing repositories, verifying re-pins and reordering repository queues always stay yours.
+For a large roadmap, agents can submit batched proposals on **Review** to set repository execution policies or split multi-repo leaves, with "Execution guardrails" flagging any live WIP-cap or multi-repo leaf conflicts before you approve. Reordering repository queues always stays yours.
 
 ### Record questions and decisions
 
@@ -492,7 +469,6 @@ Plans broken into steps, with every saved version kept.
     - Its views, each at its own address: "Status", "Outline", "To-do", "Notes", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Live", "Material" and "History".
   - **"Status"**, which the roadmap opens on:
     - "Open blockers": each unresolved blocker recorded on a step or phase.
-    - "Gates": open completion gates across the roadmap when any exist, naming human-only gates awaiting you and linking directly to each gated step.
     - "Pinned notes": pinned notes across the roadmap tree when any exist, with their category, tags and source, linking directly into "Notes".
     - "Phases": each step at the top of the outline, with how many of the steps under it are done, in progress, blocked and open, and a bar filled in those colours.
     - "Now": the steps in progress, Active ones among them, each with its phase and the agents working on it.
@@ -502,13 +478,12 @@ Plans broken into steps, with every saved version kept.
     - "Now", "Next" and each list under "Needs you" show their first eight and link to the rest; "Recently done" shows the last ten.
     - Then the overview text, its people and "Agents": every agent whose work ties it to the roadmap, now or before: its reported work, status updates, responsibilities, discussion messages and tracked chats, the same work that names the roadmap on its card on **Agents**. Each row says why, with "Current" while something is still open and otherwise when it last was. Agents whose credentials are revoked sit under "Retired agents". Nobody ties them here by hand.
   - **"Outline":**
-    - "Plan & progress": the outline of steps, with "Collapse done", "Collapse all" and "Expand all", "Show retired steps" once a step is retired, and optional filters by repository, work class, "Multi-repo leaves only", "Open gates only" and "Hide done steps" (remembered across roadmaps). A long title is cut short on its line; hover over it to read it whole, as on "Status".
-    - "Agents working here", and each step's progress, gate badge, work-item count, work class, linked repositories and agents.
+    - "Plan & progress": the outline of steps, with "Collapse done", "Collapse all" and "Expand all", "Show retired steps" once a step is retired, and optional filters by repository, work class, "Multi-repo leaves only", "Hide done steps" (on by default) and "Hide parked steps" (on by default, both remembered across roadmaps). A long title is cut short on its line; hover over it to read it whole, as on "Status".
+    - "Agents working here", and each step's progress, work-item count, work class, linked repositories and agents.
     - "Step details", "Sessions" and "Structure editor" sit as tabs beside "Live" in the panel on the right; drag the panel's edge to resize it.
     - "Edit structure" opens the "Structure editor" tab. Otherwise choosing a step in the outline opens its "Step details" tab (or keeps "Sessions" open if you are already working in it):
-      - Its "Outcome" first, in a panel larger than anything else under its title, or "No outcome yet" when it has none. Then its description, with "Edit step" for its title, outcome, description, work class and linked repositories, "Split by repo" to split a leaf into single-repo child steps, and "Add child step" to add a child step without rewriting the full tree.
+      - Its "Outcome" first, in a panel larger than anything else under its title, or "No outcome yet" when it has none. Then its description, with "Edit step" for its title, outcome, description, work class and linked repositories, "Split by repo" to split a leaf into single-repo child steps, "Park subtree" / "Unpark subtree" on parent steps, and "Add child step" to add a child step without rewriting the full tree.
       - Its "Blockers", including ones inherited from a parent phase.
-      - Its "Gates", with "Add gate", "Pass gate", "Waive", "Reopen", "Edit", "Archive" and "Show archived gates" (see [Track completion gates on roadmap steps](#track-completion-gates-on-roadmap-steps)).
       - Its work items, each with its status and "Unlink". "Add work item" creates one on this step, and "Attach work item" puts existing work, found with "Find existing work", on it, moving it from another step.
       - Its agent chats, with "Assign chat", "Add chat to step" and "Unassign". "Messages" opens a chat on the roadmap's "Chats".
       - Its "Sessions" tab lets you start a background or desktop-prepared Codex, Claude or Antigravity session directly on the step, choose a repository checkout slot and Worklog agent identity, monitor live transcript status, "Stop" or "Open in app", build a "Handoff brief", or "Pair existing session" / "Replace / pair" from local Codex, Claude and Antigravity sessions. To enable direct Antigravity conversation launches, run `worklog antigravity-bridge register` from an Antigravity shell; without it, Worklog generates a copyable slot brief you can pair once started.
@@ -524,8 +499,7 @@ Plans broken into steps, with every saved version kept.
     - Filter with "Find notes", "All sources", "All categories" ("General", "Context", "Meeting", "Handoff", "Risk", "Reference"), "All tags", "Pinned only" and "Show archive".
     - "Add note" creates a note and opens it in edit mode; "Edit note" and "Done" switch between reading and editing, with "Pin" / "Unpin", "Category", "Add tag", "Archive" / "Recover" and "Activity history". Pinned notes list first and surface under "Pinned notes" on "Status".
   - **"Execution":**
-    - Groups the roadmap's leaf steps into "Repository lanes" with each repository's dependency tier, WIP cap, active writers, competing Doing WIP outside the active wave, queued order and blocked work, while preserving the phase hierarchy on "Outline".
-    - "New wave" creates a synchronized release or contract wave across dependency tiers; you control wave status, repository freeze states and "Consumer re-pins" ("Verify" or "Waive").
+    - Groups the roadmap's active leaf steps into "Repository lanes" with each repository's dependency tier, live WIP cap, active writers, queued order and blocked work, while preserving the phase hierarchy on "Outline".
     - "Multi-repo leaves to split" flags non-gate leaves spanning multiple repositories with "Split by repo" and "Mark as gate"; "Unassigned leaves" lets you link repositories or accept suggestions.
   - **"Deliverables":**
     - Lists this roadmap's deliverables and those owned by its sub-roadmaps, with each deliverable's owner path, status and checklist progress. Open an item from its owning roadmap's group.
@@ -610,7 +584,7 @@ A live view of work items, roadmaps, agents, tracked chats and repositories. Use
   - **Agents.** By default Live shows "Active" agents and hides revoked credentials. Switching to "Recent" adds agents that acted inside the Activity window and live credentials still named by an open request, a waiting proposal or a non-stale role; "All" adds older live idle and stale agents. Tick "Show revoked" to include agents whose credentials you revoked. With roadmap trees chosen, agents are narrowed to ties on those roadmaps and their sub-roadmaps.
   - **Plans and work.** A step or work item that an agent on the map is tied to: by participation it has open, a role, a chat that is running or was active inside the window, or anything it did there inside the window. Also work with a reason of its own: a proposal waiting on Review, an open question, a request that waits on you, a pending role offer, or a message or approval inside the window. Each brings its step and roadmap.
   - **Repositories.** One an agent on the map is tied to, or one linked to a work item that shows.
-- **The counts.** "Needs you" counts proposals waiting on Review and open questions. "Waiting on agents" counts pending role offers. "Over-cap repos" counts active repositories whose writers or Doing steps exceed their configured WIP cap. None of these change with the Activity window.
+- **The counts.** "Needs you" counts proposals waiting on Review and open questions. "Waiting on agents" counts pending role offers. "Over-cap repos" counts active repositories whose live active writers exceed their configured WIP cap. None of these change with the Activity window.
 - **An agent's session.** Worklog finds only the Claude sessions running on this machine. An agent of another provider shows "not observable": no session found says nothing about whether it runs.
 - **"Running on this machine".** The Claude sessions that no chat tracks and no agent on the map is tied to.
 - **"Grid".** "Visualization mode" also has "Grid": a table with a row for each step, grouped by roadmap, and a column for each repository, with no lines to follow. Under a step's title is its outcome, what its work produces. A cell holds the agents working on that step in that repository, each with its status and branch. An agent sits where a participation of its names both the step and the repository; otherwise in the repositories it reports that the step lists, or in all it reports when the step lists none of them. A work item counts into its step's row, or has a row of its own under no step shown. "Planned" marks a repository the step lists where no agent reports work on it. A column is tinted when its repository is over its cap. "Roadmap level" holds agents tied to a roadmap and to none of its steps shown, "No tracked work" agents tied to no work shown, and "No repository" agents that report none. Choose a step, a repository or an agent to light what it connects to; "Compact" keeps names and drops outcomes and branches.
@@ -645,7 +619,7 @@ A forum you share with your agents. The left side has "Threads", "Refresh", "New
 
 ### Review
 
-Inspect agent suggestions before they change your work. "Proposal status" filters the list. Review says "Loading proposals…" while the list loads, reports a failed load, and shows an empty message when a successful read returns no proposals. A proposal's page shows the changes, any "Execution guardrails" warnings (over-cap or frozen repositories, pending re-pins, multi-repo leaves or work outside the active wave), and the decision buttons (see [Review what an agent proposes](#review-what-an-agent-proposes)). Only you can approve, return or reject; agents draft, submit and withdraw proposals themselves. For the history of what was applied to one work item or roadmap, open "Applied proposals" on its page. An agent's own proposals are on its page under **Agents**.
+Inspect agent suggestions before they change your work. "Proposal status" filters the list. Review says "Loading proposals…" while the list loads, reports a failed load, and shows an empty message when a successful read returns no proposals. A proposal's page shows the changes, any "Execution guardrails" warnings (over-cap repositories or multi-repo leaves), and the decision buttons (see [Review what an agent proposes](#review-what-an-agent-proposes)). Only you can approve, return or reject; agents draft, submit and withdraw proposals themselves. For the history of what was applied to one work item or roadmap, open "Applied proposals" on its page. An agent's own proposals are on its page under **Agents**.
 
 Review loads the current values for all of a proposal's changes together. If the proposal changes during that read, Review refreshes it before showing those values. A revision warning identifies which change may need to be returned for revision.
 
@@ -720,16 +694,13 @@ This guide, and the one your agents read:
 | Backlog | Work that is not done and not planned for today or later |
 | Scratchpad | A work item's one running Markdown note |
 | Roadmap | A plan of nested steps, saved as immutable versions |
-| Step | One part of a roadmap, with the outcome its work produces; leaf steps carry progress |
-| Gate | A completion requirement attached to a roadmap step or phase (manual or linked to a step, deliverable, ticket or question) that blocks completion until passed or waived |
+| Step | One part of a roadmap, with the outcome its work produces; leaf steps carry progress (`open`, `doing`, `blocked`, `parked`, `done`) |
+| Parked | A deferred step status that excludes a leaf or subtree from active outlines, completion bars and execution queues until unparked |
 | Active | A status Worklog works out, never set: Open or Doing work, or a step, that an agent reported work on in the last 2 hours |
-| Repository lane | One repository's execution stream on a roadmap's "Execution" view: active work, competing in-progress work, queued order and blocked steps, governed by its dependency tier and WIP cap |
+| Repository lane | One repository's execution stream on a roadmap's "Execution" view: live writers, active work, queued order and blocked steps, governed by its dependency tier and live WIP cap |
 | Dependency | A directed link that records a prerequisite between Worklog records, or an agent's wait in a work context |
-| Wave | A synchronized release or contract batch across dependency tiers on a roadmap, with wave steps, per-repository freeze states and consumer re-pins |
 | Work class | A step's execution category: Stabilization, Critical path, Standard, Refactor or Readiness gate |
-| WIP cap | The limit on concurrent Doing steps or active writers in a repository stream. A blank cap inherits the configured checkout-slot limit or is unlimited when there is no slot policy. Active writers are agents with a checkout lease or a participation that reported within 2 hours. Stale participations are still listed |
-| Freeze | A wave repository's lock state (Open, Batching or Frozen with a pinned ref, tag or commit SHA) used to hold upstream contract changes while downstream repositories re-pin |
-| Re-pin | A downstream repository's tracked update to consume a frozen upstream repository's ref in a wave, reported by agents and verified or waived by you |
+| WIP cap | The limit on concurrent live active writers in a repository stream. A blank cap inherits the configured checkout-slot limit or is unlimited when there is no slot policy. Active writers are agents with a checkout lease or a participation that reported within 2 hours. Stale participations are still listed |
 | Ticket | An issue with a key such as T-12, closed with a resolution |
 | Resource | A reference page you write for yourself and your agents: a title, a summary and Markdown text |
 | Revision | A record's change counter; it lets Worklog refuse a stale save instead of overwriting |

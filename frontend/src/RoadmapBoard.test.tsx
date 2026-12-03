@@ -114,7 +114,7 @@ beforeEach(() => {
       writes.push({ url, method, body: JSON.parse(String(init?.body)) });
       return Response.json({ id: ROADMAP, revision: 5 });
     }
-    if (url.endsWith(`/roadmaps/${ROADMAP}`)) return Response.json(served);
+    if (url.split("?")[0].endsWith(`/roadmaps/${ROADMAP}`)) return Response.json(served);
     if (url.endsWith(`/roadmaps/${ROADMAP}/board`)) return Response.json(board);
     if (url.endsWith(`/roadmaps/${ROADMAP}/agents`))
       return Response.json({
@@ -317,7 +317,7 @@ it("marks Active steps in the outline beside the progress the person set", async
     within(progress)
       .getAllByRole("option")
       .map((o) => o.textContent),
-  ).toEqual(["Open", "Doing", "Blocked", "Done"]);
+  ).toEqual(["Open", "Doing", "Blocked", "Parked", "Done"]);
   const pack = (
     await screen.findByRole("combobox", { name: "Progress for Pack" })
   ).closest("li") as HTMLElement;

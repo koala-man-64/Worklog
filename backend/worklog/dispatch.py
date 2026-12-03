@@ -1,4 +1,4 @@
-"""Read-only Repo + Wave execution dispatch projection and shared execution guardrails (schema v35)."""
+"""Read-only per-repository execution dispatch projection and shared execution guardrails."""
 
 from __future__ import annotations
 
@@ -8,14 +8,13 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from . import blockers, gates
+from . import blockers
 from .common import AppError, rows_in
 from .discussions import DiscussionService
 from .leases import repository_slot_summaries
 from .plans import _row as _roadmap_row
-from .plans import outline_order
+from .plans import derive_step_statuses, outline_order
 from .repository_links import repository_dependencies
-from .waves import WaveService
 
 STALE_AFTER = timedelta(hours=2)
 WORK_CLASS_RANK = {
@@ -97,7 +96,7 @@ def _active_writers_by_repo(conn: sqlite3.Connection, repo_ids: list[str]) -> tu
 
 
 def _doing_counts_by_repo(conn: sqlite3.Connection, repo_ids: list[str]) -> dict[str, int]:
-    """Active non-retired leaf steps currently in 'doing' per repository across non-archived roadmaps."""
+    """Informational count of non-retired leaf steps currently in 'doing' per repository across non-archived roadmaps."""
     unique = list(dict.fromkeys(repo_ids))
     counts = dict.fromkeys(unique, 0)
     if not unique:
@@ -188,52 +187,6 @@ def dispatch_advisories(conn: sqlite3.Connection, repo_ids: list[str], step_ids:
     writers, _ = _active_writers_by_repo(conn, live_repo_ids)
     doing = _doing_counts_by_repo(conn, live_repo_ids)
 
-    frozen_by_repo: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    repins_by_repo: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    if live_repo_ids:
-        for r in rows_in(
-            conn,
-            "SELECT wr.repository_id,wr.freeze_status,wr.frozen_ref,w.id AS wave_id,w.name AS wave_name,w.roadmap_id "
-            "FROM wave_repositories wr JOIN waves w ON w.id=wr.wave_id "
-            "WHERE wr.repository_id IN ({}) AND wr.freeze_status IN ('batching','frozen') "
-            "AND w.archived=0 AND w.status IN ('planning','active') "
-            "ORDER BY w.status='active' DESC,w.position,w.id",
-            live_repo_ids,
-        ):
-            frozen_by_repo[r["repository_id"]].append({
-                "waveId": r["wave_id"],
-                "waveName": r["wave_name"],
-                "roadmapId": r["roadmap_id"],
-                "freezeStatus": r["freeze_status"],
-                "frozenRef": r["frozen_ref"],
-            })
-        # Query pending repins cleanly for upstream or consumer in live_repo_ids.
-        marks = ",".join("?" for _ in live_repo_ids)
-        for r in conn.execute(
-            f"SELECT rp.wave_id,w.name AS wave_name,rp.upstream_repo_id,u.name AS upstream_repo_name,"
-            f"rp.consumer_repo_id,c.name AS consumer_repo_name,rp.status "
-            f"FROM wave_repins rp JOIN waves w ON w.id=rp.wave_id "
-            f"JOIN repositories u ON u.id=rp.upstream_repo_id "
-            f"JOIN repositories c ON c.id=rp.consumer_repo_id "
-            f"WHERE (rp.upstream_repo_id IN ({marks}) OR rp.consumer_repo_id IN ({marks})) "
-            f"AND rp.status IN ('pending','in_progress') AND w.archived=0 AND w.status IN ('planning','active') "
-            f"ORDER BY w.position,u.name COLLATE NOCASE,c.name COLLATE NOCASE",
-            [*live_repo_ids, *live_repo_ids],
-        ):
-            entry = {
-                "waveId": r["wave_id"],
-                "waveName": r["wave_name"],
-                "upstreamRepoId": r["upstream_repo_id"],
-                "upstreamRepoName": r["upstream_repo_name"],
-                "consumerRepoId": r["consumer_repo_id"],
-                "consumerRepoName": r["consumer_repo_name"],
-                "status": r["status"],
-            }
-            if r["upstream_repo_id"] in repo_rows:
-                repins_by_repo[r["upstream_repo_id"]].append(entry)
-            if r["consumer_repo_id"] in repo_rows and r["consumer_repo_id"] != r["upstream_repo_id"]:
-                repins_by_repo[r["consumer_repo_id"]].append(entry)
-
     repo_advisories = []
     for rid in sorted(live_repo_ids, key=lambda x: (repo_rows[x]["name"].casefold(), x)):
         row = repo_rows[rid]
@@ -249,13 +202,10 @@ def dispatch_advisories(conn: sqlite3.Connection, repo_ids: list[str], step_ids:
             "tier": row["tier"],
             "activeWriters": active_w,
             "doingSteps": doing_s,
-            "overWipCap": bool(eff_cap is not None and (active_w > eff_cap or doing_s > eff_cap)),
-            "frozenWaves": frozen_by_repo.get(rid, []),
-            "pendingRepins": repins_by_repo.get(rid, []),
+            "overWipCap": bool(eff_cap is not None and active_w > eff_cap),
         })
 
     multi_repo_steps: list[dict[str, Any]] = []
-    competing_wave_steps: list[dict[str, Any]] = []
     if step_list:
         step_rows = rows_in(
             conn,
@@ -264,21 +214,6 @@ def dispatch_advisories(conn: sqlite3.Connection, repo_ids: list[str], step_ids:
             "FROM steps s WHERE s.id IN ({})",
             step_list,
         )
-        roadmap_ids = list({r["roadmap_id"] for r in step_rows})
-        active_waves_by_roadmap: dict[str, tuple[str, str]] = {}
-        wave_step_membership: dict[str, set[str]] = defaultdict(set)
-        if roadmap_ids:
-            for w in rows_in(
-                conn,
-                "SELECT id,roadmap_id,name FROM waves WHERE roadmap_id IN ({}) AND archived=0 AND status='active' "
-                "ORDER BY position,created_at,id",
-                roadmap_ids,
-            ):
-                active_waves_by_roadmap.setdefault(w["roadmap_id"], (w["id"], w["name"]))
-            active_wids = [wid for wid, _ in active_waves_by_roadmap.values()]
-            if active_wids:
-                for wid, sid in rows_in(conn, "SELECT wave_id,step_id FROM wave_steps WHERE wave_id IN ({})", active_wids):
-                    wave_step_membership[wid].add(sid)
         for st in step_rows:
             if st["retired"] or st["has_children"]:
                 continue
@@ -290,32 +225,26 @@ def dispatch_advisories(conn: sqlite3.Connection, repo_ids: list[str], step_ids:
                     "roadmapId": st["roadmap_id"],
                     "repositoryIds": rids,
                 })
-            active_wave = active_waves_by_roadmap.get(st["roadmap_id"])
-            if active_wave is not None and st["work_class"] != "stabilization":
-                wid, wname = active_wave
-                if st["id"] not in wave_step_membership[wid]:
-                    competing_wave_steps.append({
-                        "stepId": st["id"],
-                        "stepTitle": st["title"],
-                        "roadmapId": st["roadmap_id"],
-                        "activeWaveId": wid,
-                        "activeWaveName": wname,
-                    })
 
     return {
         "repositories": repo_advisories,
         "multiRepoSteps": multi_repo_steps,
-        "competingWaveSteps": competing_wave_steps,
     }
 
 
 class DispatchService:
     def __init__(self, db: Any = None):
         self.db = db
-        self.waves = WaveService(db)
 
-    def roadmap_dispatch(self, conn: sqlite3.Connection, roadmap_id: str, *, wave_id: str | None = None,
-                         repository_id: str | None = None, include_done: bool = False) -> dict[str, Any]:
+    def roadmap_dispatch(
+        self,
+        conn: sqlite3.Connection,
+        roadmap_id: str,
+        *,
+        repository_id: str | None = None,
+        include_done: bool = False,
+        include_parked: bool = False,
+    ) -> dict[str, Any]:
         rm = _roadmap_row(conn, roadmap_id)
         # Lean step read: no description/outcome prose, keeping payload small even at 500+ steps.
         step_rows = conn.execute(
@@ -336,35 +265,14 @@ class DispatchService:
             for r in step_rows
         ]
         by_id = {s["id"]: s for s in steps}
-        gate_summaries = gates.summaries_by_step(conn, by_id)
         blocker_summaries = blockers.summaries_for_roadmaps(conn, [roadmap_id])
         for sid, s in by_id.items():
-            s["gateSummary"] = gate_summaries.get(sid, gates.empty_summary())
             s["blockerSummary"] = blocker_summaries.get(sid, blockers.empty_summary())
         children: dict[str | None, list[dict[str, Any]]] = defaultdict(list)
         for s in steps:
             children[s["parentId"]].append(s)
 
-        def derive(step: dict[str, Any]) -> tuple[str, bool]:
-            kids = children.get(step["id"], [])
-            summary = step["gateSummary"]
-            if kids:
-                results = [derive(k) for k in kids]
-                states = [st for st, _ in results]
-                all_eff_done = all(eff for _, eff in results)
-                if all_eff_done and summary["blocking"] == 0:
-                    step["status"] = "done"
-                elif "blocked" in states:
-                    step["status"] = "blocked"
-                elif any(x in {"doing", "done"} for x in states):
-                    step["status"] = "doing"
-                else:
-                    step["status"] = "open"
-                return step["status"], step["status"] == "done"
-            return step["status"], (step["status"] == "done" and summary["blocking"] == 0)
-
-        for root in children.get(None, []):
-            derive(root)
+        derive_step_statuses(steps)
 
         ordered = outline_order(steps)
         outline_index = {s["id"]: idx for idx, s in enumerate(ordered)}
@@ -393,38 +301,12 @@ class DispatchService:
             step_repos[sid].append(rid)
             repo_step_pos[(rid, sid)] = pos
 
-        waves_list = self.waves.list_waves(conn, roadmap_id, archived=False)["items"]
-        active_wave: dict[str, Any] | None = None
-        if wave_id is not None:
-            match = next((w for w in waves_list if w["id"] == wave_id), None)
-            if match is None:
-                raise AppError(404, "not_found", "Wave not found on this roadmap")
-            active_wave = self.waves.detail(conn, match["id"])
-        else:
-            default_wave = next((w for w in waves_list if w["status"] == "active"), None) or next(
-                (w for w in waves_list if w["status"] == "planning"), None
-            )
-            if default_wave is not None:
-                active_wave = self.waves.detail(conn, default_wave["id"])
-
-        # Map each step to its active/planning wave ID (at most one).
-        step_wave_id: dict[str, str] = {}
-        for sid, wid in conn.execute(
-            "SELECT ws.step_id,ws.wave_id FROM wave_steps ws JOIN waves w ON w.id=ws.wave_id "
-            "WHERE w.roadmap_id=? AND w.archived=0 AND w.status IN ('active','planning') "
-            "ORDER BY w.status='active' DESC,w.position,w.id",
-            (roadmap_id,),
-        ):
-            step_wave_id.setdefault(sid, wid)
-
-        active_wave_step_ids = set(active_wave["stepIds"]) if active_wave else set()
-        active_wave_repos = {r["repositoryId"]: r for r in active_wave["repositories"]} if active_wave else {}
-
-        # Gather every repository appearing in steps or active wave.
+        # Gather every repository appearing in steps (excluding pure parked-only repos unless include_parked).
         lane_repo_ids: set[str] = set()
-        for rids in step_repos.values():
-            lane_repo_ids.update(rids)
-        lane_repo_ids.update(active_wave_repos)
+        for leaf in leaves:
+            if leaf["status"] == "parked" and not include_parked:
+                continue
+            lane_repo_ids.update(step_repos.get(leaf["id"], ()))
         if repository_id is not None:
             lane_repo_ids.add(repository_id)
 
@@ -466,7 +348,6 @@ class DispatchService:
 
         def step_card(st: dict[str, Any], repo_id: str | None = None) -> dict[str, Any]:
             rids = step_repos.get(st["id"], [])
-            wid = step_wave_id.get(st["id"])
             return {
                 "id": st["id"],
                 "title": st["title"],
@@ -475,12 +356,9 @@ class DispatchService:
                 "workClass": st["workClass"],
                 "repositoryIds": rids,
                 "multiRepo": len(rids) >= 2 and st["workClass"] != "gate",
-                "waveId": wid,
-                "inActiveWave": bool(active_wave is not None and st["id"] in active_wave_step_ids),
                 "queuePosition": repo_step_pos.get((repo_id, st["id"])) if repo_id else None,
                 "phasePath": phase_path(st["id"]),
                 "activeAgents": step_agents.get(st["id"], []),
-                "gateSummary": st["gateSummary"],
                 "blockerSummary": st["blockerSummary"],
             }
 
@@ -488,7 +366,6 @@ class DispatchService:
             return blockers.holds_open_work(step["status"], step["blockerSummary"])
 
         repo_lanes = []
-        competing_doing_total = 0
         for rid in visible_repo_ids:
             repo = repo_rows[rid]
             slot = slot_summaries[rid]
@@ -499,35 +376,22 @@ class DispatchService:
                 pos = repo_step_pos.get((_rid, st["id"]))
                 return (
                     WORK_CLASS_RANK.get(st["workClass"], 3),
-                    0 if (active_wave is not None and st["id"] in active_wave_step_ids) else 1,
                     pos if pos is not None else 10**9,
                     outline_index[st["id"]],
                 )
 
             doing_all = sorted((s for s in repo_leaves if s["status"] == "doing"), key=sort_key)
-            doing_in_wave: list[dict[str, Any]] = []
-            competing_wip: list[dict[str, Any]] = []
-            for st in doing_all:
-                card = step_card(st, rid)
-                if active_wave is not None and not card["inActiveWave"] and st["workClass"] != "stabilization":
-                    competing_wip.append(card)
-                else:
-                    doing_in_wave.append(card)
-            competing_doing_total += len(competing_wip)
+            doing_cards = [step_card(s, rid) for s in doing_all]
             queued = [step_card(s, rid) for s in sorted((s for s in repo_leaves if s["status"] == "open" and not held(s)), key=sort_key)]
             blocked = [step_card(s, rid) for s in sorted((s for s in repo_leaves if s["status"] == "blocked" or held(s)), key=sort_key)]
+            parked_leaves = [s for s in repo_leaves if s["status"] == "parked"]
+            parked_cards = [step_card(s, rid) for s in sorted(parked_leaves, key=sort_key)] if include_parked else []
             done_leaves = [s for s in repo_leaves if s["status"] == "done"]
             done_cards = [step_card(s, rid) for s in sorted(done_leaves, key=sort_key)] if include_done else []
 
             active_w = writers_by_repo.get(rid, 0)
             doing_count = len(doing_all)
-            over_cap = bool(eff_cap is not None and (active_w > eff_cap or doing_count > eff_cap))
-            freeze_entry = active_wave_repos.get(rid)
-            wave_repins = [
-                rp for rp in (active_wave["repins"] if active_wave else [])
-                if rp["upstreamRepoId"] == rid or rp["consumerRepoId"] == rid
-            ]
-            tier = freeze_entry["tier"] if (freeze_entry and freeze_entry["tier"] is not None) else repo["tier"]
+            over_cap = bool(eff_cap is not None and active_w > eff_cap)
             repo_lanes.append({
                 "repositoryId": rid,
                 "repositoryName": repo["name"],
@@ -535,7 +399,7 @@ class DispatchService:
                 "discussionId": home_discussions.get(rid),
                 "wipCap": repo["wip_cap"],
                 "effectiveWipCap": eff_cap,
-                "tier": tier,
+                "tier": repo["tier"],
                 "upstreamIds": deps[rid]["upstreamIds"],
                 "downstreamIds": deps[rid]["downstreamIds"],
                 "slotSummary": {
@@ -551,14 +415,13 @@ class DispatchService:
                 "activeWriters": active_w,
                 "doingCount": doing_count,
                 "overWipCap": over_cap,
-                "freezeState": freeze_entry,
-                "repins": wave_repins,
-                "doing": doing_in_wave,
-                "competingWip": competing_wip,
+                "doing": doing_cards,
                 "queued": queued,
                 "blocked": blocked,
+                "parked": parked_cards,
                 "done": done_cards,
                 "blockedCount": len(blocked),
+                "parkedCount": len(parked_leaves),
                 "doneCount": len(done_leaves),
                 "participations": parts_by_repo.get(rid, []),
             })
@@ -573,14 +436,17 @@ class DispatchService:
             step_card(s)
             for s in sorted(
                 (s for s in leaves if len(step_repos.get(s["id"], ())) >= 2 and s["workClass"] != "gate"
-                 and (include_done or s["status"] != "done")),
+                 and (include_done or s["status"] != "done")
+                 and (include_parked or s["status"] != "parked")),
                 key=lambda st: (0 if st["status"] == "doing" else 1, outline_index[st["id"]]),
             )
         ]
 
         unassigned_raw = [
             s for s in leaves
-            if len(step_repos.get(s["id"], ())) == 0 and (include_done or s["status"] != "done")
+            if len(step_repos.get(s["id"], ())) == 0
+            and (include_done or s["status"] != "done")
+            and (include_parked or s["status"] != "parked")
         ]
         catalog_repos = [
             {"id": r["id"], "name": r["name"]}
@@ -592,11 +458,13 @@ class DispatchService:
             for s in unassigned_raw
         ]
 
-        # Readiness gates: workClass=='gate' leaves + top-level phases with leaf progress rollup.
-        gate_leaves = [step_card(s) for s in leaves if s["workClass"] == "gate"]
+        # Readiness milestones: workClass=='gate' leaves (excluding parked unless requested) + top-level phase rollups.
+        gate_leaves = [
+            step_card(s) for s in leaves
+            if s["workClass"] == "gate" and (include_parked or s["status"] != "parked")
+        ]
         phase_rollups = []
         for root in children.get(None, []):
-            # Collect descendant leaves of root.
             stack = [root]
             root_leaves: list[dict[str, Any]] = []
             while stack:
@@ -615,6 +483,7 @@ class DispatchService:
                 "doingLeaves": sum(1 for x in root_leaves if x["status"] == "doing"),
                 "blockedLeaves": sum(1 for x in root_leaves if x["status"] == "blocked" or held(x)),
                 "openLeaves": sum(1 for x in root_leaves if x["status"] == "open" and not held(x)),
+                "parkedLeaves": sum(1 for x in root_leaves if x["status"] == "parked"),
             })
 
         return {
@@ -628,15 +497,12 @@ class DispatchService:
                 "totalLeaves": len(leaves),
                 "doingLeaves": sum(1 for s in leaves if s["status"] == "doing"),
                 "blockedLeaves": sum(1 for s in leaves if s["status"] == "blocked" or held(s)),
+                "parkedLeaves": sum(1 for s in leaves if s["status"] == "parked"),
                 "doneLeaves": sum(1 for s in leaves if s["status"] == "done"),
                 "overCapRepos": sum(1 for lane in repo_lanes if lane["overWipCap"]),
-                "competingDoingCount": competing_doing_total,
                 "multiRepoLeafCount": len(multi_repo_leaves),
                 "unassignedLeafCount": len(unassigned_leaves),
-                "pendingRepinCount": active_wave["pendingRepinCount"] if active_wave else 0,
             },
-            "waves": waves_list,
-            "activeWave": active_wave,
             "repoLanes": repo_lanes,
             "multiRepoLeaves": multi_repo_leaves,
             "unassignedLeaves": unassigned_leaves,
@@ -646,64 +512,20 @@ class DispatchService:
             },
         }
 
-    def repository_queue(self, conn: sqlite3.Connection, repository_id: str, *, include_done: bool = False) -> dict[str, Any]:
+    def repository_queue(
+        self,
+        conn: sqlite3.Connection,
+        repository_id: str,
+        *,
+        include_done: bool = False,
+        include_parked: bool = False,
+    ) -> dict[str, Any]:
         repo = conn.execute("SELECT * FROM repositories WHERE id=?", (repository_id,)).fetchone()
         if repo is None:
             raise AppError(404, "not_found", "Repository not found")
         slot = repository_slot_summaries(conn, [repository_id])[repository_id]
         deps = repository_dependencies(conn, [repository_id])[repository_id]
         writers, parts_by_repo = _active_writers_by_repo(conn, [repository_id])
-
-        # Active/planning wave freezes & pending repins touching this repo across all roadmaps.
-        freezes = [
-            {
-                "waveId": r["wave_id"],
-                "waveName": r["wave_name"],
-                "roadmapId": r["roadmap_id"],
-                "roadmapTitle": r["roadmap_title"],
-                "tier": r["tier"] if r["tier"] is not None else repo["tier"],
-                "freezeStatus": r["freeze_status"],
-                "frozenRef": r["frozen_ref"],
-                "frozenAt": r["frozen_at"],
-                "notes": r["notes"],
-            }
-            for r in conn.execute(
-                "SELECT wr.*,w.name AS wave_name,w.roadmap_id,rm.title AS roadmap_title "
-                "FROM wave_repositories wr JOIN waves w ON w.id=wr.wave_id "
-                "JOIN roadmaps rm ON rm.id=w.roadmap_id "
-                "WHERE wr.repository_id=? AND w.archived=0 AND rm.archived=0 AND w.status IN ('planning','active') "
-                "ORDER BY w.status='active' DESC,w.position,w.id",
-                (repository_id,),
-            )
-        ]
-        repins = [
-            {
-                "waveId": r["wave_id"],
-                "waveName": r["wave_name"],
-                "upstreamRepoId": r["upstream_repo_id"],
-                "upstreamRepoName": r["upstream_repo_name"],
-                "consumerRepoId": r["consumer_repo_id"],
-                "consumerRepoName": r["consumer_repo_name"],
-                "status": r["status"],
-                "pinnedRef": r["pinned_ref"],
-                "prUrl": r["pr_url"],
-                "commitSha": r["commit_sha"],
-                "reportedByLabel": r["reported_by_label"],
-                "verifiedAt": r["verified_at"],
-                "revision": r["revision"],
-                "updatedAt": r["updated_at"],
-            }
-            for r in conn.execute(
-                "SELECT rp.*,w.name AS wave_name,u.name AS upstream_repo_name,c.name AS consumer_repo_name "
-                "FROM wave_repins rp JOIN waves w ON w.id=rp.wave_id "
-                "JOIN repositories u ON u.id=rp.upstream_repo_id "
-                "JOIN repositories c ON c.id=rp.consumer_repo_id "
-                "WHERE (rp.upstream_repo_id=? OR rp.consumer_repo_id=?) "
-                "AND w.archived=0 AND w.status IN ('planning','active') "
-                "ORDER BY w.position,u.name COLLATE NOCASE,c.name COLLATE NOCASE",
-                (repository_id, repository_id),
-            )
-        ]
 
         # All active leaf steps linked to this repo across non-archived roadmaps.
         rows = conn.execute(
@@ -718,17 +540,8 @@ class DispatchService:
         ).fetchall()
         step_ids = [r["id"] for r in rows]
         blocker_summaries = blockers.summaries_for_roadmaps(conn, (r["roadmap_id"] for r in rows))
-        wave_by_step: dict[str, tuple[str, str, str]] = {}
         repo_counts: dict[str, int] = defaultdict(int)
         if step_ids:
-            for sid, wid, wname, wstatus in rows_in(
-                conn,
-                "SELECT ws.step_id,w.id,w.name,w.status FROM wave_steps ws JOIN waves w ON w.id=ws.wave_id "
-                "WHERE ws.step_id IN ({}) AND w.archived=0 AND w.status IN ('active','planning') "
-                "ORDER BY w.status='active' DESC,w.position,w.id",
-                step_ids,
-            ):
-                wave_by_step.setdefault(sid, (wid, wname, wstatus))
             for sid, cnt in rows_in(
                 conn,
                 "SELECT step_id,COUNT(*) FROM step_repositories WHERE step_id IN ({}) GROUP BY step_id",
@@ -743,7 +556,6 @@ class DispatchService:
             return blockers.holds_open_work(r["status"], blocker_summary(r))
 
         def entry(r: sqlite3.Row) -> dict[str, Any]:
-            w = wave_by_step.get(r["id"])
             return {
                 "id": r["id"],
                 "roadmapId": r["roadmap_id"],
@@ -753,18 +565,13 @@ class DispatchService:
                 "revision": r["revision"],
                 "workClass": r["work_class"],
                 "queuePosition": r["queue_position"],
-                "waveId": w[0] if w else None,
-                "waveName": w[1] if w else None,
-                "waveStatus": w[2] if w else None,
                 "multiRepo": repo_counts.get(r["id"], 1) >= 2 and r["work_class"] != "gate",
                 "blockerSummary": blocker_summary(r),
             }
 
         def order(r: sqlite3.Row) -> tuple:
-            w = wave_by_step.get(r["id"])
             return (
                 WORK_CLASS_RANK.get(r["work_class"], 3),
-                0 if (w and w[2] == "active") else 1 if w else 2,
                 r["queue_position"] if r["queue_position"] is not None else 10**9,
                 r["roadmap_title"].casefold(),
                 r["step_position"],
@@ -774,6 +581,8 @@ class DispatchService:
         doing = [entry(r) for r in sorted((r for r in rows if r["status"] == "doing"), key=order)]
         queued = [entry(r) for r in sorted((r for r in rows if r["status"] == "open" and not held(r)), key=order)]
         blocked = [entry(r) for r in sorted((r for r in rows if r["status"] == "blocked" or held(r)), key=order)]
+        parked_rows = [r for r in rows if r["status"] == "parked"]
+        parked = [entry(r) for r in sorted(parked_rows, key=order)] if include_parked else []
         done_rows = [r for r in rows if r["status"] == "done"]
         done = [entry(r) for r in sorted(done_rows, key=order)] if include_done else []
 
@@ -789,13 +598,13 @@ class DispatchService:
             "downstreamIds": deps["downstreamIds"],
             "activeWriters": active_w,
             "doingCount": len(doing),
-            "overWipCap": bool(eff_cap is not None and (active_w > eff_cap or len(doing) > eff_cap)),
-            "freezes": freezes,
-            "repins": repins,
+            "overWipCap": bool(eff_cap is not None and active_w > eff_cap),
             "participations": parts_by_repo.get(repository_id, []),
             "doing": doing,
             "queued": queued,
             "blocked": blocked,
+            "parked": parked,
             "done": done,
+            "parkedCount": len(parked_rows),
             "doneCount": len(done_rows),
         }

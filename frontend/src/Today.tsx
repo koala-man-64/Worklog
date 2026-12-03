@@ -167,7 +167,6 @@ function EntryTabs({ entry, date }: { entry: Entry; date: string }) {
                   ownerType="item"
                   ownerId={itemId}
                   files={item.attachments}
-                  references={item.references ?? []}
                   heading={false}
                 />
               )}

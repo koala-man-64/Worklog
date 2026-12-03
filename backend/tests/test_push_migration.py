@@ -68,15 +68,19 @@ def test_v35_and_populated_v36_upgrades_preserve_existing_records(tmp_path):
     after_version, after_shape, after_rows = contents(path)
     assert after_version == SCHEMA_VERSION
     assert after_shape == sealed.current()
+    from test_repo_execution_schema import V46_DROPPED_TABLES
+
     for table, rows in before_rows.items():
-        if table == "discussion_messages":
+        if table in V46_DROPPED_TABLES:
+            assert rows == []
+        elif table == "discussion_messages":
             assert [row[:-1] for row in after_rows[table]] == rows
             assert [row[-1] for row in after_rows[table]] == [None] * len(rows)
         else:
             assert after_rows[table] == rows, table
     for table in (*V36_TABLES, *V37_TABLES):
         assert after_rows[table] == []
-    for table in ("deliverables", "deliverable_steps", "deliverable_acceptances", "step_gates", "step_blockers", "note_tags",
+    for table in ("deliverables", "deliverable_steps", "deliverable_acceptances", "step_blockers", "note_tags",
                   "roadmap_todo_lists", "roadmap_todo_items", "boards_states"):
         assert after_rows[table] == []
 
@@ -115,8 +119,11 @@ def test_v35_and_populated_v36_upgrades_preserve_existing_records(tmp_path):
     assert upgraded_version == SCHEMA_VERSION
     assert upgraded_shape == sealed.current()
     for table, rows in v36_rows.items():
-        assert upgraded_rows[table] == rows, table
+        if table in V46_DROPPED_TABLES:
+            assert rows == []
+        else:
+            assert upgraded_rows[table] == rows, table
     assert upgraded_rows["dependencies"] == []
-    for table in ("deliverables", "deliverable_steps", "deliverable_acceptances", "step_gates", "step_blockers", "note_tags",
+    for table in ("deliverables", "deliverable_steps", "deliverable_acceptances", "step_blockers", "note_tags",
                   "roadmap_todo_lists", "roadmap_todo_items", "boards_states"):
         assert upgraded_rows[table] == []

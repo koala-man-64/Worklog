@@ -26,10 +26,9 @@ logger = logging.getLogger("worklog")
 REQUIRED_TABLES = frozenset(
     {"work_items", "days", "daily_entries", "notes", "attachments",
      "credentials", "roadmaps", "steps", "proposals", "settings", "events",
-     "receipts", "file_references", "search_index", "roadmap_versions"}
+     "receipts", "search_index", "roadmap_versions"}
 )
 DELIVERABLE_TABLES = frozenset({"deliverables", "deliverable_steps", "deliverable_acceptances"})
-GATE_TABLES = frozenset({"step_gates"})
 BLOCKER_TABLES = frozenset({"step_blockers"})
 NOTE_TAG_TABLES = frozenset({"note_tags"})
 TODO_TABLES = frozenset({"roadmap_todo_lists", "roadmap_todo_items"})
@@ -43,6 +42,7 @@ BOARDS_TABLES = frozenset({"boards_states"})
 # digest against it, so a schema change needs a new version, its upgrade, the same change in
 # schema.BASELINE and a new seal.
 SEALED_SCHEMAS: dict[int, frozenset[str]] = {
+    47: frozenset({"3434606ddad111c3ed383773000f6506dfe9f2ae9b1feb6b11fa0e91a60530ca"}),  # drop step_gates, waves, file_references, and retired discussion request tables
     46: frozenset({"8e79cac71ea299045e87764c78323e5c80c79ec9680df9ac7ae31837c86bd438"}),  # Azure Boards state of linked work items
     45: frozenset({"07c00ebaee4f143886004765c3c75c83b357211cd1c1ce8bfa2229581210df64"}),  # resource file attachments
     44: frozenset({"4d01dccffb81bbfde60c1d31068ea900c4dcd90cd975c75832cca9205a101150"}),  # roadmap todo lists and ordered items
@@ -188,7 +188,6 @@ def validate_database(path: Path | str, *, require_current: bool = True) -> None
                 required = (
                     REQUIRED_TABLES
                     | (DELIVERABLE_TABLES if version >= 39 else frozenset())
-                    | (GATE_TABLES if version >= 40 else frozenset())
                     | (BLOCKER_TABLES if version >= 41 else frozenset())
                     | (NOTE_TAG_TABLES if version >= 43 else frozenset())
                     | (TODO_TABLES if version >= 44 else frozenset())

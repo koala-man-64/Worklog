@@ -81,7 +81,7 @@ def test_the_roadmap_read_runs_a_bounded_number_of_queries_and_reads_no_snapshot
     roadmap, steps = plan
     read, statements = traced(lambda: call(client, "GET", f"/roadmaps/{roadmap['id']}"))
     assert len(read["steps"]) == STEPS and [v["number"] for v in read["versions"]] == [1, 2, 3]
-    assert [n["title"] for s in read["steps"] for n in s["notes"]] == ["Note"] * 3
+    assert sum(s["noteCount"] for s in read["steps"]) == 3
     # Two queries a step was over a thousand.
     assert len(statements) < 60, len(statements)
     assert not [sql for sql in statements if "roadmap_versions" in sql and "*" in sql]

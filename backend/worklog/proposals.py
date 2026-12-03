@@ -6,7 +6,7 @@ import json
 import logging
 from contextlib import nullcontext
 
-from . import gates, proposal_names, proposal_targets, scratchpad
+from . import proposal_names, proposal_targets, scratchpad
 from .common import (
     NOTE_LIMIT,
     AppError,
@@ -501,7 +501,9 @@ class ProposalService:
                                (identifier, title, rationale, "draft", 1, actor["id"], actor["label"],
                                 actor["kind"], operations, supersedes, stamp, stamp))
             result = _record(_row(connection, identifier))
-            event(connection, actor, "proposal.create", identifier, None, result)
+            # Avoid duplicating full operations JSON into events; proposals.operations holds the authoritative body.
+            event(connection, actor, "proposal.create", identifier, None,
+                  {**summary(result), "actorDirectory": result["actorDirectory"]})
             return result
 
     def update(self, identifier, payload, actor):
@@ -524,8 +526,7 @@ class ProposalService:
             conn.execute("UPDATE proposals SET title=?,rationale=?,operations=?,revision=revision+1,updated_at=? WHERE id=?",
                          (title, rationale, operations, now(), identifier))
             result = _record(_row(conn, identifier))
-            # The new content whole, as a draft's next submit is judged by it; the old one as a summary.
-            event(conn, actor, "proposal.update", identifier, summary(before), result)
+            event(conn, actor, "proposal.update", identifier, summary(before), summary(result))
             return result
 
     def transition(self, identifier, verb, payload, actor, conn=None):
@@ -568,7 +569,6 @@ class ProposalService:
                 # person to reject it. With approval off, applying it below makes the same checks.
                 checked = self._check_values(row)
                 self._check_files(connection, row, checked)
-                self._check_gates(connection, checked)
             if verb == "approve":
                 self._apply(connection, row)
             result = self._advance(connection, identifier, verb, actor, before)
@@ -663,33 +663,6 @@ class ProposalService:
             except AppError as exc:
                 raise _numbered(exc, number, len(operations), action) from exc
 
-    @staticmethod
-    def _check_gates(connection, operations):
-        human_only_names: set[str] = set()
-        linked_names: set[str] = set()
-        for number, operation in enumerate(operations, 1):
-            action, payload = operation["action"], operation["payload"]
-            try:
-                if action == "gate.create" and isinstance(payload.get("id"), str):
-                    if payload.get("humanOnly"):
-                        human_only_names.add(payload["id"])
-                    if payload.get("target") is not None:
-                        linked_names.add(payload["id"])
-                elif action in {"gate.update", "gate.pass", "gate.reopen"}:
-                    gid = payload.get("id")
-                    if isinstance(gid, str) and gid in human_only_names:
-                        raise AppError(403, "agent_scope", "Only the person can update, pass, or reopen a human-only gate")
-                    if action == "gate.pass" and isinstance(gid, str) and gid in linked_names:
-                        raise AppError(
-                            422, "validation",
-                            "This gate follows its linked record; complete the linked record or ask the person to waive it",
-                        )
-                    gates.check_proposal_operation(connection, action, payload)
-                    if action == "gate.update" and isinstance(gid, str) and payload.get("humanOnly"):
-                        human_only_names.add(gid)
-            except AppError as exc:
-                raise _numbered(exc, number, len(operations), action) from exc
-
     def _advance(self, connection, identifier, verb, actor, before):
         state = {
             "submit": "submitted",
@@ -734,18 +707,15 @@ class ProposalService:
             elif action in {"progress.set", "step.update", "step.split"}:
                 kind = "step"
                 target = forecast.step(identity)
-            elif kind in {"deliverable", "gate", "blocker", "wave", "todo_list", "todo_item"} and expected is not None:
+            elif kind in {"deliverable", "blocker", "todo_list", "todo_item"} and expected is not None:
                 if not isinstance(identity, str):
                     continue
                 key = (kind, identity)
                 if key not in records:
                     query = {
                         "deliverable": "SELECT id,roadmap_id,title,revision FROM deliverables WHERE id=?",
-                        "gate": ("SELECT g.id,s.roadmap_id,g.title,g.revision FROM step_gates g "
-                                 "JOIN steps s ON s.id=g.step_id WHERE g.id=?"),
                         "blocker": ("SELECT b.id,s.roadmap_id,b.title,b.revision FROM step_blockers b "
                                     "JOIN steps s ON s.id=b.step_id WHERE b.id=?"),
-                        "wave": "SELECT id,roadmap_id,name AS title,revision FROM waves WHERE id=? AND NOT archived",
                         "todo_list": "SELECT id,roadmap_id,title,revision FROM roadmap_todo_lists WHERE id=?",
                         "todo_item": ("SELECT i.id,l.roadmap_id,i.text AS title,i.revision FROM roadmap_todo_items i "
                                       "JOIN roadmap_todo_lists l ON l.id=i.todo_list_id WHERE i.id=?"),
@@ -770,7 +740,7 @@ class ProposalService:
             elif action == "step.move":
                 forecast.move_step(target, step, payload)
             elif action == "progress.set":
-                forecast.set_progress(target)
+                forecast.set_progress(target, payload)
             elif action == "step.split":
                 forecast.split_step(target, payload)
             elif action == "step.update":
@@ -782,7 +752,7 @@ class ProposalService:
 
     def _stale_operations(self, conn, row, roadmap_id=None):
         return [
-            {**check, "targetType": "roadmap"} if check["targetType"] == "wave" else check
+            check
             for check in self.operation_revisions(conn, json.loads(row["operations"]))
             if check["expectedRevision"] != check["currentRevision"]
             and (roadmap_id is None or check["roadmapId"] == roadmap_id)

@@ -365,16 +365,16 @@ def test_compaction_reduces_stored_proposal_copies_at_any_age(world):
         ("p-stale", "proposal.stale", None, {"proposalRevision": 2, "conflicts": [{"operation": 1}] * 50}),
     ])
     before_rows = rows(database, "SELECT id,kind FROM events ORDER BY rowid")
-    created, stale = stored(database, "p-create"), stored(database, "p-stale")
+    stale = stored(database, "p-stale")
     result = compact_database(database, data / "backups")
-    # Every status change, and an edit's old side, is the summary 2.3 writes; it is the same for a
-    # whole record as proposals.summary gives.
+    # Every proposal lifecycle event, including legacy create/update copies, compacts to a lean summary.
     assert stored(database, "p-submit") == (summary(edited), summary(PROPOSAL))
     assert stored(database, "p-approve") == (summary(PROPOSAL), summary(approved))
-    assert stored(database, "p-update") == (summary({**PROPOSAL, "status": "draft"}), edited)
-    # Creation keeps the content, and a stale notice stays whole: an upgrade step reads it.
-    assert stored(database, "p-create") == created and stored(database, "p-stale") == stale
-    assert result["proposalEventsReduced"] == 3 and result["proposalBytesReclaimed"] > 3 * 20_000
+    assert stored(database, "p-update") == (summary({**PROPOSAL, "status": "draft"}), summary(edited))
+    assert stored(database, "p-create") == (None, {**summary(PROPOSAL), "actorDirectory": PROPOSAL.get("actorDirectory")})
+    # A stale notice stays whole: an upgrade step reads it.
+    assert stored(database, "p-stale") == stale
+    assert result["proposalEventsReduced"] == 4 and result["proposalBytesReclaimed"] > 4 * 20_000
     assert rows(database, "SELECT id,kind FROM events ORDER BY rowid") == before_rows
 
 

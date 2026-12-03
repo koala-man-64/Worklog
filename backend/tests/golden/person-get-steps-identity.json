@@ -16,51 +16,12 @@
     },
     "chats": [],
     "description": "",
-    "gateSummary": {
-      "blocking": 0,
-      "humanOnlyBlocking": 0,
-      "open": 0,
-      "passed": 1,
-      "total": 1,
-      "unavailable": 0,
-      "waived": 0
-    },
-    "gates": [
-      {
-        "archived": false,
-        "autoEvaluated": false,
-        "createdAt": "<time.ffffff+hh:mm>",
-        "criteria": "Confirm auth boundary before marking done.",
-        "humanOnly": true,
-        "id": "<id7>",
-        "kind": "approval",
-        "position": 0,
-        "resolution": {
-          "actorId": "local-user",
-          "actorKind": "human",
-          "actorLabel": "You",
-          "note": "Reviewed auth boundary",
-          "proposalId": null,
-          "resolvedAt": "<time.ffffff+hh:mm>"
-        },
-        "revision": 2,
-        "roadmapId": "<id6>",
-        "satisfied": true,
-        "state": "passed",
-        "stepId": "<id1>",
-        "stepTitle": "Child",
-        "storedStatus": "passed",
-        "target": null,
-        "title": "Security review signed off",
-        "updatedAt": "<time.ffffff+hh:mm>"
-      }
-    ],
     "id": "<id1>",
     "notes": [
       {
         "archived": false,
         "createdAt": "<time.ffffff+hh:mm>",
-        "id": "<id5>",
+        "id": "<id4>",
         "kind": "handoff",
         "ownerId": "<id1>",
         "ownerType": "step",
@@ -83,13 +44,10 @@
     ],
     "retired": false,
     "revision": 2,
-    "roadmapId": "<id6>",
+    "roadmapId": "<id5>",
     "siblings": [],
     "status": "open",
     "title": "Child",
-    "waveIds": [
-      "<id4>"
-    ],
     "workClass": "critical_path"
   },
   "status": 200

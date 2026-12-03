@@ -329,16 +329,22 @@ def test_roadmap_notes_tree_rollup_filtering_search_and_detail(client):
     assert read(client, f"/roadmaps/{uuid.uuid4()}/notes").status_code == 404
 
 
-def test_agent_proposes_roadmap_notes_and_cannot_write_directly(client):
+def test_agent_proposes_roadmap_notes_and_can_write_directly(client):
     root, root_step, _, _, _, _ = _seed_tree(client)
     agent = ok(write(client, "POST", "/credentials", {"label": "Planner"}))
 
-    # Direct writes stay human-only.
-    refused(write(client, "POST", "/notes", {
-        "ownerType": "roadmap", "ownerId": root["id"], "title": "Direct", "text": "Nope",
-    }, agent), 403, "agent_scope")
+    # Direct note create/update works for agents (audit-logged bookkeeping); archive stays human-only.
+    direct = ok(write(client, "POST", "/notes", {
+        "ownerType": "roadmap", "ownerId": root["id"], "title": "Direct", "text": "Agent handoff note",
+    }, agent))
+    updated_direct = ok(write(client, "PATCH", f"/notes/{direct['id']}", {
+        "revision": direct["revision"], "pinned": True,
+    }, agent))
+    assert updated_direct["pinned"] is True
+    refused(write(client, "POST", f"/notes/{direct['id']}/archive", {"revision": updated_direct["revision"]}, agent), 403, "agent_scope")
+    ok(write(client, "POST", f"/notes/{direct['id']}/archive", {"revision": updated_direct["revision"]}))
 
-    # Proposing note.create + note.update with kind, tags, and pinned works end to end.
+    # Proposing note.create + note.update with kind, tags, and pinned still works end to end.
     submitted = submit(client, agent, "Add architecture note", [
         change(
             "note.create",
@@ -371,8 +377,7 @@ def test_agent_proposes_roadmap_notes_and_cannot_write_directly(client):
     applied = ok(read(client, f"/roadmaps/{root['id']}/proposals", agent))
     assert [p["id"] for p in applied["items"]] == [submitted["id"]]
 
-    # Direct agent PATCH/archive on that note are refused.
-    refused(write(client, "PATCH", f"/notes/{note['id']}", {"revision": note["revision"], "pinned": False}, agent), 403, "agent_scope")
+    # Direct agent archive on that note is still refused.
     refused(write(client, "POST", f"/notes/{note['id']}/archive", {"revision": note["revision"]}, agent), 403, "agent_scope")
 
 
@@ -431,10 +436,8 @@ def test_agent_cli_roadmap_notes_and_note_show_and_allowlist(tmp_path, monkeypat
             note["id"], "Run migrations first.", "handoff", ["deploy"], True, "CLI Plan",
         )
 
-        # AgentClient allowlist blocks direct note writes.
+        # AgentClient allowlist blocks archive and invalid note routes (direct create/update are allowed).
         for method, path in (
-            ("POST", "/notes"),
-            ("PATCH", f"/notes/{note['id']}"),
             ("POST", f"/notes/{note['id']}/archive"),
             ("POST", f"/roadmaps/{rm['id']}/notes"),
         ):

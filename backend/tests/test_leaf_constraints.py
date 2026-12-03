@@ -21,11 +21,10 @@ from worklog.app import create_app
 from worklog.db import Database
 
 ORIGIN = "http://127.0.0.1:8877"
-LEAVES = ("notes", "file_references", "attachments")
+LEAVES = ("notes", "attachments")
 LEAF_COLUMNS = {
     # v43 added pinned_at and kind to notes; v23 upgrade checks preserve every v23 column and rowid.
     "notes": "rowid,id,owner_type,owner_id,title,text,archived,revision,created_at,updated_at",
-    "file_references": "rowid,*",
     "attachments": "rowid,*",
 }
 # From version 23 to version 22, with Worklog stopped and after a manual backup. docs/UPGRADING.md gave this
@@ -83,7 +82,6 @@ def populated(data):
         call("POST", "/notes", json={"ownerType": "item", "ownerId": item["id"], "title": "Scratch", "text": "Notes"})
         roadmap = call("POST", "/roadmaps", json={"title": "Plan", "steps": []})
         call("POST", "/notes", json={"ownerType": "roadmap", "ownerId": roadmap["id"], "title": "Why", "text": "Because"})
-        call("POST", "/references", json={"itemId": item["id"], "path": "C:/work/spec.md"})
         call("POST", f"/attachments?ownerType=item&ownerId={item['id']}&name=a.bin", content=b"\x00bytes",
              headers={"Content-Type": "application/octet-stream"})
     database = data / "worklog.sqlite3"
@@ -107,7 +105,7 @@ def leaves(path):
 def test_a_new_database_refuses_what_code_alone_used_to(tmp_path):
     database = populated(tmp_path / "data")
     with closing(sqlite3.connect(database)) as conn:
-        for statement in ("UPDATE notes SET archived=-1", "UPDATE file_references SET archived=3",
+        for statement in ("UPDATE notes SET archived=-1",
                           "UPDATE attachments SET archived=9", "UPDATE notes SET owner_type='ticket'",
                           "UPDATE attachments SET owner_type='person'"):
             with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
@@ -136,7 +134,7 @@ def test_the_v23_upgrade_keeps_every_row_and_rowid_and_gives_the_sealed_shape(tm
 
 
 @pytest.mark.parametrize("statement", [
-    "UPDATE notes SET archived=2", "UPDATE notes SET owner_type='ticket'", "UPDATE file_references SET archived=5",
+    "UPDATE notes SET archived=2", "UPDATE notes SET owner_type='ticket'",
     "UPDATE attachments SET owner_type='person'"])
 def test_a_row_the_checks_refuse_stops_the_upgrade_and_changes_nothing(tmp_path, statement):
     database = populated(tmp_path / "data")

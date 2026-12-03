@@ -33,7 +33,7 @@ import {
   ActiveBadge,
   ITEM_STATUSES,
   type ShownStatus,
-  STATUSES,
+  STEP_STATUSES,
   shownStatus,
   StatusSelect,
   statusLabel,
@@ -73,12 +73,6 @@ import {
   StepNotes,
 } from "./RoadmapNotes";
 import { RoadmapTodos } from "./RoadmapTodos";
-import {
-  EMPTY_GATE_SUMMARY,
-  GateBadge,
-  RoadmapGatesSummary,
-  StepGatesPanel,
-} from "./StepGates";
 import type {
   Answer,
   PlanStep,
@@ -89,6 +83,7 @@ import type {
   RoadmapWorkItem,
   Status,
   Step,
+  StepDetail,
 } from "./apiTypes";
 import { Icon } from "./icons";
 // Matches the Live panel's clamp in styles/roadmaps.css: the panel keeps 300px, the outline keeps
@@ -339,9 +334,22 @@ export function RoadmapDetail({
   const addressed: View = named ?? (step ? "outline" : "status");
   // Read again while open: agents make steps Active (and stop) without anyone touching the page. The
   // view is not remounted for another roadmap, so its answer must never stand in for this one.
-  const query = useData<Roadmap>("/roadmaps/" + id, AGENTS_REFRESH, {
-    keepPrevious: false,
-  });
+  const query = useData<Roadmap>(
+    `/roadmaps/${id}?includeDone=true&includeParked=true&includeRetired=true`,
+    AGENTS_REFRESH,
+    {
+      keepPrevious: false,
+      conditional: true,
+    },
+  );
+  const selectedStepQuery = useData<StepDetail>(
+    step ? `/steps/${encodeURIComponent(step)}` : "",
+    AGENTS_REFRESH,
+    {
+      keepPrevious: false,
+      enabled: Boolean(step),
+    },
+  );
   const dependencies = useData<Answer<"/api/v1/dependencies/roadmaps/{identity}">>(
     `/dependencies/roadmaps/${encodeURIComponent(id)}`,
     AGENTS_REFRESH,
@@ -358,6 +366,14 @@ export function RoadmapDetail({
     blockerRead?.summaries ? blockerRead.summaries[step.id] : step.blockerSummary;
   const action = useWrites();
   const [editing, setEditing] = useState(false);
+  const editorQuery = useData<Roadmap>(
+    `/roadmaps/${id}?includeDone=true&includeParked=true&includeRetired=true&includeText=true`,
+    undefined,
+    {
+      keepPrevious: false,
+      enabled: editing,
+    },
+  );
   // The step whose own text is being edited, alone, apart from the structure editor.
   const [editingStep, setEditingStep] = useState<string | null>(null);
   const [addingChildStep, setAddingChildStep] = useState<string | null>(null);
@@ -365,10 +381,13 @@ export function RoadmapDetail({
   const [outlineRepoFilter, setOutlineRepoFilter] = useState("");
   const [outlineClassFilter, setOutlineClassFilter] = useState("");
   const [outlineMultiRepoOnly, setOutlineMultiRepoOnly] = useState(false);
-  const [outlineOpenGatesOnly, setOutlineOpenGatesOnly] = useState(false);
   const hideDoneKey = contextStorageKey("roadmap-hide-done", "outline");
   const [hideDone, setHideDoneState] = useState(
-    () => localStore.read(hideDoneKey).value === "hidden",
+    () => localStore.read(hideDoneKey).value !== "shown",
+  );
+  const hideParkedKey = contextStorageKey("roadmap-hide-parked", "outline");
+  const [hideParked, setHideParkedState] = useState(
+    () => localStore.read(hideParkedKey).value !== "shown",
   );
   const [routeKey, setRouteKey] = useState(() => `${id}:${sub ?? ""}`);
   const [showRetired, setShowRetired] = useState(false);
@@ -436,6 +455,10 @@ export function RoadmapDetail({
   function setHideDone(next: boolean) {
     setHideDoneState(next);
     localStore.write(hideDoneKey, next ? "hidden" : "shown");
+  }
+  function setHideParked(next: boolean) {
+    setHideParkedState(next);
+    localStore.write(hideParkedKey, next ? "hidden" : "shown");
   }
   function setLiveOpen(open: boolean) {
     setLiveOpenState(open);
@@ -573,10 +596,9 @@ export function RoadmapDetail({
   const outlineSearchFiltered = Boolean(
     outlineRepoFilter ||
       outlineClassFilter ||
-      outlineMultiRepoOnly ||
-      outlineOpenGatesOnly,
+      outlineMultiRepoOnly,
   );
-  const outlineFiltered = outlineSearchFiltered || hideDone;
+  const outlineFiltered = outlineSearchFiltered || hideDone || hideParked;
   // Asked for, retired steps show at their old places in the outline.
   const baseTree = showRetired && hasRetired ? stepTree(road.steps) : tree;
   const visibleStepIds = (() => {
@@ -589,6 +611,7 @@ export function RoadmapDetail({
         : active;
     for (const s of candidates) {
       if (hideDone && s.status === "done") continue;
+      if (hideParked && s.status === "parked") continue;
       if (outlineSearchFiltered) {
         const repos = s.repositoryIds ?? [];
         const isLeaf = !tree.has(s.id);
@@ -599,9 +622,7 @@ export function RoadmapDetail({
         const matchMulti =
           !outlineMultiRepoOnly ||
           (isLeaf && repos.length >= 2 && s.workClass !== "gate");
-        const matchGates =
-          !outlineOpenGatesOnly || (s.gateSummary?.blocking ?? 0) > 0;
-        if (!matchRepo || !matchClass || !matchMulti || !matchGates) continue;
+        if (!matchRepo || !matchClass || !matchMulti) continue;
       }
       let cur: Step | undefined = s;
       while (cur && !keep.has(cur.id)) {
@@ -711,7 +732,6 @@ export function RoadmapDetail({
                   items > 0 ||
                   placed.length > 0 ||
                   openDependencies > 0 ||
-                  (s.gateSummary?.total ?? 0) > 0 ||
                   applicableBlockers(blockerSummary(s)) > 0 ||
                   (blockerSummary(s)?.descendantOpen ?? 0) > 0 ||
                   stepRepos.length > 0 ||
@@ -728,7 +748,6 @@ export function RoadmapDetail({
                         {items} work item{items === 1 ? "" : "s"}
                       </small>
                     )}
-                    <GateBadge summary={s.gateSummary} />
                     <BlockerBadge summary={blockerSummary(s)} />
                     <DependencyCount count={openDependencies} />
                     {s.workClass && (
@@ -756,7 +775,7 @@ export function RoadmapDetail({
                 disabled={road.archived || tree.has(s.id)}
                 label={"Progress for " + s.title}
                 value={s.status}
-                options={STATUSES}
+                options={STEP_STATUSES}
                 onChange={(status) =>
                   action.mutate(() =>
                     commands.setStepProgress(s.id, {
@@ -771,10 +790,26 @@ export function RoadmapDetail({
           </li>
         );
       });
-  const stepDetail = selected && (
+  const selectedDetail =
+    selected && selectedStepQuery.data?.id === selected.id
+      ? selectedStepQuery.data
+      : undefined;
+  const selectedStepWithText: Step | undefined = selected
+    ? {
+        ...selected,
+        description: selectedDetail?.description ?? selected.description,
+        outcome: selectedDetail?.outcome ?? selected.outcome,
+      }
+    : undefined;
+  const selectedNotes = selectedDetail?.notes ?? [];
+  const selectedAttachments = selectedDetail?.attachments ?? [];
+  const stepDetail = selected && selectedStepWithText && (
     <>
       {editingStep === selected.id && !road.archived ? (
-        <StepTextForm step={selected} onDone={() => setEditingStep(null)} />
+        <StepTextForm
+          step={selectedStepWithText}
+          onDone={() => setEditingStep(null)}
+        />
       ) : (
         <div className="section-heading step-title">
           <h2>{selected.title}</h2>
@@ -786,6 +821,24 @@ export function RoadmapDetail({
             >
               Edit step
             </button>
+            {!road.archived && tree.has(selected.id) && (
+              <button
+                type="button"
+                className="quiet"
+                disabled={action.isPending}
+                onClick={() =>
+                  action.mutate(() =>
+                    commands.setStepProgress(selected.id, {
+                      revision: selected.revision,
+                      status: selected.status === "parked" ? "open" : "parked",
+                      cascade: true,
+                    }),
+                  )
+                }
+              >
+                {selected.status === "parked" ? "Unpark subtree" : "Park subtree"}
+              </button>
+            )}
             {!road.archived && !tree.has(selected.id) && (
               <button
                 type="button"
@@ -838,11 +891,11 @@ export function RoadmapDetail({
         />
       )}
       {editingStep === selected.id && !road.archived ? null : (
-        <StepOutcome outcome={selected.outcome} />
+        <StepOutcome outcome={selectedStepWithText.outcome} />
       )}
       {editingStep === selected.id &&
-      !road.archived ? null : selected.description ? (
-        <Markdown text={selected.description} />
+      !road.archived ? null : selectedStepWithText.description ? (
+        <Markdown text={selectedStepWithText.description} />
       ) : (
         <p className="muted">No description yet. Add one with Edit step.</p>
       )}
@@ -850,17 +903,6 @@ export function RoadmapDetail({
         key={`blockers-${selected.id}`}
         stepId={selected.id}
         disabled={road.archived || selected.retired}
-      />
-      <StepGatesPanel
-        key={`gates-${selected.id}`}
-        roadmapId={id}
-        step={selected}
-        isParent={tree.has(selected.id)}
-        allChildrenDone={
-          tree.has(selected.id) &&
-          (tree.get(selected.id) ?? []).every((kid) => kid.status === "done")
-        }
-        disabled={road.archived}
       />
       <StepDeliverables roadmapId={id} stepId={selected.id} />
       <DependenciesPanel
@@ -907,21 +949,21 @@ export function RoadmapDetail({
       <StepNotes
         roadmapId={id}
         stepId={selected.id}
-        notes={selected.notes ?? []}
+        notes={selectedNotes}
         disabled={road.archived || Boolean(selected.retired)}
       />
       <Files
         ownerType="step"
         ownerId={selected.id}
-        files={selected.attachments ?? []}
+        files={selectedAttachments}
       />
       <RecoverRecords
         groups={[
-          { label: "Notes", path: "notes", records: selected.notes ?? [] },
+          { label: "Notes", path: "notes", records: selectedNotes },
           {
             label: "Files",
             path: "attachments",
-            records: selected.attachments ?? [],
+            records: selectedAttachments,
           },
         ]}
       />
@@ -933,7 +975,6 @@ export function RoadmapDetail({
       <RoadmapDeliverablesSummary roadmapId={id} />
       <ErrorMessage error={blockerQuery.error} />
       <RoadmapOpenBlockers items={blockerRead?.items ?? []} />
-      <RoadmapGatesSummary roadmapId={id} />
       <RoadmapPinnedNotes roadmapId={id} />
       <StatusBoard
         id={id}
@@ -1083,17 +1124,24 @@ export function RoadmapDetail({
               key={(editor ? "editor:" : "") + (selected?.id ?? "roadmap")}
             >
               {editor ? (
-                <StructureEditor
-                  key={road.revision}
-                  roadmap={road}
-                  onDone={() => {
-                    setEditing(false);
-                    if (!selected) {
-                      setLiveTab("live");
-                      setOutlinePanelOpen(false);
-                    }
-                  }}
-                />
+                editorQuery.data ? (
+                  <StructureEditor
+                    key={editorQuery.data.revision}
+                    roadmap={editorQuery.data}
+                    onDone={() => {
+                      setEditing(false);
+                      if (!selected) {
+                        setLiveTab("live");
+                        setOutlinePanelOpen(false);
+                      }
+                    }}
+                  />
+                ) : (
+                  <>
+                    <ErrorMessage error={editorQuery.error} />
+                    <p>Loading structure editor…</p>
+                  </>
+                )
               ) : selected ? (
                 stepDetail
               ) : (
@@ -1155,9 +1203,12 @@ export function RoadmapDetail({
             ))}
           </nav>
           <div className="roadmap-progress">
-            <StatusBar steps={leaves} />
+            <StatusBar steps={leaves.filter((s) => s.status !== "parked")} />
             <span>
-              {leaves.length} step{leaves.length === 1 ? "" : "s"}
+              {leaves.filter((s) => s.status !== "parked").length} step
+              {leaves.filter((s) => s.status !== "parked").length === 1
+                ? ""
+                : "s"}
             </span>
             <ul className="status-counts" aria-label="Steps by status">
               {COUNTED_STATUSES.map((status) => (
@@ -1167,6 +1218,12 @@ export function RoadmapDetail({
                   {status}
                 </li>
               ))}
+              {leaves.some((s) => s.status === "parked") && (
+                <li key="parked">
+                  <span className="status-dot parked" aria-hidden="true" />
+                  {leaves.filter((s) => s.status === "parked").length} parked
+                </li>
+              )}
             </ul>
           </div>
         </div>
@@ -1458,18 +1515,18 @@ export function RoadmapDetail({
                       <label>
                         <input
                           type="checkbox"
-                          checked={outlineOpenGatesOnly}
-                          onChange={(e) => setOutlineOpenGatesOnly(e.target.checked)}
-                        />{" "}
-                        Open gates only
-                      </label>
-                      <label>
-                        <input
-                          type="checkbox"
                           checked={hideDone}
                           onChange={(e) => setHideDone(e.target.checked)}
                         />{" "}
                         Hide done steps
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={hideParked}
+                          onChange={(e) => setHideParked(e.target.checked)}
+                        />{" "}
+                        Hide parked steps
                       </label>
                       {outlineFiltered && (
                         <button
@@ -1479,8 +1536,8 @@ export function RoadmapDetail({
                             setOutlineRepoFilter("");
                             setOutlineClassFilter("");
                             setOutlineMultiRepoOnly(false);
-                            setOutlineOpenGatesOnly(false);
                             setHideDone(false);
+                            setHideParked(false);
                           }}
                         >
                           Clear filters
@@ -1502,8 +1559,12 @@ export function RoadmapDetail({
                     <Empty>Add the first step in the structure editor.</Empty>
                   ) : visibleRoots.length === 0 ? (
                     <Empty>
-                      {hideDone && !outlineSearchFiltered
-                        ? "All steps are done."
+                      {(hideDone || hideParked) && !outlineSearchFiltered
+                        ? hideDone && hideParked
+                          ? "All steps are done or parked."
+                          : hideDone
+                            ? "All steps are done."
+                            : "All steps are parked."
                         : "No steps match the current filters."}
                     </Empty>
                   ) : (
@@ -1800,7 +1861,9 @@ function StatusBoard({
                       </a>
                     </th>
                     <td>
-                      <StatusBar steps={under} />
+                      <StatusBar
+                        steps={under.filter((s) => s.status !== "parked")}
+                      />
                     </td>
                     {COUNTED_STATUSES.map((status) => {
                       const n = count(status);
@@ -2699,8 +2762,6 @@ export function StructureEditor({
               retired: false,
               workClass: "",
               repositoryIds: [],
-              waveIds: [],
-              gateSummary: EMPTY_GATE_SUMMARY,
             },
           ];
           setSteps(next);

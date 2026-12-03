@@ -7,9 +7,10 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from . import dependencies, gates
+from . import dependencies
 from .common import AppError
 from .discussions import identity_chat
+from .dispatch import _active_writers_by_repo
 from .repository_links import linked_repositories
 from .session_identities import find_agent_slug
 from .transcripts import TranscriptReader
@@ -34,7 +35,7 @@ def cli_attach_command(provider: str, session_id: str | None) -> str | None:
 
 
 def step_context(conn: sqlite3.Connection, step_id: str, *, require_active: bool = False) -> dict[str, Any]:
-    """Load a roadmap step with its roadmap, ancestor breadcrumb, repos, gates, and prerequisites."""
+    """Load a roadmap step with its roadmap, ancestor breadcrumb, repos, blockers, and prerequisites."""
     step = conn.execute("SELECT * FROM steps WHERE id=?", (step_id,)).fetchone()
     if step is None:
         raise AppError(404, "not_found", "Step not found")
@@ -85,17 +86,15 @@ def step_context(conn: sqlite3.Connection, step_id: str, *, require_active: bool
         for r in repo_rows
     ]
 
-    gate_data = gates.list_for_step(conn, step_id)
-    open_gates = [
-        {
-            "id": g["id"],
-            "title": g["title"],
-            "state": g["state"],
-            "humanOnly": bool(g["humanOnly"]),
-            "kind": g["kind"],
-        }
-        for g in gate_data["items"]
-        if g["state"] != "passed" and g["state"] != "waived"
+    blocker_rows = conn.execute(
+        "SELECT id, title, details FROM step_blockers "
+        "WHERE step_id=? AND resolved_at IS NULL "
+        "ORDER BY created_at ASC, id ASC",
+        (step_id,),
+    ).fetchall()
+    open_blockers = [
+        {"id": b["id"], "title": b["title"], "details": b["details"] or ""}
+        for b in blocker_rows
     ]
 
     dep_links = dependencies.list_links(conn, ("step", step_id))
@@ -125,7 +124,7 @@ def step_context(conn: sqlite3.Connection, step_id: str, *, require_active: bool
         "ancestors": ancestors,
         "repositories": repos,
         "repositoryIds": [r["id"] for r in repos],
-        "openGates": open_gates,
+        "openBlockers": open_blockers,
         "openPrerequisites": open_prereqs,
     }
 
@@ -139,44 +138,40 @@ def build_step_advisories(conn: sqlite3.Connection, ctx: dict[str, Any]) -> list
             "severity": "info",
             "message": "This step is already marked Done.",
         })
+    elif ctx["status"] == "parked":
+        advisories.append({
+            "kind": "step_parked",
+            "severity": "info",
+            "message": "This step is currently Parked.",
+        })
+    repo_ids = [repo["id"] for repo in ctx["repositories"]]
+    active_writers, _ = _active_writers_by_repo(conn, repo_ids) if repo_ids else ({}, {})
     for repo in ctx["repositories"]:
         repo_id = repo["id"]
         repo_name = repo["name"]
         wip_cap = repo["wipCap"]
         if wip_cap is not None:
-            doing_count = int(
-                conn.execute(
-                    "SELECT count(DISTINCT s.id) FROM step_repositories sr "
-                    "JOIN steps s ON s.id=sr.step_id JOIN roadmaps rm ON rm.id=s.roadmap_id "
-                    "WHERE sr.repository_id=? AND s.status='doing' AND s.retired=0 AND rm.archived=0 AND s.id<>?",
-                    (repo_id, ctx["id"]),
-                ).fetchone()[0]
-            )
-            if doing_count >= wip_cap:
+            writers = active_writers.get(repo_id, 0)
+            if writers >= wip_cap:
                 advisories.append({
                     "kind": "wip_cap",
                     "severity": "warning",
-                    "message": f"{repo_name} already has {doing_count} active step(s) against its WIP cap of {wip_cap}.",
+                    "message": f"{repo_name} already has {writers} active writer(s) against its WIP cap of {wip_cap}.",
                 })
-        frozen_rows = conn.execute(
-            "SELECT w.name, wr.freeze_status FROM wave_repositories wr "
-            "JOIN waves w ON w.id=wr.wave_id "
-            "WHERE wr.repository_id=? AND w.archived=0 AND w.status IN ('planning','active') "
-            "AND wr.freeze_status IN ('frozen','batching')",
-            (repo_id,),
-        ).fetchall()
-        for frow in frozen_rows:
-            advisories.append({
-                "kind": "wave_freeze",
-                "severity": "warning",
-                "message": f"{repo_name} is {frow['freeze_status']} in wave {frow['name']}.",
-            })
         if int(repo["maxActiveLeases"]) == 0:
             advisories.append({
                 "kind": "slots_frozen",
                 "severity": "warning",
                 "message": f"{repo_name} has maxActiveLeases=0; launches will queue until slots reopen.",
             })
+    if ctx["openBlockers"]:
+        names = ", ".join(b["title"] for b in ctx["openBlockers"][:3])
+        extra = f" (+{len(ctx['openBlockers']) - 3} more)" if len(ctx["openBlockers"]) > 3 else ""
+        advisories.append({
+            "kind": "open_blockers",
+            "severity": "warning",
+            "message": f"Open blocker(s): {names}{extra}.",
+        })
     if ctx["openPrerequisites"]:
         names = ", ".join(p["title"] for p in ctx["openPrerequisites"][:3])
         extra = f" (+{len(ctx['openPrerequisites']) - 3} more)" if len(ctx["openPrerequisites"]) > 3 else ""
@@ -184,14 +179,6 @@ def build_step_advisories(conn: sqlite3.Connection, ctx: dict[str, Any]) -> list
             "kind": "unresolved_dependency",
             "severity": "warning",
             "message": f"Unmet prerequisite(s): {names}{extra}.",
-        })
-    if ctx["openGates"]:
-        human_only = sum(1 for g in ctx["openGates"] if g["humanOnly"])
-        suffix = f" ({human_only} human-only)" if human_only else ""
-        advisories.append({
-            "kind": "open_gates",
-            "severity": "info",
-            "message": f"{len(ctx['openGates'])} pre-completion gate(s) open{suffix}.",
         })
     return advisories
 
@@ -211,11 +198,11 @@ def build_default_step_prompt(ctx: dict[str, Any]) -> str:
     if desc:
         trimmed = desc if len(desc) <= MAX_DESCRIPTION_CHARS else desc[:MAX_DESCRIPTION_CHARS].rstrip() + "..."
         lines.extend(["", "Step description:", trimmed])
-    if ctx["openGates"]:
-        lines.extend(["", "Open completion gates:"])
-        for gate in ctx["openGates"][:8]:
-            tag = " [human-only]" if gate["humanOnly"] else ""
-            lines.append(f"- {gate['title']} ({gate['state']}){tag}")
+    if ctx["openBlockers"]:
+        lines.extend(["", "Open blockers:"])
+        for blocker in ctx["openBlockers"][:8]:
+            detail = f" — {blocker['details']}" if blocker["details"] else ""
+            lines.append(f"- {blocker['title']}{detail}")
     if ctx["openPrerequisites"]:
         lines.extend(["", "Unmet prerequisites:"])
         for dep in ctx["openPrerequisites"][:6]:
@@ -400,8 +387,11 @@ def build_handoff_brief(
         lines.extend(["", f"## Step: {breadcrumb}", f"- Step ID: `{ctx['id']}` ({ctx['status']})"])
         if ctx["outcome"]:
             lines.append(f"- Outcome: {ctx['outcome']}")
-        if ctx["openGates"]:
-            lines.append("- Open gates: " + "; ".join(f"{g['title']} ({g['state']})" for g in ctx["openGates"][:6]))
+        if ctx["openBlockers"]:
+            lines.append(
+                "- Open blockers: "
+                + "; ".join(b["title"] for b in ctx["openBlockers"][:6])
+            )
         if ctx["openPrerequisites"]:
             lines.append(
                 "- Unmet prerequisites: "

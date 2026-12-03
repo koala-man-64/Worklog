@@ -5,7 +5,7 @@ from contextlib import closing
 
 import pytest
 import sealed
-from test_repo_execution_schema import to_v43
+from test_repo_execution_schema import V46_DROPPED_TABLES, to_v43
 from test_sealed_schemas import contents
 from worklog.common import AppError
 from worklog.db import Database
@@ -43,7 +43,9 @@ def test_v43_upgrade_adds_empty_todo_tables_and_preserves_existing_records(tmp_p
     assert (after_version, after_shape) == (SCHEMA_VERSION, sealed.current())
     assert set(after) - set(before) == TODO_TABLES | LATER_TABLES
     assert all(after[table] == [] for table in TODO_TABLES | LATER_TABLES)
-    assert {table: rows for table, rows in after.items() if table not in TODO_TABLES | LATER_TABLES} == before
+    assert {table: rows for table, rows in after.items() if table not in TODO_TABLES | LATER_TABLES} == {
+        table: rows for table, rows in before.items() if table not in V46_DROPPED_TABLES
+    }
     with closing(sqlite3.connect(db_path)) as conn:
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     validate_database(db_path)

@@ -41,8 +41,8 @@ PRAGMA user_version=14;
 COMMIT;
 """
 # The tables whose rows name a work item, all of which the v15 upgrade must leave pointing at it.
-# Tasks named one too, until v26 dropped work item checklists.
-REFERRING = {("daily_entries", "item_id"), ("file_references", "item_id"),
+# Tasks named one too, until v26 dropped work item checklists, and file_references until v46.
+REFERRING = {("daily_entries", "item_id"),
              ("item_repositories", "item_id"), ("participations", "item_id"),
              ("coordination_updates", "item_id"), ("tickets", "item_id")}
 
@@ -125,7 +125,6 @@ def populate(c):
         work[state] = set_status(c, item(c, f"Work that is {state}"), state)["id"]
     old = item(c, "Old work")
     ok(write(c, "POST", f"/work-items/{old['id']}/archive", {"revision": old["revision"]}))
-    ok(write(c, "POST", "/references", {"itemId": work["planned"], "path": "C:/notes/release.md"}))
     ok(write(c, "POST", "/tickets", {"title": "The build fails", "itemId": work["stepped"]}))
     credential = ok(write(c, "POST", "/credentials", {"label": "Builder"}))
     running = ok(write(c, "POST", "/agent-runs", {"clientRunKey": str(uuid.uuid4()), "displayName": "Build"}, credential))
@@ -264,7 +263,10 @@ def test_the_v15_upgrade_keeps_every_work_item_and_every_reference_to_one(tmp_pa
         # Each table that names work items has a row that does, so the upgrade meets every kind of
         # reference; dropping the table to build it again deletes none of them. Tasks name work
         # items too at v14, but none can be added since v26 took them away, and v26 drops them.
-        assert references(conn) == {key: ("NO ACTION", "NO ACTION", "NONE") for key in REFERRING | {("tasks", "item_id")}}
+        assert references(conn) == {
+            key: ("NO ACTION", "NO ACTION", "NONE")
+            for key in REFERRING | {("tasks", "item_id"), ("file_references", "item_id")}
+        }
         for table, column in REFERRING:
             assert conn.execute(f"SELECT count(*) FROM {table} WHERE {column} IS NOT NULL").fetchone()[0] > 0, table
         kept = contents(conn)
@@ -364,7 +366,7 @@ def test_restoring_a_v14_backup_upgrades_it_and_keeps_its_work(tmp_path):
     to_v14(source)
     scatter_rowids(source)
     # Restore ends the backup's runs and participations, so the rest is what stays as it was.
-    unchanged = ("work_items", "daily_entries", "file_references", "item_repositories", "tickets", "coordination_updates")
+    unchanged = ("work_items", "daily_entries", "item_repositories", "tickets", "coordination_updates")
     with closing(sqlite3.connect(source)) as conn:
         everything = contents(conn)
         kept = {table: everything[table] for table in unchanged}

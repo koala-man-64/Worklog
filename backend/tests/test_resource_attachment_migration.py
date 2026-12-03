@@ -5,6 +5,7 @@ import sqlite3
 from contextlib import closing
 
 import sealed
+from test_repo_execution_schema import V46_DROPPED_TABLES
 from test_sealed_schemas import contents
 from worklog.db import Database
 from worklog.migrations import SCHEMA_VERSION
@@ -30,6 +31,6 @@ def test_v44_upgrade_preserves_attachment_data_and_rowids(tmp_path):
     version, shape, rows = contents(path)
     assert (version, shape) == (SCHEMA_VERSION, sealed.current())
     assert rows.pop("boards_states") == []
-    assert rows == old_rows
+    assert rows == {t: r for t, r in old_rows.items() if t not in V46_DROPPED_TABLES}
     with closing(sqlite3.connect(path)) as conn:
         assert conn.execute("SELECT rowid FROM attachments").fetchall() == [(27,)]

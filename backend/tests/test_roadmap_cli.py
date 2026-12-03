@@ -70,7 +70,7 @@ def test_deliverable_history_and_step_links_pass_paging(transport, arguments, pa
     ("POST", f"/deliverables/{ID}/accept"), ("GET", "/deliverables/not-a-deliverable"),
     ("POST", "/roadmaps"), ("POST", f"/roadmaps/{ID}/revisions"), ("POST", f"/roadmaps/{ID}/restore"),
     ("POST", f"/roadmaps/{ID}/move"), ("POST", f"/roadmaps/{ID}/archive"), ("PATCH", f"/roadmaps/{ID}"),
-    ("PATCH", f"/steps/{ID}/progress"), ("PATCH", f"/steps/{ID}"),
+    ("POST", f"/steps/{ID}/split"), ("POST", f"/steps/{ID}/move"),
     # A roadmap's view of the agent registry is the person's alone.
     ("GET", f"/roadmaps/{ID}/agents"),
     ("GET", "/roadmaps/%2e%2e"), ("GET", "/steps/not-a-step"),
@@ -144,9 +144,13 @@ def test_an_agent_reads_roadmap_steps_and_deliverables_from_the_application(tmp_
         shown = run("roadmap", "show", roadmap["id"])
         assert "history" not in shown
         assert shown["revision"] == revised["revision"]
+        # Default roadmap show omits step descriptions (use --include-text or step show for full text).
         assert [(s["id"], s["parentId"], s["description"]) for s in shown["steps"]] == [
-            (PARENT, None, DESCRIPTION), (CHILD, PARENT, CHILD_DESCRIPTION)]
+            (PARENT, None, ""), (CHILD, PARENT, "")]
         assert all(isinstance(s["revision"], int) for s in shown["steps"])
+        shown_full = run("roadmap", "show", roadmap["id"], "--include-text")
+        assert [(s["id"], s["parentId"], s["description"]) for s in shown_full["steps"]] == [
+            (PARENT, None, DESCRIPTION), (CHILD, PARENT, CHILD_DESCRIPTION)]
 
         deliverable = write(f"/roadmaps/{roadmap['id']}/deliverables", {
             "title": "Streaming parser", "stepIds": [CHILD],
@@ -165,17 +169,6 @@ def test_an_agent_reads_roadmap_steps_and_deliverables_from_the_application(tmp_
         [acceptance] = history["items"]
         assert (acceptance["revision"], acceptance["note"]) == (ready["revision"], "Measurements reviewed")
         assert acceptance["snapshot"]["requirements"][0]["verificationNote"] == "Measured a fresh run"
-
-        gate = write(f"/steps/{CHILD}/gates", {
-            "title": "Security review", "kind": "approval", "humanOnly": True,
-        }, "create-parser-gate")
-        write(f"/gates/{gate['id']}/pass", {"revision": gate["revision"], "note": "Reviewed"}, "pass-parser-gate")
-        assert [g["id"] for g in run("roadmap", "gates", roadmap["id"])["items"]] == [gate["id"]]
-        assert run("roadmap", "gates", roadmap["id"], "--open")["items"] == []
-        assert [g["id"] for g in run("step", "gates", CHILD)["items"]] == [gate["id"]]
-        assert run("gate", "show", gate["id"])["state"] == "passed"
-        assert [e["kind"] for e in run("gate", "history", gate["id"])["items"]] == ["gate.pass", "gate.create"]
-        assert run("step", "show", CHILD)["gates"][0]["id"] == gate["id"]
 
         code = cli.main(["agent", "step", "show", ID])
         assert code == 1 and "HTTP 404" in capsys.readouterr().err

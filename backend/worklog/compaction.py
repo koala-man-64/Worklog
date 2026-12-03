@@ -93,16 +93,19 @@ def thinned(payload: Any) -> Any:
     return None
 
 
-def proposal_summary(payload: Any) -> Any:
+def proposal_summary(payload: Any, *, keep_directory: bool = False) -> Any:
     """A stored proposal record as proposals.summary gives it, from whichever fields it holds: an
     event written by an older version may lack some. A summary already is one; anything else stays."""
     if not isinstance(payload, dict) or "operations" not in payload:
         return payload
     operations = payload["operations"]
-    return {"id": payload.get("id"), "title": payload.get("title"), "status": payload.get("status"),
-            "revision": payload.get("revision"), "submittedAt": payload.get("submittedAt"),
-            "autoApproved": payload.get("autoApproved"),
-            "operationCount": len(operations) if isinstance(operations, list) else None}
+    result = {"id": payload.get("id"), "title": payload.get("title"), "status": payload.get("status"),
+              "revision": payload.get("revision"), "submittedAt": payload.get("submittedAt"),
+              "autoApproved": payload.get("autoApproved"),
+              "operationCount": len(operations) if isinstance(operations, list) else None}
+    if keep_directory and "actorDirectory" in payload:
+        result["actorDirectory"] = payload.get("actorDirectory")
+    return result
 
 
 def roadmap_fields(kind: str, payload: Any) -> Any:
@@ -117,10 +120,9 @@ def roadmap_fields(kind: str, payload: Any) -> Any:
 
 
 def reduced_proposal(kind: str, before: Any, after: Any) -> tuple[Any, Any]:
-    """A proposal event's payloads as compaction leaves them: a status change summarised on both sides,
-    an edit on its before-side only."""
-    if kind == "proposal.update":
-        return proposal_summary(before), after
+    """A proposal event's payloads as compaction leaves them: summarized on both sides."""
+    if kind == "proposal.create":
+        return before, proposal_summary(after, keep_directory=True)
     return proposal_summary(before), proposal_summary(after)
 
 
@@ -199,8 +201,9 @@ def _compact(stage: Path, moment: datetime) -> dict[str, int]:
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("BEGIN IMMEDIATE")
         try:
-            proposals, proposal_bytes = _rewrite_events(conn, PROPOSAL_STATUS_KINDS | {"proposal.update"},
-                                                        reduced_proposal)
+            proposals, proposal_bytes = _rewrite_events(
+                conn, PROPOSAL_STATUS_KINDS | {"proposal.create", "proposal.update"}, reduced_proposal
+            )
             roadmaps, roadmap_bytes = _rewrite_events(conn, frozenset(ROADMAP_PLAN_KINDS), reduced_roadmap)
             history, history_bytes = _thin_events(conn, (moment - timedelta(days=HISTORY_DAYS)).isoformat())
             evidence, evidence_bytes = _empty_evidence(conn, (moment - timedelta(days=EVIDENCE_DAYS)).isoformat())

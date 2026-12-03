@@ -63,7 +63,15 @@ def plan(c):
 
 def test_the_outline_gives_every_step_in_outline_order_without_its_text(client):
     roadmap, token = plan(client)
-    outline = send(client, "GET", f"/roadmaps/{roadmap['id']}/outline", token=token)
+    # Default outline hides done/parked subtrees and reports counts + truncation metadata.
+    active_outline = send(client, "GET", f"/roadmaps/{roadmap['id']}/outline", token=token)
+    assert [(s["id"], s["title"], s["status"], s["parentId"]) for s in active_outline["steps"]] == [
+        (ROOT_B, "Ship it", "blocked", None), (B1, "Release notes", "doing", ROOT_B), (B2, "Announce", "blocked", ROOT_B),
+        (ROOT_A, "Build it", "doing", None), (A2, "Writer", "open", ROOT_A)]
+    assert active_outline["counts"] == {"open": 1, "doing": 1, "blocked": 1, "parked": 0, "done": 1, "total": 4}
+    assert active_outline["truncated"] is False
+
+    outline = send(client, "GET", f"/roadmaps/{roadmap['id']}/outline?includeDone=true", token=token)
     assert {key: outline[key] for key in ("id", "title", "archived", "revision")} == {
         "id": roadmap["id"], "title": "Exports", "archived": False, "revision": roadmap["revision"]}
     # Depth-first, each step before its children; the retired step is left out. A parent's status
@@ -75,17 +83,18 @@ def test_the_outline_gives_every_step_in_outline_order_without_its_text(client):
         (A2, "Writer", "open", ROOT_A)]
     assert all(
         set(step) == {
-            "id", "title", "status", "parentId", "position", "workClass", "repositoryIds", "waveId", "gateSummary", "blockerSummary",
+            "id", "title", "status", "parentId", "position", "workClass", "repositoryIds", "blockerSummary",
         }
         for step in outline["steps"]
     )
-    positions = {step["id"]: step["position"] for step in roadmap["steps"]}
+    full_roadmap = send(client, "GET", f"/roadmaps/{roadmap['id']}?includeDone=true")
+    positions = {step["id"]: step["position"] for step in full_roadmap["steps"]}
     assert all(step["position"] == positions[step["id"]] for step in outline["steps"])
     # The text stays with each step's own read.
-    assert TEXT[:40] not in client.get(f"/api/v1/roadmaps/{roadmap['id']}/outline").text
+    assert TEXT[:40] not in client.get(f"/api/v1/roadmaps/{roadmap['id']}/outline?includeDone=true").text
     # An archived roadmap's outline says so, and still reads.
     send(client, "POST", f"/roadmaps/{roadmap['id']}/archive", {"revision": roadmap["revision"]})
-    archived = send(client, "GET", f"/roadmaps/{roadmap['id']}/outline", token=token)
+    archived = send(client, "GET", f"/roadmaps/{roadmap['id']}/outline?includeDone=true", token=token)
     assert (archived["archived"], [s["id"] for s in archived["steps"]]) == (True, [s["id"] for s in outline["steps"]])
 
 

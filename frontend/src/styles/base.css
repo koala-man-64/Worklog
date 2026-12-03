@@ -39,6 +39,9 @@
   --status-done-bg: #d6ede5;
   --status-done-ink: #14493e;
   --status-done-border: #27675d;
+  --status-parked-bg: #eceee9;
+  --status-parked-ink: #5d645f;
+  --status-parked-border: #9aa29c;
   --status-active-bg: #ede9fe;
   --status-active-ink: #4c1d95;
   --status-active-border: #7c3aed;
@@ -73,6 +76,9 @@
   --status-done-bg: #1c3b32;
   --status-done-ink: #9ee0cb;
   --status-done-border: #52a38c;
+  --status-parked-bg: #2a2f2c;
+  --status-parked-ink: #9aa59d;
+  --status-parked-border: #68736c;
   --status-active-bg: #2e2152;
   --status-active-ink: #ddd6fe;
   --status-active-border: #a78bfa;
@@ -110,6 +116,9 @@
     --status-done-bg: #1c3b32;
     --status-done-ink: #9ee0cb;
     --status-done-border: #52a38c;
+    --status-parked-bg: #2a2f2c;
+    --status-parked-ink: #9aa59d;
+    --status-parked-border: #68736c;
     --status-active-bg: #2e2152;
     --status-active-ink: #ddd6fe;
     --status-active-border: #a78bfa;
@@ -930,6 +939,11 @@ button.rank:hover {
   background: var(--status-done-border);
   border-color: var(--status-done-border);
 }
+.status-dot.parked {
+  background: var(--status-parked-bg);
+  border-color: var(--status-parked-border);
+  border-style: dashed;
+}
 /* Half filled: started, and now waiting on someone else. */
 .status-dot.waiting {
   background: linear-gradient(
@@ -1008,6 +1022,12 @@ select.status-select.done {
   background: var(--status-done-bg);
   color: var(--status-done-ink);
   border-color: var(--status-done-border);
+}
+select.status-select.parked {
+  background: var(--status-parked-bg);
+  color: var(--status-parked-ink);
+  border-color: var(--status-parked-border);
+  border-style: dashed;
 }
 select.status-select.waiting {
   background: var(--status-waiting-bg);
@@ -1198,6 +1218,10 @@ section:not(.draft) > h3 {
 }
 .step.status-done {
   border-left-color: var(--status-done-border);
+}
+.step.status-parked {
+  border-left-color: var(--status-parked-border);
+  opacity: 0.78;
 }
 .step.status-blocked {
   border-left-color: var(--status-blocked-border);

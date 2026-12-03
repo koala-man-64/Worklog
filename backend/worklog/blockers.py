@@ -180,8 +180,8 @@ def create(conn: sqlite3.Connection, actor: dict, payload: dict) -> dict:
 
 
 def change(conn: sqlite3.Connection, actor: dict, action: str, payload: dict, *, proposed: bool) -> dict:
-    if actor["kind"] != "human" and not proposed:
-        raise AppError(403, "agent_scope", "Use a proposal to change a blocker")
+    if action == "blocker.update" and actor["kind"] != "human" and not proposed:
+        raise AppError(403, "agent_scope", "Use a proposal to edit a blocker")
     identity = payload["id"]
     row = _record(conn, identity)
     _require_active(row)
