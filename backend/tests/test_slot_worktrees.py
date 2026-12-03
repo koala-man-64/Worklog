@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import atexit
+import shutil
 import subprocess
+import tempfile
+import threading
 from pathlib import Path
 
 import pytest
 from worklog import slot_worktrees as sw
 from worklog.common import AppError
+
+_TEMPLATE_LOCK = threading.Lock()
+_TEMPLATE_DIR: Path | None = None
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -21,22 +28,48 @@ def _git(cwd: Path, *args: str) -> str:
     return res.stdout.strip()
 
 
+def _repo_template() -> tuple[Path, Path]:
+    """Build the clean bare+base Git repo template once per process instead of spawning 7 git.exe
+    processes per test."""
+    global _TEMPLATE_DIR
+    with _TEMPLATE_LOCK:
+        if _TEMPLATE_DIR is None:
+            root = Path(tempfile.mkdtemp(prefix="worklog-repo-template-"))
+            atexit.register(shutil.rmtree, root, True)
+            bare = root / "template.git"
+            bare.mkdir()
+            _git(bare, "init", "--bare", "--initial-branch=main")
+            base = root / "template"
+            _git(root, "clone", str(bare), str(base))
+            _git(base, "config", "user.name", "Test User")
+            _git(base, "config", "user.email", "test@example.local")
+            (base / ".gitignore").write_text(".venv/\nnode_modules/\n", encoding="utf-8")
+            (base / "README.md").write_text("# Demo\n", encoding="utf-8")
+            (base / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
+            _git(base, "add", "-A")
+            _git(base, "commit", "-m", "initial commit")
+            _git(base, "push", "-u", "origin", "main")
+            _TEMPLATE_DIR = root
+        return _TEMPLATE_DIR / "template.git", _TEMPLATE_DIR / "template"
+
+
 def make_repo_pair(tmp_path: Path, name: str = "demo-repo") -> tuple[Path, Path]:
     """Create a bare origin remote and a clean cloned base checkout on main."""
+    src_bare, src_base = _repo_template()
     bare = tmp_path / f"{name}.git"
-    bare.mkdir()
-    _git(bare, "init", "--bare", "--initial-branch=main")
-
     base = tmp_path / name
-    _git(tmp_path, "clone", str(bare), str(base))
-    _git(base, "config", "user.name", "Test User")
-    _git(base, "config", "user.email", "test@example.local")
-    (base / ".gitignore").write_text(".venv/\nnode_modules/\n", encoding="utf-8")
-    (base / "README.md").write_text("# Demo\n", encoding="utf-8")
-    (base / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
-    _git(base, "add", "-A")
-    _git(base, "commit", "-m", "initial commit")
-    _git(base, "push", "-u", "origin", "main")
+    shutil.copytree(src_bare, bare)
+    shutil.copytree(src_base, base)
+    # Point the cloned base's origin at its own copied bare remote without spawning git.exe.
+    config = base / ".git" / "config"
+    config_text = config.read_text(encoding="utf-8")
+    old_url = str(src_bare)
+    new_url = str(bare)
+    if old_url in config_text:
+        updated = config_text.replace(old_url, new_url)
+    else:
+        updated = config_text.replace(src_bare.as_posix(), bare.as_posix())
+    config.write_text(updated, encoding="utf-8")
     return bare, base
 
 

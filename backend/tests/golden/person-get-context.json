@@ -56,40 +56,18 @@
         {
           "contexts": [
             {
-              "archived": false,
               "branch": "",
-              "checkoutPath": "",
               "repositoryId": "<id10>",
-              "repositoryName": "worklog",
-              "worktreePath": ""
+              "repositoryName": "worklog"
             }
           ],
-          "createdAt": "<time.ffffff+hh:mm>",
           "description": "",
           "id": "<id15>",
           "itemId": "<id2>",
           "lastSeenAt": "<time.ffffff+hh:mm>",
-          "releaseReason": null,
-          "releasedAt": null,
-          "revision": 3,
-          "run": {
-            "agentId": "<id9>",
-            "clientRunKey": "golden",
-            "createdAt": "<time.ffffff+hh:mm>",
-            "credentialId": "<id9>",
-            "displayName": "Builder",
-            "endReason": null,
-            "endedAt": null,
-            "externalChatId": "chat-1",
-            "id": "<id14>",
-            "provider": "",
-            "revision": 1,
-            "updatedAt": "<time.ffffff+hh:mm>"
-          },
           "runId": "<id14>",
           "stale": false,
-          "stepId": null,
-          "updatedAt": "<time.ffffff+hh:mm>"
+          "stepId": null
         }
       ],
       "limit": 100,
@@ -126,75 +104,19 @@
       "items": [
         {
           "archived": false,
-          "createdAt": "<time.ffffff+hh:mm>",
-          "description": "",
           "discussionId": "<id11>",
-          "downstreamIds": [
-            "<id12>"
-          ],
-          "duplicateOf": null,
           "id": "<id10>",
-          "mergedInto": null,
           "name": "worklog",
-          "registeredBy": {
-            "agentId": null,
-            "kind": "human",
-            "label": "You"
-          },
-          "remoteIdentity": "github.com/example/worklog",
-          "reviewed": true,
-          "revision": 1,
-          "slotSummary": {
-            "activeCount": 1,
-            "baseReadonly": false,
-            "configured": false,
-            "dirtyCount": 0,
-            "maxActiveLeases": 2,
-            "queuedCount": 0,
-            "rescuedCount": 0,
-            "revision": 0
-          },
           "tier": 1,
-          "updatedAt": "<time.ffffff+hh:mm>",
-          "upstreamIds": [],
-          "url": "https://github.com/example/worklog",
-          "wipCap": 1
+          "url": "https://github.com/example/worklog"
         },
         {
           "archived": false,
-          "createdAt": "<time.ffffff+hh:mm>",
-          "description": "",
           "discussionId": "<id13>",
-          "downstreamIds": [],
-          "duplicateOf": null,
           "id": "<id12>",
-          "mergedInto": null,
           "name": "worklog-ui",
-          "registeredBy": {
-            "agentId": null,
-            "kind": "human",
-            "label": "You"
-          },
-          "remoteIdentity": "github.com/example/worklog-ui",
-          "reviewed": true,
-          "revision": 1,
-          "slotSummary": {
-            "activeCount": 0,
-            "baseReadonly": false,
-            "configured": false,
-            "dirtyCount": 0,
-            "maxActiveLeases": 2,
-            "queuedCount": 0,
-            "rescuedCount": 0,
-            "revision": 0
-          },
           "tier": 2,
-          "updatedAt": "<time.ffffff+hh:mm>",
-          "upstreamIds": [
-            "<id10>"
-          ],
-          "url": "https://github.com/example/worklog-ui",
-          "wipCap": 2
+          "url": "https://github.com/example/worklog-ui"
         }
       ],
       "limit": 100,
@@ -236,16 +158,10 @@
       "items": [
         {
           "agentId": "<id9>",
-          "clientRunKey": "golden",
-          "createdAt": "<time.ffffff+hh:mm>",
-          "credentialId": "<id9>",
           "displayName": "Builder",
-          "endReason": null,
-          "endedAt": null,
           "externalChatId": "chat-1",
           "id": "<id14>",
           "provider": "",
-          "revision": 1,
           "updatedAt": "<time.ffffff+hh:mm>"
         }
       ],
@@ -256,50 +172,16 @@
     "tickets": {
       "items": [
         {
-          "archived": false,
-          "assignee": {
-            "active": true,
-            "avatar": "red-dots-antenna",
-            "id": "<id9>",
-            "kind": "agent",
-            "label": "Builder"
-          },
           "assigneeId": "<id9>",
-          "author": {
-            "avatar": null,
-            "id": "local-user",
-            "kind": "human",
-            "label": "You"
-          },
-          "closedAt": null,
           "commentCount": 1,
-          "createdAt": "<time.ffffff+hh:mm>",
-          "description": "",
           "id": "<id17>",
-          "item": {
-            "archived": false,
-            "id": "<id2>",
-            "status": "doing",
-            "title": "Parser"
-          },
           "itemId": "<id2>",
           "key": "T-1",
           "kind": "bug",
-          "labels": [
-            "parser"
-          ],
-          "lastActivityAt": "<time.ffffff+hh:mm>",
           "number": 1,
           "priority": "normal",
-          "repositoryIds": [
-            "<id10>"
-          ],
-          "resolution": "",
-          "revision": 2,
           "status": "open",
-          "title": "Crash on save",
-          "truncated": false,
-          "updatedAt": "<time.ffffff+hh:mm>"
+          "title": "Crash on save"
         }
       ],
       "limit": 100,

@@ -141,3 +141,78 @@ def test_the_cli_asks_for_the_full_context_with_full(monkeypatch, capsys):
         cli.main(["agent", *arguments])
         json.loads(capsys.readouterr().out or "{}")
     assert asked == ["/context", "/context?detail=full"]
+
+
+def test_summary_excludes_stale_activity_drops_nested_run_and_stays_under_40_kb_at_live_scale(tmp_path):
+    """Step 5.10: realistic live scale with 17 repos, 30 open runs (25 idle >24h), 20 participations
+    (16 stale >2h), 10 long tickets, 35 work items, and 25 roadmaps stays well under 40 KB in
+    summary mode while detail=full preserves everything."""
+    with TestClient(create_app(tmp_path, testing=True), base_url=ORIGIN) as c:
+        c.headers["Origin"] = ORIGIN
+        boot = c.post("/api/v1/session/bootstrap", headers={"X-Worklog-Bootstrap": "1"}, json={})
+        c.headers["X-CSRF-Token"] = boot.json()["csrfToken"]
+
+        def call(method, path, body=None, agent=None):
+            headers = {"Idempotency-Key": str(uuid.uuid4())}
+            if agent:
+                headers["Authorization"] = "Bearer " + agent["token"]
+            response = c.request(method, "/api/v1" + path, json=body, headers=headers)
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        for n in range(35):
+            call("POST", "/work-items", {"title": f"Work item {n}", "description": LONG})
+        for n in range(25):
+            call("POST", "/roadmaps", {"title": f"Roadmap {n}", "overview": LONG, "steps": []})
+        repos = [
+            call("POST", "/repositories", {"name": f"repo-{n}", "url": f"https://github.com/example/repo-{n}",
+                                           "description": LONG[:300]})
+            for n in range(17)
+        ]
+        agent = call("POST", "/credentials", {"label": "Scale reporter"})
+        for n in range(10):
+            call("POST", "/tickets", {"title": f"Ticket {n}", "description": LONG}, agent)
+        runs = [
+            call("POST", "/agent-runs", {"clientRunKey": f"run-{n}", "displayName": f"Worker {n}"}, agent)
+            for n in range(30)
+        ]
+        parts = [
+            call("POST", "/participations", {
+                "runId": runs[n]["id"], "description": LONG[:400],
+                "contexts": [{"repositoryId": repos[n % len(repos)]["id"], "branch": f"branch/{n}"}],
+            }, agent)
+            for n in range(20)
+        ]
+        # Age 25 runs past 24h and 16 participations past 2h directly in SQLite.
+        old_run = "2020-01-01T00:00:00+00:00"
+        old_part = "2020-01-01T00:00:00+00:00"
+        with c.app.state.db.transaction() as conn:
+            for r in runs[5:]:
+                conn.execute("UPDATE agent_runs SET updated_at=? WHERE id=?", (old_run, r["id"]))
+            for p in parts[4:]:
+                conn.execute("UPDATE participations SET last_seen_at=? WHERE id=?", (old_part, p["id"]))
+
+        summary_resp = c.get("/api/v1/context", headers={"Authorization": "Bearer " + agent["token"]})
+        assert summary_resp.status_code == 200, summary_resp.text
+        summary = summary_resp.json()
+        assert len(summary_resp.content) < 40_000, len(summary_resp.content)
+        # Summary omits stale (>2h) participations, idle (>24h) runs, and duplicated nested run objects.
+        assert summary["participations"]["total"] == 4
+        assert all("run" not in p for p in summary["participations"]["items"])
+        assert summary["runs"]["total"] == 5
+        assert {k for r in summary["repositories"]["items"] for k in r} == {
+            "id", "name", "url", "discussionId", "tier", "archived",
+        }
+        assert {k for t in summary["tickets"]["items"] for k in t} == {
+            "id", "number", "key", "title", "status", "priority", "kind", "assigneeId", "itemId", "commentCount",
+        }
+
+        # detail=full keeps all 30 open runs, all 20 participations with nested runs, and full repo/ticket shapes.
+        full_resp = c.get("/api/v1/context?detail=full", headers={"Authorization": "Bearer " + agent["token"]})
+        assert full_resp.status_code == 200, full_resp.text
+        full = full_resp.json()
+        assert full["runs"]["total"] == 30
+        assert full["participations"]["total"] == 20
+        assert all("run" in p for p in full["participations"]["items"])
+        assert "slotSummary" in full["repositories"]["items"][0]
+        assert "description" in full["tickets"]["items"][0]

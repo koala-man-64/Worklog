@@ -821,6 +821,9 @@ export function RoadmapDetail({
             >
               Edit step
             </button>
+            {!road.archived && hasStepEditDraft(selected.id) && (
+              <span className="badge">Unsaved draft</span>
+            )}
             {!road.archived && tree.has(selected.id) && (
               <button
                 type="button"
@@ -2131,6 +2134,64 @@ export function StepOutcome({ outcome }: { outcome: string }) {
     </section>
   );
 }
+type StepEditDraft = {
+  title: string;
+  outcome: string;
+  description: string;
+  workClass: WorkClassValue;
+  repositoryIds: string[];
+  base: {
+    title: string;
+    outcome: string;
+    description: string;
+  };
+};
+
+function stepEditDraftKey(stepId: string) {
+  return contextStorageKey("step-edit-draft", stepId);
+}
+
+function readStepEditDraft(key: string): StepEditDraft | null {
+  const raw = localStore.read(key).value;
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<StepEditDraft> | null;
+    if (
+      !parsed ||
+      typeof parsed.title !== "string" ||
+      typeof parsed.outcome !== "string" ||
+      typeof parsed.description !== "string" ||
+      typeof parsed.workClass !== "string" ||
+      !Array.isArray(parsed.repositoryIds) ||
+      !parsed.repositoryIds.every((id) => typeof id === "string") ||
+      !parsed.base ||
+      typeof parsed.base.title !== "string" ||
+      typeof parsed.base.outcome !== "string" ||
+      typeof parsed.base.description !== "string"
+    ) {
+      return null;
+    }
+    return {
+      title: parsed.title,
+      outcome: parsed.outcome,
+      description: parsed.description,
+      workClass: parsed.workClass as WorkClassValue,
+      repositoryIds: parsed.repositoryIds,
+      base: {
+        title: parsed.base.title,
+        outcome: parsed.base.outcome,
+        description: parsed.base.description,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function hasStepEditDraft(stepId: string): boolean {
+  return readStepEditDraft(stepEditDraftKey(stepId)) !== null;
+}
+
 /**
  * One step's title, outcome and description, saved alone with the step's own revision
  * (PATCH /steps/ID), so the rest of the plan, and other agents' changes to it, stay as they are.
@@ -2138,20 +2199,31 @@ export function StepOutcome({ outcome }: { outcome: string }) {
 function StepTextForm({ step, onDone }: { step: Step; onDone: () => void }) {
   const action = useWrites();
   const client = useQueryClient();
-  const [title, setTitle] = useState(step.title);
-  const [outcome, setOutcome] = useState(step.outcome);
-  const [description, setDescription] = useState(step.description);
+  const draftKey = stepEditDraftKey(step.id);
+  const initialDraft = useState(() => readStepEditDraft(draftKey))[0];
   const initialWorkClass = (step.workClass ?? "") as WorkClassValue;
   const initialRepos = step.repositoryIds ?? [];
-  const [workClass, setWorkClass] = useState<WorkClassValue>(initialWorkClass);
-  const [repositoryIds, setRepositoryIds] = useState<string[]>(initialRepos);
+  const [title, setTitle] = useState(initialDraft?.title ?? step.title);
+  const [outcome, setOutcome] = useState(initialDraft?.outcome ?? step.outcome);
+  const [description, setDescription] = useState(
+    initialDraft?.description ?? step.description,
+  );
+  const [workClass, setWorkClass] = useState<WorkClassValue>(
+    initialDraft?.workClass ?? initialWorkClass,
+  );
+  const [repositoryIds, setRepositoryIds] = useState<string[]>(
+    initialDraft?.repositoryIds ?? initialRepos,
+  );
   // The text this edit started from. Progress set meanwhile changes the step's revision but not
   // its text, so only new text elsewhere asks before it is replaced.
-  const [opened] = useState({
-    title: step.title,
-    outcome: step.outcome,
-    description: step.description,
-  });
+  const [opened] = useState(
+    () =>
+      initialDraft?.base ?? {
+        title: step.title,
+        outcome: step.outcome,
+        description: step.description,
+      },
+  );
   const replaced =
     step.title !== opened.title ||
     step.outcome !== opened.outcome ||
@@ -2165,6 +2237,25 @@ function StepTextForm({ step, onDone }: { step: Step; onDone: () => void }) {
     description !== step.description ||
     workClass !== initialWorkClass ||
     reposChanged;
+  useEffect(() => {
+    if (!changed) {
+      localStore.remove(draftKey);
+      return;
+    }
+    const payload: StepEditDraft = {
+      title,
+      outcome,
+      description,
+      workClass,
+      repositoryIds,
+      base: opened,
+    };
+    localStore.write(draftKey, JSON.stringify(payload));
+  }, [changed, draftKey, title, outcome, description, workClass, repositoryIds, opened]);
+  const clearAndClose = () => {
+    localStore.remove(draftKey);
+    onDone();
+  };
   return (
     <form
       className="roadmap-record-form"
@@ -2183,7 +2274,7 @@ function StepTextForm({ step, onDone }: { step: Step; onDone: () => void }) {
               ...(reposChanged ? { repositoryIds } : {}),
             }),
           )
-          .then(onDone)
+          .then(clearAndClose)
           .catch((error) => {
             // The step changed elsewhere first: load it, keeping what was typed here.
             if (error instanceof ApiError && error.status === 409)
@@ -2258,7 +2349,7 @@ function StepTextForm({ step, onDone }: { step: Step; onDone: () => void }) {
         >
           Save step
         </button>
-        <button type="button" className="quiet" onClick={onDone}>
+        <button type="button" className="quiet" onClick={clearAndClose}>
           Cancel
         </button>
       </div>

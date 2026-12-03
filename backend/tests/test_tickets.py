@@ -317,3 +317,17 @@ def test_a_failed_history_write_leaves_no_ticket_label_or_search_row(client, mon
         for table in ("tickets", "ticket_labels", "ticket_repositories"):
             assert conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
         assert conn.execute("SELECT count(*) FROM search_index WHERE type='ticket'").fetchone()[0] == 0
+
+
+def test_ticket_comments_page_with_comments_offset_while_default_returns_latest(client):
+    t = create(client, "Long comment history")
+    for n in range(1, 6):
+        comment(client, t, f"Note {n}")
+    latest = get(client, f"/tickets/{t['key']}?comments=2")
+    assert latest["comments"]["total"] == 5
+    assert [c["text"] for c in latest["comments"]["items"]] == ["Note 4", "Note 5"]
+    first = get(client, f"/tickets/{t['key']}?comments=2&commentsOffset=0")
+    assert first["comments"]["total"] == 5
+    assert [c["text"] for c in first["comments"]["items"]] == ["Note 1", "Note 2"]
+    middle = get(client, f"/tickets/{t['key']}?comments=2&commentsOffset=2")
+    assert [c["text"] for c in middle["comments"]["items"]] == ["Note 3", "Note 4"]

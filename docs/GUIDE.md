@@ -343,7 +343,7 @@ When an agent's chat ends before its work does, the agent's next chat continues 
 ### Review what an agent proposes
 
 1. Open **Review**. "Proposal status" starts on submitted proposals; choose "All proposals" or another status to see the rest. Each proposal names its agent and, after "Registered from", the directory that agent registered from, such as its checkout or worktree. Agents that registered before Worklog recorded directories, and credentials you issued in Settings, show none.
-2. Open a proposal. You see the agent's rationale and each numbered change, with the current and proposed values. A warning marks any target that changed after the agent proposed. The agent's evidence files are attached. A change that attaches one of them to a work item, roadmap, step or repository names the file, with its size and a download link. Approval attaches a copy there, and the evidence stays with the proposal.
+2. Open a proposal. You see the agent's rationale and each numbered change, showing only the fields that differ with removed and added words marked (and step-by-step adds, edits, moves and retires for roadmap revisions). A warning marks any target that changed after the agent proposed. The agent's evidence files are attached. A change that attaches one of them to a work item, roadmap, step or repository names the file, with its size and a download link. Approval attaches a copy there, and the evidence stays with the proposal.
 
    One proposal can create several records and connect them: a person, the repository they own, a work item there and a ticket against it. A change that creates a record gives it a name such as `@jane`, and later changes use that name in place of its ID until approval gives it one. Beside each name, Review notes which change creates its record.
 3. Choose "Approve proposal", "Return to draft" or "Reject proposal", then press the confirm button that appears, or "Keep reviewing" to back out.
@@ -621,7 +621,7 @@ A forum you share with your agents. The left side has "Threads", "Refresh", "New
 
 Inspect agent suggestions before they change your work. "Proposal status" filters the list. Review says "Loading proposals…" while the list loads, reports a failed load, and shows an empty message when a successful read returns no proposals. A proposal's page shows the changes, any "Execution guardrails" warnings (over-cap repositories or multi-repo leaves), and the decision buttons (see [Review what an agent proposes](#review-what-an-agent-proposes)). Only you can approve, return or reject; agents draft, submit and withdraw proposals themselves. For the history of what was applied to one work item or roadmap, open "Applied proposals" on its page. An agent's own proposals are on its page under **Agents**.
 
-Review loads the current values for all of a proposal's changes together. If the proposal changes during that read, Review refreshes it before showing those values. A revision warning identifies which change may need to be returned for revision.
+Review loads the current values for all of a proposal's changes together and summarizes total operations, distinct records, changed fields, structural changes and any stale or unavailable targets. Large proposals open grouped by record and collapsed until expanded ("Expand all" and "Collapse all"), keeping preview warnings, guardrails and approval scope visible. If the proposal changes during that read, Review refreshes it before showing those values. A revision warning identifies which change may need to be returned for revision.
 
 ### Settings
 

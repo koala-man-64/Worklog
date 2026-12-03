@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { contextStorageKey } from "./api";
 import { commands } from "./commands";
 import { DependenciesPanel } from "./Dependencies";
 import { useCommand, useData, useWrites } from "./hooks";
+import { localStore } from "./storage";
 import { ChangeHistory } from "./sections/History";
 import { DraftField } from "./ui/DraftField";
 import { Markdown } from "./ui/Markdown";
@@ -38,6 +40,7 @@ const VIEWS = {
 };
 type View = keyof typeof VIEWS;
 const PAGE = 50;
+const COMMENTS_PAGE = 200;
 const capital = (value: string) => value[0].toUpperCase() + value.slice(1);
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 function timestamp(value: string) {
@@ -338,7 +341,17 @@ function TicketList() {
   );
 }
 function TicketView({ id }: { id: string }) {
-  const query = useData<TicketDetail>("/tickets/" + id);
+  const [commentsOffset, setCommentsOffset] = useState<number | null>(null);
+  useEffect(() => {
+    setCommentsOffset(null);
+  }, [id]);
+  const queryPath =
+    commentsOffset === null
+      ? "/tickets/" + id
+      : `/tickets/${id}?comments=${COMMENTS_PAGE}&commentsOffset=${commentsOffset}`;
+  const query = useData<TicketDetail>(queryPath, undefined, {
+    keepPrevious: commentsOffset !== null,
+  });
   const participants = useData<DiscussionParticipants>(
     "/discussions/participants",
   );
@@ -530,7 +543,11 @@ function TicketView({ id }: { id: string }) {
         target={{ type: "ticket", id: ticket.id }}
         disabled={ticket.archived}
       />
-      <Comments ticket={ticket} />
+      <Comments
+        ticket={ticket}
+        commentsOffset={commentsOffset}
+        onCommentsOffset={setCommentsOffset}
+      />
       <ChangeHistory id={ticket.id} changes={ticket.history.length} />
     </>
   );
@@ -635,20 +652,85 @@ function WorkPicker({
     </form>
   );
 }
-function Comments({ ticket }: { ticket: TicketDetail }) {
-  const [text, setText] = useState("");
+function Comments({
+  ticket,
+  commentsOffset,
+  onCommentsOffset,
+}: {
+  ticket: TicketDetail;
+  commentsOffset: number | null;
+  onCommentsOffset: (offset: number | null) => void;
+}) {
+  const draftKey = contextStorageKey("ticket-comment-draft", ticket.id);
+  const [text, setText] = useState(() => localStore.read(draftKey).value ?? "");
+  const [storageWarning, setStorageWarning] = useState(
+    () => !localStore.read(draftKey).ok,
+  );
+  useEffect(() => {
+    const stored = localStore.read(draftKey);
+    setText(stored.value ?? "");
+    setStorageWarning(!stored.ok);
+  }, [draftKey]);
   const post = useCommand((body: { text: string }) =>
     commands.commentOnTicket(ticket.id, body),
   );
   const { items, total } = ticket.comments;
   const field = "ticket-comment-" + ticket.id;
+  const start =
+    commentsOffset === null ? Math.max(0, total - items.length) : commentsOffset;
+  const end = start + items.length;
+  const paged = total > items.length || commentsOffset !== null;
+  function updateText(next: string) {
+    setText(next);
+    if (next) {
+      setStorageWarning(!localStore.write(draftKey, next));
+    } else {
+      localStore.remove(draftKey);
+      setStorageWarning(false);
+    }
+  }
   return (
     <section className="ticket-comments">
       <h2>Comments ({total})</h2>
-      {total > items.length && (
-        <p className="muted">
-          Showing the latest {items.length} of {total}.
-        </p>
+      {paged && (
+        <div className="toolbar compact">
+          <p className="muted">
+            {commentsOffset === null
+              ? `Showing the latest ${items.length} of ${total}.`
+              : items.length
+                ? `Showing comments ${start + 1}–${end} of ${total}.`
+                : `Showing 0 of ${total}.`}
+          </p>
+          {start > 0 && (
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => onCommentsOffset(Math.max(0, start - COMMENTS_PAGE))}
+            >
+              Earlier comments
+            </button>
+          )}
+          {commentsOffset !== null && end < total && (
+            <button
+              type="button"
+              className="quiet"
+              onClick={() =>
+                onCommentsOffset(end + COMMENTS_PAGE >= total ? null : end)
+              }
+            >
+              Later comments
+            </button>
+          )}
+          {commentsOffset !== null && (
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => onCommentsOffset(null)}
+            >
+              Latest comments
+            </button>
+          )}
+        </div>
       )}
       {!total && <p className="muted">No comments yet.</p>}
       {items.map((comment) => (
@@ -667,7 +749,14 @@ function Comments({ ticket }: { ticket: TicketDetail }) {
             if (text.trim())
               post.mutate(
                 { text: text.trim() },
-                { onSuccess: () => setText("") },
+                {
+                  onSuccess: () => {
+                    localStore.remove(draftKey);
+                    setText("");
+                    setStorageWarning(false);
+                    onCommentsOffset(null);
+                  },
+                },
               );
           }}
         >
@@ -677,8 +766,13 @@ function Comments({ ticket }: { ticket: TicketDetail }) {
             maxLength={100000}
             placeholder="What you tried, found or changed. Comments can't be edited."
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => updateText(e.target.value)}
           />
+          {storageWarning && (
+            <p className="warning">
+              Browser draft storage unavailable; keep this tab open until posted.
+            </p>
+          )}
           <button className="primary" disabled={!text.trim() || post.isPending}>
             Add comment
           </button>

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getDataContext } from "./api";
 import { Avatar } from "./Avatar";
@@ -39,9 +39,10 @@ export function DiscussionThread({
   roles: DiscussionRole[];
   chats: ChatOverview[];
 }) {
-  const [offset, setOffset] = useState(0);
+  const [offset, setOffset] = useState<number | null>(null);
+  const queryOffset = offset ?? 0;
   const detail = useData<DiscussionDetail>(
-    `/discussions/${id}?limit=${PAGE}&offset=${offset}`,
+    `/discussions/${id}?limit=${PAGE}&offset=${queryOffset}`,
     REFRESH_MS,
   );
   const action = useWrites();
@@ -51,6 +52,16 @@ export function DiscussionThread({
   const total = detail.data?.total ?? 0;
   const [replyingTo, setReplyingTo] = useState<DiscussionMessage | null>(null);
   const replyPanel = useRef<HTMLDivElement>(null);
+
+  // Open a multi-page thread on its newest messages once the initial read reports `total`.
+  useEffect(() => {
+    if (offset !== null || detail.data === undefined) return;
+    const lastOffset =
+      detail.data.total > 0
+        ? Math.floor((detail.data.total - 1) / PAGE) * PAGE
+        : 0;
+    setOffset(lastOffset);
+  }, [detail.data, offset]);
 
   async function archive(archived: boolean) {
     if (!discussion) return;
@@ -69,13 +80,15 @@ export function DiscussionThread({
       commands.postMessage(id, { ...body, replyToMessageId: replyingTo?.id }),
     );
     setReplyingTo((current) => (current === replyingTo ? null : current));
+    const nextTotal = total + 1;
+    setOffset(Math.floor((nextTotal - 1) / PAGE) * PAGE);
   }
 
   function refreshDetail() {
     void queryClient.invalidateQueries({
       queryKey: [
         getDataContext(),
-        `/discussions/${id}?limit=${PAGE}&offset=${offset}`,
+        `/discussions/${id}?limit=${PAGE}&offset=${queryOffset}`,
       ],
     });
   }
@@ -134,7 +147,7 @@ export function DiscussionThread({
       <ErrorMessage error={detail.error || action.error} />
       <div className="discussion-message-page">
         <Pager
-          offset={offset}
+          offset={queryOffset}
           total={total}
           limit={PAGE}
           onChange={setOffset}

@@ -5072,6 +5072,45 @@ export interface components {
             /** Id */
             id: string;
         };
+        /** ContextParticipation */
+        ContextParticipation: {
+            /** Id */
+            id: string;
+            /** Runid */
+            runId: string;
+            /** Itemid */
+            itemId: string | null;
+            /** Stepid */
+            stepId: string | null;
+            /** Description */
+            description: string;
+            /** Contexts */
+            contexts: components["schemas"]["ContextParticipationRepo"][];
+            /** Lastseenat */
+            lastSeenAt: string;
+            /** Stale */
+            stale: boolean;
+        };
+        /** ContextParticipationRepo */
+        ContextParticipationRepo: {
+            /** Repositoryid */
+            repositoryId: string;
+            /** Repositoryname */
+            repositoryName: string;
+            /** Branch */
+            branch: string;
+        };
+        /** ContextParticipations */
+        ContextParticipations: {
+            /** Items */
+            items: components["schemas"]["ContextParticipation"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /** ContextPeople */
         ContextPeople: {
             /** Items */
@@ -5085,6 +5124,32 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** ContextRepositories */
+        ContextRepositories: {
+            /** Items */
+            items: components["schemas"]["ContextRepository"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** ContextRepository */
+        ContextRepository: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+            /** Discussionid */
+            discussionId: string | null;
+            /** Tier */
+            tier: number | null;
+            /** Archived */
+            archived: boolean;
         };
         /** ContextRoadmap */
         ContextRoadmap: {
@@ -5102,12 +5167,37 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ContextRun */
+        ContextRun: {
+            /** Id */
+            id: string;
+            /** Agentid */
+            agentId: string;
+            /** Displayname */
+            displayName: string;
+            /** Provider */
+            provider: string;
+            /** Externalchatid */
+            externalChatId: string | null;
+            /** Updatedat */
+            updatedAt: string;
+        };
+        /** ContextRuns */
+        ContextRuns: {
+            /** Items */
+            items: components["schemas"]["ContextRun"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
         /**
          * ContextSummary
-         * @description What an agent reads first, by default (audit finding P3): titles, IDs and states. The work,
-         *     plans and people by name; the latest ten updates, one line each; the day, who is at work where,
-         *     the open proposals, tickets and resources as the whole context gives them. detail=full answers
-         *     the whole context, and each record's own read its text.
+         * @description What an agent reads first, by default (audit finding P3, step 5.10): compact titles, IDs
+         *     and active states under 40 KB. Stale (>2h) participations and idle (>24h) runs are omitted from
+         *     the default summary; detail=full answers the whole context, and each record's own read its text.
          */
         ContextSummary: {
             day: components["schemas"]["Day"];
@@ -5115,11 +5205,11 @@ export interface components {
             roadmaps: components["schemas"]["ContextRoadmaps"];
             people: components["schemas"]["ContextPeople"];
             proposals: components["schemas"]["OpenProposals"];
-            repositories: components["schemas"]["Repositories"];
-            runs: components["schemas"]["AgentRuns"];
-            participations: components["schemas"]["Participations"];
+            repositories: components["schemas"]["ContextRepositories"];
+            runs: components["schemas"]["ContextRuns"];
+            participations: components["schemas"]["ContextParticipations"];
             updates: components["schemas"]["ContextUpdates"];
-            tickets: components["schemas"]["Tickets"];
+            tickets: components["schemas"]["ContextTickets"];
             resources: components["schemas"]["Resources"];
         };
         /**
@@ -5144,6 +5234,40 @@ export interface components {
             addedBy: components["schemas"]["Actor"] | null;
             /** Addedat */
             addedAt: string | null;
+        };
+        /** ContextTicket */
+        ContextTicket: {
+            /** Id */
+            id: string;
+            /** Number */
+            number: number;
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Status */
+            status: string;
+            /** Priority */
+            priority: string;
+            /** Kind */
+            kind: string;
+            /** Assigneeid */
+            assigneeId: string | null;
+            /** Itemid */
+            itemId: string | null;
+            /** Commentcount */
+            commentCount: number;
+        };
+        /** ContextTickets */
+        ContextTickets: {
+            /** Items */
+            items: components["schemas"]["ContextTicket"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
         };
         /**
          * ContextUpdate
@@ -19379,6 +19503,7 @@ export interface operations {
         parameters: {
             query?: {
                 comments?: number;
+                commentsOffset?: number | null;
             };
             header?: never;
             path: {

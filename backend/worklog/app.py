@@ -50,7 +50,7 @@ from .dependency_api import install_dependency_routes
 from .discussion_api import install_discussion_routes
 from .discussions import bind_credential, communication_actor, registered_by, registered_chats
 from .dispatch_api import install_dispatch_routes
-from .guard import RequestGuard, error_response, read_body
+from .guard import RequestGuard, error_response, log_server_error, read_body, route_template
 from .lease_api import install_lease_routes
 from .leases import LeaseService
 from .live_api import install_live_routes
@@ -241,6 +241,8 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
 
     @app.exception_handler(AppError)
     async def on_domain_error(request: Request, exc: AppError) -> Response:
+        if exc.status >= 500:
+            log_server_error(exc.status, request.method, route_template(request.scope, app.router.routes), exc.code)
         return error_response(exc)
 
     @app.exception_handler(RequestValidationError)
@@ -250,14 +252,16 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
 
     @app.exception_handler(sqlite3.Error)
     async def on_database_error(request: Request, exc: sqlite3.Error) -> Response:
+        template = route_template(request.scope, app.router.routes)
         if isinstance(exc, sqlite3.OperationalError) and any(s in str(exc) for s in ("locked", "busy")):
+            log_server_error(503, request.method, template, "database_busy")
             return error_response(AppError(503, "database_busy", "Database is busy; retry this change"))
-        logger.error("Database request failed (%s)", type(exc).__name__)
+        log_server_error(503, request.method, template, "database_error")
         return error_response(AppError(503, "database_error", "The database operation failed; no partial change was committed"))
 
     @app.exception_handler(OSError)
     async def on_storage_error(request: Request, exc: OSError) -> Response:
-        logger.error("Storage request failed (%s)", type(exc).__name__)
+        log_server_error(503, request.method, route_template(request.scope, app.router.routes), "storage_error")
         return error_response(AppError(503, "storage_error", "Storage operation failed. Check free disk space and folder permissions, then retry."))
 
     def worklog_timezone() -> str:
@@ -931,8 +935,8 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
         with db.read() as c:
             c.execute("BEGIN")
             current = today(setting(c, "timezone", "America/Chicago"))
-            activity = {**coordination.context_summaries(c, item_id=itemId, repository_id=repositoryId, limit=limit, offset=offset),
-                        "participations": coordination.participations(c, item_id=itemId, repository_id=repositoryId, limit=limit, offset=offset),
+            activity = {**coordination.context_summaries(c, item_id=itemId, repository_id=repositoryId, limit=limit, offset=offset, recent_only=summary),
+                        "participations": coordination.participations(c, item_id=itemId, repository_id=repositoryId, limit=limit, offset=offset, active_only=summary),
                         "updates": coordination.updates(c, item_id=itemId, repository_id=repositoryId,
                                                         limit=CONTEXT_UPDATES if summary else limit,
                                                         offset=0 if summary else offset),
@@ -948,6 +952,36 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
                                               "authorLabel": u["authorLabel"], "participationId": u["participationId"],
                                               "createdAt": u["createdAt"]} for u in updates["items"]],
                                    "total": updates["total"]}
+            repos = activity["repositories"]
+            activity["repositories"] = {
+                **repos,
+                "items": [{"id": r["id"], "name": r["name"], "url": r["url"], "discussionId": r["discussionId"],
+                           "tier": r["tier"], "archived": r["archived"]} for r in repos["items"]],
+            }
+            runs = activity["runs"]
+            activity["runs"] = {
+                **runs,
+                "items": [{"id": r["id"], "agentId": r["agentId"], "displayName": r["displayName"],
+                           "provider": r["provider"], "externalChatId": r["externalChatId"],
+                           "updatedAt": r["updatedAt"]} for r in runs["items"]],
+            }
+            parts = activity["participations"]
+            activity["participations"] = {
+                **parts,
+                "items": [{"id": p["id"], "runId": p["runId"], "itemId": p["itemId"], "stepId": p["stepId"],
+                           "description": first_line(p["description"], CONTEXT_LINE),
+                           "contexts": [{"repositoryId": ctx["repositoryId"], "repositoryName": ctx["repositoryName"],
+                                         "branch": ctx["branch"]} for ctx in p["contexts"]],
+                           "lastSeenAt": p["lastSeenAt"], "stale": p["stale"]} for p in parts["items"]],
+            }
+            tks = activity["tickets"]
+            activity["tickets"] = {
+                **tks,
+                "items": [{"id": t["id"], "number": t["number"], "key": t["key"], "title": t["title"],
+                           "status": t["status"], "priority": t["priority"], "kind": t["kind"],
+                           "assigneeId": t["assigneeId"], "itemId": t["itemId"],
+                           "commentCount": t["commentCount"]} for t in tks["items"]],
+            }
         return {"day": work.items.day(date or current),
                 "workItems": work.items.list(item_id=itemId, repository_id=repositoryId, limit=limit, offset=offset, summary=summary),
                 "roadmaps": plans.list(summary=summary), "people": work.people.list(summary=summary), **activity}

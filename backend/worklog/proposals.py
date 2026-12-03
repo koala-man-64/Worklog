@@ -152,7 +152,7 @@ def _operations(value):
         if "revision" in required and (type(payload["revision"]) is not int or payload["revision"] < 0):
             raise AppError(422, "validation", "An existing target requires an integer revision")
     try:
-        encoded = json.dumps(value, allow_nan=False)
+        encoded = json.dumps(value, allow_nan=False, ensure_ascii=False)
     except (ValueError, TypeError):
         raise AppError(422, "validation", "Operations must contain JSON values") from None
     if len(encoded.encode("utf-8")) > 5_000_000:

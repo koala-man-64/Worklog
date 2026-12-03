@@ -436,11 +436,11 @@ class CoordinationService:
         return self._page(c, "SELECT * FROM repositories WHERE archived=? AND (?='' OR instr(lower(name || ' ' || url || ' ' || description),?)>0) ORDER BY name COLLATE NOCASE,id", [int(archived), q, q], limit, offset,
                           lambda row: with_discussion(c, repository_record(row)))
 
-    def context_summaries(self, c, item_id=None, repository_id=None, limit=50, offset=0) -> dict:
+    def context_summaries(self, c, item_id=None, repository_id=None, limit=50, offset=0, *, recent_only: bool = False) -> dict:
         """Filter before paging; reported context never creates a canonical work link."""
         if item_id is None and repository_id is None:
             return {"repositories": self.repositories(c, limit=limit, offset=offset),
-                    "runs": self.runs(c, limit=limit, offset=offset)}
+                    "runs": self.runs(c, limit=limit, offset=offset, recent_only=recent_only)}
         repo_where, repo_args = ["1=1"], []
         run_where, run_args = ["p.run_id=ar.id", "p.released_at IS NULL"], []
         if item_id is not None:
@@ -453,6 +453,9 @@ class CoordinationService:
             repo_args.append(repository_id)
             run_where.append("EXISTS(SELECT 1 FROM participation_contexts pc JOIN repositories r ON r.id=pc.repository_id WHERE pc.participation_id=p.id AND pc.repository_id=? AND r.archived=0)")
             run_args.append(repository_id)
+        if recent_only:
+            run_where.append("p.last_seen_at>=?")
+            run_args.append((datetime.now(UTC) - timedelta(hours=2)).isoformat())
         repositories = self._page(c, "SELECT r.* FROM repositories r WHERE " + " AND ".join(repo_where) + " ORDER BY r.name COLLATE NOCASE,r.id", repo_args, limit, offset,
                                   lambda row: with_discussion(c, repository_record(row)))
         runs = self._page(c, "SELECT ar.* FROM agent_runs ar WHERE ar.ended_at IS NULL AND EXISTS(SELECT 1 FROM participations p WHERE " + " AND ".join(run_where) + ") ORDER BY ar.created_at DESC,ar.id DESC", run_args, limit, offset, self.run_record)
@@ -496,10 +499,16 @@ class CoordinationService:
         event(c, actor, "run.create", identity, None, result)
         return result
 
-    def runs(self, c, include_ended=False, external_chat_id=None, limit=50, offset=0) -> dict:
+    def runs(self, c, include_ended=False, external_chat_id=None, limit=50, offset=0, *, recent_only: bool = False) -> dict:
         conditions, args = ["1=1"], []
         if not include_ended:
             conditions.append("ended_at IS NULL")
+        if recent_only:
+            now_utc = datetime.now(UTC)
+            cutoff_run = (now_utc - timedelta(hours=24)).isoformat()
+            cutoff_part = (now_utc - timedelta(hours=2)).isoformat()
+            conditions.append("(updated_at>=? OR EXISTS(SELECT 1 FROM participations p WHERE p.run_id=agent_runs.id AND p.released_at IS NULL AND p.last_seen_at>=?))")
+            args.extend([cutoff_run, cutoff_part])
         if external_chat_id is not None:
             conditions.append("external_chat_id=?")
             args.append(external_chat_id)
@@ -661,10 +670,13 @@ class CoordinationService:
         self._track_chat(c, actor, row["run_id"], item_id, step_id)
         return result
 
-    def participations(self, c, item_id=None, repository_id=None, run_id=None, include_released=False, limit=50, offset=0, step_id=None) -> dict:
+    def participations(self, c, item_id=None, repository_id=None, run_id=None, include_released=False, limit=50, offset=0, step_id=None, *, active_only: bool = False) -> dict:
         conditions, args = ["1=1"], []
         if not include_released:
             conditions.append("p.released_at IS NULL")
+        if active_only:
+            conditions.append("p.last_seen_at>=?")
+            args.append((datetime.now(UTC) - timedelta(hours=2)).isoformat())
         for column, value in (("p.item_id", item_id), ("p.step_id", step_id), ("p.run_id", run_id)):
             if value is not None:
                 conditions.append(column + "=?")

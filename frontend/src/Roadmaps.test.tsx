@@ -380,6 +380,81 @@ it("shows the step's new text before replacing it, when it changed meanwhile", a
     { revision: 3, title: "Beta", outcome: "", description: "Mine" },
   ]);
 });
+it("preserves Edit step drafts across Live tab switches, step switches, and reload with conflict warning", async () => {
+  const REPO_ID = "99999999-9999-4999-8999-999999999999";
+  let current = roadmap(4, [A, { ...B, revision: 2 }, C]);
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input);
+    const path = url.split("?")[0];
+    const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200 });
+    if (path.endsWith(`/steps/${B.id}`)) {
+      const stepB = current.steps.find((s) => s.id === B.id)!;
+      return json({ ...stepB, notes: [], attachments: [], workItems: [], chats: [], history: [], blockers: [] });
+    }
+    if (path.endsWith(`/steps/${A.id}`)) {
+      return json({ ...A, notes: [], attachments: [], workItems: [], chats: [], history: [], blockers: [] });
+    }
+    if (path.endsWith(`/roadmaps/${ROADMAP}/agents`))
+      return json({ items: [], roster: { items: [], total: 0 } });
+    if (path.endsWith(`/roadmaps/${ROADMAP}`)) return json(current);
+    if (path.endsWith("/repositories"))
+      return json({ items: [{ id: REPO_ID, name: "Worklog", url: "https://example.com/worklog" }], total: 1 });
+    return json({ items: [], total: 0 });
+  });
+
+  const view = render(withClient(<RoadmapDetail id={ROADMAP} step={B.id} />));
+  await userEvent.click(await screen.findByRole("button", { name: "Edit step" }));
+  const form = screen.getByRole("form", { name: "Edit step Beta" });
+  const titleInput = within(form).getByRole("textbox", { name: "Step title" });
+  await userEvent.clear(titleInput);
+  await userEvent.type(titleInput, "Beta draft title");
+  await userEvent.type(
+    within(form).getByRole("textbox", { name: "Outcome: what this step produces" }),
+    "Draft outcome",
+  );
+  await userEvent.type(
+    within(form).getByRole("textbox", { name: "Description (Markdown)" }),
+    "Draft description",
+  );
+  await userEvent.selectOptions(
+    within(form).getByRole("combobox", { name: "Work class" }),
+    "critical_path",
+  );
+  await userEvent.click(within(form).getByRole("button", { name: "Link repository" }));
+  await userEvent.click(within(form).getByRole("button", { name: /^Worklog/ }));
+
+  // 1) Switch to Live tab and back to Step details -> all 5 fields stay intact.
+  await userEvent.click(screen.getByRole("tab", { name: "Live" }));
+  expect(screen.queryByRole("form", { name: "Edit step Beta" })).toBeNull();
+  await userEvent.click(screen.getByRole("tab", { name: "Step details" }));
+  const afterTab = screen.getByRole("form", { name: "Edit step Beta" });
+  expect(within(afterTab).getByRole("textbox", { name: "Step title" })).toHaveValue("Beta draft title");
+  expect(within(afterTab).getByRole("textbox", { name: "Outcome: what this step produces" })).toHaveValue("Draft outcome");
+  expect(within(afterTab).getByRole("textbox", { name: "Description (Markdown)" })).toHaveValue("Draft description");
+  expect(within(afterTab).getByRole("combobox", { name: "Work class" })).toHaveValue("critical_path");
+  expect(afterTab.querySelector(`a[href="#repositories/${REPO_ID}"]`)).toBeVisible();
+
+  // 2) Switch to another step, then simulate reload after a concurrent remote update on step B.
+  view.rerender(withClient(<RoadmapDetail id={ROADMAP} step={A.id} />));
+  await screen.findByRole("heading", { name: "Alpha" });
+  view.unmount();
+  current = roadmap(5, [A, { ...B, title: "Beta remote", revision: 3 }, C]);
+  render(withClient(<RoadmapDetail id={ROADMAP} step={B.id} />));
+  expect(await screen.findByText("Unsaved draft")).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "Edit step" }));
+  const afterReturn = await screen.findByRole("form", { name: "Edit step Beta remote" });
+  expect(within(afterReturn).getByRole("textbox", { name: "Step title" })).toHaveValue("Beta draft title");
+  expect(within(afterReturn).getByRole("textbox", { name: "Outcome: what this step produces" })).toHaveValue("Draft outcome");
+  expect(within(afterReturn).getByRole("textbox", { name: "Description (Markdown)" })).toHaveValue("Draft description");
+  expect(within(afterReturn).getByRole("combobox", { name: "Work class" })).toHaveValue("critical_path");
+  expect(afterReturn.querySelector(`a[href="#repositories/${REPO_ID}"]`)).toBeVisible();
+  // Conflict warning fires because the saved step changed since the draft started.
+  expect(within(afterReturn).getByText(/text changed since you opened it/)).toBeVisible();
+
+  // 3) Cancel discards the draft cleanly.
+  await userEvent.click(within(afterReturn).getByRole("button", { name: "Cancel" }));
+  expect(screen.queryByText("Unsaved draft")).toBeNull();
+});
 it("offers a rebase, keeping the draft and note, when a save conflicts", async () => {
   let current = roadmap(4, [A, B]);
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {

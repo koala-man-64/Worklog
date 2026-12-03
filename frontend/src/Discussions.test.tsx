@@ -212,14 +212,17 @@ function serve({
             offset: 0,
           } satisfies DiscussionRoles);
         if (path === "/chats") return json({ items: [], total: 0 });
-        if (path === "/discussions/discussion-1")
+        if (path === "/discussions/discussion-1") {
+          const limit = Number(url.searchParams.get("limit") ?? "50");
+          const offset = Number(url.searchParams.get("offset") ?? "0");
           return json({
             discussion: currentSummary,
-            messages: currentMessages,
+            messages: currentMessages.slice(offset, offset + limit),
             total: currentMessages.length,
-            limit: 50,
-            offset: 0,
+            limit,
+            offset,
           } satisfies DiscussionDetail);
+        }
         return json({ items: [], total: 0 });
       }
 
@@ -607,4 +610,35 @@ it("keeps the Discussions page's own posts untagged and its threads at their own
   expect(
     screen.queryByRole("list", { name: "Selected contexts" }),
   ).not.toBeInTheDocument();
+});
+
+it("opens a 120-message thread on its last page and keeps a new reply in view", async () => {
+  const user = userEvent.setup();
+  const initialMessages = Array.from({ length: 120 }, (_, i) =>
+    message({
+      id: `message-${i + 1}`,
+      text: `Thread entry ${i + 1}`,
+      createdAt: `2026-11-01T10:${String(i % 60).padStart(2, "0")}:00Z`,
+    }),
+  );
+  serve({ initialMessages });
+  renderPage();
+  await user.click(await screen.findByRole("link", { name: /Project notes/ }));
+
+  expect(await screen.findByText("Thread entry 120")).toBeInTheDocument();
+  expect(screen.getByText("Thread entry 101")).toBeInTheDocument();
+  expect(screen.queryByText("Thread entry 1")).not.toBeInTheDocument();
+
+  // Paging back to older messages works and stays on that page.
+  await user.click(screen.getByRole("button", { name: "Previous messages" }));
+  expect(await screen.findByText("Thread entry 100")).toBeInTheDocument();
+  expect(screen.queryByText("Thread entry 120")).not.toBeInTheDocument();
+
+  // Posting a reply moves back to the newest page with the reply visible.
+  await user.type(
+    screen.getByRole("textbox", { name: "Reply message" }),
+    "Newest reply on page 3",
+  );
+  await user.click(screen.getByRole("button", { name: "Send reply" }));
+  expect(await screen.findByText("Newest reply on page 3")).toBeInTheDocument();
 });

@@ -22,6 +22,183 @@
 .diff-after pre {
   background: var(--teal-wash);
 }
+.diff-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.diff-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.diff-marker.removed {
+  background: var(--status-blocked-bg);
+  color: var(--status-blocked-ink);
+  border: 1px solid var(--status-blocked-border);
+}
+.diff-marker.added {
+  background: var(--status-done-bg);
+  color: var(--status-done-ink);
+  border: 1px solid var(--status-done-border);
+}
+.diff-del {
+  background: var(--status-blocked-bg);
+  color: var(--status-blocked-ink);
+  text-decoration: line-through;
+  border-bottom: 1px dashed var(--status-blocked-border);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+.diff-ins {
+  background: var(--status-done-bg);
+  color: var(--status-done-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--status-done-border);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+.revise-steps {
+  margin: 8px 0 12px;
+}
+.revise-steps-summary {
+  margin: 0 0 8px;
+}
+.revise-step-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.revise-step {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--paper);
+}
+.revise-step-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.revise-step-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+}
+.revise-step-badge.added,
+.revise-step-badge.restored {
+  background: var(--status-done-bg);
+  color: var(--status-done-ink);
+  border-color: var(--status-done-border);
+}
+.revise-step-badge.changed,
+.revise-step-badge.moved,
+.revise-step-badge.changed_and_moved {
+  background: var(--status-doing-bg);
+  color: var(--status-doing-ink);
+  border-color: var(--status-doing-border);
+}
+.revise-step-badge.retired {
+  background: var(--status-blocked-bg);
+  color: var(--status-blocked-ink);
+  border-color: var(--status-blocked-border);
+}
+.revise-step-move {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.revise-step-fields {
+  margin-top: 6px;
+}
+.proposal-summary {
+  margin: 8px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.proposal-summary-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 13px;
+}
+.summary-flag.warning-flag {
+  color: var(--status-blocked-ink);
+  background: var(--status-blocked-bg);
+  border: 1px solid var(--status-blocked-border);
+  border-radius: 4px;
+  padding: 0 6px;
+}
+.proposal-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.proposal-summary-incomplete {
+  margin: 0;
+}
+.proposal-summary-controls {
+  margin: 0;
+  align-items: center;
+}
+.review-group {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-bottom: 8px;
+  background: var(--paper);
+}
+.review-group-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 10px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+.review-group-toggle:hover,
+.review-group-toggle:focus-visible {
+  background: var(--teal-wash);
+}
+.review-group-title {
+  font-weight: 600;
+}
+.review-group-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+.review-group-warning {
+  margin: 0 12px 10px;
+}
+.review-group-body {
+  border-top: 1px solid var(--line);
+  padding: 8px 12px 12px;
+}
 /* A new record has no current column: its proposed values take the row. */
 .diff-row.new .diff-after {
   grid-column: 2 / -1;
