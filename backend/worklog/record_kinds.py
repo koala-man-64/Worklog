@@ -28,7 +28,7 @@ SUMMARIES: dict[str, str] = {
     "ticket": "SELECT id,title,archived,status,number FROM tickets WHERE id IN ({})",
     "question": "SELECT q.id,q.title,q.archived,q.status,q.roadmap_id AS roadmapId,r.title AS roadmapTitle "
                 "FROM roadmap_questions q JOIN roadmaps r ON r.id=q.roadmap_id WHERE q.id IN ({})",
-    "decision": "SELECT d.id,d.title,d.archived,d.status,d.roadmap_id AS roadmapId,r.title AS roadmapTitle "
+    "decision": "SELECT d.id,d.title,d.archived,d.roadmap_id AS roadmapId,r.title AS roadmapTitle "
                 "FROM roadmap_decisions d JOIN roadmaps r ON r.id=d.roadmap_id WHERE d.id IN ({})",
 }
 
