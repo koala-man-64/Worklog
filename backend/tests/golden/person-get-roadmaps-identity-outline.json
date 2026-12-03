@@ -1,6 +1,14 @@
 {
   "body": {
     "archived": false,
+    "counts": {
+      "blocked": 0,
+      "doing": 0,
+      "done": 0,
+      "open": 1,
+      "parked": 0,
+      "total": 1
+    },
     "id": "<id1>",
     "revision": 3,
     "steps": [
@@ -10,22 +18,12 @@
           "directOpen": 0,
           "inheritedOpen": 0
         },
-        "gateSummary": {
-          "blocking": 0,
-          "humanOnlyBlocking": 0,
-          "open": 0,
-          "passed": 0,
-          "total": 0,
-          "unavailable": 0,
-          "waived": 0
-        },
         "id": "<id2>",
         "parentId": null,
         "position": 0,
         "repositoryIds": [],
         "status": "open",
         "title": "Parent",
-        "waveId": null,
         "workClass": ""
       },
       {
@@ -33,15 +31,6 @@
           "descendantOpen": 0,
           "directOpen": 1,
           "inheritedOpen": 0
-        },
-        "gateSummary": {
-          "blocking": 0,
-          "humanOnlyBlocking": 0,
-          "open": 0,
-          "passed": 1,
-          "total": 1,
-          "unavailable": 0,
-          "waived": 0
         },
         "id": "<id3>",
         "parentId": "<id2>",
@@ -51,11 +40,11 @@
         ],
         "status": "open",
         "title": "Child",
-        "waveId": "<id5>",
         "workClass": "critical_path"
       }
     ],
-    "title": "Plan 2"
+    "title": "Plan 2",
+    "truncated": false
   },
   "status": 200
 }

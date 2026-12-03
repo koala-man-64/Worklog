@@ -14,10 +14,10 @@ import sqlite3
 
 from .common import now, setting, today, uid
 
-SCHEMA_VERSION = 46
+SCHEMA_VERSION = 47
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45})
+                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46})
 
 # v46: the Azure Boards state last read for a linked work item. The table starts empty.
 BOARDS_STATES_SCHEMA = """
@@ -1205,7 +1205,97 @@ def upgrade(conn: sqlite3.Connection) -> None:
         execute_schema(conn, RESOURCE_ATTACHMENTS_SCHEMA)
     if version < 46:
         execute_schema(conn, BOARDS_STATES_SCHEMA)
+    if version < 47:
+        upgrade_v47_simplify(conn)
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+
+
+def upgrade_v47_simplify(conn: sqlite3.Connection) -> None:
+    """v47: preserve open gates on unfinished steps and active/planning wave notes as plain Markdown notes,
+    then drop step_gates, waves (+ wave_*), file_references, and retired discussion request tables."""
+    from . import search
+
+    stamp = now()
+    # Preserve open, non-archived gates on active, unfinished steps (leaf not done, or parent with any
+    # non-done active descendant leaf) of non-archived roadmaps as plain reference notes on the step.
+    gate_rows = conn.execute(
+        """
+        WITH RECURSIVE unfinished_steps(id) AS (
+            SELECT s.id FROM steps s
+            JOIN roadmaps r ON r.id = s.roadmap_id
+            WHERE r.archived = 0 AND s.retired = 0 AND s.status != 'done'
+              AND NOT EXISTS (SELECT 1 FROM steps c WHERE c.parent_id = s.id AND c.retired = 0)
+            UNION
+            SELECT p.id FROM steps p
+            JOIN unfinished_steps u ON p.id = (SELECT parent_id FROM steps WHERE id = u.id)
+            WHERE p.retired = 0
+        )
+        SELECT g.step_id, g.title, g.criteria, g.human_only
+        FROM step_gates g
+        JOIN unfinished_steps u ON u.id = g.step_id
+        WHERE g.archived = 0 AND g.status = 'open'
+        ORDER BY g.step_id, g.position, g.created_at, g.id
+        """
+    ).fetchall()
+    gates_by_step: dict[str, list[str]] = {}
+    for step_id, title, criteria, human_only in gate_rows:
+        line = f"- [ ] **{title}**"
+        if criteria and criteria.strip():
+            line += f" — {criteria.strip()}"
+        if human_only:
+            line += " _(human sign-off)_"
+        gates_by_step.setdefault(step_id, []).append(line)
+    for step_id, lines in gates_by_step.items():
+        note_id = uid()
+        note_title = "Completion checklist (migrated from gates)"
+        body = "\n".join(lines)
+        conn.execute(
+            "INSERT INTO notes(id,owner_type,owner_id,title,text,archived,revision,created_at,updated_at,pinned_at,kind) "
+            "VALUES(?,?,?,?,?,0,1,?,?,NULL,'reference')",
+            (note_id, "step", step_id, note_title, body, stamp, stamp),
+        )
+        search.put(conn, note_id, "note", note_title, f"{body}\n\nreference", step_id, False, replace=False)
+
+    # Preserve non-archived planning/active wave summaries on non-archived roadmaps as a roadmap note.
+    wave_rows = conn.execute(
+        """
+        SELECT w.roadmap_id, w.name, w.summary, w.status
+        FROM waves w
+        JOIN roadmaps r ON r.id = w.roadmap_id
+        WHERE w.archived = 0 AND r.archived = 0 AND w.status IN ('planning', 'active')
+        ORDER BY w.roadmap_id, w.position, w.created_at, w.id
+        """
+    ).fetchall()
+    waves_by_roadmap: dict[str, list[str]] = {}
+    for roadmap_id, name, summary, status in wave_rows:
+        line = f"- **{name}** ({status})"
+        if summary and summary.strip():
+            line += f": {summary.strip()}"
+        waves_by_roadmap.setdefault(roadmap_id, []).append(line)
+    for roadmap_id, lines in waves_by_roadmap.items():
+        note_id = uid()
+        note_title = "Wave notes (migrated)"
+        body = "\n".join(lines)
+        conn.execute(
+            "INSERT INTO notes(id,owner_type,owner_id,title,text,archived,revision,created_at,updated_at,pinned_at,kind) "
+            "VALUES(?,?,?,?,?,0,1,?,?,NULL,'reference')",
+            (note_id, "roadmap", roadmap_id, note_title, body, stamp, stamp),
+        )
+        search.put(conn, note_id, "note", note_title, f"{body}\n\nreference", roadmap_id, False, replace=False)
+
+    for table in (
+        "step_gates",
+        "wave_repins",
+        "wave_repositories",
+        "wave_steps",
+        "waves",
+        "file_references",
+        "discussion_seen",
+        "discussion_acknowledgements",
+        "discussion_targets",
+        "discussion_requests",
+    ):
+        conn.execute(f"DROP TABLE IF EXISTS {table}")
 
 
 def upgrade_v42_step_dispatches(conn: sqlite3.Connection) -> None:

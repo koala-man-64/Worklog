@@ -102,7 +102,7 @@ def test_pair_attach_replace_lease_transfer_and_handoff_brief(tmp_path):
         )
         assert rm.status_code == 200, rm.text
         step_id = rm.json()["steps"][0]["id"]
-        client.post(f"/api/v1/steps/{step_id}/gates", json={"title": "Verify OAuth", "kind": "manual"}, headers=_headers())
+        client.post(f"/api/v1/steps/{step_id}/blockers", json={"title": "Verify OAuth", "details": "Pending check"}, headers=_headers())
 
         # Create a repo & active lease bound to ag_conv to verify lease transfer on replace!
         repo = client.post(

@@ -153,7 +153,7 @@ function respond(url: string, method: string): unknown {
   if (method === "POST" && url.endsWith("/api/v1/chats"))
     return { ...OWN, id: NEW, title: "Review the API" };
   if (method !== "GET") return OWN;
-  if (url.endsWith("/roadmaps/" + ROADMAP)) return served;
+  if (url.split("?")[0].endsWith("/roadmaps/" + ROADMAP)) return served;
   if (url.includes("/api/v1/chats?"))
     return { items: [OWN, ...ELSEWHERE, ON_SUB, ON_ITEM] };
   const read = url.match(/\/chats\/([^/]+)\/transcript/);

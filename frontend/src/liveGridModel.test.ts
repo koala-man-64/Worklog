@@ -76,8 +76,6 @@ function repo(id: string): LiveRepoNode {
     tier: null,
     doingStepCount: 0,
     overWipCap: false,
-    frozenWaveName: null,
-    pendingRepinsCount: 0,
     maxActiveLeases: 2,
     activeLeases: 0,
     queuedLeases: 0,

@@ -129,13 +129,18 @@ def test_agent_reports_immediately_and_changes_go_through_review(client):
     assert ok(read(client, f"/steps/{ids['held']}/blockers", agent))["items"] == [record]
     assert all(ids["held"] in q["blocked"] for q in queue_state(client, roadmap, repo))
     blocker_path = f"/blockers/{record['id']}"
+    # Agents can resolve/reopen blockers directly, while editing blocker metadata stays proposal-gated.
     refused(write(client, "PATCH", blocker_path, {"revision": 1, "title": "Edited"}, agent), 403, "agent_scope")
-    refused(write(client, "POST", blocker_path + "/resolve", {"revision": 1, "note": "Signed"}, agent), 403, "agent_scope")
+    direct_resolved = ok(write(client, "POST", blocker_path + "/resolve", {"revision": 1, "note": "Signed"}, agent))
+    assert direct_resolved["state"] == "resolved"
+    reopened_for_proposal = ok(write(client, "POST", blocker_path + "/reopen", {"revision": direct_resolved["revision"], "note": "Reopen for review test"}, agent))
+    assert reopened_for_proposal["state"] == "open"
+    base_rev = reopened_for_proposal["revision"]
 
     stale = submit(client, agent, "Resolve stale", [
-        change("blocker.resolve", id=record["id"], revision=1, note="Reviewed"),
+        change("blocker.resolve", id=record["id"], revision=base_rev, note="Reviewed"),
     ])
-    updated = ok(write(client, "PATCH", blocker_path, {"revision": 1, "details": "Updated timing"}))
+    updated = ok(write(client, "PATCH", blocker_path, {"revision": base_rev, "details": "Updated timing"}))
     refused(approve(client, stale), 409, "conflict")
     refused(transition(client, record, "resolve", "Old revision"), 409, "conflict")
     reviewed = submit(client, agent, "Edit and resolve", [
@@ -178,6 +183,8 @@ def test_v40_upgrade_preserves_existing_progress_and_gates(tmp_path):
 
     Database(path).initialize()
 
+    from test_repo_execution_schema import V46_DROPPED_TABLES
+
     version, signature, after = contents(path)
     assert (version, signature) == (SCHEMA_VERSION, sealed.current())
     assert after.pop("step_blockers") == []
@@ -185,4 +192,19 @@ def test_v40_upgrade_preserves_existing_progress_and_gates(tmp_path):
     assert after.pop("roadmap_todo_items") == []
     assert after.pop("roadmap_todo_lists") == []
     assert after.pop("boards_states") == []
-    assert after == before
+    # v47 preserves the open gate on the unfinished step as a reference note before dropping step_gates.
+    migrated_notes = after.pop("notes")
+    assert len(migrated_notes) == 1 and "Approval" in str(migrated_notes[0])
+    after.pop("search_index", None)
+    after.pop("search_index_content", None)
+    after.pop("search_index_data", None)
+    after.pop("search_index_docsize", None)
+    after.pop("search_index_idx", None)
+    after.pop("search_keys", None)
+    expected = {
+        t: r for t, r in before.items()
+        if t not in V46_DROPPED_TABLES
+        and t not in {"notes", "search_index", "search_index_content", "search_index_data",
+                      "search_index_docsize", "search_index_idx", "search_keys"}
+    }
+    assert after == expected

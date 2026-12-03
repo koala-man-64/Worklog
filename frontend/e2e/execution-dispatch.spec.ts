@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("Repo + Wave execution splits multi-repo leaf, freezes tier 1, and tracks consumer re-pin verification", async ({
+test("Repository lane execution splits multi-repo leaf, respects live WIP caps, and hides parked steps by default", async ({
   page,
   baseURL,
 }) => {
@@ -55,7 +55,7 @@ test("Repo + Wave execution splits multi-repo leaf, freezes tier 1, and tracks c
   const gateId = crypto.randomUUID();
   const roadmap = await post("/roadmaps", {
     title: roadmapTitle,
-    overview: "Repo + Wave E2E verification",
+    overview: "Repository lane E2E verification",
     steps: [
       { id: phaseId, title: "Phase 1: Foundation", position: 0 },
       {
@@ -96,7 +96,7 @@ test("Repo + Wave execution splits multi-repo leaf, freezes tier 1, and tracks c
   await page.getByRole("button", { name: "Create 2 child steps" }).click();
   await expect(multiSection).toHaveCount(0);
 
-  // Both single-repo lanes now display their child steps.
+  // Both single-repo lanes now display their child steps with live WIP status (0 active writers).
   const contractsLane = page.getByRole("article", {
     name: `Repository lane ${contractsName}`,
   });
@@ -110,57 +110,28 @@ test("Repo + Wave execution splits multi-repo leaf, freezes tier 1, and tracks c
     `Adopt shared DTO contract (${controlPlaneName})`,
   );
 
-  // Create Wave 1, add both repos, activate it, and freeze Tier 1 contracts.
-  await page.getByRole("button", { name: "New wave", exact: true }).click();
-  await page.getByLabel("Wave name").fill("Wave 1 Freeze");
-  await page.getByRole("button", { name: "Create wave", exact: true }).click();
-
-  const wavePanel = page.getByRole("region", { name: "Wave Wave 1 Freeze" });
-  await expect(wavePanel).toBeVisible();
-
-  // Add the contracts child step into Wave 1 (auto-adds contracts to wave repos), then control-plane child step too.
+  // Start the contracts child step from its queue, then park it and confirm it hides until "Show parked steps" is ticked.
   await contractsLane
-    .getByRole("button", { name: "Add to wave" })
-    .first()
+    .locator("li", { hasText: `Adopt shared DTO contract (${contractsName})` })
+    .getByRole("button", { name: "Start", exact: true })
     .click();
-  await expect(wavePanel).toContainText("0/1 steps done");
-  await cpLane.getByRole("button", { name: "Add to wave" }).first().click();
-  await expect(wavePanel).toContainText("0/2 steps done");
-
-  // Activate the wave.
-  await wavePanel
-    .getByRole("combobox", { name: "Wave status" })
-    .selectOption("active");
-  await expect(wavePanel).toContainText("active");
-
-  // Freeze Tier 1 contracts -> auto-seeds pending re-pin for control-plane!
-  const tierPipeline = wavePanel.getByLabel("Dependency tier pipeline");
-  await tierPipeline
-    .locator(".exec-tier-repo")
-    .filter({ hasText: contractsName })
-    .getByRole("button", { name: "Freeze / batch" })
-    .click();
-  await tierPipeline
-    .getByRole("combobox", { name: `Freeze state for ${contractsName}` })
-    .selectOption("frozen");
-  await tierPipeline
-    .getByPlaceholder("e.g. v1.4.0 or commit SHA")
-    .fill("contracts@v1.0.0");
-  await tierPipeline
-    .getByRole("button", { name: "Save freeze", exact: true })
-    .click();
-
-  // Consumer re-pin row appears for contracts -> control-plane, then human verifies it.
-  const repinTable = wavePanel.getByRole("table");
-  await expect(repinTable).toContainText(contractsName);
-  await expect(repinTable).toContainText(controlPlaneName);
-  await expect(repinTable).toContainText("pending");
-  await repinTable.getByRole("button", { name: "Verify", exact: true }).click();
-  await expect(repinTable).toContainText("verified");
+  await contractsLane
+    .getByRole("combobox", {
+      name: `Progress for Adopt shared DTO contract (${contractsName})`,
+    })
+    .selectOption("parked");
+  await expect(contractsLane).not.toContainText(
+    `Adopt shared DTO contract (${contractsName})`,
+  );
+  await page.getByRole("checkbox", { name: "Show parked steps" }).check();
+  await expect(contractsLane).toContainText(
+    `Adopt shared DTO contract (${contractsName})`,
+  );
 
   // Verify Phase Outline preserved the phase hierarchy and shows the split children under the parent.
   await page.getByRole("link", { name: "Outline", exact: true }).click();
   const outline = page.getByRole("region", { name: "Plan outline" });
+  await outline.getByRole("checkbox", { name: "Hide parked steps" }).uncheck();
   await expect(outline).toContainText("Phase 1: Foundation");
   await expect(outline).toContainText(
     `Adopt shared DTO contract (${contractsName})`,

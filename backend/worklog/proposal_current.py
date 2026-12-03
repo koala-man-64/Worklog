@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import Any
 
-from . import blockers, dependencies, gates, scratchpad, support
+from . import blockers, dependencies, scratchpad, support
 from . import responses as out
 from .common import AppError, valid_date
 from .coordination import repository_record, repository_resolution, with_discussion
@@ -28,15 +28,13 @@ SUPPORT_TABLES = {
     "decision": "roadmap_decisions",
 }
 RECORD_KINDS = frozenset({
-    *SUPPORT_TABLES, "blocker", "deliverable", "dependency", "gate", "item",
-    "note", "person", "repository", "resource", "roadmap", "step", "ticket", "todo_item", "todo_list", "wave",
+    *SUPPORT_TABLES, "blocker", "deliverable", "dependency", "item",
+    "note", "person", "repository", "resource", "roadmap", "step", "ticket", "todo_item", "todo_list",
 })
 # The generic diff gets the proposed fields. Rich previews also read this context.
 CONTEXT_FIELDS = {
     "deliverable": {"description", "status", "inputs", "outputs", "requirements", "stepIds",
                     "completion", "acceptedAt", "archived", "roadmapId"},
-    "gate": {"kind", "humanOnly", "target", "state", "effectiveStatus", "criteria",
-             "resolution", "stepId", "stepTitle", "roadmapId", "storedStatus", "satisfied"},
 }
 
 
@@ -70,16 +68,14 @@ def _record(conn: sqlite3.Connection, work: WorkService, kind: str, identity: st
         return support.chat_records(conn, [_select(conn, "agent_chats", identity)])[0]
     if kind in SUPPORT_TABLES:
         return support_record(_select(conn, SUPPORT_TABLES[kind], identity))
-    readers = {
+    readers: dict[str, Callable[[sqlite3.Connection, str], dict[str, Any]]] = {
         "blocker": blockers.get,
         "deliverable": work.deliverables.record,
         "dependency": dependencies.get_link,
-        "gate": gates.get_gate,
         "resource": work.resources.detail,
         "ticket": work.tickets.detail,
         "todo_item": work.todos.item_record,
         "todo_list": work.todos.list_record,
-        "wave": work.waves.detail,
     }
     return readers[kind](conn, identity)
 
@@ -102,7 +98,7 @@ def _target_kind(action: str) -> str:
 
 
 def _related(action: str, payload: dict, target: dict | None) -> Iterable[tuple[str, Any]]:
-    if action in {"step.create", "wave.create", "deliverable.create", "question.create", "decision.create", "todo_list.create"}:
+    if action in {"step.create", "deliverable.create", "question.create", "decision.create", "todo_list.create"}:
         yield "roadmap", payload.get("roadmapId")
     elif action == "todo_list.update" and target is not None:
         yield "roadmap", target.get("roadmapId")
@@ -110,8 +106,6 @@ def _related(action: str, payload: dict, target: dict | None) -> Iterable[tuple[
         yield "todo_list", payload.get("todoListId")
     elif action == "todo_item.update" and target is not None:
         yield "todo_list", target.get("todoListId")
-    elif action == "gate.create":
-        yield "step", payload.get("stepId")
     elif action in {"note.create", "link.create", "chat.create", "github.create", "attachment.create"}:
         yield payload.get("ownerType", ""), payload.get("ownerId")
     elif action in {"person.link", "person.unlink"}:
@@ -122,9 +116,6 @@ def _related(action: str, payload: dict, target: dict | None) -> Iterable[tuple[
             reference = payload.get(role)
             if isinstance(reference, dict):
                 yield reference.get("type", ""), reference.get("id")
-    linked = payload.get("target")
-    if action in {"gate.create", "gate.update"} and isinstance(linked, dict):
-        yield linked.get("type", ""), linked.get("id")
     if action in {"roadmap.create", "roadmap.move"}:
         yield "roadmap", payload.get("parentId")
     if action in {"step.create", "step.move"}:
@@ -233,8 +224,6 @@ class ProposalCurrent:
                         state, issue = "unavailable", "Person link not found"
             elif state != "new" and kind in RECORD_KINDS:
                 current, created_by, state = self.existing(action, kind, identity)
-                if kind == "wave" and current is not None and current["archived"]:
-                    state, issue = "unavailable", "Recover this wave before changing it"
                 if kind == "todo_item" and current is not None and current["archived"]:
                     state, issue = "unavailable", "Recover this to-do item before changing it"
                 if kind == "todo_list" and current is not None and current["archived"]:

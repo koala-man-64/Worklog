@@ -214,10 +214,10 @@ class Items:
         marks = ",".join("?" for _ in ids)
         for owner, total in c.execute(f"SELECT owner_id,count(*) FROM web_links WHERE owner_type='item' AND archived=0 AND owner_id IN ({marks}) GROUP BY owner_id", ids):
             counts[owner]["links"] = total
-        # The Files tab lists attached copies and local paths together.
-        files = (f"SELECT owner_id AS owner FROM attachments WHERE owner_type='item' AND archived=0 AND owner_id IN ({marks}) "
-                 f"UNION ALL SELECT item_id FROM file_references WHERE archived=0 AND item_id IN ({marks})")
-        for owner, total in c.execute(f"SELECT owner,count(*) FROM ({files}) GROUP BY owner", [*ids, *ids]):
+        for owner, total in c.execute(
+            f"SELECT owner_id,count(*) FROM attachments WHERE owner_type='item' AND archived=0 AND owner_id IN ({marks}) GROUP BY owner_id",
+            ids,
+        ):
             counts[owner]["files"] = total
         # Blank counts as empty: whitespace alone, as str.strip() sees it (ASCII whitespace,
         # no-break spaces and Unicode line breaks), holds nothing to read.

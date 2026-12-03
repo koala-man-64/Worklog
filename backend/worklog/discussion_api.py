@@ -7,14 +7,9 @@ from fastapi import FastAPI, Query, Request
 
 from . import discussion_models as m
 from . import responses as out
-from .common import AppError
 from .db import Database
 from .discussions import DiscussionService, communication_actor
 from .registry import AgentRegistry
-
-
-def retired_discussion_request() -> AppError:
-    return AppError(410, "discussion_requests_retired", "Discussions use messages and replies. Acknowledgement requests have been retired.")
 
 
 def install_discussion_routes(app: FastAPI, db: Database, mutate: Callable) -> None:
@@ -98,12 +93,6 @@ def install_discussion_routes(app: FastAPI, db: Database, mutate: Callable) -> N
                offset: int = Query(0, ge=0)) -> dict:
         return read(request, lambda c, a: service.resume(c, a, context_type=contextType, context_id=contextId, limit=limit, offset=offset))
 
-    @app.get("/api/v1/discussions/requests", response_model=out.DiscussionRequests, deprecated=True)
-    def requests(request: Request, box: Literal["sent", "received"] = "received",
-                 state: Literal["pending", "ended", "all"] = "pending",
-                 limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0)) -> dict:
-        return read(request, lambda c, a: {"items": [], "total": 0, "limit": limit, "offset": offset})
-
     @app.get("/api/v1/discussions/inbox", response_model=out.DiscussionInbox)
     def inbox(request: Request, since: str | None = Query(None, max_length=2000)) -> dict:
         return read(request, lambda c, a: service.inbox(c, a, since=since))
@@ -111,18 +100,6 @@ def install_discussion_routes(app: FastAPI, db: Database, mutate: Callable) -> N
     @app.get("/api/v1/discussions/messages/{identity}", response_model=out.DiscussionMessage)
     def message(identity: str, request: Request) -> dict:
         return read(request, lambda c, a: service.message(c, identity, a))
-
-    @app.post("/api/v1/discussions/messages/{identity}/acknowledge", response_model=out.DiscussionMessage, deprecated=True)
-    def acknowledge(identity: str, request: Request, body: m.Acknowledge) -> dict:
-        raise retired_discussion_request()
-
-    @app.post("/api/v1/discussions/messages/{identity}/cancel", response_model=out.DiscussionMessage, deprecated=True)
-    def cancel_request(identity: str, request: Request, body: m.Empty) -> dict:
-        raise retired_discussion_request()
-
-    @app.post("/api/v1/discussions/messages/{identity}/release", response_model=out.DiscussionMessage, deprecated=True)
-    def release_request(identity: str, request: Request, body: m.ReleaseRequest) -> dict:
-        raise retired_discussion_request()
 
     @app.get("/api/v1/discussions", response_model=out.Discussions)
     def list_discussions(request: Request, view: Literal["all", "for_you", "awaiting", "awaiting_you", "archived"] = "all",

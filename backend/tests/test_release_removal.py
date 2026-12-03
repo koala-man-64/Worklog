@@ -192,7 +192,7 @@ def test_the_agent_command_line_has_no_releases(capsys):
     assert "invalid choice: 'releases'" in capsys.readouterr().err
     client = cli.AgentClient("http://127.0.0.1:8893", "token")
     for route in ("/releases", f"/releases/{uuid.uuid4()}"):
-        with pytest.raises(ValueError, match="outside proposal/read scope"):
+        with pytest.raises(ValueError, match="outside allowed agent scope"):
             client.request("GET", route)
 
 

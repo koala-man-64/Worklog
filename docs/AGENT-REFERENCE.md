@@ -1,0 +1,300 @@
+# Worklog agent reference
+
+Exhaustive CLI examples, proposal operation schemas, API error codes, limits, and HTTP rules for `worklog agent`. Read the compact operating workflow in `docs/AGENT-GUIDE.md` (`worklog agent guide`) first.
+
+## 1. Complete CLI examples
+
+Every `worklog agent` subcommand group is listed below (see `docs/AGENT-GUIDE.md` for `guide`, `register`, `retire`, `context`, `search`, `overlaps`, `inbox`, `step progress/update/show`, `note add/update`, `question ask`, `blocker report/resolve/reopen`, `github add`, `link add`, `item show/update`, `leases acquire/renew/release`, `participation start/output/release`, `runs start/end`, and `proposal draft/update/evidence/submit`).
+
+### 1.1 Roadmaps, steps, deliverables, to-do lists, notes, blockers, resources
+
+```powershell
+worklog agent --as NAME roadmap outline ROADMAP_ID --include-done --include-parked --parent PARENT_STEP_ID --limit 100
+worklog agent --as NAME roadmap show ROADMAP_ID --include-done --include-parked --include-retired --include-text
+worklog agent --as NAME roadmap dispatch ROADMAP_ID --repo REPOSITORY_ID --include-done --include-parked
+worklog agent --as NAME roadmap deliverables ROADMAP_ID --own --archived --limit 50 --offset 0
+worklog agent --as NAME roadmap deliverable DELIVERABLE_ID
+worklog agent --as NAME roadmap deliverable-history DELIVERABLE_ID --limit 50 --offset 0
+worklog agent --as NAME roadmap todo-lists ROADMAP_ID --archived --limit 50 --offset 0
+worklog agent --as NAME roadmap todo-list LIST_ID
+worklog agent --as NAME roadmap blockers ROADMAP_ID
+worklog agent --as NAME roadmap notes ROADMAP_ID --own --owner-type step --kind context --tag parser --pinned --q words --limit 50
+worklog agent --as NAME step deliverables STEP_ID --limit 50 --offset 0
+worklog agent --as NAME step blockers STEP_ID
+worklog agent --as NAME blocker show BLOCKER_ID
+worklog agent --as NAME blocker history BLOCKER_ID --limit 100 --offset 0
+worklog agent --as NAME note show NOTE_ID
+worklog agent --as NAME resources list --q 'deploy steps' --limit 20 --archived
+worklog agent --as NAME resources show RESOURCE_ID
+```
+
+### 1.2 Proposals
+
+```powershell
+worklog agent --as NAME proposals --status submitted --limit 20 --offset 0
+worklog agent --as NAME proposal show PROPOSAL_ID
+worklog agent --as NAME proposal reopen PROPOSAL_ID --revision 3
+worklog agent --as NAME proposal withdraw PROPOSAL_ID --revision 4
+```
+
+### 1.3 Repositories, dependencies, runs, participations, updates, leases, chats
+
+```powershell
+worklog agent --as NAME repositories list --q parser --limit 20
+worklog agent --as NAME repositories show REPOSITORY_ID
+worklog agent --as NAME repositories queue REPOSITORY_ID --include-done --include-parked
+worklog agent --as NAME repositories ensure --remote https://github.com/team/repo --request-id repository-team-repo
+worklog agent --as NAME dependencies list --type item --id ITEM_ID
+worklog agent --as NAME dependencies report --prerequisite-type ticket --prerequisite-id TICKET_ID --context-type item --context-id ITEM_ID --condition 'Fix reviewed' --request-id dependency-wait-1
+worklog agent --as NAME dependencies confirm DEPENDENCY_ID --revision 1 --note 'Fix reviewed' --request-id dependency-confirm-1
+worklog agent --as NAME dependencies archive DEPENDENCY_ID --revision 2 --request-id dependency-archive-1
+worklog agent --as NAME runs list --include-ended
+worklog agent --as NAME runs show RUN_ID
+worklog agent --as NAME participation list --run RUN_ID --include-released
+worklog agent --as NAME participation show PARTICIPATION_ID
+worklog agent --as NAME participation update PARTICIPATION_ID --revision 2 --description 'Reviewing tests' --request-id participation-update-1
+worklog agent --as NAME participation check-in PARTICIPATION_ID --revision 3 --request-id participation-check-in-1
+worklog agent --as NAME participation rejoin PARTICIPATION_ID --revision 5 --request-id participation-rejoin-1
+worklog agent --as NAME updates list --participation PARTICIPATION_ID
+worklog agent --as NAME updates post --participation PARTICIPATION_ID --kind update --text 'Tests green.' --request-id update-CHAT_ID-1
+worklog agent --as NAME chats track --roadmap ROADMAP_ID --step STEP_ID --provider claude --request-id track-CHAT_ID-1
+worklog agent --as NAME chats start --provider claude --cwd . --label 'Claude reviewer' --request-id claude-T12-session
+worklog agent --as NAME leases wait LEASE_ID --timeout 600
+worklog agent --as NAME leases bind-worktree LEASE_ID --path C:/Worktrees/task --revision 1 --request-id lease-bind-CHAT_ID-1
+worklog agent --as NAME leases status --repo REPOSITORY_ID
+worklog agent --as NAME leases list --mine --include-closed
+```
+
+- **Caller-created worktrees:** When `leases acquire` returns `worktreeSource=unbound`, create a clean linked worktree on the leased branch and run `leases bind-worktree`. If custody handoff is needed, the person or prior verified holder posts two lines in the repository discussion (`Hand off worktree to lease LEASE_ID` and the canonical absolute path) and you pass `--handoff-message MESSAGE_ID`. Release, expiry, run end, and retirement leave caller worktrees intact (`--rescue` returns `409 caller_worktree`).
+
+### 1.4 Tickets, discussions, roles, owners, push
+
+```powershell
+worklog agent --as NAME tickets list --status all --q 'database is locked' --limit 20
+worklog agent --as NAME tickets show T-12 --comments 20
+worklog agent --as NAME tickets create --title 'Import drops last row' --kind bug --priority high --label parser --repo REPOSITORY_ID --item ITEM_ID --assign me --request-id ticket-import-last-row
+worklog agent --as NAME tickets update T-12 --revision 2 --status doing --no-labels
+worklog agent --as NAME tickets close T-12 --revision 3 --resolution 'Read final row before EOF. Fixed in PR 51.'
+worklog agent --as NAME tickets comment T-12 --text 'Reproduced with missing trailing newline.' --request-id ticket-12-repro
+worklog agent --as NAME discussions participants
+worklog agent --as NAME discussions participant AGENT_ID
+worklog agent --as NAME discussions avatars
+worklog agent --as NAME discussions avatar teal-visor-antenna --request-id avatar-teal
+worklog agent --as NAME discussions list --view for_you --q 'import format' --context item:ITEM_ID --limit 20
+worklog agent --as NAME discussions read DISCUSSION_ID --limit 20
+worklog agent --as NAME discussions read MESSAGE_ID --message
+worklog agent --as NAME discussions changes --context item:ITEM_ID --cursor SAVED_CURSOR
+worklog agent --as NAME discussions resume --context item:ITEM_ID
+worklog agent --as NAME discussions post --title 'Parser plan' --text 'Starting parser.' --context item:ITEM_ID --notify person --request-id post-parser-plan
+worklog agent --as NAME discussions reply DISCUSSION_ID --text 'Updated reader.' --reply-to MESSAGE_ID --notify AGENT_ID --request-id reply-reader-1
+worklog agent --as NAME discussions tag DISCUSSION_ID --context ticket:T-12 --request-id tag-T-12
+worklog agent --as NAME discussions untag DISCUSSION_ID --context ticket:T-12 --request-id untag-T-12
+worklog agent --as NAME discussions roles list --context item:ITEM_ID
+worklog agent --as NAME discussions roles create --context item:ITEM_ID --label Implementation --request-id role-implementation
+worklog agent --as NAME discussions roles claim ROLE_ID --revision 1
+worklog agent --as NAME discussions roles offer ROLE_ID --revision 2 --to SUCCESSOR_AGENT_ID --note 'Continue validation.'
+worklog agent --as NAME discussions roles accept ROLE_ID --revision 3
+worklog agent --as NAME discussions roles decline ROLE_ID --revision 3
+worklog agent --as NAME discussions roles withdraw ROLE_ID --revision 3
+worklog agent --as NAME discussions roles release ROLE_ID --revision 4
+worklog agent --as NAME owners T-12
+worklog agent --as NAME agents show AGENT_ID
+worklog agent --as NAME push enroll --provider codex --chat CHAT_ID --request-id push-codex-enroll
+worklog agent --as NAME push connect --enrollment-id ENROLLMENT_ID --chat CHAT_ID --resume
+worklog agent --as NAME push channel --enrollment-id ENROLLMENT_ID --chat CHAT_ID
+worklog agent --as NAME push watch --enrollment-id ENROLLMENT_ID ticket T-12 --request-id watch-ticket-12
+worklog agent --as NAME push status --box received
+worklog agent --as NAME push unwatch --enrollment-id ENROLLMENT_ID ticket T-12 --request-id unwatch-ticket-12
+worklog agent --as NAME push disable --enrollment-id ENROLLMENT_ID --request-id disable-push-here
+worklog check
+```
+
+## 2. Proposal operations
+
+A proposal JSON file contains `{title, rationale, operations, supersedesId?}`. Use `@name` as `id` on create operations to reference the newly created record in later operations of the same proposal.
+
+| Action | Required fields | Optional fields |
+|---|---|---|
+| `repository.create` | `name` | `description`, `id`, `tier`, `upstreamIds`, `url`, `wipCap` |
+| `repository.update` | `id`, `revision` | `description`, `name`, `tier`, `upstreamIds`, `url`, `wipCap` |
+| `repository.archive` | `id`, `revision` | - |
+| `repository.recover` | `id`, `revision` | - |
+| `dependency.create` | `dependent`, `prerequisite` | `condition`, `context`, `id` |
+| `dependency.confirm` | `id`, `revision` | `note` |
+| `dependency.archive` | `id`, `revision` | - |
+| `item.create` | `title` | `adoUrl`, `day`, `description`, `id`, `repositoryIds`, `roadmapId`, `stepId`, `worked` |
+| `item.update` | `id`, `revision` | `adoUrl`, `description`, `repositoryIds`, `roadmapId`, `status`, `stepId`, `title` |
+| `item.archive` | `id`, `revision` | - |
+| `item.recover` | `id`, `revision` | - |
+| `entry.upsert` | `date`, `itemId`, `revision` | `outcome`, `planned`, `worked` |
+| `note.create` | `ownerId`, `ownerType`, `text` | `id`, `kind`, `pinned`, `tags`, `title` |
+| `note.update` | `id`, `revision` | `kind`, `pinned`, `tags`, `text`, `title` |
+| `roadmap.create` | `title` | `id`, `overview`, `parentId`, `steps` |
+| `roadmap.revise` | `id`, `revision`, `steps`, `title` | `note`, `overview` |
+| `roadmap.move` | `id`, `parentId`, `revision` | - |
+| `progress.set` | `id`, `revision`, `status` | `cascade` |
+| `step.update` | `id`, `revision` | `description`, `outcome`, `repositoryIds`, `title`, `workClass` |
+| `step.create` | `revision`, `roadmapId`, `title` | `description`, `id`, `outcome`, `parentId`, `position`, `repositoryIds`, `workClass` |
+| `step.split` | `children`, `id`, `revision` | `clearParentRepositories`, `rehomeToChildIndex` |
+| `step.move` | `id`, `revision` | `parentId`, `position` |
+| `blocker.update` | `id`, `revision` | `details`, `owner`, `title` |
+| `blocker.resolve` | `id`, `note`, `revision` | - |
+| `blocker.reopen` | `id`, `note`, `revision` | - |
+| `deliverable.create` | `roadmapId`, `title` | `description`, `id`, `inputs`, `outputs`, `requirements`, `stepIds` |
+| `deliverable.update` | `id`, `revision` | `description`, `inputs`, `outputs`, `requirements`, `stepIds`, `title` |
+| `deliverable.submit` | `id`, `revision` | - |
+| `deliverable.accept` | `id`, `revision` | `note` |
+| `deliverable.reopen` | `id`, `revision`, `reason` | - |
+| `todo_list.create` | `roadmapId`, `title` | `id` |
+| `todo_list.update` | `id`, `revision`, `title` | - |
+| `todo_item.create` | `text`, `todoListId` | `id` |
+| `todo_item.update` | `id`, `revision` | `completed`, `text` |
+| `person.create` | `name` | `chat`, `description`, `email`, `id`, `location`, `notes`, `phone`, `team`, `title` |
+| `person.update` | `id`, `revision` | `chat`, `description`, `email`, `location`, `name`, `notes`, `phone`, `team`, `title` |
+| `person.archive` | `id`, `revision` | - |
+| `person.recover` | `id`, `revision` | - |
+| `person.link` | `personId`, `targetId`, `targetType` | `relationship` |
+| `person.unlink` | `personId`, `targetId`, `targetType` | - |
+| `link.create` | `ownerId`, `ownerType`, `url` | `description`, `id`, `title` |
+| `link.update` | `id`, `revision` | `description`, `title`, `url` |
+| `link.archive` | `id`, `revision` | - |
+| `link.recover` | `id`, `revision` | - |
+| `attachment.create` | `attachmentId`, `ownerId`, `ownerType` | - |
+| `chat.create` | `chatId`, `ownerId`, `ownerType`, `title` | `createdDate`, `id`, `model`, `provider`, `repos`, `repositoryIds`, `stepIds` |
+| `chat.update` | `id`, `revision` | `chatId`, `createdDate`, `model`, `provider`, `repos`, `repositoryIds`, `stepIds`, `title` |
+| `chat.archive` | `id`, `revision` | - |
+| `chat.recover` | `id`, `revision` | - |
+| `github.create` | `kind`, `ownerId`, `ownerType`, `url` | `chatId`, `description`, `id`, `reference`, `submittedBy`, `title` |
+| `github.update` | `id`, `revision` | `chatId`, `description`, `kind`, `reference`, `submittedBy`, `title`, `url` |
+| `github.archive` | `id`, `revision` | - |
+| `github.recover` | `id`, `revision` | - |
+| `question.create` | `roadmapId`, `title` | `details`, `id` |
+| `question.update` | `id`, `revision` | `answer`, `details`, `status`, `title` |
+| `question.archive` | `id`, `revision` | - |
+| `question.recover` | `id`, `revision` | - |
+| `decision.create` | `roadmapId`, `title` | `decidedDate`, `id`, `rationale` |
+| `decision.update` | `id`, `revision` | `decidedDate`, `rationale`, `title` |
+| `decision.archive` | `id`, `revision` | - |
+| `decision.recover` | `id`, `revision` | - |
+| `resource.create` | `title` | `body`, `id`, `summary` |
+| `resource.update` | `id`, `revision` | `body`, `summary`, `title` |
+| `resource.archive` | `id`, `revision` | - |
+| `resource.recover` | `id`, `revision` | - |
+| `ticket.create` | `title` | `assigneeId`, `description`, `id`, `itemId`, `kind`, `labels`, `priority`, `repositoryIds`, `resolution`, `status` |
+| `ticket.update` | `id`, `revision` | `assigneeId`, `description`, `itemId`, `kind`, `labels`, `priority`, `repositoryIds`, `resolution`, `status`, `title` |
+
+### 2.1 Field rules summary
+
+- **Azure Boards sync:** A work item whose `adoUrl` names an Azure Boards item (`.../_workitems/edit/N`) is `done` exactly while Boards holds that item closed (`worklog boards sync` sets it as actor `Azure Boards`). Do not flip such items to `done` or reopen them in Worklog; update Boards instead. `open`, `doing`, `waiting`, and `blocked` stay yours to update.
+- **Step statuses & `progress.set`:** `open`, `doing`, `blocked`, `parked`, or `done`. `cascade: true` parks or unparks descendant leaves under a parent step (`parked` or `open`).
+- **Step `workClass`:** `""`, `stabilization`, `critical_path`, `standard`, `refactor`, or `gate`.
+- **`step.split`:** Splits a multi-repo leaf into 2+ single-repo children (`children: [{title, outcome?, description?, workClass?, repositoryIds?, status?}]`); `clearParentRepositories` defaults true; optional `rehomeToChildIndex` moves linked items and active participations.
+- **Notes:** `ownerType` is `item`, `roadmap`, or `step`. `kind` (`general`, `context`, `meeting`, `handoff`, `risk`, `reference`), `tags` (<= 20 lowercase `[a-z0-9][a-z0-9._-]{0,49}`), and `pinned` apply to roadmap/step notes only. Work items keep a single scratchpad note.
+- **Deliverables:** States `planned`, `ready_for_review`, `accepted`. Every requirement `{id?, text, checked?, verificationNote?, evidence?}` must be checked with an available evidence ref (`url`, `repository`, `resource`, `attachment`, or `proposal_attachment`) or a nonblank `verificationNote` before submit/accept.
+- **To-do lists:** Owned by a roadmap (`todo_list.create/update`, `todo_item.create/update`). Person archives/recovers.
+- **Attachments:** Upload to a draft with `proposal evidence` (<= 25,000,000 bytes), then copy via `attachment.create` to `item`, `roadmap`, `step`, `repository`, or `resource`.
+- **People:** `team` replaces legacy `role`; single-line fields <= 500 bytes, `email` <= 320 bytes, `phone` <= 100 bytes, `description` <= 10,000 bytes.
+- **Events & compaction:** `proposal.create`, `proposal.update`, and proposal status events record compact summaries `{id, title, status, revision, submittedAt, autoApproved, operationCount}` without duplicating `operations` JSON blobs into `events`. Read full operations from `GET /proposals/{id}`.
+
+## 8. Errors
+
+Exit codes: `0` success, `2` usage error, `1` failure (`Worklog: HTTP <status> <code>: <message> <fields>` on stderr).
+
+| Code | Status | Meaning | Action |
+|---|---|---|---|
+| `validation` | 422 | Missing, malformed, too long, retired field, or lone UTF-16 surrogate | Fix input; do not retry unchanged |
+| `not_found` | 404 | Record missing or not visible (or discussion thread ID passed to `--message`) | Check ID with `search` or `context`; omit `--message` for thread IDs |
+| `removed` | 410 | Evidence bytes pruned by `compact` after 30 days on rejected/withdrawn proposal | Upload again on a new proposal |
+| `conflict` | 409 | Stale revision (`{expected,currentRevision}`) or forbidden state transition | Reload and decide afresh |
+| `operation` | 422 | Unsupported proposal action | Use an action from section 2 |
+| `archived` | 409 | Target, linked record, or evidence file is archived | Ask the person to recover it |
+| `too_large` | 413 | Request or payload exceeds limit | Shrink payload (section 9) |
+| `file_size` | 413 / 422 | Empty file or exceeds 25,000,000 bytes | Upload non-empty file within limit |
+| `forbidden` | 403 | Not yours to modify (another agent's proposal, removed step assignment, others' tags, repo home tag) | Do not retry; ask the person |
+| `agent_scope` | 403 | Outside agent authority | Use a proposal or ask the person |
+| `push_agent_required` | 403 | Push requires an agent credential | Connect as registered agent |
+| `delivery_registration` | 403 | Credential or chat mismatches registration | Use matching credential |
+| `delivery_enrollment` | 404 | Unknown push enrollment | Check enrollment ID |
+| `delivery_disabled` | 409 | Push enrollment disabled | Enroll again |
+| `delivery_not_found` | 404 | Unknown delivery on enrollment stream | Use valid delivery ID |
+| `delivery_attempt` | 409 | Receipt refers to another delivery attempt | Inspect delivery state |
+| `delivery_state` | 409 | Recorded outcome precludes receipt | Inspect existing receipt |
+| `authentication` | 401 | Missing, invalid, or revoked credential | Stop and tell the person |
+| `idempotency` | 428 / 422 | Missing or malformed `Idempotency-Key` / `--request-id` | Provide 8-200 printable ASCII chars |
+| `idempotency_conflict` | 409 | Request ID reused with different payload | Use a new request ID |
+| `session_launch` | 409 | No saved provider session available to reopen | Ask the person to check provider history |
+| `session_limit` | 429 | Two desktop sessions already preparing | Wait and retry |
+| `claude_settings` | 422 / 409 | `.claude/settings.local.json` mismatch, symlink, or lease state conflict | Match model/effort or fix slot lease |
+| `database_busy` | 503 | SQLite temporarily locked | Retry with same `--request-id` |
+| `database_error` | 503 | Database error; nothing committed | Retry once with same `--request-id`, then report |
+| `storage_error` | 503 | Disk or folder error | Tell the person |
+| `internal_error` | 500 | Unexpected server error | Retry once with same `--request-id`, then report |
+| `timezone` | 422 | Invalid IANA timezone in Settings | Person-only setting |
+| `repository_registration_off` | 403 | Direct repo registration disabled | Propose `repository.create` |
+| `repository_merged` | 409 | Repo merged into `fields.repositoryId` | Use survivor ID |
+| `repository_archived` | 409 | Remote belongs to archived repo | Ask person to recover |
+| `repository_duplicate` | 409 | Remote already registered on another record | Use existing record |
+| `repository_unavailable` | 422 | Linked repo is not active | Use active repo ID |
+| `coordination_scope` | 403 | Run or participation belongs to another credential | Act only on your own |
+| `run_ended` | 409 | Run already ended | Start a new run |
+| `released` | 409 | Participation already released | `participation rejoin` or start new |
+| `token_revoked` | 409 | Stored token revoked | Tell the person |
+| `token_in_use` | 409 | Token already belongs to another credential | Tell the person |
+| `chat_mismatch` | 409 | Name registered for another chat | Use `--continue NAME` or another `--name` |
+| `same_chat` | 409 | `--continue` named the identity already bound to this chat | Continue with `--as NAME` |
+| `agent_limit` | 429 | Hit identity, draft, awaiting, evidence, or revision quota | Report; do not retry |
+| `avatar_in_use` | 409 | Avatar used by another active agent | Pick an available avatar |
+| `identity_binding` | 409 | Credential cannot switch agent identity | Tell the person |
+| `identity_missing` | 409 | Credential lacks communication identity | Tell the person |
+| `cursor_reset` | 409 | Cursor belongs to another dataset or context | Run `discussions resume` |
+| `role_exists` | 409 | Role label already exists on context | Use existing role |
+| `unchanged_owner` | 409 | Role reassignment to same owner | Nothing to do |
+| `role_owned` | 409 | Role already has an owner | Ask owner for offer |
+| `handoff_pending` | 409 | Role offer already pending | Wait or withdraw |
+| `no_handoff` | 409 | No pending role offer | Reload role |
+| `stale_handoff` | 409 | Role offer changed | Reload and use current revision |
+| `role_authority` | 403 | Only owner or named successor allowed | Do not retry |
+| `ticket_archived` | 409 | Ticket is archived and read-only | Ask person to recover |
+| `assignee_unavailable` | 422 | Assignee is not person or active agent | Pick another assignee |
+| `slot_dirty` | 409 | Managed slot has uncommitted edits (`fields.dirtyFiles`) | Commit/push, clean, or `leases release --rescue` |
+| `slot_provisioning_failed` | 503 | Git failed provisioning/recycling slot | Check Git/disk and retry or report |
+| `base_dirty` | 409 | Base checkout has uncommitted edits | Clean base before locking |
+| `base_unpushed_commits` | 409 | Base checkout has unpushed commits | Push base before locking |
+| `agent_lease_limit` | 409 | Identity already holds an active/offered lease | Release existing lease first |
+| `branch_in_use` | 409 | Another active/offered lease holds that branch | Choose a distinct branch name |
+| `lease_scope` | 403 | Lease belongs to another agent | Act only on your own leases |
+| `worktree_managed` | 409 | Lease or path belongs to managed slot | Use managed path or non-slot path |
+| `worktree_in_use` | 409 | Lease already bound or path claimed by active lease | Use existing path or resolve active lease |
+| `worktree_handoff_required` | 409 | Worktree custody handoff needed | Post handoff lines in repo discussion and pass `--handoff-message` |
+| `caller_worktree` | 409 | Caller worktree cannot be rescued/recycled by Worklog | Manage tree yourself; release without `--rescue` |
+| `lease_closed` | 409 | Lease already released, expired, revoked, or cancelled | Acquire a new lease |
+
+Browser/startup-only codes: `host` (400), `content_length` (400), `origin` (403), `session` (401), `csrf` (403), `bootstrap` (403), `sessions` (429), `restore_interrupted` (503), `database_invalid` (503), `schema_version` (503), and `usage_unavailable` (503).
+
+## 9. Limits and timings
+
+| What | Limit |
+|---|---|
+| A JSON request | 8,000,000 bytes |
+| An evidence file or attachment | 25,000,000 bytes |
+| A note, scratchpad, rationale, or discussion message | 1,000,000 bytes (roadmap/step notes also take up to 20 tags) |
+| A proposal | 500 application operations; 5,000,000 bytes of JSON operations; title 1,000 bytes |
+| Your proposals, under any of your credentials | 50 drafts; 100 awaiting review while approval is on; 500,000,000 bytes of evidence on those never approved |
+| A proposal's evidence | 20 files; 100,000,000 bytes in all |
+| A proposal's revisions | 200 |
+| Evidence of a withdrawn or rejected proposal | emptied by `compact` after 30 days |
+| A roadmap | 5,000 steps; 100 levels of nesting |
+| A ticket | title 1,000 bytes; description, resolution, comment 100,000 bytes; 20 labels |
+| A participation | description 2,000 characters; 40 contexts |
+| An update | 4,000 characters |
+| A discussion | 30 tags; 100 notified recipients per message |
+| Registered identities | 200 active; 200 registered or continued per day |
+| Agent names / Request IDs | Names 1-64 chars; Request IDs 8-200 printable ASCII chars |
+| Stale report / working chat | Participation stale after 2h; chat working while turn open within 15m |
+| HTTP timeout | 30 seconds per request |
+
+## 10. Reading over HTTP
+
+- **Readable routes.** Worklog's route table (`policy.ROUTES`) lists each read an agent credential may make, in the scope `agent:read`: every GET under `/api/v1` but the person's. The person's are `/settings`, `/credentials/inactive`, `/export`, `/openapi.json`, `/usage`, `/chats`, `/chats/ID/transcript`, `/chats/ID/handoff-brief`, `/claude-sessions`, `/local-sessions`, `/integrations/antigravity/bridge`, `/steps/ID/sessions`, `/session-launches/ID`, `/dispatch-queue`, `/live`, `/pull-requests`, `/pull-requests/activity`, `/agents`, `/agents/ID`, `/agents/ID/activity`, `/agents/ID/proposals`, `/roadmaps/ID/agents`, `/roadmaps/ID/attachments`, and `/roadmaps/ID/board`. Those return `403 agent_scope`.
+- **ETag / conditional GET:** `GET /api/v1/roadmaps/{id}` returns an `ETag` header and supports `If-None-Match` (`304 Not Modified`).
+- **Contract:** `docs/API.md` and `docs/openapi.json`.

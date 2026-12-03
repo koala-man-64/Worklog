@@ -226,7 +226,6 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
           priorDeliverable={(target) =>
             priorDeliverableState(p.operations, index, target)
           }
-          priorGate={(target) => priorGateState(p.operations, index, target)}
           createdBy={(name) => {
             const at = declared.get(name);
             return at !== undefined && at < index ? at + 1 : undefined;
@@ -429,26 +428,6 @@ function priorDeliverableState(
   return state;
 }
 
-function priorGateState(
-  operations: Operation[],
-  beforeIndex: number,
-  target: string,
-) {
-  let state: Record<string, unknown> | undefined;
-  for (const operation of operations.slice(0, beforeIndex)) {
-    if (operation.action === "gate.create" && operation.payload.id === target) {
-      state = { ...operation.payload };
-    } else if (
-      operation.action === "gate.update" &&
-      operation.payload.id === target &&
-      state
-    ) {
-      state = { ...state, ...operation.payload };
-    }
-  }
-  return state;
-}
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function OperationDiff({
   number,
@@ -456,7 +435,6 @@ export function OperationDiff({
   payload,
   files,
   priorDeliverable,
-  priorGate,
   createdBy,
   preview,
   previewPending,
@@ -466,7 +444,6 @@ export function OperationDiff({
   payload: Record<string, unknown>;
   files?: Attachment[];
   priorDeliverable?: (target: string) => Record<string, unknown> | undefined;
-  priorGate?: (target: string) => Record<string, unknown> | undefined;
   createdBy?: (name: string) => number | undefined;
   preview?: CurrentOperation;
   previewPending?: boolean;
@@ -550,14 +527,6 @@ export function OperationDiff({
           {typeof before?.title === "string" && `: ${before.title}`}
         </p>
       )}
-      {action.startsWith("gate.") && (
-        <GateOperationSummary
-          action={action}
-          payload={payload}
-          current={before}
-          staged={priorGate?.(target)}
-        />
-      )}
       {preview && (action.startsWith("todo_list.") || action.startsWith("todo_item.")) && (
         <TodoOperationContext preview={preview} />
       )}
@@ -601,73 +570,6 @@ export function OperationDiff({
         </div>
       ))}
     </article>
-  );
-}
-
-function GateOperationSummary({
-  action,
-  payload,
-  current,
-  staged,
-}: {
-  action: string;
-  payload: Record<string, unknown>;
-  current?: Record<string, unknown> | null;
-  staged?: Record<string, unknown>;
-}) {
-  const data = { ...(current ?? {}), ...(staged ?? {}), ...payload } as Record<
-    string,
-    unknown
-  >;
-  const actionText: Record<string, string> = {
-    "gate.create": "Creates a pre-completion gate",
-    "gate.update": "Updates a pre-completion gate",
-    "gate.pass": "Passes a manual pre-completion gate",
-    "gate.reopen": "Reopens a pre-completion gate",
-  };
-  const title = typeof data.title === "string" ? data.title : "";
-  const stepId = typeof data.stepId === "string" ? data.stepId : "";
-  const roadmapId = typeof data.roadmapId === "string" ? data.roadmapId : "";
-  const stepTitle = typeof data.stepTitle === "string" ? data.stepTitle : "";
-  const kind = typeof data.kind === "string" ? data.kind : "manual";
-  const humanOnly = Boolean(data.humanOnly);
-  const linked =
-    data.target && typeof data.target === "object"
-      ? (data.target as Record<string, unknown>)
-      : null;
-  const note = typeof payload.note === "string" ? payload.note.trim() : "";
-  const reason =
-    typeof payload.reason === "string" ? payload.reason.trim() : "";
-
-  return (
-    <div className="gate-proposal-summary">
-      <p>
-        <strong>{actionText[action] ?? action}</strong>
-        {title ? `: ${title}` : ""}
-        {humanOnly ? " · Human-only" : ""}
-        {kind ? ` · ${kind}` : ""}
-      </p>
-      {stepId && (
-        <p className="muted">
-          Step:{" "}
-          {roadmapId ? (
-            <a href={`#roadmaps/${roadmapId}/${stepId}`}>
-              {stepTitle || stepId}
-            </a>
-          ) : (
-            stepTitle || stepId
-          )}
-        </p>
-      )}
-      {linked && typeof linked.type === "string" && typeof linked.id === "string" && (
-        <p className="muted">
-          Linked {linked.type}:{" "}
-          {typeof linked.title === "string" ? linked.title : linked.id}
-        </p>
-      )}
-      {note && <p>Verification note: {note}</p>}
-      {reason && <p>Reason: {reason}</p>}
-    </div>
   );
 }
 
@@ -939,19 +841,9 @@ function Registered({ holder, name }: { holder: Repository; name: string }) {
   );
 }
 function ProposalGuardrails({ data }: { data: DispatchAdvisories }) {
-  const flaggedRepos = (data.repositories ?? []).filter(
-    (r) =>
-      r.overWipCap ||
-      r.frozenWaves.length > 0 ||
-      r.pendingRepins.length > 0,
-  );
+  const flaggedRepos = (data.repositories ?? []).filter((r) => r.overWipCap);
   const multiRepo = data.multiRepoSteps ?? [];
-  const competing = data.competingWaveSteps ?? [];
-  if (
-    flaggedRepos.length === 0 &&
-    multiRepo.length === 0 &&
-    competing.length === 0
-  ) {
+  if (flaggedRepos.length === 0 && multiRepo.length === 0) {
     return null;
   }
   return (
@@ -968,20 +860,9 @@ function ProposalGuardrails({ data }: { data: DispatchAdvisories }) {
               {repo.repositoryName}
             </a>
             :{" "}
-            {[
-              repo.overWipCap && repo.effectiveWipCap !== null
-                ? `over WIP cap (${repo.doingSteps} doing, ${repo.activeWriters} writers, cap ${repo.effectiveWipCap})`
-                : null,
-              ...repo.frozenWaves.map(
-                (w) =>
-                  `${w.freezeStatus} in ${w.waveName}${w.frozenRef ? ` (${w.frozenRef})` : ""}`,
-              ),
-              repo.pendingRepins.length > 0
-                ? `${repo.pendingRepins.length} pending re-pin${repo.pendingRepins.length === 1 ? "" : "s"}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            {repo.effectiveWipCap !== null
+              ? `over WIP cap (${repo.activeWriters} writers, cap ${repo.effectiveWipCap}; ${repo.doingSteps} doing)`
+              : `${repo.activeWriters} active writers`}
           </li>
         ))}
         {multiRepo.map((st) => (
@@ -991,14 +872,6 @@ function ProposalGuardrails({ data }: { data: DispatchAdvisories }) {
             </a>{" "}
             touches {st.repositoryIds.length} repositories; consider splitting
             into single-repo child steps.
-          </li>
-        ))}
-        {competing.map((st) => (
-          <li key={"comp-" + st.stepId}>
-            <a href={`#roadmaps/${st.roadmapId}/${st.stepId}`}>
-              {st.stepTitle}
-            </a>{" "}
-            is outside active wave <strong>{st.activeWaveName}</strong>.
           </li>
         ))}
       </ul>

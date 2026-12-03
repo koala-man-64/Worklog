@@ -22,7 +22,7 @@ def _roadmap(c, title="Asset Allocation", steps=None):
     return ok(write(c, "POST", "/roadmaps", {"title": title, "overview": "", "steps": steps or []}))
 
 
-def test_dispatch_wip_caps_work_class_order_competing_wip_and_gate_exemption(client):
+def test_dispatch_wip_caps_work_class_order_and_gate_exemption(client):
     # Repo 1: explicit wipCap=1 (Tier 1)
     r_cp = _repo(client, "control-plane", tier=1, wipCap=1)
     # Repo 2: no wipCap, but v34 slot policy configured with maxActiveLeases=2 (effectiveWipCap=2)
@@ -32,38 +32,46 @@ def test_dispatch_wip_caps_work_class_order_competing_wip_and_gate_exemption(cli
     r_ui = _repo(client, "ui", tier=3)
 
     p1 = str(uuid.uuid4())
-    s_stab, s_crit, s_comp, s_ref, s_multi, s_gate, s_unassigned = [str(uuid.uuid4()) for _ in range(7)]
+    s_stab, s_crit, s_ref, s_multi, s_gate, s_unassigned, s_parked = [str(uuid.uuid4()) for _ in range(7)]
     rm = _roadmap(client, steps=[
         {"id": p1, "title": "Phase 1: Foundation", "position": 0},
         {"id": s_stab, "title": "Fix crash loop", "parentId": p1, "position": 1,
          "workClass": "stabilization", "repositoryIds": [r_cp["id"]]},
-        {"id": s_crit, "title": "Wave 1 DTO adoption", "parentId": p1, "position": 2,
+        {"id": s_crit, "title": "Contract DTO adoption", "parentId": p1, "position": 2,
          "workClass": "critical_path", "repositoryIds": [r_cp["id"]]},
-        {"id": s_comp, "title": "Unrelated refactor in progress", "parentId": p1, "position": 3,
+        {"id": s_ref, "title": "Cleanup helpers", "parentId": p1, "position": 3,
          "workClass": "refactor", "repositoryIds": [r_cp["id"]]},
-        {"id": s_ref, "title": "Cleanup helpers", "parentId": p1, "position": 4,
-         "workClass": "refactor", "repositoryIds": [r_cp["id"]]},
-        {"id": s_multi, "title": "Cross-repo impl task", "parentId": p1, "position": 5,
+        {"id": s_multi, "title": "Cross-repo impl task", "parentId": p1, "position": 4,
          "workClass": "standard", "repositoryIds": [r_cp["id"], r_jobs["id"]]},
-        {"id": s_gate, "title": "60-day golden path gate", "parentId": p1, "position": 6,
+        {"id": s_gate, "title": "60-day golden path gate", "parentId": p1, "position": 5,
          "workClass": "gate", "repositoryIds": [r_cp["id"], r_jobs["id"], r_ui["id"]]},
-        {"id": s_unassigned, "title": "[ui] Dashboard polish", "parentId": p1, "position": 7},
+        {"id": s_unassigned, "title": "[ui] Dashboard polish", "parentId": p1, "position": 6},
+        {"id": s_parked, "title": "Deferred future work", "parentId": p1, "position": 7,
+         "workClass": "standard", "repositoryIds": [r_cp["id"]]},
     ])
 
-    # Mark s_stab, s_crit, s_comp as doing -> control-plane has 3 doing > wipCap 1 (overWipCap=True).
-    for sid in (s_stab, s_crit, s_comp):
+    # Mark s_stab and s_crit as doing, s_parked as parked.
+    for sid, status in ((s_stab, "doing"), (s_crit, "doing"), (s_parked, "parked")):
         st = ok(read(client, f"/steps/{sid}"))
-        ok(write(client, "PATCH", f"/steps/{sid}/progress", {"revision": st["revision"], "status": "doing"}))
+        ok(write(client, "PATCH", f"/steps/{sid}/progress", {"revision": st["revision"], "status": status}))
 
-    # Activate Wave 1 containing s_crit only (s_stab is stabilization so NOT competing; s_comp IS competing!).
-    w = ok(write(client, "POST", f"/roadmaps/{rm['id']}/waves", {
-        "name": "Wave 1", "stepIds": [s_crit], "repositories": [{"repositoryId": r_cp["id"], "tier": 1}],
-    }))
-    ok(write(client, "POST", f"/waves/{w['id']}/status", {"revision": w["revision"], "status": "active"}))
+    # Static doing leaves with 0 live writers never trigger overWipCap.
+    disp_idle = ok(read(client, f"/roadmaps/{rm['id']}/dispatch"))
+    assert disp_idle["summary"]["overCapRepos"] == 0
+    assert disp_idle["summary"]["parkedLeaves"] == 1
+    cp_idle = next(lane for lane in disp_idle["repoLanes"] if lane["repositoryId"] == r_cp["id"])
+    assert cp_idle["doingCount"] == 2
+    assert cp_idle["activeWriters"] == 0
+    assert cp_idle["overWipCap"] is False
+    assert cp_idle["parked"] == [] and cp_idle["parkedCount"] == 1
+
+    # Two live writers on control-plane (wipCap=1) DO trigger overWipCap=True.
+    sponsor = _credential(client, "Sponsor")
+    _writer(client, sponsor, "Writer A", r_cp["id"])
+    _writer(client, sponsor, "Writer B", r_cp["id"])
 
     disp = ok(read(client, f"/roadmaps/{rm['id']}/dispatch"))
     assert disp["summary"]["overCapRepos"] == 1
-    assert disp["summary"]["competingDoingCount"] == 1
     assert disp["summary"]["multiRepoLeafCount"] == 1
     assert disp["summary"]["unassignedLeafCount"] == 1
 
@@ -71,15 +79,15 @@ def test_dispatch_wip_caps_work_class_order_competing_wip_and_gate_exemption(cli
     assert [lane["repositoryId"] for lane in disp["repoLanes"]] == [r_cp["id"], r_jobs["id"], r_ui["id"]]
     cp_lane, jobs_lane, ui_lane = disp["repoLanes"]
     assert cp_lane["effectiveWipCap"] == 1
+    assert cp_lane["activeWriters"] == 2
     assert cp_lane["overWipCap"] is True
     assert jobs_lane["effectiveWipCap"] == 2
     assert jobs_lane["overWipCap"] is False
     assert ui_lane["effectiveWipCap"] is None
 
-    # Doing order inside control-plane: stabilization first, then critical_path; competing WIP separated.
+    # Doing order inside control-plane: stabilization first, then critical_path.
     assert [c["id"] for c in cp_lane["doing"]] == [s_stab, s_crit]
-    assert [c["id"] for c in cp_lane["competingWip"]] == [s_comp]
-    # Queued order: standard (s_multi) -> refactor (s_ref) -> gate (s_gate).
+    # Queued order: standard (s_multi) -> refactor (s_ref) -> gate (s_gate); parked excluded.
     assert [c["id"] for c in cp_lane["queued"]] == [s_multi, s_ref, s_gate]
 
     # Gate is exempt from multiRepoLeaves and appears under gates.gateSteps.
@@ -117,23 +125,19 @@ def test_overlaps_and_proposal_guardrails_surface_execution_warnings(client):
     r1 = _repo(client, "contracts", tier=1, wipCap=1)
     r2 = _repo(client, "service", tier=2, wipCap=1, upstreamIds=[r1["id"]])
     s_in, s_out, s_multi = str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4())
-    rm = _roadmap(client, steps=[
-        {"id": s_in, "title": "Wave work", "position": 0, "repositoryIds": [r1["id"]]},
-        {"id": s_out, "title": "Off-wave work", "position": 1, "repositoryIds": [r1["id"]]},
+    _roadmap(client, steps=[
+        {"id": s_in, "title": "Primary work", "position": 0, "repositoryIds": [r1["id"]]},
+        {"id": s_out, "title": "Parallel work", "position": 1, "repositoryIds": [r1["id"]]},
         {"id": s_multi, "title": "Multi-repo leaf", "position": 2, "repositoryIds": [r1["id"], r2["id"]]},
     ])
     for sid in (s_in, s_out):
         st = ok(read(client, f"/steps/{sid}"))
         ok(write(client, "PATCH", f"/steps/{sid}/progress", {"revision": st["revision"], "status": "doing"}))
 
-    w = ok(write(client, "POST", f"/roadmaps/{rm['id']}/waves", {
-        "name": "Wave 1", "stepIds": [s_in],
-        "repositories": [{"repositoryId": r1["id"], "tier": 1}, {"repositoryId": r2["id"], "tier": 2}],
-    }))
-    w = ok(write(client, "POST", f"/waves/{w['id']}/status", {"revision": w["revision"], "status": "active"}))
-    ok(write(client, "POST", f"/waves/{w['id']}/freeze", {
-        "revision": w["revision"], "repositoryId": r1["id"], "freezeStatus": "frozen", "frozenRef": "v1.0",
-    }))
+    # Two live writers on r1 (wipCap=1) trigger live overWipCap.
+    sponsor = _credential(client, "Sponsor")
+    _writer(client, sponsor, "Writer 1", r1["id"])
+    _writer(client, sponsor, "Writer 2", r1["id"])
 
     agent = _credential(client, "Proposer")
     # coordination-overlaps includes dispatchAdvisories.
@@ -141,22 +145,19 @@ def test_overlaps_and_proposal_guardrails_surface_execution_warnings(client):
     adv = ov["dispatchAdvisories"]
     r1_adv = next(r for r in adv["repositories"] if r["repositoryId"] == r1["id"])
     assert r1_adv["overWipCap"] is True
-    assert r1_adv["frozenWaves"][0]["freezeStatus"] == "frozen"
-    assert len(r1_adv["pendingRepins"]) == 1
+    assert r1_adv["activeWriters"] == 2
     assert [s["stepId"] for s in adv["multiRepoSteps"]] == [s_multi]
-    assert {s["stepId"] for s in adv["competingWaveSteps"]} == {s_out, s_multi}
 
     # Proposal touching s_out and s_multi surfaces identical guardrails at GET /proposals/{id}/guardrails.
     st_out = ok(read(client, f"/steps/{s_out}"))
     st_multi = ok(read(client, f"/steps/{s_multi}"))
-    prop = submit(client, agent, "Touch frozen & multi-repo steps", [
+    prop = submit(client, agent, "Touch over-cap & multi-repo steps", [
         change("progress.set", id=s_out, revision=st_out["revision"], status="doing"),
         change("step.update", id=s_multi, revision=st_multi["revision"], title="Multi-repo leaf edited"),
     ])
     guard = ok(read(client, f"/proposals/{prop['id']}/guardrails"))
     assert any(r["repositoryId"] == r1["id"] and r["overWipCap"] for r in guard["repositories"])
     assert any(s["stepId"] == s_multi for s in guard["multiRepoSteps"])
-    assert any(s["stepId"] == s_out for s in guard["competingWaveSteps"])
 
 
 def _writer(c, sponsor, label, repository_id):

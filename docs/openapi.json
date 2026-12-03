@@ -5,56 +5,6 @@
     "version": "1.0.0"
   },
   "paths": {
-    "/api/v1/discussions/messages/{identity}/open-chat": {
-      "post": {
-        "summary": "Open Agent Chat",
-        "operationId": "open_agent_chat_api_v1_discussions_messages__identity__open_chat_post",
-        "deprecated": true,
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentChatOpen"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentChatOpened"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/work-items/{identity}/sessions": {
       "post": {
         "summary": "Start Session",
@@ -2240,45 +2190,6 @@
         }
       }
     },
-    "/api/v1/references/{identity}": {
-      "get": {
-        "summary": "Supporting Detail",
-        "operationId": "supporting_detail_api_v1_references__identity__get",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FileReference"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/notes": {
       "post": {
         "summary": "Create Note",
@@ -2300,44 +2211,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Note"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/references": {
-      "post": {
-        "summary": "Create Reference",
-        "operationId": "create_reference_api_v1_references_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReferenceCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FileReference"
                 }
               }
             }
@@ -2824,104 +2697,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Note"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/references/{identity}/archive": {
-      "post": {
-        "summary": "Reference Archive",
-        "operationId": "reference_archive_api_v1_references__identity__archive_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Expected"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FileReference"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/references/{identity}/recover": {
-      "post": {
-        "summary": "Reference Recover",
-        "operationId": "reference_recover_api_v1_references__identity__recover_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Expected"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FileReference"
                 }
               }
             }
@@ -3803,6 +3578,46 @@
               "type": "string",
               "title": "Identity"
             }
+          },
+          {
+            "name": "includeDone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Includedone"
+            }
+          },
+          {
+            "name": "includeParked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Includeparked"
+            }
+          },
+          {
+            "name": "includeRetired",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Includeretired"
+            }
+          },
+          {
+            "name": "includeText",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Includetext"
+            }
           }
         ],
         "responses": {
@@ -4093,6 +3908,54 @@
             "schema": {
               "type": "string",
               "title": "Identity"
+            }
+          },
+          {
+            "name": "includeDone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Includedone"
+            }
+          },
+          {
+            "name": "includeParked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Includeparked"
+            }
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Parentid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
             }
           }
         ],
@@ -7158,554 +7021,6 @@
         }
       }
     },
-    "/api/v1/roadmaps/{identity}/gates": {
-      "get": {
-        "summary": "Roadmap Gates",
-        "operationId": "roadmap_gates_api_v1_roadmaps__identity__gates_get",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          },
-          {
-            "name": "archived",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Archived"
-            }
-          },
-          {
-            "name": "onlyOpen",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Onlyopen"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RoadmapGates"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/steps/{identity}/gates": {
-      "get": {
-        "summary": "Step Gates",
-        "operationId": "step_gates_api_v1_steps__identity__gates_get",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          },
-          {
-            "name": "archived",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Archived"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepGates"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "summary": "Gate Create",
-        "operationId": "gate_create_api_v1_steps__identity__gates_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GateCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepGate"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/gates/{identity}": {
-      "get": {
-        "summary": "Gate Detail",
-        "operationId": "gate_detail_api_v1_gates__identity__get",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepGate"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "summary": "Gate Update",
-        "operationId": "gate_update_api_v1_gates__identity__patch",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GateUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepGate"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/gates/{identity}/history": {
-      "get": {
-        "summary": "Gate History",
-        "operationId": "gate_history_api_v1_gates__identity__history_get",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 200,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/History"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/gates/{identity}/pass": {
-      "post": {
-        "summary": "Gate Pass",
-        "operationId": "gate_pass_api_v1_gates__identity__pass_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GatePass"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepGate"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/gates/{identity}/waive": {
-      "post": {
-        "summary": "Gate Waive",
-        "operationId": "gate_waive_api_v1_gates__identity__waive_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GateWaive"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepGate"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/gates/{identity}/reopen": {
-      "post": {
-        "summary": "Gate Reopen",
-        "operationId": "gate_reopen_api_v1_gates__identity__reopen_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GateReopen"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepGate"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/gates/{identity}/archive": {
-      "post": {
-        "summary": "Gate Archive",
-        "operationId": "gate_archive_api_v1_gates__identity__archive_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Expected"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepGate"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/gates/{identity}/recover": {
-      "post": {
-        "summary": "Gate Recover",
-        "operationId": "gate_recover_api_v1_gates__identity__recover_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Expected"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepGate"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/roadmaps/{identity}/blockers": {
       "get": {
         "summary": "Roadmap Blockers",
@@ -8092,22 +7407,6 @@
             }
           },
           {
-            "name": "waveId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Waveid"
-            }
-          },
-          {
             "name": "repositoryId",
             "in": "query",
             "required": false,
@@ -8132,6 +7431,16 @@
               "default": false,
               "title": "Includedone"
             }
+          },
+          {
+            "name": "includeParked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Includeparked"
+            }
           }
         ],
         "responses": {
@@ -8141,507 +7450,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RoadmapDispatch"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/roadmaps/{identity}/waves": {
-      "get": {
-        "summary": "Roadmap Waves",
-        "operationId": "roadmap_waves_api_v1_roadmaps__identity__waves_get",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Status"
-            }
-          },
-          {
-            "name": "archived",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false,
-              "title": "Archived"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Waves"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "summary": "Wave Create",
-        "operationId": "wave_create_api_v1_roadmaps__identity__waves_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaveCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaveDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/waves/{identity}": {
-      "get": {
-        "summary": "Wave Detail",
-        "operationId": "wave_detail_api_v1_waves__identity__get",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaveDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "summary": "Wave Update",
-        "operationId": "wave_update_api_v1_waves__identity__patch",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaveUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaveDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/waves/{identity}/steps": {
-      "post": {
-        "summary": "Wave Steps",
-        "operationId": "wave_steps_api_v1_waves__identity__steps_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaveStepsUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaveDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/waves/{identity}/status": {
-      "post": {
-        "summary": "Wave Status",
-        "operationId": "wave_status_api_v1_waves__identity__status_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaveStatusChange"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaveDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/waves/{identity}/freeze": {
-      "post": {
-        "summary": "Wave Freeze",
-        "operationId": "wave_freeze_api_v1_waves__identity__freeze_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaveFreezeUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaveDetail"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/waves/{identity}/repins/report": {
-      "post": {
-        "summary": "Wave Repin Report",
-        "operationId": "wave_repin_report_api_v1_waves__identity__repins_report_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaveRepinReport"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaveRepin"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/waves/{identity}/repins/verify": {
-      "post": {
-        "summary": "Wave Repin Verify",
-        "operationId": "wave_repin_verify_api_v1_waves__identity__repins_verify_post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaveRepinVerify"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaveRepin"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/waves/{identity}/{verb}": {
-      "post": {
-        "summary": "Wave Archive",
-        "operationId": "wave_archive_api_v1_waves__identity___verb__post",
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          },
-          {
-            "name": "verb",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Verb"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Expected"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaveDetail"
                 }
               }
             }
@@ -8681,6 +7489,16 @@
               "type": "boolean",
               "default": false,
               "title": "Includedone"
+            }
+          },
+          {
+            "name": "includeParked",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Includeparked"
             }
           }
         ],
@@ -12823,89 +11641,6 @@
         }
       }
     },
-    "/api/v1/discussions/requests": {
-      "get": {
-        "summary": "Requests",
-        "operationId": "requests_api_v1_discussions_requests_get",
-        "deprecated": true,
-        "parameters": [
-          {
-            "name": "box",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "sent",
-                "received"
-              ],
-              "type": "string",
-              "default": "received",
-              "title": "Box"
-            }
-          },
-          {
-            "name": "state",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "pending",
-                "ended",
-                "all"
-              ],
-              "type": "string",
-              "default": "pending",
-              "title": "State"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 200,
-              "minimum": 1,
-              "default": 50,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscussionRequests"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/discussions/inbox": {
       "get": {
         "summary": "Inbox",
@@ -12968,156 +11703,6 @@
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscussionMessage"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/discussions/messages/{identity}/acknowledge": {
-      "post": {
-        "summary": "Acknowledge",
-        "operationId": "acknowledge_api_v1_discussions_messages__identity__acknowledge_post",
-        "deprecated": true,
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Acknowledge"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscussionMessage"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/discussions/messages/{identity}/cancel": {
-      "post": {
-        "summary": "Cancel Request",
-        "operationId": "cancel_request_api_v1_discussions_messages__identity__cancel_post",
-        "deprecated": true,
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Empty"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DiscussionMessage"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/discussions/messages/{identity}/release": {
-      "post": {
-        "summary": "Release Request",
-        "operationId": "release_request_api_v1_discussions_messages__identity__release_post",
-        "deprecated": true,
-        "parameters": [
-          {
-            "name": "identity",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Identity"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReleaseRequest"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -14477,29 +13062,6 @@
   },
   "components": {
     "schemas": {
-      "Acknowledge": {
-        "properties": {
-          "targetIds": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array",
-                "maxItems": 100,
-                "minItems": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Targetids"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "Acknowledge"
-      },
       "Acknowledgement": {
         "properties": {
           "mode": {
@@ -15633,119 +14195,6 @@
         ],
         "title": "AgentCard",
         "description": "An agent identity as its card on the Agents page shows it: who it is, and the roadmaps and\nrepositories its work ties it to, as its own page lists them. The person's alone, like the\npage: tracked chats tie it too (AgentProfile, which any caller reads, holds none of this)."
-      },
-      "AgentChatOpen": {
-        "properties": {
-          "targetId": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Targetid"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "targetId"
-        ],
-        "title": "AgentChatOpen"
-      },
-      "AgentChatOpened": {
-        "properties": {
-          "messageId": {
-            "type": "string",
-            "title": "Messageid"
-          },
-          "targetId": {
-            "type": "string",
-            "title": "Targetid"
-          },
-          "agentId": {
-            "type": "string",
-            "title": "Agentid"
-          },
-          "agentLabel": {
-            "type": "string",
-            "title": "Agentlabel"
-          },
-          "chatId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Chatid"
-          },
-          "directory": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Directory"
-          },
-          "provider": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "codex",
-                  "claude"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider"
-          },
-          "sessionId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sessionid"
-          },
-          "opened": {
-            "type": "boolean",
-            "title": "Opened"
-          },
-          "message": {
-            "type": "string",
-            "title": "Message"
-          },
-          "paste": {
-            "type": "string",
-            "title": "Paste"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "messageId",
-          "targetId",
-          "agentId",
-          "agentLabel",
-          "chatId",
-          "directory",
-          "provider",
-          "sessionId",
-          "opened",
-          "message",
-          "paste"
-        ],
-        "title": "AgentChatOpened",
-        "description": "The person's handoff of a pending request to the agent its slot waits on: whether Worklog asked\nthe agent's desktop app to open its chat, why not, and the message for the person to paste there."
       },
       "AgentContinuation": {
         "properties": {
@@ -18521,40 +16970,6 @@
         ],
         "title": "ClaudeSessions"
       },
-      "CompetingWaveStepRef": {
-        "properties": {
-          "stepId": {
-            "type": "string",
-            "title": "Stepid"
-          },
-          "stepTitle": {
-            "type": "string",
-            "title": "Steptitle"
-          },
-          "roadmapId": {
-            "type": "string",
-            "title": "Roadmapid"
-          },
-          "activeWaveId": {
-            "type": "string",
-            "title": "Activewaveid"
-          },
-          "activeWaveName": {
-            "type": "string",
-            "title": "Activewavename"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "stepId",
-          "stepTitle",
-          "roadmapId",
-          "activeWaveId",
-          "activeWaveName"
-        ],
-        "title": "CompetingWaveStepRef"
-      },
       "Context": {
         "properties": {
           "type": {
@@ -19416,16 +17831,6 @@
             "type": "array",
             "title": "Repositoryids"
           },
-          "waveIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Waveids"
-          },
-          "gateSummary": {
-            "$ref": "#/components/schemas/GateSummary"
-          },
           "roadmapId": {
             "type": "string",
             "title": "Roadmapid"
@@ -19449,8 +17854,6 @@
           "retired",
           "workClass",
           "repositoryIds",
-          "waveIds",
-          "gateSummary",
           "roadmapId",
           "roadmapRevision"
         ],
@@ -22063,39 +20466,6 @@
         ],
         "title": "DiscussionMessage"
       },
-      "DiscussionRequests": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/RequestListed"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "limit": {
-            "type": "integer",
-            "title": "Limit"
-          },
-          "offset": {
-            "type": "integer",
-            "title": "Offset"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "items",
-          "total",
-          "limit",
-          "offset"
-        ],
-        "title": "DiscussionRequests",
-        "description": "Requests the caller sent or that have a slot for it, newest first (v33)."
-      },
       "DiscussionResume": {
         "properties": {
           "roles": {
@@ -22481,24 +20851,16 @@
             },
             "type": "array",
             "title": "Multireposteps"
-          },
-          "competingWaveSteps": {
-            "items": {
-              "$ref": "#/components/schemas/CompetingWaveStepRef"
-            },
-            "type": "array",
-            "title": "Competingwavesteps"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
           "repositories",
-          "multiRepoSteps",
-          "competingWaveSteps"
+          "multiRepoSteps"
         ],
         "title": "DispatchAdvisories",
-        "description": "Execution guardrails for overlaps and proposal review: WIP caps, freezes, re-pins, and multi-repo leaves."
+        "description": "Execution guardrails for overlaps and proposal review: live WIP caps and multi-repo leaves."
       },
       "DispatchCancel": {
         "properties": {
@@ -22924,6 +21286,10 @@
           "openLeaves": {
             "type": "integer",
             "title": "Openleaves"
+          },
+          "parkedLeaves": {
+            "type": "integer",
+            "title": "Parkedleaves"
           }
         },
         "additionalProperties": false,
@@ -22936,7 +21302,8 @@
           "doneLeaves",
           "doingLeaves",
           "blockedLeaves",
-          "openLeaves"
+          "openLeaves",
+          "parkedLeaves"
         ],
         "title": "DispatchPhaseRollup"
       },
@@ -23059,36 +21426,12 @@
             "type": "boolean",
             "title": "Overwipcap"
           },
-          "freezeState": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WaveRepository"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "repins": {
-            "items": {
-              "$ref": "#/components/schemas/WaveRepin"
-            },
-            "type": "array",
-            "title": "Repins"
-          },
           "doing": {
             "items": {
               "$ref": "#/components/schemas/DispatchStepCard"
             },
             "type": "array",
             "title": "Doing"
-          },
-          "competingWip": {
-            "items": {
-              "$ref": "#/components/schemas/DispatchStepCard"
-            },
-            "type": "array",
-            "title": "Competingwip"
           },
           "queued": {
             "items": {
@@ -23104,6 +21447,13 @@
             "type": "array",
             "title": "Blocked"
           },
+          "parked": {
+            "items": {
+              "$ref": "#/components/schemas/DispatchStepCard"
+            },
+            "type": "array",
+            "title": "Parked"
+          },
           "done": {
             "items": {
               "$ref": "#/components/schemas/DispatchStepCard"
@@ -23114,6 +21464,10 @@
           "blockedCount": {
             "type": "integer",
             "title": "Blockedcount"
+          },
+          "parkedCount": {
+            "type": "integer",
+            "title": "Parkedcount"
           },
           "doneCount": {
             "type": "integer",
@@ -23143,14 +21497,13 @@
           "activeWriters",
           "doingCount",
           "overWipCap",
-          "freezeState",
-          "repins",
           "doing",
-          "competingWip",
           "queued",
           "blocked",
+          "parked",
           "done",
           "blockedCount",
+          "parkedCount",
           "doneCount",
           "participations"
         ],
@@ -23254,21 +21607,6 @@
             "type": "boolean",
             "title": "Multirepo"
           },
-          "waveId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Waveid"
-          },
-          "inActiveWave": {
-            "type": "boolean",
-            "title": "Inactivewave"
-          },
           "queuePosition": {
             "anyOf": [
               {
@@ -23294,9 +21632,6 @@
             "type": "array",
             "title": "Activeagents"
           },
-          "gateSummary": {
-            "$ref": "#/components/schemas/GateSummary"
-          },
           "blockerSummary": {
             "$ref": "#/components/schemas/BlockerSummary"
           }
@@ -23311,12 +21646,9 @@
           "workClass",
           "repositoryIds",
           "multiRepo",
-          "waveId",
-          "inActiveWave",
           "queuePosition",
           "phasePath",
           "activeAgents",
-          "gateSummary",
           "blockerSummary"
         ],
         "title": "DispatchStepCard"
@@ -23335,6 +21667,10 @@
             "type": "integer",
             "title": "Blockedleaves"
           },
+          "parkedLeaves": {
+            "type": "integer",
+            "title": "Parkedleaves"
+          },
           "doneLeaves": {
             "type": "integer",
             "title": "Doneleaves"
@@ -23343,10 +21679,6 @@
             "type": "integer",
             "title": "Overcaprepos"
           },
-          "competingDoingCount": {
-            "type": "integer",
-            "title": "Competingdoingcount"
-          },
           "multiRepoLeafCount": {
             "type": "integer",
             "title": "Multirepoleafcount"
@@ -23354,10 +21686,6 @@
           "unassignedLeafCount": {
             "type": "integer",
             "title": "Unassignedleafcount"
-          },
-          "pendingRepinCount": {
-            "type": "integer",
-            "title": "Pendingrepincount"
           }
         },
         "additionalProperties": false,
@@ -23366,12 +21694,11 @@
           "totalLeaves",
           "doingLeaves",
           "blockedLeaves",
+          "parkedLeaves",
           "doneLeaves",
           "overCapRepos",
-          "competingDoingCount",
           "multiRepoLeafCount",
-          "unassignedLeafCount",
-          "pendingRepinCount"
+          "unassignedLeafCount"
         ],
         "title": "DispatchSummary"
       },
@@ -23408,21 +21735,6 @@
             "type": "boolean",
             "title": "Multirepo"
           },
-          "waveId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Waveid"
-          },
-          "inActiveWave": {
-            "type": "boolean",
-            "title": "Inactivewave"
-          },
           "queuePosition": {
             "anyOf": [
               {
@@ -23448,9 +21760,6 @@
             "type": "array",
             "title": "Activeagents"
           },
-          "gateSummary": {
-            "$ref": "#/components/schemas/GateSummary"
-          },
           "blockerSummary": {
             "$ref": "#/components/schemas/BlockerSummary"
           },
@@ -23472,12 +21781,9 @@
           "workClass",
           "repositoryIds",
           "multiRepo",
-          "waveId",
-          "inActiveWave",
           "queuePosition",
           "phasePath",
           "activeAgents",
-          "gateSummary",
           "blockerSummary",
           "suggestedRepoIds"
         ],
@@ -23523,12 +21829,6 @@
         ],
         "title": "DoneStep",
         "description": "A step marked done, and when it last was."
-      },
-      "Empty": {
-        "properties": {},
-        "additionalProperties": false,
-        "type": "object",
-        "title": "Empty"
       },
       "EnsuredRepository": {
         "properties": {
@@ -23831,493 +22131,6 @@
         ],
         "title": "FamilyRoadmap",
         "description": "A roadmap above or below another, as that one lists it."
-      },
-      "FileReference": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "itemId": {
-            "type": "string",
-            "title": "Itemid"
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
-          },
-          "archived": {
-            "type": "boolean",
-            "title": "Archived"
-          },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "createdAt": {
-            "type": "string",
-            "title": "Createdat"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id",
-          "itemId",
-          "path",
-          "archived",
-          "revision",
-          "createdAt"
-        ],
-        "title": "FileReference"
-      },
-      "FrozenWaveRef": {
-        "properties": {
-          "waveId": {
-            "type": "string",
-            "title": "Waveid"
-          },
-          "waveName": {
-            "type": "string",
-            "title": "Wavename"
-          },
-          "roadmapId": {
-            "type": "string",
-            "title": "Roadmapid"
-          },
-          "freezeStatus": {
-            "type": "string",
-            "enum": [
-              "open",
-              "batching",
-              "frozen"
-            ],
-            "title": "Freezestatus"
-          },
-          "frozenRef": {
-            "type": "string",
-            "title": "Frozenref"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "waveId",
-          "waveName",
-          "roadmapId",
-          "freezeStatus",
-          "frozenRef"
-        ],
-        "title": "FrozenWaveRef"
-      },
-      "GateCreate": {
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 1000,
-            "minLength": 1,
-            "title": "Title"
-          },
-          "criteria": {
-            "type": "string",
-            "maxLength": 100000,
-            "title": "Criteria",
-            "default": ""
-          },
-          "kind": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "manual",
-                  "approval",
-                  "verification",
-                  "prerequisite"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
-          },
-          "humanOnly": {
-            "type": "boolean",
-            "title": "Humanonly",
-            "default": false
-          },
-          "target": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GateTargetRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "position": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Position"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "title"
-        ],
-        "title": "GateCreate"
-      },
-      "GatePass": {
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Revision"
-          },
-          "note": {
-            "type": "string",
-            "maxLength": 8000,
-            "title": "Note",
-            "default": ""
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "revision"
-        ],
-        "title": "GatePass"
-      },
-      "GateReopen": {
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Revision"
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 8000,
-            "minLength": 1,
-            "title": "Reason"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "revision",
-          "reason"
-        ],
-        "title": "GateReopen"
-      },
-      "GateResolution": {
-        "properties": {
-          "resolvedAt": {
-            "type": "string",
-            "title": "Resolvedat"
-          },
-          "actorId": {
-            "type": "string",
-            "title": "Actorid"
-          },
-          "actorLabel": {
-            "type": "string",
-            "title": "Actorlabel"
-          },
-          "actorKind": {
-            "type": "string",
-            "enum": [
-              "human",
-              "agent"
-            ],
-            "title": "Actorkind"
-          },
-          "proposalId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Proposalid"
-          },
-          "note": {
-            "type": "string",
-            "title": "Note"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "resolvedAt",
-          "actorId",
-          "actorLabel",
-          "actorKind",
-          "proposalId",
-          "note"
-        ],
-        "title": "GateResolution",
-        "description": "Who passed or waived a gate, when, and with what note or reason."
-      },
-      "GateSummary": {
-        "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "open": {
-            "type": "integer",
-            "title": "Open"
-          },
-          "passed": {
-            "type": "integer",
-            "title": "Passed"
-          },
-          "waived": {
-            "type": "integer",
-            "title": "Waived"
-          },
-          "unavailable": {
-            "type": "integer",
-            "title": "Unavailable"
-          },
-          "blocking": {
-            "type": "integer",
-            "title": "Blocking"
-          },
-          "humanOnlyBlocking": {
-            "type": "integer",
-            "title": "Humanonlyblocking"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "total",
-          "open",
-          "passed",
-          "waived",
-          "unavailable",
-          "blocking",
-          "humanOnlyBlocking"
-        ],
-        "title": "GateSummary",
-        "description": "Counts of active pre-completion gates on one roadmap step."
-      },
-      "GateTarget": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "step",
-              "deliverable",
-              "ticket",
-              "question"
-            ],
-            "title": "Type"
-          },
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "available": {
-            "type": "boolean",
-            "title": "Available"
-          },
-          "roadmapId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Roadmapid"
-          },
-          "href": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Href"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "type",
-          "id",
-          "title",
-          "status",
-          "available",
-          "roadmapId",
-          "href"
-        ],
-        "title": "GateTarget",
-        "description": "The Worklog record a linked gate auto-evaluates against."
-      },
-      "GateTargetRef": {
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "step",
-              "deliverable",
-              "ticket",
-              "question"
-            ],
-            "title": "Type"
-          },
-          "id": {
-            "type": "string",
-            "maxLength": 200,
-            "minLength": 1,
-            "title": "Id"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "type",
-          "id"
-        ],
-        "title": "GateTargetRef"
-      },
-      "GateUpdate": {
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Revision"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 1000,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
-          "criteria": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Criteria"
-          },
-          "kind": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "manual",
-                  "approval",
-                  "verification",
-                  "prerequisite"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
-          },
-          "humanOnly": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Humanonly"
-          },
-          "target": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GateTargetRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "position": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Position"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "revision"
-        ],
-        "title": "GateUpdate"
-      },
-      "GateWaive": {
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Revision"
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 8000,
-            "minLength": 1,
-            "title": "Reason"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "revision",
-          "reason"
-        ],
-        "title": "GateWaive"
       },
       "GithubRefCreate": {
         "properties": {
@@ -26681,21 +24494,6 @@
             "type": "boolean",
             "title": "Overwipcap"
           },
-          "frozenWaveName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Frozenwavename"
-          },
-          "pendingRepinsCount": {
-            "type": "integer",
-            "title": "Pendingrepinscount"
-          },
           "maxActiveLeases": {
             "type": "integer",
             "title": "Maxactiveleases"
@@ -26752,8 +24550,6 @@
           "tier",
           "doingStepCount",
           "overWipCap",
-          "frozenWaveName",
-          "pendingRepinsCount",
           "maxActiveLeases",
           "activeLeases",
           "queuedLeases",
@@ -27270,6 +25066,7 @@
               "doing",
               "waiting",
               "blocked",
+              "parked",
               "done"
             ],
             "title": "Status"
@@ -28285,10 +26082,6 @@
               "blocker.update",
               "blocker.resolve",
               "blocker.reopen",
-              "gate.create",
-              "gate.update",
-              "gate.pass",
-              "gate.reopen",
               "deliverable.create",
               "deliverable.update",
               "deliverable.submit",
@@ -28298,9 +26091,6 @@
               "todo_list.update",
               "todo_item.create",
               "todo_item.update",
-              "wave.create",
-              "wave.update",
-              "wave.steps",
               "person.create",
               "person.update",
               "person.archive",
@@ -28391,20 +26181,6 @@
             "type": "array",
             "title": "Repositoryids"
           },
-          "waveId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Waveid"
-          },
-          "gateSummary": {
-            "$ref": "#/components/schemas/GateSummary"
-          },
           "blockerSummary": {
             "$ref": "#/components/schemas/BlockerSummary"
           }
@@ -28419,8 +26195,6 @@
           "position",
           "workClass",
           "repositoryIds",
-          "waveId",
-          "gateSummary",
           "blockerSummary"
         ],
         "title": "OutlineStep",
@@ -29954,56 +27728,6 @@
         ],
         "title": "Participations"
       },
-      "PendingRepinRef": {
-        "properties": {
-          "waveId": {
-            "type": "string",
-            "title": "Waveid"
-          },
-          "waveName": {
-            "type": "string",
-            "title": "Wavename"
-          },
-          "upstreamRepoId": {
-            "type": "string",
-            "title": "Upstreamrepoid"
-          },
-          "upstreamRepoName": {
-            "type": "string",
-            "title": "Upstreamreponame"
-          },
-          "consumerRepoId": {
-            "type": "string",
-            "title": "Consumerrepoid"
-          },
-          "consumerRepoName": {
-            "type": "string",
-            "title": "Consumerreponame"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "in_progress",
-              "verified",
-              "waived"
-            ],
-            "title": "Status"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "waveId",
-          "waveName",
-          "upstreamRepoId",
-          "upstreamRepoName",
-          "consumerRepoId",
-          "consumerRepoName",
-          "status"
-        ],
-        "title": "PendingRepinRef"
-      },
       "People": {
         "properties": {
           "items": {
@@ -30910,16 +28634,6 @@
             },
             "type": "array",
             "title": "Repositoryids"
-          },
-          "waveIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Waveids"
-          },
-          "gateSummary": {
-            "$ref": "#/components/schemas/GateSummary"
           }
         },
         "additionalProperties": false,
@@ -30935,9 +28649,7 @@
           "revision",
           "retired",
           "workClass",
-          "repositoryIds",
-          "waveIds",
-          "gateSummary"
+          "repositoryIds"
         ],
         "title": "PlanStep",
         "description": "A step's own fields, as a roadmap's steps and its saved revisions give them. A parent's\nstatus is derived from its leaves."
@@ -30992,9 +28704,15 @@
               "open",
               "doing",
               "blocked",
+              "parked",
               "done"
             ],
             "title": "Status"
+          },
+          "cascade": {
+            "type": "boolean",
+            "title": "Cascade",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -32705,25 +30423,6 @@
         "title": "RecordSummary",
         "description": "A record by its title, and whether it is archived."
       },
-      "ReferenceCreate": {
-        "properties": {
-          "itemId": {
-            "type": "string",
-            "title": "Itemid"
-          },
-          "path": {
-            "type": "string",
-            "title": "Path"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "itemId",
-          "path"
-        ],
-        "title": "ReferenceCreate"
-      },
       "RegisteredBy": {
         "properties": {
           "kind": {
@@ -32876,22 +30575,6 @@
         "title": "RegistryWorkItem",
         "description": "A work item as the registry names it, with the roadmap its step, or it, sits on."
       },
-      "ReleaseRequest": {
-        "properties": {
-          "reason": {
-            "type": "string",
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Reason"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "reason"
-        ],
-        "title": "ReleaseRequest"
-      },
       "Reorder": {
         "properties": {
           "revision": {
@@ -32969,20 +30652,6 @@
           "overWipCap": {
             "type": "boolean",
             "title": "Overwipcap"
-          },
-          "frozenWaves": {
-            "items": {
-              "$ref": "#/components/schemas/FrozenWaveRef"
-            },
-            "type": "array",
-            "title": "Frozenwaves"
-          },
-          "pendingRepins": {
-            "items": {
-              "$ref": "#/components/schemas/PendingRepinRef"
-            },
-            "type": "array",
-            "title": "Pendingrepins"
           }
         },
         "additionalProperties": false,
@@ -32995,9 +30664,7 @@
           "tier",
           "activeWriters",
           "doingSteps",
-          "overWipCap",
-          "frozenWaves",
-          "pendingRepins"
+          "overWipCap"
         ],
         "title": "RepoAdvisory"
       },
@@ -33583,20 +31250,6 @@
             "type": "boolean",
             "title": "Overwipcap"
           },
-          "freezes": {
-            "items": {
-              "$ref": "#/components/schemas/RepositoryQueueFreeze"
-            },
-            "type": "array",
-            "title": "Freezes"
-          },
-          "repins": {
-            "items": {
-              "$ref": "#/components/schemas/RepositoryQueueRepin"
-            },
-            "type": "array",
-            "title": "Repins"
-          },
           "participations": {
             "items": {
               "$ref": "#/components/schemas/DispatchParticipation"
@@ -33625,12 +31278,23 @@
             "type": "array",
             "title": "Blocked"
           },
+          "parked": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryQueueStep"
+            },
+            "type": "array",
+            "title": "Parked"
+          },
           "done": {
             "items": {
               "$ref": "#/components/schemas/RepositoryQueueStep"
             },
             "type": "array",
             "title": "Done"
+          },
+          "parkedCount": {
+            "type": "integer",
+            "title": "Parkedcount"
           },
           "doneCount": {
             "type": "integer",
@@ -33650,89 +31314,16 @@
           "activeWriters",
           "doingCount",
           "overWipCap",
-          "freezes",
-          "repins",
           "participations",
           "doing",
           "queued",
           "blocked",
+          "parked",
           "done",
+          "parkedCount",
           "doneCount"
         ],
         "title": "RepositoryQueue"
-      },
-      "RepositoryQueueFreeze": {
-        "properties": {
-          "waveId": {
-            "type": "string",
-            "title": "Waveid"
-          },
-          "waveName": {
-            "type": "string",
-            "title": "Wavename"
-          },
-          "roadmapId": {
-            "type": "string",
-            "title": "Roadmapid"
-          },
-          "roadmapTitle": {
-            "type": "string",
-            "title": "Roadmaptitle"
-          },
-          "tier": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tier"
-          },
-          "freezeStatus": {
-            "type": "string",
-            "enum": [
-              "open",
-              "batching",
-              "frozen"
-            ],
-            "title": "Freezestatus"
-          },
-          "frozenRef": {
-            "type": "string",
-            "title": "Frozenref"
-          },
-          "frozenAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Frozenat"
-          },
-          "notes": {
-            "type": "string",
-            "title": "Notes"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "waveId",
-          "waveName",
-          "roadmapId",
-          "roadmapTitle",
-          "tier",
-          "freezeStatus",
-          "frozenRef",
-          "frozenAt",
-          "notes"
-        ],
-        "title": "RepositoryQueueFreeze"
       },
       "RepositoryQueueReorder": {
         "properties": {
@@ -33748,98 +31339,6 @@
         "additionalProperties": false,
         "type": "object",
         "title": "RepositoryQueueReorder"
-      },
-      "RepositoryQueueRepin": {
-        "properties": {
-          "waveId": {
-            "type": "string",
-            "title": "Waveid"
-          },
-          "waveName": {
-            "type": "string",
-            "title": "Wavename"
-          },
-          "upstreamRepoId": {
-            "type": "string",
-            "title": "Upstreamrepoid"
-          },
-          "upstreamRepoName": {
-            "type": "string",
-            "title": "Upstreamreponame"
-          },
-          "consumerRepoId": {
-            "type": "string",
-            "title": "Consumerrepoid"
-          },
-          "consumerRepoName": {
-            "type": "string",
-            "title": "Consumerreponame"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "in_progress",
-              "verified",
-              "waived"
-            ],
-            "title": "Status"
-          },
-          "pinnedRef": {
-            "type": "string",
-            "title": "Pinnedref"
-          },
-          "prUrl": {
-            "type": "string",
-            "title": "Prurl"
-          },
-          "commitSha": {
-            "type": "string",
-            "title": "Commitsha"
-          },
-          "reportedByLabel": {
-            "type": "string",
-            "title": "Reportedbylabel"
-          },
-          "verifiedAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Verifiedat"
-          },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "updatedAt": {
-            "type": "string",
-            "title": "Updatedat"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "waveId",
-          "waveName",
-          "upstreamRepoId",
-          "upstreamRepoName",
-          "consumerRepoId",
-          "consumerRepoName",
-          "status",
-          "pinnedRef",
-          "prUrl",
-          "commitSha",
-          "reportedByLabel",
-          "verifiedAt",
-          "revision",
-          "updatedAt"
-        ],
-        "title": "RepositoryQueueRepin"
       },
       "RepositoryQueueStep": {
         "properties": {
@@ -33882,39 +31381,6 @@
             ],
             "title": "Queueposition"
           },
-          "waveId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Waveid"
-          },
-          "waveName": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Wavename"
-          },
-          "waveStatus": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Wavestatus"
-          },
           "multiRepo": {
             "type": "boolean",
             "title": "Multirepo"
@@ -33934,9 +31400,6 @@
           "revision",
           "workClass",
           "queuePosition",
-          "waveId",
-          "waveName",
-          "waveStatus",
           "multiRepo",
           "blockerSummary"
         ],
@@ -34658,6 +32121,9 @@
             "type": "string",
             "title": "Updatedat"
           },
+          "stepCounts": {
+            "$ref": "#/components/schemas/StepCounts"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/RoadmapStep"
@@ -34761,6 +32227,7 @@
           "archived",
           "createdAt",
           "updatedAt",
+          "stepCounts",
           "steps",
           "versions",
           "notes",
@@ -35020,23 +32487,6 @@
           "summary": {
             "$ref": "#/components/schemas/DispatchSummary"
           },
-          "waves": {
-            "items": {
-              "$ref": "#/components/schemas/WaveSummary"
-            },
-            "type": "array",
-            "title": "Waves"
-          },
-          "activeWave": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WaveDetail"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "repoLanes": {
             "items": {
               "$ref": "#/components/schemas/DispatchRepoLane"
@@ -35067,194 +32517,12 @@
         "required": [
           "roadmap",
           "summary",
-          "waves",
-          "activeWave",
           "repoLanes",
           "multiRepoLeaves",
           "unassignedLeaves",
           "gates"
         ],
         "title": "RoadmapDispatch"
-      },
-      "RoadmapGate": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "stepId": {
-            "type": "string",
-            "title": "Stepid"
-          },
-          "roadmapId": {
-            "type": "string",
-            "title": "Roadmapid"
-          },
-          "stepTitle": {
-            "type": "string",
-            "title": "Steptitle"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "criteria": {
-            "type": "string",
-            "title": "Criteria"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "manual",
-              "approval",
-              "verification",
-              "prerequisite"
-            ],
-            "title": "Kind"
-          },
-          "humanOnly": {
-            "type": "boolean",
-            "title": "Humanonly"
-          },
-          "target": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GateTarget"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "storedStatus": {
-            "type": "string",
-            "enum": [
-              "open",
-              "passed",
-              "waived"
-            ],
-            "title": "Storedstatus"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "open",
-              "passed",
-              "waived",
-              "unavailable"
-            ],
-            "title": "State"
-          },
-          "satisfied": {
-            "type": "boolean",
-            "title": "Satisfied"
-          },
-          "autoEvaluated": {
-            "type": "boolean",
-            "title": "Autoevaluated"
-          },
-          "resolution": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GateResolution"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "position": {
-            "type": "integer",
-            "title": "Position"
-          },
-          "archived": {
-            "type": "boolean",
-            "title": "Archived"
-          },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "createdAt": {
-            "type": "string",
-            "title": "Createdat"
-          },
-          "updatedAt": {
-            "type": "string",
-            "title": "Updatedat"
-          },
-          "stepStatus": {
-            "type": "string",
-            "title": "Stepstatus"
-          },
-          "isParent": {
-            "type": "boolean",
-            "title": "Isparent"
-          },
-          "phaseId": {
-            "type": "string",
-            "title": "Phaseid"
-          },
-          "phaseTitle": {
-            "type": "string",
-            "title": "Phasetitle"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id",
-          "stepId",
-          "roadmapId",
-          "stepTitle",
-          "title",
-          "criteria",
-          "kind",
-          "humanOnly",
-          "target",
-          "storedStatus",
-          "state",
-          "satisfied",
-          "autoEvaluated",
-          "resolution",
-          "position",
-          "archived",
-          "revision",
-          "createdAt",
-          "updatedAt",
-          "stepStatus",
-          "isParent",
-          "phaseId",
-          "phaseTitle"
-        ],
-        "title": "RoadmapGate",
-        "description": "One step gate listed at the roadmap level, with step status and phase context."
-      },
-      "RoadmapGates": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/RoadmapGate"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "summary": {
-            "$ref": "#/components/schemas/GateSummary"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "items",
-          "total",
-          "summary"
-        ],
-        "title": "RoadmapGates"
       },
       "RoadmapListed": {
         "properties": {
@@ -35527,6 +32795,13 @@
             "type": "integer",
             "title": "Revision"
           },
+          "counts": {
+            "$ref": "#/components/schemas/StepCounts"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/OutlineStep"
@@ -35542,10 +32817,12 @@
           "title",
           "archived",
           "revision",
+          "counts",
+          "truncated",
           "steps"
         ],
         "title": "RoadmapOutline",
-        "description": "A roadmap's plan without its text: each step in it, retired ones aside, depth-first in outline\norder, each before its children."
+        "description": "A roadmap's plan without its text: active-only and bounded by default, depth-first in outline\norder, each before its children."
       },
       "RoadmapRecord": {
         "properties": {
@@ -35751,29 +33028,13 @@
             "type": "array",
             "title": "Repositoryids"
           },
-          "waveIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Waveids"
+          "noteCount": {
+            "type": "integer",
+            "title": "Notecount"
           },
-          "gateSummary": {
-            "$ref": "#/components/schemas/GateSummary"
-          },
-          "notes": {
-            "items": {
-              "$ref": "#/components/schemas/Note"
-            },
-            "type": "array",
-            "title": "Notes"
-          },
-          "attachments": {
-            "items": {
-              "$ref": "#/components/schemas/Attachment"
-            },
-            "type": "array",
-            "title": "Attachments"
+          "attachmentCount": {
+            "type": "integer",
+            "title": "Attachmentcount"
           },
           "agentActive": {
             "type": "boolean",
@@ -35797,15 +33058,13 @@
           "retired",
           "workClass",
           "repositoryIds",
-          "waveIds",
-          "gateSummary",
-          "notes",
-          "attachments",
+          "noteCount",
+          "attachmentCount",
           "agentActive",
           "blockerSummary"
         ],
         "title": "RoadmapStep",
-        "description": "A step as its roadmap lists it, with its notes and files."
+        "description": "A step as its roadmap lists it, with note/attachment counts instead of eager full payloads."
       },
       "RoadmapTie": {
         "properties": {
@@ -36641,16 +33900,6 @@
             "type": "array",
             "title": "Repositoryids"
           },
-          "waveIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Waveids"
-          },
-          "gateSummary": {
-            "$ref": "#/components/schemas/GateSummary"
-          },
           "roadmapId": {
             "type": "string",
             "title": "Roadmapid"
@@ -36670,8 +33919,6 @@
           "retired",
           "workClass",
           "repositoryIds",
-          "waveIds",
-          "gateSummary",
           "roadmapId"
         ],
         "title": "SavedStep",
@@ -37859,6 +35106,7 @@
                   "open",
                   "doing",
                   "blocked",
+                  "parked",
                   "done"
                 ]
               },
@@ -38045,15 +35293,12 @@
             "type": "array",
             "title": "Repositoryids"
           },
-          "waveIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Waveids"
+          "agentActive": {
+            "type": "boolean",
+            "title": "Agentactive"
           },
-          "gateSummary": {
-            "$ref": "#/components/schemas/GateSummary"
+          "blockerSummary": {
+            "$ref": "#/components/schemas/BlockerSummary"
           },
           "notes": {
             "items": {
@@ -38068,13 +35313,6 @@
             },
             "type": "array",
             "title": "Attachments"
-          },
-          "agentActive": {
-            "type": "boolean",
-            "title": "Agentactive"
-          },
-          "blockerSummary": {
-            "$ref": "#/components/schemas/BlockerSummary"
           },
           "roadmapId": {
             "type": "string",
@@ -38100,13 +35338,6 @@
             },
             "type": "array",
             "title": "Chats"
-          },
-          "gates": {
-            "items": {
-              "$ref": "#/components/schemas/StepGate"
-            },
-            "type": "array",
-            "title": "Gates"
           }
         },
         "additionalProperties": false,
@@ -38123,20 +35354,17 @@
           "retired",
           "workClass",
           "repositoryIds",
-          "waveIds",
-          "gateSummary",
-          "notes",
-          "attachments",
           "agentActive",
           "blockerSummary",
+          "notes",
+          "attachments",
           "roadmapId",
           "ancestors",
           "siblings",
-          "chats",
-          "gates"
+          "chats"
         ],
         "title": "Step",
-        "description": "A step as its own read returns it: with its roadmap, retired or not, where it sits in the plan,\nand the tracked chats on it."
+        "description": "A step as its own read returns it: with its roadmap, retired or not, where it sits in the plan,\nits notes and files, and the tracked chats on it."
       },
       "StepAdvisory": {
         "properties": {
@@ -38384,6 +35612,46 @@
         "title": "StepContextTag",
         "description": "A step's or a question's tag, with the roadmap it opens on."
       },
+      "StepCounts": {
+        "properties": {
+          "open": {
+            "type": "integer",
+            "title": "Open"
+          },
+          "doing": {
+            "type": "integer",
+            "title": "Doing"
+          },
+          "blocked": {
+            "type": "integer",
+            "title": "Blocked"
+          },
+          "parked": {
+            "type": "integer",
+            "title": "Parked"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "open",
+          "doing",
+          "blocked",
+          "parked",
+          "done",
+          "total"
+        ],
+        "title": "StepCounts",
+        "description": "Counts of active (non-retired) leaf steps by status."
+      },
       "StepCreate": {
         "properties": {
           "revision": {
@@ -38469,166 +35737,6 @@
         ],
         "title": "StepCreate",
         "description": "revision is the roadmap's own. Inserts one step without rewriting the full tree."
-      },
-      "StepGate": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "stepId": {
-            "type": "string",
-            "title": "Stepid"
-          },
-          "roadmapId": {
-            "type": "string",
-            "title": "Roadmapid"
-          },
-          "stepTitle": {
-            "type": "string",
-            "title": "Steptitle"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "criteria": {
-            "type": "string",
-            "title": "Criteria"
-          },
-          "kind": {
-            "type": "string",
-            "enum": [
-              "manual",
-              "approval",
-              "verification",
-              "prerequisite"
-            ],
-            "title": "Kind"
-          },
-          "humanOnly": {
-            "type": "boolean",
-            "title": "Humanonly"
-          },
-          "target": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GateTarget"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "storedStatus": {
-            "type": "string",
-            "enum": [
-              "open",
-              "passed",
-              "waived"
-            ],
-            "title": "Storedstatus"
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "open",
-              "passed",
-              "waived",
-              "unavailable"
-            ],
-            "title": "State"
-          },
-          "satisfied": {
-            "type": "boolean",
-            "title": "Satisfied"
-          },
-          "autoEvaluated": {
-            "type": "boolean",
-            "title": "Autoevaluated"
-          },
-          "resolution": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/GateResolution"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "position": {
-            "type": "integer",
-            "title": "Position"
-          },
-          "archived": {
-            "type": "boolean",
-            "title": "Archived"
-          },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "createdAt": {
-            "type": "string",
-            "title": "Createdat"
-          },
-          "updatedAt": {
-            "type": "string",
-            "title": "Updatedat"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id",
-          "stepId",
-          "roadmapId",
-          "stepTitle",
-          "title",
-          "criteria",
-          "kind",
-          "humanOnly",
-          "target",
-          "storedStatus",
-          "state",
-          "satisfied",
-          "autoEvaluated",
-          "resolution",
-          "position",
-          "archived",
-          "revision",
-          "createdAt",
-          "updatedAt"
-        ],
-        "title": "StepGate",
-        "description": "One pre-completion gate attached to a roadmap step, with live effective state."
-      },
-      "StepGates": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/StepGate"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          },
-          "summary": {
-            "$ref": "#/components/schemas/GateSummary"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "items",
-          "total",
-          "summary"
-        ],
-        "title": "StepGates"
       },
       "StepLinkedChat": {
         "properties": {
@@ -39292,11 +36400,6 @@
           "clearParentRepositories": {
             "type": "boolean",
             "title": "Clearparentrepositories",
-            "default": true
-          },
-          "inheritWaves": {
-            "type": "boolean",
-            "title": "Inheritwaves",
             "default": true
           },
           "rehomeToChildIndex": {
@@ -41986,994 +39089,6 @@
         ],
         "title": "WaitReport"
       },
-      "WaveCreate": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "summary": {
-            "type": "string",
-            "title": "Summary",
-            "default": ""
-          },
-          "stepIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "maxItems": 2000,
-            "title": "Stepids"
-          },
-          "repositories": {
-            "items": {
-              "$ref": "#/components/schemas/WaveRepoSpec"
-            },
-            "type": "array",
-            "maxItems": 100,
-            "title": "Repositories"
-          },
-          "openDiscussion": {
-            "type": "boolean",
-            "title": "Opendiscussion",
-            "default": false
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "name"
-        ],
-        "title": "WaveCreate"
-      },
-      "WaveDetail": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "roadmapId": {
-            "type": "string",
-            "title": "Roadmapid"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "summary": {
-            "type": "string",
-            "title": "Summary"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "planning",
-              "active",
-              "completed",
-              "cancelled"
-            ],
-            "title": "Status"
-          },
-          "position": {
-            "type": "integer",
-            "title": "Position"
-          },
-          "discussionId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Discussionid"
-          },
-          "archived": {
-            "type": "boolean",
-            "title": "Archived"
-          },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "createdAt": {
-            "type": "string",
-            "title": "Createdat"
-          },
-          "updatedAt": {
-            "type": "string",
-            "title": "Updatedat"
-          },
-          "activatedAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Activatedat"
-          },
-          "completedAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Completedat"
-          },
-          "stepCount": {
-            "type": "integer",
-            "title": "Stepcount"
-          },
-          "doneStepCount": {
-            "type": "integer",
-            "title": "Donestepcount"
-          },
-          "frozenRepoCount": {
-            "type": "integer",
-            "title": "Frozenrepocount"
-          },
-          "pendingRepinCount": {
-            "type": "integer",
-            "title": "Pendingrepincount"
-          },
-          "stepIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Stepids"
-          },
-          "steps": {
-            "items": {
-              "$ref": "#/components/schemas/WaveStep"
-            },
-            "type": "array",
-            "title": "Steps"
-          },
-          "repositories": {
-            "items": {
-              "$ref": "#/components/schemas/WaveRepository"
-            },
-            "type": "array",
-            "title": "Repositories"
-          },
-          "repins": {
-            "items": {
-              "$ref": "#/components/schemas/WaveRepin"
-            },
-            "type": "array",
-            "title": "Repins"
-          },
-          "tierPipeline": {
-            "items": {
-              "$ref": "#/components/schemas/WaveTierGroup"
-            },
-            "type": "array",
-            "title": "Tierpipeline"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id",
-          "roadmapId",
-          "name",
-          "summary",
-          "status",
-          "position",
-          "discussionId",
-          "archived",
-          "revision",
-          "createdAt",
-          "updatedAt",
-          "activatedAt",
-          "completedAt",
-          "stepCount",
-          "doneStepCount",
-          "frozenRepoCount",
-          "pendingRepinCount",
-          "stepIds",
-          "steps",
-          "repositories",
-          "repins",
-          "tierPipeline"
-        ],
-        "title": "WaveDetail"
-      },
-      "WaveFreezeUpdate": {
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Revision"
-          },
-          "repositoryId": {
-            "type": "string",
-            "title": "Repositoryid"
-          },
-          "freezeStatus": {
-            "type": "string",
-            "enum": [
-              "open",
-              "batching",
-              "frozen"
-            ],
-            "title": "Freezestatus"
-          },
-          "frozenRef": {
-            "type": "string",
-            "title": "Frozenref",
-            "default": ""
-          },
-          "notes": {
-            "type": "string",
-            "title": "Notes",
-            "default": ""
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "revision",
-          "repositoryId",
-          "freezeStatus"
-        ],
-        "title": "WaveFreezeUpdate"
-      },
-      "WaveRepin": {
-        "properties": {
-          "waveId": {
-            "type": "string",
-            "title": "Waveid"
-          },
-          "upstreamRepoId": {
-            "type": "string",
-            "title": "Upstreamrepoid"
-          },
-          "upstreamRepoName": {
-            "type": "string",
-            "title": "Upstreamreponame"
-          },
-          "consumerRepoId": {
-            "type": "string",
-            "title": "Consumerrepoid"
-          },
-          "consumerRepoName": {
-            "type": "string",
-            "title": "Consumerreponame"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "in_progress",
-              "verified",
-              "waived"
-            ],
-            "title": "Status"
-          },
-          "pinnedRef": {
-            "type": "string",
-            "title": "Pinnedref"
-          },
-          "prUrl": {
-            "type": "string",
-            "title": "Prurl"
-          },
-          "commitSha": {
-            "type": "string",
-            "title": "Commitsha"
-          },
-          "reportedByLabel": {
-            "type": "string",
-            "title": "Reportedbylabel"
-          },
-          "verifiedAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Verifiedat"
-          },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "updatedAt": {
-            "type": "string",
-            "title": "Updatedat"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "waveId",
-          "upstreamRepoId",
-          "upstreamRepoName",
-          "consumerRepoId",
-          "consumerRepoName",
-          "status",
-          "pinnedRef",
-          "prUrl",
-          "commitSha",
-          "reportedByLabel",
-          "verifiedAt",
-          "revision",
-          "updatedAt"
-        ],
-        "title": "WaveRepin"
-      },
-      "WaveRepinReport": {
-        "properties": {
-          "upstreamRepoId": {
-            "type": "string",
-            "title": "Upstreamrepoid"
-          },
-          "consumerRepoId": {
-            "type": "string",
-            "title": "Consumerrepoid"
-          },
-          "pinnedRef": {
-            "type": "string",
-            "title": "Pinnedref",
-            "default": ""
-          },
-          "prUrl": {
-            "type": "string",
-            "title": "Prurl",
-            "default": ""
-          },
-          "commitSha": {
-            "type": "string",
-            "title": "Commitsha",
-            "default": ""
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "upstreamRepoId",
-          "consumerRepoId"
-        ],
-        "title": "WaveRepinReport"
-      },
-      "WaveRepinVerify": {
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Revision"
-          },
-          "upstreamRepoId": {
-            "type": "string",
-            "title": "Upstreamrepoid"
-          },
-          "consumerRepoId": {
-            "type": "string",
-            "title": "Consumerrepoid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "in_progress",
-              "verified",
-              "waived"
-            ],
-            "title": "Status"
-          },
-          "pinnedRef": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pinnedref"
-          },
-          "prUrl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Prurl"
-          },
-          "commitSha": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Commitsha"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "revision",
-          "upstreamRepoId",
-          "consumerRepoId",
-          "status"
-        ],
-        "title": "WaveRepinVerify"
-      },
-      "WaveRepoSpec": {
-        "properties": {
-          "repositoryId": {
-            "type": "string",
-            "title": "Repositoryid"
-          },
-          "tier": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "maximum": 9.0,
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tier"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "repositoryId"
-        ],
-        "title": "WaveRepoSpec"
-      },
-      "WaveRepository": {
-        "properties": {
-          "repositoryId": {
-            "type": "string",
-            "title": "Repositoryid"
-          },
-          "repositoryName": {
-            "type": "string",
-            "title": "Repositoryname"
-          },
-          "tier": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tier"
-          },
-          "freezeStatus": {
-            "type": "string",
-            "enum": [
-              "open",
-              "batching",
-              "frozen"
-            ],
-            "title": "Freezestatus"
-          },
-          "frozenRef": {
-            "type": "string",
-            "title": "Frozenref"
-          },
-          "frozenAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Frozenat"
-          },
-          "frozenByLabel": {
-            "type": "string",
-            "title": "Frozenbylabel"
-          },
-          "notes": {
-            "type": "string",
-            "title": "Notes"
-          },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "updatedAt": {
-            "type": "string",
-            "title": "Updatedat"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "repositoryId",
-          "repositoryName",
-          "tier",
-          "freezeStatus",
-          "frozenRef",
-          "frozenAt",
-          "frozenByLabel",
-          "notes",
-          "revision",
-          "updatedAt"
-        ],
-        "title": "WaveRepository"
-      },
-      "WaveStatusChange": {
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Revision"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "planning",
-              "active",
-              "completed",
-              "cancelled"
-            ],
-            "title": "Status"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "revision",
-          "status"
-        ],
-        "title": "WaveStatusChange"
-      },
-      "WaveStep": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "workClass": {
-            "type": "string",
-            "title": "Workclass"
-          },
-          "parentId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parentid"
-          },
-          "repositoryIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Repositoryids"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id",
-          "title",
-          "status",
-          "workClass",
-          "parentId",
-          "repositoryIds"
-        ],
-        "title": "WaveStep"
-      },
-      "WaveStepsUpdate": {
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Revision"
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "replace",
-              "add",
-              "remove"
-            ],
-            "title": "Mode",
-            "default": "replace"
-          },
-          "stepIds": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "maxItems": 2000,
-            "title": "Stepids"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "revision"
-        ],
-        "title": "WaveStepsUpdate"
-      },
-      "WaveSummary": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "roadmapId": {
-            "type": "string",
-            "title": "Roadmapid"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "summary": {
-            "type": "string",
-            "title": "Summary"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "planning",
-              "active",
-              "completed",
-              "cancelled"
-            ],
-            "title": "Status"
-          },
-          "position": {
-            "type": "integer",
-            "title": "Position"
-          },
-          "discussionId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Discussionid"
-          },
-          "archived": {
-            "type": "boolean",
-            "title": "Archived"
-          },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "createdAt": {
-            "type": "string",
-            "title": "Createdat"
-          },
-          "updatedAt": {
-            "type": "string",
-            "title": "Updatedat"
-          },
-          "activatedAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Activatedat"
-          },
-          "completedAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Completedat"
-          },
-          "stepCount": {
-            "type": "integer",
-            "title": "Stepcount"
-          },
-          "doneStepCount": {
-            "type": "integer",
-            "title": "Donestepcount"
-          },
-          "frozenRepoCount": {
-            "type": "integer",
-            "title": "Frozenrepocount"
-          },
-          "pendingRepinCount": {
-            "type": "integer",
-            "title": "Pendingrepincount"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id",
-          "roadmapId",
-          "name",
-          "summary",
-          "status",
-          "position",
-          "discussionId",
-          "archived",
-          "revision",
-          "createdAt",
-          "updatedAt",
-          "activatedAt",
-          "completedAt",
-          "stepCount",
-          "doneStepCount",
-          "frozenRepoCount",
-          "pendingRepinCount"
-        ],
-        "title": "WaveSummary"
-      },
-      "WaveTierGroup": {
-        "properties": {
-          "tier": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tier"
-          },
-          "repositories": {
-            "items": {
-              "$ref": "#/components/schemas/WaveTierRepo"
-            },
-            "type": "array",
-            "title": "Repositories"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "tier",
-          "repositories"
-        ],
-        "title": "WaveTierGroup"
-      },
-      "WaveTierRepo": {
-        "properties": {
-          "repositoryId": {
-            "type": "string",
-            "title": "Repositoryid"
-          },
-          "repositoryName": {
-            "type": "string",
-            "title": "Repositoryname"
-          },
-          "tier": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tier"
-          },
-          "freezeStatus": {
-            "type": "string",
-            "enum": [
-              "open",
-              "batching",
-              "frozen"
-            ],
-            "title": "Freezestatus"
-          },
-          "frozenRef": {
-            "type": "string",
-            "title": "Frozenref"
-          },
-          "frozenAt": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Frozenat"
-          },
-          "frozenByLabel": {
-            "type": "string",
-            "title": "Frozenbylabel"
-          },
-          "notes": {
-            "type": "string",
-            "title": "Notes"
-          },
-          "revision": {
-            "type": "integer",
-            "title": "Revision"
-          },
-          "updatedAt": {
-            "type": "string",
-            "title": "Updatedat"
-          },
-          "stepCount": {
-            "type": "integer",
-            "title": "Stepcount"
-          },
-          "doingCount": {
-            "type": "integer",
-            "title": "Doingcount"
-          },
-          "doneCount": {
-            "type": "integer",
-            "title": "Donecount"
-          },
-          "blockedCount": {
-            "type": "integer",
-            "title": "Blockedcount"
-          },
-          "pendingDownstreamRepins": {
-            "type": "integer",
-            "title": "Pendingdownstreamrepins"
-          },
-          "pendingUpstreamRepins": {
-            "type": "integer",
-            "title": "Pendingupstreamrepins"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "repositoryId",
-          "repositoryName",
-          "tier",
-          "freezeStatus",
-          "frozenRef",
-          "frozenAt",
-          "frozenByLabel",
-          "notes",
-          "revision",
-          "updatedAt",
-          "stepCount",
-          "doingCount",
-          "doneCount",
-          "blockedCount",
-          "pendingDownstreamRepins",
-          "pendingUpstreamRepins"
-        ],
-        "title": "WaveTierRepo"
-      },
-      "WaveUpdate": {
-        "properties": {
-          "revision": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Revision"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "summary": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Summary"
-          },
-          "position": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Position"
-          },
-          "repositories": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/WaveRepoSpec"
-                },
-                "type": "array",
-                "maxItems": 100
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Repositories"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "revision"
-        ],
-        "title": "WaveUpdate"
-      },
-      "Waves": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/WaveSummary"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "total": {
-            "type": "integer",
-            "title": "Total"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "items",
-          "total"
-        ],
-        "title": "Waves"
-      },
       "WebLink": {
         "properties": {
           "id": {
@@ -43226,13 +39341,6 @@
             "type": "array",
             "title": "Github"
           },
-          "references": {
-            "items": {
-              "$ref": "#/components/schemas/FileReference"
-            },
-            "type": "array",
-            "title": "References"
-          },
           "people": {
             "items": {
               "$ref": "#/components/schemas/RecordPerson"
@@ -43305,7 +39413,6 @@
           "links",
           "chats",
           "github",
-          "references",
           "people",
           "agentActive",
           "boards",

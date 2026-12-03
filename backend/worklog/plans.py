@@ -6,7 +6,7 @@ import json
 import uuid
 from bisect import bisect_left
 
-from . import blockers, gates
+from . import blockers
 from .common import AppError, event, now, read_events, require_revision, uid
 from .repository_links import (
     linked_repositories,
@@ -14,7 +14,7 @@ from .repository_links import (
     roadmap_step_repositories,
 )
 
-STATUSES = {"open", "doing", "blocked", "done"}
+STATUSES = {"open", "doing", "blocked", "parked", "done"}
 WORK_CLASSES = {"", "stabilization", "critical_path", "standard", "refactor", "gate"}
 # A step's text: what a save, a step.update or a restore writes, and what counts as changing it.
 TEXT = ("title", "description", "outcome")
@@ -91,43 +91,13 @@ def _step(row):
             "outcome": row["outcome"], "parentId": row["parent_id"], "position": row["position"],
             "status": row["status"], "revision": row["revision"],
             "retired": bool(row["retired"]), "workClass": row["work_class"],
-            "repositoryIds": [], "waveIds": [], "gateSummary": gates.empty_summary()}
-
-
-def _roadmap_step_waves(conn, roadmap_id):
-    """All non-archived wave memberships on a roadmap, plus each step's active/planning wave ID, in 1 query."""
-    waves_by_step: dict[str, list[str]] = {}
-    active_wave: dict[str, str] = {}
-    for step_id, wave_id, status in conn.execute(
-        "SELECT ws.step_id,ws.wave_id,w.status FROM wave_steps ws "
-        "JOIN waves w ON w.id=ws.wave_id "
-        "WHERE w.roadmap_id=? AND w.archived=0 "
-        "ORDER BY w.status='active' DESC,w.position,w.created_at,w.id",
-        (roadmap_id,),
-    ):
-        waves_by_step.setdefault(step_id, []).append(wave_id)
-        if status in {"active", "planning"} and step_id not in active_wave:
-            active_wave[step_id] = wave_id
-    return waves_by_step, active_wave
+            "repositoryIds": []}
 
 
 def _hydrate_step(conn, step):
-    """Attach repositoryIds, waveIds, and gateSummary to one step record."""
+    """Attach repositoryIds to one step record."""
     repos = linked_repositories(conn, "step", [step["id"]]).get(step["id"], [])
-    waves = [
-        r[0]
-        for r in conn.execute(
-            "SELECT ws.wave_id FROM wave_steps ws JOIN waves w ON w.id=ws.wave_id "
-            "WHERE ws.step_id=? AND w.archived=0 ORDER BY w.status='active' DESC,w.position,w.created_at,w.id",
-            (step["id"],),
-        )
-    ]
-    summary = (
-        gates.empty_summary()
-        if step["retired"]
-        else gates.summaries_by_step(conn, [step["id"]]).get(step["id"], gates.empty_summary())
-    )
-    return {**step, "repositoryIds": repos, "waveIds": waves, "gateSummary": summary}
+    return {**step, "repositoryIds": repos}
 
 
 def _kept_in_order(values):
@@ -407,13 +377,40 @@ class Forecast:
             step["revision"] += 1
             roadmap["revision"] += 1
 
-    def set_progress(self, step):
-        """A progress.set whose revision checks, on a leaf: the step's revision rises."""
+    def set_progress(self, step, payload=None):
+        """A progress.set whose revision checks: bumps leaf revision, or parent + affected leaves on cascade."""
         roadmap = self.roadmap(step["roadmap_id"])
-        leaf = not any(row["parent_id"] == step["id"] and not row["retired"]
-                       for row in self._rows(step["roadmap_id"]).values())
-        if not step["retired"] and self._open(roadmap) and leaf:
+        if step["retired"] or not self._open(roadmap):
+            return
+        rows = self._rows(step["roadmap_id"])
+        active_children: dict[str | None, list[dict]] = {}
+        for row in rows.values():
+            if not row["retired"]:
+                active_children.setdefault(row["parent_id"], []).append(row)
+        kids = active_children.get(step["id"], [])
+        if not kids:
             step["revision"] += 1
+            if payload and payload.get("status") in STATUSES:
+                step["status"] = payload["status"]
+            return
+        if not payload or not payload.get("cascade"):
+            return
+        status = payload.get("status")
+        if status not in {"parked", "open"}:
+            return
+        stack = list(kids)
+        while stack:
+            cur = stack.pop()
+            sub = active_children.get(cur["id"], [])
+            if sub:
+                stack.extend(sub)
+            elif status == "parked" and cur["status"] not in {"done", "parked"}:
+                cur["status"] = "parked"
+                cur["revision"] += 1
+            elif status == "open" and cur["status"] == "parked":
+                cur["status"] = "open"
+                cur["revision"] += 1
+        step["revision"] += 1
 
     def change_roadmap(self, roadmap, action):
         """A move, archive or recover whose revision checks: the roadmap's revision rises."""
@@ -444,11 +441,99 @@ def rewrites(row, payload):
     return any(value is not None and value != row[key] for key, value in given.items())
 
 
-def _steps(conn, identifier, retired=False, text_of=None):
+def derive_step_statuses(steps):
+    """Derive each active parent step's status from its active children in-place."""
+    active = {s["id"]: s for s in steps if not s.get("retired")}
+    children: dict[str | None, list[dict]] = {}
+    for step in active.values():
+        children.setdefault(step["parentId"], []).append(step)
+
+    def derive(step):
+        descendants = children.get(step["id"], [])
+        if not descendants:
+            return step["status"]
+        states = [derive(child) for child in descendants]
+        if all(s == "done" for s in states):
+            step["status"] = "done"
+        elif all(s in {"done", "parked"} for s in states):
+            step["status"] = "parked"
+        else:
+            live = [s for s in states if s != "parked"]
+            if "blocked" in live:
+                step["status"] = "blocked"
+            elif any(s in {"doing", "done"} for s in live):
+                step["status"] = "doing"
+            else:
+                step["status"] = "open"
+        return step["status"]
+
+    for root in [step for step in active.values() if step["parentId"] not in active]:
+        derive(root)
+
+
+def step_leaf_counts(steps):
+    """Count active (non-retired) leaf steps by status."""
+    active = [s for s in steps if not s.get("retired")]
+    parents = {s["parentId"] for s in active if s["parentId"] is not None}
+    counts = {"open": 0, "doing": 0, "blocked": 0, "parked": 0, "done": 0, "total": 0}
+    for step in active:
+        if step["id"] not in parents:
+            status = step["status"]
+            if status in counts:
+                counts[status] += 1
+            counts["total"] += 1
+    return counts
+
+
+def prune_step_tree(steps, *, include_done=False, include_parked=False, include_retired=False):
+    """Return steps with hidden done/parked leaves and empty hidden subtrees removed bottom-up."""
+    active = [s for s in steps if not s.get("retired")]
+    by_id = {s["id"]: s for s in active}
+    children: dict[str | None, list[dict]] = {}
+    for step in active:
+        parent = step["parentId"] if step["parentId"] in by_id else None
+        children.setdefault(parent, []).append(step)
+
+    kept: set[str] = set()
+
+    def visit(step):
+        kids = children.get(step["id"], [])
+        if kids:
+            keep_any = False
+            for child in kids:
+                if visit(child):
+                    keep_any = True
+            if keep_any:
+                kept.add(step["id"])
+            return keep_any
+        if step["status"] == "done" and not include_done:
+            return False
+        if step["status"] == "parked" and not include_parked:
+            return False
+        kept.add(step["id"])
+        return True
+
+    for root in children.get(None, []):
+        visit(root)
+
+    return [
+        step for step in steps
+        if (step.get("retired") and include_retired) or (not step.get("retired") and step["id"] in kept)
+    ]
+
+
+def _steps(conn, identifier, retired=False, text_of=None, *, include_text=True):
     """A roadmap's steps in (position, id) order, each parent's status derived from its leaves. With
-    text_of, only that step's description and outcome are read; the others' come back empty, for a
-    read that returns one step and only places the rest."""
-    if text_of is None:
+    text_of, only that step's description and outcome are read; with include_text=False, all steps'
+    description and outcome come back empty."""
+    if not include_text and text_of is None:
+        rows = conn.execute(
+            "SELECT id,title,parent_id,position,status,revision,retired,work_class,"
+            "'' AS description,'' AS outcome "
+            "FROM steps WHERE roadmap_id=? ORDER BY position,id",
+            (identifier,),
+        ).fetchall()
+    elif text_of is None:
         rows = conn.execute("SELECT * FROM steps WHERE roadmap_id=? ORDER BY position,id",
                             (identifier,)).fetchall()
     else:
@@ -458,42 +543,13 @@ def _steps(conn, identifier, retired=False, text_of=None):
             "CASE WHEN id=? THEN outcome ELSE '' END AS outcome "
             "FROM steps WHERE roadmap_id=? ORDER BY position,id", (text_of, text_of, identifier)).fetchall()
     repos = roadmap_step_repositories(conn, identifier)
-    waves, _ = _roadmap_step_waves(conn, identifier)
     steps = []
     for row in rows:
         if retired or not row["retired"]:
             st = _step(row)
             st["repositoryIds"] = repos.get(st["id"], [])
-            st["waveIds"] = waves.get(st["id"], [])
             steps.append(st)
-    active = {s["id"]: s for s in steps if not s["retired"]}
-    gate_summaries = gates.summaries_by_step(conn, active)
-    for sid, st in active.items():
-        st["gateSummary"] = gate_summaries.get(sid, gates.empty_summary())
-    children: dict[str | None, list[dict]] = {}
-    for step in active.values():
-        children.setdefault(step["parentId"], []).append(step)
-
-    def derive(step):
-        descendants = children.get(step["id"], [])
-        summary = step["gateSummary"]
-        if descendants:
-            results = [derive(child) for child in descendants]
-            states = [status for status, _ in results]
-            all_eff_done = all(eff_done for _, eff_done in results)
-            if all_eff_done and summary["blocking"] == 0:
-                step["status"] = "done"
-            elif "blocked" in states:
-                step["status"] = "blocked"
-            elif any(s in {"doing", "done"} for s in states):
-                step["status"] = "doing"
-            else:
-                step["status"] = "open"
-            return step["status"], step["status"] == "done"
-        return step["status"], (step["status"] == "done" and summary["blocking"] == 0)
-
-    for root in children.get(None, []):
-        derive(root)
+    derive_step_statuses(steps)
     return steps
 
 
@@ -583,22 +639,47 @@ class PlanService:
         result.update(notes=[], attachments=[], links=[], chats=[], github=[], questions=[], decisions=[])
         return result
 
-    def detail(self, identifier):
+    def detail(self, identifier, *, include_text=True):
         with self.db.read() as conn:
-            result = self._detail(conn, identifier)
+            result = _roadmap(_row(conn, identifier))
+            result["steps"] = _steps(conn, identifier, retired=True, include_text=include_text)
+            result["stepCounts"] = step_leaf_counts(result["steps"])
+            result["versions"] = [{"number": r["number"], "createdAt": r["created_at"],
+                                   "note": r["note"]} for r in conn.execute(
+                "SELECT number,created_at,note FROM roadmap_versions WHERE roadmap_id=? ORDER BY number", (identifier,))]
+            result.update(notes=[], attachments=[], links=[], chats=[], github=[], questions=[], decisions=[])
             summaries = blockers.summaries_for_roadmaps(conn, [identifier])
             for step in result["steps"]:
                 step["blockerSummary"] = summaries.get(step["id"], blockers.empty_summary())
             result.update(self.family(conn, identifier))
             return result
 
-    def outline(self, identifier):
-        """A roadmap's plan without its text, small enough for an agent to read whole: each step in
-        it, retired ones aside, in outline order, with its title, status (a parent's derived from its
-        leaves, as the page shows it), parent, position, workClass, repositoryIds, and active waveId."""
+    def outline(self, identifier, *, include_done=False, include_parked=False, parent_id=None, limit=200):
+        """A roadmap's plan without its text, bounded and active-only by default: each step in it,
+        retired ones aside, in outline order, with status derived from leaves, counts across all
+        active leaves in scope, and truncation indicator."""
         with self.db.read() as conn:
             roadmap = _roadmap(_row(conn, identifier))
-            _, active_wave = _roadmap_step_waves(conn, identifier)
+            all_steps = outline_order(_steps(conn, identifier, include_text=False))
+            if parent_id is not None:
+                by_id = {step["id"]: step for step in all_steps}
+                if parent_id not in by_id:
+                    raise AppError(404, "not_found", "Parent step not found on this roadmap")
+                children: dict[str | None, list[str]] = {}
+                for step in all_steps:
+                    children.setdefault(step["parentId"], []).append(step["id"])
+                subtree: set[str] = set()
+                stack = [parent_id]
+                while stack:
+                    cur = stack.pop()
+                    if cur not in subtree:
+                        subtree.add(cur)
+                        stack.extend(children.get(cur, []))
+                all_steps = [step for step in all_steps if step["id"] in subtree]
+            counts = step_leaf_counts(all_steps)
+            visible = prune_step_tree(all_steps, include_done=include_done, include_parked=include_parked)
+            truncated = len(visible) > limit
+            shown = visible[:limit]
             summaries = blockers.summaries_for_roadmaps(conn, [identifier])
             steps = [{
                 "id": step["id"],
@@ -608,12 +689,10 @@ class PlanService:
                 "position": step["position"],
                 "workClass": step["workClass"],
                 "repositoryIds": step["repositoryIds"],
-                "waveId": active_wave.get(step["id"]),
-                "gateSummary": step["gateSummary"],
                 "blockerSummary": summaries.get(step["id"], blockers.empty_summary()),
-            } for step in outline_order(_steps(conn, identifier))]
+            } for step in shown]
             return {"id": roadmap["id"], "title": roadmap["title"], "archived": roadmap["archived"],
-                    "revision": roadmap["revision"], "steps": steps}
+                    "revision": roadmap["revision"], "counts": counts, "truncated": truncated, "steps": steps}
 
     @staticmethod
     def family(conn, identifier):
@@ -642,8 +721,8 @@ class PlanService:
                 step.setdefault("outcome", "")  # saved before steps had outcomes (v31)
                 step.setdefault("workClass", "")  # saved before steps had work classes (v35)
                 step.setdefault("repositoryIds", [])
-                step.setdefault("waveIds", [])
-                step.setdefault("gateSummary", gates.empty_summary())
+                step.pop("waveIds", None)
+                step.pop("gateSummary", None)
             return {"number": row["number"], "createdAt": row["created_at"],
                     "note": row["note"], **snapshot}
 
@@ -652,6 +731,10 @@ class PlanService:
         receipt of either reads back (audit step 2.5)."""
         row = self.get_step(conn, identifier)
         hydrated = _hydrate_step(conn, _step(row))
+        if not row["retired"]:
+            derived = {s["id"]: s for s in _steps(conn, row["roadmap_id"], include_text=False)}
+            if identifier in derived:
+                hydrated["status"] = derived[identifier]["status"]
         return {**hydrated, "roadmapId": row["roadmap_id"]} if with_roadmap else hydrated
 
     def saved(self, conn, identifier):
@@ -736,7 +819,7 @@ class PlanService:
         snapshot = {
             "title": row["title"],
             "overview": row["overview"],
-            "steps": [{k: v for k, v in step.items() if k != "gateSummary"} for step in _steps(conn, identifier)],
+            "steps": _steps(conn, identifier),
         }
         conn.execute("INSERT INTO roadmap_versions(roadmap_id,number,created_at,note,snapshot) VALUES(?,?,?,?,?)",
                      (identifier, number, now(), note, json.dumps(snapshot)))
@@ -782,8 +865,6 @@ class PlanService:
             event(conn, actor, "step.restore" if old and old["retired"] else "step.revise" if old else "step.create",
                   step["id"], before, _hydrate_step(conn, _step(self.get_step(conn, step["id"]))))
             changed.append(step["id"])
-        if changed:
-            gates.validate_step_hierarchy_cycles(conn, identifier)
         return changed
 
     def _update_step(self, conn, actor, payload):
@@ -939,35 +1020,6 @@ class PlanService:
             created_ids.append(child["id"])
         if payload.get("clearParentRepositories", True):
             replace_repository_associations(conn, "step", identifier, [])
-        if payload.get("inheritWaves", True):
-            stamp = now()
-            wave_ids = [
-                r[0]
-                for r in conn.execute(
-                    "SELECT ws.wave_id FROM wave_steps ws JOIN waves w ON w.id=ws.wave_id "
-                    "WHERE ws.step_id=? AND w.archived=0 AND w.status IN ('planning','active')",
-                    (identifier,),
-                )
-            ]
-            for wid in wave_ids:
-                conn.execute("DELETE FROM wave_steps WHERE wave_id=? AND step_id=?", (wid, identifier))
-                conn.executemany(
-                    "INSERT OR IGNORE INTO wave_steps(wave_id,step_id,position,added_at) VALUES(?,?,?,?)",
-                    [(wid, cid, idx, stamp) for idx, cid in enumerate(created_ids)],
-                )
-                # Ensure every child's active repositories appear in the inherited wave's tier pipeline.
-                for child in normalized_children:
-                    for rid in child["repositoryIds"]:
-                        if not conn.execute(
-                            "SELECT 1 FROM wave_repositories WHERE wave_id=? AND repository_id=?", (wid, rid)
-                        ).fetchone():
-                            repo_tier = conn.execute("SELECT tier FROM repositories WHERE id=?", (rid,)).fetchone()
-                            eff_tier = repo_tier["tier"] if (repo_tier and repo_tier["tier"] is not None) else 2
-                            conn.execute(
-                                "INSERT INTO wave_repositories(wave_id,repository_id,tier,freeze_status,frozen_ref,"
-                                "frozen_at,frozen_by_label,notes,revision,updated_at) VALUES(?,?,?,'open','',NULL,'','',1,?)",
-                                (wid, rid, eff_tier, stamp),
-                            )
         if rehome_idx is not None:
             target_child = created_ids[rehome_idx]
             conn.execute("UPDATE work_items SET step_id=? WHERE step_id=? AND archived=0", (target_child, identifier))
@@ -981,13 +1033,7 @@ class PlanService:
             created_children.append(ch)
             event(conn, actor, "step.create", cid, None, ch)
         after_parent = _hydrate_step(conn, _step(self.get_step(conn, identifier)))
-        states = [ch["status"] for ch in created_children]
-        after_parent["status"] = (
-            "done" if all(s == "done" for s in states) and after_parent["gateSummary"]["blocking"] == 0
-            else "blocked" if "blocked" in states
-            else "doing" if any(s in {"doing", "done"} for s in states)
-            else "open"
-        )
+        derive_step_statuses([after_parent, *created_children])
         event(conn, actor, "step.split", identifier, before, {**after_parent, "childIds": created_ids})
         return {
             "parent": after_parent,
@@ -1053,7 +1099,6 @@ class PlanService:
                     (row["roadmap_id"], parent_id, identifier, pos),
                 )
         conn.execute("UPDATE steps SET parent_id=?,position=?,revision=revision+1 WHERE id=?", (parent_id, pos, identifier))
-        gates.validate_step_hierarchy_cycles(conn, row["roadmap_id"])
         conn.execute("UPDATE roadmaps SET revision=revision+1,updated_at=? WHERE id=?", (now(), row["roadmap_id"]))
         after = _hydrate_step(conn, _step(self.get_step(conn, identifier)))
         event(conn, actor, "step.move", identifier, before, after)
@@ -1069,31 +1114,49 @@ class PlanService:
             roadmap = _row(conn, row["roadmap_id"])
             if row["retired"] or roadmap["archived"]:
                 raise AppError(409, "conflict", "Retired or archived steps cannot change progress")
-            if conn.execute("SELECT 1 FROM steps WHERE parent_id=? AND retired=0", (identifier,)).fetchone():
-                raise AppError(422, "validation", "Parent progress is derived from its leaves")
             status = payload.get("status")
             if status not in STATUSES:
                 raise AppError(422, "validation", "Invalid progress status")
-            if status == "done":
-                blocking = gates.blocking_for_step(conn, identifier)
-                if blocking:
-                    raise AppError(
-                        409,
-                        "open_gates",
-                        f"Cannot mark step done while {len(blocking)} gate(s) remain unsatisfied",
-                        {
-                            "stepId": identifier,
-                            "gates": [
-                                {
-                                    "id": g["id"],
-                                    "title": g["title"],
-                                    "state": g["state"],
-                                    "humanOnly": g["humanOnly"],
-                                }
-                                for g in blocking
-                            ],
-                        },
-                    )
+            has_children = conn.execute("SELECT 1 FROM steps WHERE parent_id=? AND retired=0", (identifier,)).fetchone() is not None
+            cascade = bool(payload.get("cascade", False))
+            if has_children:
+                if not cascade:
+                    raise AppError(422, "validation", "Parent progress is derived from its leaves")
+                if status not in {"parked", "open"}:
+                    raise AppError(422, "validation", "Cascade progress on a parent step only supports parked or open")
+                all_rows = conn.execute(
+                    "SELECT * FROM steps WHERE roadmap_id=? AND retired=0 ORDER BY position,id",
+                    (row["roadmap_id"],),
+                ).fetchall()
+                children_map: dict[str | None, list] = {}
+                for r in all_rows:
+                    children_map.setdefault(r["parent_id"], []).append(r)
+                leaves_to_update = []
+                stack = list(children_map.get(identifier, []))
+                while stack:
+                    cur = stack.pop()
+                    kids = children_map.get(cur["id"], [])
+                    if kids:
+                        stack.extend(kids)
+                    elif status == "parked" and cur["status"] not in {"done", "parked"}:
+                        leaves_to_update.append(cur)
+                    elif status == "open" and cur["status"] == "parked":
+                        leaves_to_update.append(cur)
+                stamp = now()
+                for leaf in leaves_to_update:
+                    before_leaf = _hydrate_step(conn, _step(leaf))
+                    conn.execute("UPDATE steps SET status=?,revision=revision+1 WHERE id=?", (status, leaf["id"]))
+                    after_leaf = _hydrate_step(conn, _step(self.get_step(conn, leaf["id"])))
+                    event(conn, actor, action, leaf["id"], before_leaf, after_leaf, at=stamp)
+                before_parent = _hydrate_step(conn, _step(row))
+                conn.execute("UPDATE steps SET revision=revision+1 WHERE id=?", (identifier,))
+                conn.execute("UPDATE roadmaps SET updated_at=? WHERE id=?", (stamp, row["roadmap_id"]))
+                derived = {s["id"]: s for s in _steps(conn, row["roadmap_id"], include_text=False)}
+                result = _hydrate_step(conn, _step(self.get_step(conn, identifier)))
+                if identifier in derived:
+                    result["status"] = derived[identifier]["status"]
+                event(conn, actor, action, identifier, before_parent, result, at=stamp)
+                return result
             before = _hydrate_step(conn, _step(row))
             conn.execute("UPDATE steps SET status=?,revision=revision+1 WHERE id=?", (status, identifier))
             # Progress is the step's, guarded by its revision: the roadmap's revision guards its

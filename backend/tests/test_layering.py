@@ -15,11 +15,11 @@ PACKAGE = Path(__file__).resolve().parents[1] / "worklog"
 ORDER = [
     # Nothing of Worklog's below them, where the data lives, the current schema and the route policy
     # among them, then the record kinds discussion tags name.
-    "__init__", "locations", "push_events", "common", "antigravity_bridge", "models", "dependency_models", "gate_models", "blocker_models", "responses", "todo_models", "avatars", "transcripts", "active_sessions", "antigravity_sessions", "local_session_discovery", "maintenance", "schema", "policy",
+    "__init__", "locations", "push_events", "common", "antigravity_bridge", "models", "dependency_models", "blocker_models", "responses", "todo_models", "avatars", "transcripts", "active_sessions", "antigravity_sessions", "local_session_discovery", "maintenance", "schema", "policy",
     "record_kinds",
     # Search, scratchpads, repository links, request shapes, the operation registry, the names a
     # proposal gives its new records, and what an applied change counts toward.
-    "search", "scratchpad", "repository_links", "gates", "dependencies", "blockers", "coordination_models", "discussion_models", "lease_models", "operations",
+    "search", "scratchpad", "repository_links", "dependencies", "blockers", "coordination_models", "discussion_models", "lease_models", "operations",
     "proposal_names", "proposal_targets",
     # The calculated Active status, worked out from agents' participations on each read.
     "agent_activity",
@@ -29,8 +29,8 @@ ORDER = [
     "resources", "tickets", "discussions", "push",
     # Reusable slot worktrees and bounded repository checkout leases.
     "windows_file_time", "caller_cleanliness", "slot_worktrees", "worktree_claims", "claude_settings", "leases",
-    # Agent runs and participations with the repository catalog, waves and dispatch, then agent registration.
-    "coordination", "waves", "dispatch", "registration", "registry",
+    # Agent runs and participations with the repository catalog, dispatch, then agent registration.
+    "coordination", "dispatch", "registration", "registry",
     # Schema history, proposals, then backup and restore, offline compaction and the read-only doctor.
     "migrations", "proposals", "recovery", "compaction", "doctor",
     # Work: the shapes the domains share, supporting records, items, people, and the proposal preview.
@@ -39,7 +39,7 @@ ORDER = [
     "session_identities", "session_context", "session_launches", "live", "live_plans", "git_activity",
     # HTTP: the routes of each domain, the request guard in front of them all, the usage counts kept
     # inside it, and the app.
-    "coordination_api", "lease_api", "wave_api", "dependency_api", "gate_api", "blocker_api", "discussion_api", "registry_api",
+    "coordination_api", "lease_api", "dispatch_api", "dependency_api", "blocker_api", "discussion_api", "registry_api",
     "resource_api", "ticket_api", "deliverable_api", "todo_api", "session_api", "live_api", "push_api", "guard", "usage", "app",
     # The command line.
     "push_notice", "push_providers", "push_channel", "push_cli", "local_sessions", "boards_azure", "cli",

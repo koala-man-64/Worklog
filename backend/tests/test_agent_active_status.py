@@ -156,7 +156,7 @@ def test_steps_show_active_from_their_own_work_their_work_items_and_the_steps_un
     _participate(client, agent, run, step=active_kid)
     _participate(client, agent, run, step=blocked_leaf)
 
-    detail = ok(read(client, f"/roadmaps/{road['id']}"))
+    detail = ok(read(client, f"/roadmaps/{road['id']}?includeDone=true"))
     shown = {s["id"]: s["agentActive"] for s in detail["steps"]}
     assert shown == {
         phase: True,         # a step under it shows Active
@@ -175,12 +175,12 @@ def test_steps_show_active_from_their_own_work_their_work_items_and_the_steps_un
     assert ok(read(client, f"/steps/{quiet}"))["agentActive"] is False
 
     # Retiring a step takes it out of the plan: it never shows Active, and neither does its parent through it.
-    current = ok(read(client, f"/roadmaps/{road['id']}"))
+    current = ok(read(client, f"/roadmaps/{road['id']}?includeDone=true&includeText=true"))
     kept = [{k: s[k] for k in ("id", "title", "description", "parentId", "position", "outcome", "workClass", "repositoryIds")}
             for s in current["steps"] if s["id"] != active_kid]
     ok(write(client, "POST", f"/roadmaps/{road['id']}/revisions",
              {"revision": current["revision"], "title": "Plan", "overview": "", "steps": kept}))
-    after = {s["id"]: s for s in ok(read(client, f"/roadmaps/{road['id']}"))["steps"]}
+    after = {s["id"]: s for s in ok(read(client, f"/roadmaps/{road['id']}?includeDone=true&includeRetired=true"))["steps"]}
     assert after[active_kid]["retired"] is True and after[active_kid]["agentActive"] is False
     assert ok(read(client, f"/steps/{active_kid}"))["agentActive"] is False
 

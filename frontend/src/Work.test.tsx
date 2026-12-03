@@ -51,7 +51,6 @@ function item(fields: Partial<Detail>): Detail {
     links: [],
     chats: [],
     github: [],
-    references: [],
     dailyEntries: [],
     boards: null,
     rank: 2,
@@ -623,46 +622,12 @@ it("files a ticket for the work item from its page", async () => {
     ),
   );
 });
-it("attaches a copy by default and saves only the path for a local file", async () => {
+it("attaches file copies and lists active attachments oldest first", async () => {
   const network = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async () => new Response("{}", { status: 200 }));
   const writes = () =>
     network.mock.calls.filter(([, init]) => init?.method === "POST");
-  render(view(newClient()));
-  expect(screen.getByRole("button", { name: "Attach a copy" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await userEvent.upload(
-    screen.getByLabelText("Attach a file"),
-    new File(["Local evidence"], "evidence.txt", { type: "text/plain" }),
-  );
-  await waitFor(() => expect(writes()).toHaveLength(1));
-  expect(writes()[0][0]).toBe(
-    `/api/v1/attachments?ownerType=item&ownerId=${ID}&name=evidence.txt`,
-  );
-  await userEvent.click(
-    screen.getByRole("button", { name: "Reference a local file" }),
-  );
-  expect(screen.queryByLabelText("Attach a file")).not.toBeInTheDocument();
-  await userEvent.type(
-    screen.getByRole("textbox", { name: "Local path" }),
-    "C:\\Projects\\spec.docx",
-  );
-  await userEvent.click(screen.getByRole("button", { name: "Add path" }));
-  await waitFor(() => expect(writes()).toHaveLength(2));
-  const [url, init] = writes()[1];
-  expect(url).toBe("/api/v1/references");
-  expect(JSON.parse(String(init?.body))).toEqual({
-    itemId: ID,
-    path: "C:\\Projects\\spec.docx",
-  });
-  await waitFor(() =>
-    expect(screen.getByRole("textbox", { name: "Local path" })).toHaveValue(""),
-  );
-});
-it("lists attached copies and local paths together, oldest first", async () => {
   state.item = item({
     attachments: [
       anAttachment({
@@ -684,28 +649,19 @@ it("lists attached copies and local paths together, oldest first", async () => {
         createdAt: "2026-11-02T10:00:00+00:00",
       }),
     ],
-    references: [
-      {
-        id: "r1",
-        revision: 1,
-        archived: false,
-        itemId: ID,
-        path: "C:\\Projects\\spec.docx",
-        createdAt: "2026-11-02T09:00:00+00:00",
-      },
-    ],
   });
-  const user = userEvent.setup();
   render(view(newClient()));
-  const files = screen
-    .getByRole("group", { name: "How to add a file" })
-    .closest("section")!;
-  expect(files).toHaveTextContent(
-    /spec\.docx\s*Local path.*evidence\.txt\s*Attached copy · 14 B/,
+  await userEvent.upload(
+    screen.getByLabelText("Attach a file"),
+    new File(["Local evidence"], "evidence.txt", { type: "text/plain" }),
   );
+  await waitFor(() => expect(writes()).toHaveLength(1));
+  expect(writes()[0][0]).toBe(
+    `/api/v1/attachments?ownerType=item&ownerId=${ID}&name=evidence.txt`,
+  );
+  const files = screen.getByLabelText("Attach a file").closest("section")!;
+  expect(files).toHaveTextContent(/evidence\.txt\s*14 B/);
   expect(files).not.toHaveTextContent("old.txt");
-  await user.click(within(files).getByRole("button", { name: "Copy path" }));
-  expect(await navigator.clipboard.readText()).toBe("C:\\Projects\\spec.docx");
 });
 it("gives the work item one scratchpad instead of a list of notes", () => {
   state.item = item({

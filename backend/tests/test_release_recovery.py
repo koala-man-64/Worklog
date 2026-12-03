@@ -159,13 +159,6 @@ def test_the_upgrade_from_v18_snapshots_first_and_changes_no_record(tmp_path):
     with person(path.parent) as c:
         work(c)
     to_v18(path)
-    # v25, v26, v29 and v30 drop the plan import, task, ties and chat message tables, empty here.
-    dropped = ["plan_imports", "tasks", "agent_links", "chat_messages", "chat_message_deliveries", "chat_confirmations"]
-    assert rows(path, dropped) == dict.fromkeys(dropped, [])
-    names = [name for name in tables(path) if name not in dropped]
-    before, search = rows(path, names), search_rows(path, "1")
-    Database(path).initialize()
-    assert state(path) == (migrations.SCHEMA_VERSION, sealed.current())
     from test_repo_execution_schema import (
         V35_TABLES,
         V36_TABLES,
@@ -176,12 +169,25 @@ def test_the_upgrade_from_v18_snapshots_first_and_changes_no_record(tmp_path):
         V43_TABLES,
         V44_TABLES,
         V46_TABLES,
+        V47_DROPPED_TABLES,
     )
 
-    assert set(tables(path)) == {
+    # v25, v26, v29, v30 and v47 drop tables empty here.
+    dropped = [
+        "plan_imports", "tasks", "agent_links", "chat_messages", "chat_message_deliveries", "chat_confirmations",
+        *(t for t in V47_DROPPED_TABLES if t in tables(path)),
+    ]
+    assert rows(path, dropped) == dict.fromkeys(dropped, [])
+    names = [name for name in tables(path) if name not in dropped]
+    before, search = rows(path, names), search_rows(path, "1")
+    Database(path).initialize()
+    assert state(path) == (migrations.SCHEMA_VERSION, sealed.current())
+
+    assert set(tables(path)) == ({
         *names, *V33_TABLES, *V34_TABLES, *V35_TABLES, *V36_TABLES, *V37_TABLES, *V39_TABLES, *V40_TABLES, *V41_TABLES, *V43_TABLES, *V44_TABLES, *V46_TABLES,
-    }
-    assert before_v33(rows(path, names)) == {**before, "github_refs": [(*ref, "") for ref in before["github_refs"]]}
+    } - set(V47_DROPPED_TABLES))
+    after_names = {t: r for t, r in before_v33(rows(path, names)).items() if t in before}
+    assert after_names == {**before, "github_refs": [(*ref, "") for ref in before["github_refs"]]}
     assert search_rows(path, "1") == search
     snapshots = sorted((path.parent / "backups").glob("worklog-pre-migration-*.sqlite3"))
     assert snapshots

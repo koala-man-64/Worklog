@@ -146,13 +146,13 @@ def test_step_sessions_overview_includes_context_prompt_advisories_and_forbids_a
         _boot(client)
         roadmap, step = _create_roadmap_and_step(client)
 
-        # Add an open manual human-only gate to check advisories & default prompt.
-        gate = client.post(
-            f"/api/v1/steps/{step['id']}/gates",
-            json={"title": "Security review", "kind": "manual", "humanOnly": True},
+        # Add an open blocker to check advisories & default prompt.
+        blocker = client.post(
+            f"/api/v1/steps/{step['id']}/blockers",
+            json={"title": "Security review needed", "details": "Waiting on sign-off"},
             headers=_headers(),
         )
-        assert gate.status_code == 200, gate.text
+        assert blocker.status_code == 200, blocker.text
 
         res = client.get(f"/api/v1/steps/{step['id']}/sessions")
         assert res.status_code == 200, res.text
@@ -160,8 +160,8 @@ def test_step_sessions_overview_includes_context_prompt_advisories_and_forbids_a
         assert data["step"]["id"] == step["id"]
         assert data["step"]["roadmapId"] == roadmap["id"]
         assert "Build background runner" in data["defaultPrompt"]
-        assert "Security review" in data["defaultPrompt"]
-        assert any(a["kind"] == "open_gates" for a in data["advisories"])
+        assert "Security review needed" in data["defaultPrompt"]
+        assert any(a["kind"] == "open_blockers" for a in data["advisories"])
         assert data["antigravityBridge"]["configured"] is False
 
         # Agent credentials must be blocked from step sessions, stop, and bridge routes.

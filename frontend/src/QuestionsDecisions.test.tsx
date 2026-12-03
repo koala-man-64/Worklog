@@ -80,7 +80,7 @@ beforeEach(() => {
         body: JSON.parse(String(init?.body)),
       });
     return Response.json(
-      String(input).endsWith("/roadmaps/" + ROADMAP)
+      String(input).split("?")[0].endsWith("/roadmaps/" + ROADMAP)
         ? served
         : { items: [], total: 0 },
     );

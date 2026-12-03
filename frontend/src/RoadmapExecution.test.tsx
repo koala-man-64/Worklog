@@ -4,7 +4,6 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { setDataContext } from "./api";
 import { RoadmapExecution } from "./RoadmapExecution";
-import { EMPTY_GATE_SUMMARY } from "./StepGates";
 import type { Repository, RoadmapDispatch } from "./apiTypes";
 
 const REPO_A: Repository = {
@@ -43,121 +42,13 @@ const dispatchFixture: RoadmapDispatch = {
   },
   summary: {
     totalLeaves: 5,
-    doingLeaves: 2,
+    doingLeaves: 1,
     blockedLeaves: 0,
+    parkedLeaves: 1,
     doneLeaves: 0,
     overCapRepos: 1,
-    competingDoingCount: 1,
     multiRepoLeafCount: 1,
     unassignedLeafCount: 1,
-    pendingRepinCount: 1,
-  },
-  waves: [
-    {
-      id: "wave-1",
-      roadmapId: "rm-1",
-      name: "Wave 1",
-      summary: "Freeze contracts",
-      status: "active",
-      position: 0,
-      discussionId: "disc-w1",
-      archived: false,
-      revision: 2,
-      createdAt: "2026-11-24T00:00:00Z",
-      updatedAt: "2026-11-24T00:00:00Z",
-      activatedAt: "2026-11-24T01:00:00Z",
-      completedAt: null,
-      stepCount: 2,
-      doneStepCount: 0,
-      frozenRepoCount: 1,
-      pendingRepinCount: 1,
-    },
-  ],
-  activeWave: {
-    id: "wave-1",
-    roadmapId: "rm-1",
-    name: "Wave 1",
-    summary: "Freeze contracts",
-    status: "active",
-    position: 0,
-    discussionId: "disc-w1",
-    archived: false,
-    revision: 2,
-    createdAt: "2026-11-24T00:00:00Z",
-    updatedAt: "2026-11-24T00:00:00Z",
-    activatedAt: "2026-11-24T01:00:00Z",
-    completedAt: null,
-    stepCount: 2,
-    doneStepCount: 0,
-    frozenRepoCount: 1,
-    pendingRepinCount: 1,
-    stepIds: ["step-wave"],
-    steps: [
-      {
-        id: "step-wave",
-        title: "Publish contract v2",
-        status: "doing",
-        workClass: "critical_path",
-        parentId: "phase-1",
-        repositoryIds: ["repo-a"],
-      },
-    ],
-    repositories: [
-      {
-        repositoryId: "repo-a",
-        repositoryName: "contracts",
-        tier: 1,
-        freezeStatus: "frozen",
-        frozenRef: "contracts@v2.0.0",
-        frozenAt: "2026-11-24T01:30:00Z",
-        frozenByLabel: "You",
-        notes: "Frozen",
-        revision: 2,
-        updatedAt: "2026-11-24T01:30:00Z",
-      },
-    ],
-    repins: [
-      {
-        waveId: "wave-1",
-        upstreamRepoId: "repo-a",
-        upstreamRepoName: "contracts",
-        consumerRepoId: "repo-b",
-        consumerRepoName: "control-plane",
-        status: "in_progress",
-        pinnedRef: "contracts@v2.0.0",
-        prUrl: "https://github.com/org/control-plane/pull/99",
-        commitSha: "abcdef123456",
-        reportedByLabel: "Codex",
-        verifiedAt: null,
-        revision: 2,
-        updatedAt: "2026-11-24T02:00:00Z",
-      },
-    ],
-    tierPipeline: [
-      {
-        tier: 1,
-        repositories: [
-          {
-            repositoryId: "repo-a",
-            repositoryName: "contracts",
-            tier: 1,
-            freezeStatus: "frozen",
-            frozenRef: "contracts@v2.0.0",
-            frozenAt: "2026-11-24T01:30:00Z",
-            frozenByLabel: "You",
-            notes: "Frozen",
-            revision: 2,
-            updatedAt: "2026-11-24T01:30:00Z",
-            stepCount: 1,
-            doingCount: 1,
-            doneCount: 0,
-            blockedCount: 0,
-            pendingDownstreamRepins: 1,
-            pendingUpstreamRepins: 0,
-          },
-        ],
-      },
-    ],
   },
   repoLanes: [
     {
@@ -172,7 +63,7 @@ const dispatchFixture: RoadmapDispatch = {
       downstreamIds: ["repo-b"],
       slotSummary: {
         maxActiveLeases: 2,
-        activeCount: 1,
+        activeCount: 2,
         queuedCount: 0,
         dirtyCount: 0,
         rescuedCount: 0,
@@ -180,56 +71,22 @@ const dispatchFixture: RoadmapDispatch = {
         configured: true,
         revision: 1,
       },
-      activeWriters: 1,
-      doingCount: 2,
+      activeWriters: 2,
+      doingCount: 1,
       overWipCap: true,
-      freezeState: {
-        repositoryId: "repo-a",
-        repositoryName: "contracts",
-        tier: 1,
-        freezeStatus: "frozen",
-        frozenRef: "contracts@v2.0.0",
-        frozenAt: "2026-11-24T01:30:00Z",
-        frozenByLabel: "You",
-        notes: "Frozen",
-        revision: 2,
-        updatedAt: "2026-11-24T01:30:00Z",
-      },
-      repins: [],
       doing: [
         {
-          id: "step-wave",
+          id: "step-doing",
           title: "Publish contract v2",
           status: "doing",
           revision: 3,
           workClass: "critical_path",
           repositoryIds: ["repo-a"],
           multiRepo: false,
-          waveId: "wave-1",
-          inActiveWave: true,
           queuePosition: 0,
           phasePath: [{ id: "phase-1", title: "Phase 1: Core" }],
           activeAgents: [],
           blockerSummary: { directOpen: 0, inheritedOpen: 0, descendantOpen: 0 },
-          gateSummary: EMPTY_GATE_SUMMARY,
-        },
-      ],
-      competingWip: [
-        {
-          id: "step-comp",
-          title: "Unplanned cleanup",
-          status: "doing",
-          revision: 4,
-          workClass: "refactor",
-          repositoryIds: ["repo-a"],
-          multiRepo: false,
-          waveId: null,
-          inActiveWave: false,
-          queuePosition: null,
-          phasePath: [{ id: "phase-1", title: "Phase 1: Core" }],
-          activeAgents: [],
-          blockerSummary: { directOpen: 0, inheritedOpen: 0, descendantOpen: 0 },
-          gateSummary: EMPTY_GATE_SUMMARY,
         },
       ],
       queued: [
@@ -241,18 +98,17 @@ const dispatchFixture: RoadmapDispatch = {
           workClass: "standard",
           repositoryIds: ["repo-a"],
           multiRepo: false,
-          waveId: null,
-          inActiveWave: false,
           queuePosition: 1,
           phasePath: [{ id: "phase-1", title: "Phase 1: Core" }],
           activeAgents: [],
           blockerSummary: { directOpen: 0, inheritedOpen: 0, descendantOpen: 0 },
-          gateSummary: EMPTY_GATE_SUMMARY,
         },
       ],
       blocked: [],
+      parked: [],
       done: [],
       blockedCount: 0,
+      parkedCount: 1,
       doneCount: 0,
       participations: [],
     },
@@ -266,13 +122,10 @@ const dispatchFixture: RoadmapDispatch = {
       workClass: "standard",
       repositoryIds: ["repo-a", "repo-b"],
       multiRepo: true,
-      waveId: null,
-      inActiveWave: false,
       queuePosition: null,
       phasePath: [{ id: "phase-1", title: "Phase 1: Core" }],
       activeAgents: [],
       blockerSummary: { directOpen: 0, inheritedOpen: 0, descendantOpen: 0 },
-      gateSummary: EMPTY_GATE_SUMMARY,
     },
   ],
   unassignedLeaves: [
@@ -284,13 +137,10 @@ const dispatchFixture: RoadmapDispatch = {
       workClass: "",
       repositoryIds: [],
       multiRepo: false,
-      waveId: null,
-      inActiveWave: false,
       queuePosition: null,
       phasePath: [{ id: "phase-1", title: "Phase 1: Core" }],
       activeAgents: [],
       blockerSummary: { directOpen: 0, inheritedOpen: 0, descendantOpen: 0 },
-      gateSummary: EMPTY_GATE_SUMMARY,
       suggestedRepoIds: ["repo-b"],
     },
   ],
@@ -304,13 +154,10 @@ const dispatchFixture: RoadmapDispatch = {
         workClass: "gate",
         repositoryIds: ["repo-a", "repo-b"],
         multiRepo: false,
-        waveId: null,
-        inActiveWave: false,
         queuePosition: null,
         phasePath: [{ id: "phase-1", title: "Phase 1: Core" }],
         activeAgents: [],
         blockerSummary: { directOpen: 0, inheritedOpen: 0, descendantOpen: 0 },
-        gateSummary: EMPTY_GATE_SUMMARY,
       },
     ],
     phases: [
@@ -320,9 +167,10 @@ const dispatchFixture: RoadmapDispatch = {
         status: "doing",
         totalLeaves: 5,
         doneLeaves: 0,
-        doingLeaves: 2,
+        doingLeaves: 1,
         blockedLeaves: 0,
         openLeaves: 3,
+        parkedLeaves: 1,
       },
     ],
   },
@@ -354,7 +202,7 @@ describe("RoadmapExecution", () => {
     setDataContext("exec-test-" + crypto.randomUUID());
   });
 
-  it("renders wave tier pipeline, verifies re-pins, pauses competing WIP, guards frozen start, splits multi-repo leaves, and applies suggestions", async () => {
+  it("renders repo lanes with live WIP cap guardrails, splits multi-repo leaves, and applies suggestions", async () => {
     const writes: { method: string; path: string; body: unknown }[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const path = String(input);
@@ -375,43 +223,20 @@ describe("RoadmapExecution", () => {
 
     renderView(<RoadmapExecution roadmapId="rm-1" archived={false} />);
 
-    // Wave panel, freeze state, and consumer re-pin table render.
-    expect(await screen.findAllByText("contracts@v2.0.0")).toHaveLength(2);
-    await userEvent.click(screen.getByRole("button", { name: "Verify" }));
-    await waitFor(() =>
-      expect(writes[0]).toEqual({
-        method: "POST",
-        path: "/api/v1/waves/wave-1/repins/verify",
-        body: {
-          revision: 2,
-          upstreamRepoId: "repo-a",
-          consumerRepoId: "repo-b",
-          status: "verified",
-        },
-      }),
-    );
+    expect(await screen.findByText("Publish contract v2")).toBeVisible();
+    expect(screen.getByText(/WIP 2\/1 writers/)).toBeVisible();
 
-    // Competing Doing WIP can be paused to open with 1 click.
-    await userEvent.click(screen.getByRole("button", { name: "Pause to open" }));
-    await waitFor(() =>
-      expect(writes.at(-1)).toEqual({
-        method: "PATCH",
-        path: "/api/v1/steps/step-comp/progress",
-        body: { revision: 4, status: "open" },
-      }),
-    );
-
-    // Starting a queued step on a frozen / over-cap repo shows an inline confirmation guardrail first.
+    // Starting a queued step on an over-cap repo shows an inline confirmation guardrail first.
     await userEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /contracts is frozen in Wave 1/,
+      /contracts is at or over its WIP cap \(1 live writers\)/,
     );
     await userEvent.click(screen.getByRole("button", { name: "Confirm start" }));
     await waitFor(() =>
       expect(writes.at(-1)).toEqual({
         method: "PATCH",
         path: "/api/v1/steps/step-queued/progress",
-        body: { revision: 1, status: "doing" },
+        body: { revision: 1, status: "doing", cascade: false },
       }),
     );
 

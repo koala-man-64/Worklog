@@ -2,8 +2,13 @@
   "body": {
     "advisories": [
       {
-        "kind": "wave_freeze",
-        "message": "worklog is frozen in wave Wave 1.",
+        "kind": "wip_cap",
+        "message": "worklog already has 1 active writer(s) against its WIP cap of 1.",
+        "severity": "warning"
+      },
+      {
+        "kind": "open_blockers",
+        "message": "Open blocker(s): Vendor access pending.",
         "severity": "warning"
       },
       {
@@ -32,7 +37,7 @@
         "slug": null
       }
     ],
-    "defaultPrompt": "Work on roadmap step: Plan 2 / Parent / Child\nStep ID: <id1> (Roadmap ID: <id2>)\nWork class: critical_path\n\nUnmet prerequisites:\n- ticket: Crash on save (waiting)\n\nImplement and verify this step cleanly, summarize changes and test evidence, and report progress in Worklog.",
+    "defaultPrompt": "Work on roadmap step: Plan 2 / Parent / Child\nStep ID: <id1> (Roadmap ID: <id2>)\nWork class: critical_path\n\nOpen blockers:\n- Vendor access pending — Receipt due tomorrow.\n\nUnmet prerequisites:\n- ticket: Crash on save (waiting)\n\nImplement and verify this step cleanly, summarize changes and test evidence, and report progress in Worklog.",
     "defaultRepositoryId": "<id3>",
     "launches": [],
     "linkedChats": [],

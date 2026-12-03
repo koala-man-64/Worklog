@@ -318,21 +318,13 @@ def test_inbox_wait_times_out_quietly_when_nothing_arrives(tmp_path, monkeypatch
 
 
 def worked(directory):
-    """A current database holding a reported output, a seen mark and an escalated request."""
+    """A current database holding a reported output and a discussion message."""
     with person(directory) as c:
         repo, asker, target = repository(c), credential(c, "Asker"), credential(c, "Target")
         reported = agent_run(c, target, [repo])
         ok(outputs(c, target, reported, pullRequests=["12"]))
         thread = ok(write(c, "POST", "/discussions", {"text": "Start"}, asker))["discussion"]["id"]
-        message = ok(write(c, "POST", f"/discussions/{thread}/messages", {"text": "Legacy request"}, asker))
-        with c.app.state.db.transaction() as conn:
-            stamp = "2000-01-02T00:00:00Z"
-            conn.execute("INSERT INTO discussion_requests(message_id,mode,deadline_at,escalated_at) VALUES(?,'all',?,?)",
-                         (message["id"], stamp, stamp))
-            slot = str(uuid.uuid4())
-            conn.execute("INSERT INTO discussion_targets(id,message_id,kind,recipient_id) VALUES(?,?,'agent',?)",
-                         (slot, message["id"], target["agentId"]))
-            conn.execute("INSERT INTO discussion_seen VALUES(?,?,?)", (slot, target["agentId"], stamp))
+        ok(write(c, "POST", f"/discussions/{thread}/messages", {"text": "Legacy request"}, asker))
     return directory / "worklog.sqlite3"
 
 
@@ -349,9 +341,7 @@ def test_the_v33_upgrade_changes_no_record_and_the_way_back_gives_v32s_exact_sha
     from test_leases import before_v34
 
     after = before_v34(after)
-    # Each request keeps its row, with no deadline, not urgent and not escalated; the new tables start empty.
-    assert after["discussion_requests"] == sorted((row + (None, 0, None) for row in before["discussion_requests"]), key=repr)
-    assert (after["participation_outputs"], after["discussion_seen"]) == ([], [])
+    assert after["participation_outputs"] == []
     changed = {"discussion_requests", "participation_outputs", "discussion_seen"}
     assert {t: rows for t, rows in after.items() if t not in changed} == {t: rows for t, rows in before.items() if t not in changed}
     snapshot, = (tmp_path / "data" / "backups").glob("worklog-pre-migration-*.sqlite3")

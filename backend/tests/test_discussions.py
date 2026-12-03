@@ -356,31 +356,26 @@ def test_future_cursor_and_wrong_scope_cannot_skip_or_cross_a_snapshot(client):
     assert get(client, "/discussions/changes?cursor=" + forged).json()["error"]["code"] == "cursor_reset"
 
 
-def test_legacy_requests_are_inert_and_preserved(client):
+def test_retired_requests_removed_and_thread_id_as_message_id_gives_actionable_404(client):
     a = enroll(client, "Reader")
     original = post(client)
     message = original["message"]
     thread_id = original["discussion"]["id"]
-    with client.app.state.db.transaction() as c:
-        c.execute("INSERT INTO discussion_requests(message_id,mode,deadline_at,urgent) VALUES(?,'all','2000-01-01T00:00:00Z',1)",
-                  (message["id"],))
-        c.execute("INSERT INTO discussion_targets(id,message_id,kind,recipient_id) VALUES('old-slot',?,'agent',?)",
-                  (message["id"], a["agentId"]))
     assert ok(get(client, f"/discussions/{thread_id}", a))["messages"] == [message]
     assert ok(get(client, "/discussions"))["items"][0]["pendingCount"] == 0
     assert ok(get(client, "/discussions?view=awaiting"))["items"] == []
     assert ok(get(client, "/discussions?view=awaiting_you"))["items"] == []
-    assert ok(get(client, "/discussions/requests", a))["items"] == []
     assert ok(get(client, "/discussions/inbox", a))["received"] == []
     for action, body in (("acknowledge", {}), ("cancel", {}), ("release", {"reason": "Done"}),
                          ("open-chat", {"targetId": "old-slot"})):
         retired = write(client, f"/discussions/messages/{message['id']}/{action}", body)
-        assert retired.status_code == 410
-        assert retired.json()["error"]["code"] == "discussion_requests_retired"
+        assert retired.status_code == 404
     assert ok(get(client, "/live"))["summary"]["pendingRequests"] == 0
-    with client.app.state.db.read() as c:
-        assert c.execute("SELECT state FROM discussion_requests").fetchone()[0] == "pending"
-        assert c.execute("SELECT count(*) FROM discussion_seen").fetchone()[0] == 0
+    # Passing a discussion thread ID as a message ID explains the mistake clearly.
+    wrong_id = get(client, f"/discussions/messages/{thread_id}", a)
+    assert wrong_id.status_code == 404
+    assert "discussion thread" in wrong_id.json()["error"]["message"]
+    assert "omit --message" in wrong_id.json()["error"]["message"]
 
 
 def test_inbox_cursor_pages_notifications_and_replies_without_skipping(client, monkeypatch):

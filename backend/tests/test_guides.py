@@ -13,6 +13,7 @@ from worklog.proposals import FIELDS
 
 ROOT = Path(__file__).resolve().parents[2]
 AGENT_GUIDE = ROOT / "docs" / "AGENT-GUIDE.md"
+AGENT_REFERENCE = ROOT / "docs" / "AGENT-REFERENCE.md"
 GUIDE = ROOT / "docs" / "GUIDE.md"
 FRONTEND = ROOT / "frontend" / "src"
 
@@ -70,24 +71,28 @@ def command_path(argv: list[str]) -> tuple[str, ...]:
 
 
 def test_agent_guide_is_ascii():
-    # `worklog agent guide` prints it raw, so it must survive any console code page.
-    AGENT_GUIDE.read_text(encoding="ascii")
+    # `worklog agent guide` prints it raw, so it must survive any console code page, and stays concise (~10-15 KB).
+    raw = AGENT_GUIDE.read_bytes()
+    raw.decode("ascii")
+    assert len(raw) <= 16_384, f"docs/AGENT-GUIDE.md grew past 16 KB ({len(raw)} bytes); keep exhaustive tables in docs/AGENT-REFERENCE.md"
+    AGENT_REFERENCE.read_text(encoding="ascii")
 
 
 def test_every_documented_command_parses_and_every_agent_command_is_documented():
     covered = set()
-    for line in fenced(AGENT_GUIDE.read_text(encoding="ascii"), "powershell"):
-        if not line.startswith("worklog "):
-            continue
-        argv = shlex.split(line)[1:]
-        try:
-            cli.parser().parse_args(argv)
-        except SystemExit:
-            pytest.fail(f"The agent guide documents a command the CLI refuses: {line}")
-        covered.add(command_path(argv))
+    for doc in (AGENT_GUIDE, AGENT_REFERENCE):
+        for line in fenced(doc.read_text(encoding="ascii"), "powershell"):
+            if not line.startswith("worklog "):
+                continue
+            argv = shlex.split(line)[1:]
+            try:
+                cli.parser().parse_args(argv)
+            except SystemExit:
+                pytest.fail(f"{doc.name} documents a command the CLI refuses: {line}")
+            covered.add(command_path(argv))
     agent = subcommands(cli.parser())["agent"]
     missing = sorted(" ".join(("agent", *leaf)) for leaf in leaves(agent) if ("agent", *leaf) not in covered)
-    assert not missing, f"Add an example of each to docs/AGENT-GUIDE.md: {missing}"
+    assert not missing, f"Add an example of each to docs/AGENT-GUIDE.md or docs/AGENT-REFERENCE.md: {missing}"
 
 
 def test_operations_table_matches_the_proposal_schema():
@@ -95,7 +100,7 @@ def test_operations_table_matches_the_proposal_schema():
         return set(re.findall(r"`([A-Za-z]+)`", cell))
 
     table = {}
-    for line in AGENT_GUIDE.read_text(encoding="ascii").splitlines():
+    for line in AGENT_REFERENCE.read_text(encoding="ascii").splitlines():
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if len(cells) == 3 and re.fullmatch(r"`[a-z]+(?:_[a-z]+)*\.[a-z]+`", cells[0]):
             table[cells[0].strip("`")] = (names(cells[1]), names(cells[2]))
@@ -108,18 +113,18 @@ def test_every_error_code_is_explained():
         # The status may be an expression, as in AppError(413 if content else 422, "file_size", ...).
         codes.update(re.findall(r'AppError\(\s*[^,"()]+,\s*"([a-z_]+)"', path.read_text(encoding="utf-8")))
     assert len(codes) > 50, "The pattern no longer finds the codes Worklog raises"
-    errors = AGENT_GUIDE.read_text(encoding="ascii").split("## 8. Errors", 1)[1].split("\n## ", 1)[0]
+    errors = AGENT_REFERENCE.read_text(encoding="ascii").split("## 8. Errors", 1)[1].split("\n## ", 1)[0]
     missing = sorted(code for code in codes if f"`{code}`" not in errors)
-    assert not missing, f"Explain these codes in section 8 of docs/AGENT-GUIDE.md: {missing}"
+    assert not missing, f"Explain these codes in section 8 of docs/AGENT-REFERENCE.md: {missing}"
 
 
 def test_the_readable_routes_name_every_read_the_table_keeps_for_the_person():
-    """Consolidation step 3.3 (K2): agents read what policy.ROUTES lists, and the guide names the rest."""
-    bullet = next(line for line in AGENT_GUIDE.read_text(encoding="ascii").splitlines()
+    """Consolidation step 3.3 (K2): agents read what policy.ROUTES lists, and the reference names the rest."""
+    bullet = next(line for line in AGENT_REFERENCE.read_text(encoding="ascii").splitlines()
                   if line.startswith("- **Readable routes.**"))
     named = {path.replace("/ID", "/{identity}") for path in re.findall(r"`(/[^`]*)`", bullet)} - {"/api/v1"}
     persons = {template for template, entry in policy.ROUTES.items() if entry.get("GET") == policy.HUMAN}
-    assert named == persons, "Name in section 10 of docs/AGENT-GUIDE.md exactly the reads policy.ROUTES keeps for the person"
+    assert named == persons, "Name in section 10 of docs/AGENT-REFERENCE.md exactly the reads policy.ROUTES keeps for the person"
 
 
 def test_agent_guide_command_needs_no_credential_or_server(monkeypatch, capsys):
@@ -141,7 +146,7 @@ def test_agent_guide_command_reports_a_missing_guide(monkeypatch, capsys, tmp_pa
     assert capsys.readouterr().err.startswith("Worklog: ")
 
 
-@pytest.mark.parametrize("guide", [GUIDE, AGENT_GUIDE], ids=lambda path: path.name)
+@pytest.mark.parametrize("guide", [GUIDE, AGENT_GUIDE, AGENT_REFERENCE], ids=lambda path: path.name)
 def test_quoted_interface_text_exists_in_the_frontend(guide):
     """Text in straight double quotes names something on screen, so it must still be there."""
     def flat(text: str) -> str:
@@ -164,7 +169,7 @@ def test_the_limits_table_matches_the_code():
     from worklog import compaction, proposals
 
     rows = {line.split("|")[1].strip(): line.split("|")[2].strip()
-            for line in AGENT_GUIDE.read_text(encoding="ascii").splitlines()
+            for line in AGENT_REFERENCE.read_text(encoding="ascii").splitlines()
             if line.startswith("| ") and line.count("|") == 3}
     assert rows["Your proposals, under any of your credentials"] == (
         f"{proposals.DRAFT_LIMIT} drafts; {proposals.AWAITING_LIMIT} awaiting review while approval is on; "

@@ -699,20 +699,12 @@ function RepositoryQueueSection({
       <div className="exec-pills">
         <span className={"exec-pill" + (queue.overWipCap ? " is-warning" : "")}>
           {queue.effectiveWipCap !== null
-            ? `WIP ${queue.doingCount}/${queue.effectiveWipCap} doing · ${queue.activeWriters}/${queue.effectiveWipCap} writers`
-            : `${queue.doingCount} doing · ${queue.activeWriters} writers`}
+            ? `WIP ${queue.activeWriters}/${queue.effectiveWipCap} writers · ${queue.doingCount} doing`
+            : `${queue.activeWriters} writers · ${queue.doingCount} doing`}
         </span>
-        {queue.freezes
-          .filter((f) => f.freezeStatus !== "open")
-          .map((f) => (
-            <span
-              key={f.waveId}
-              className={`exec-pill freeze-${f.freezeStatus}`}
-            >
-              {f.waveName}: {f.freezeStatus}
-              {f.frozenRef ? ` @ ${f.frozenRef}` : ""}
-            </span>
-          ))}
+        {queue.parkedCount > 0 && (
+          <span className="exec-pill">{queue.parkedCount} parked</span>
+        )}
       </div>
       <ErrorMessage error={action.error} />
       {queue.doing.length === 0 &&
@@ -743,7 +735,6 @@ function RepositoryQueueSection({
                         <small className="muted">
                           {s.roadmapTitle}
                           {s.workClass ? ` · ${workClassLabel(s.workClass)}` : ""}
-                          {s.waveName ? ` · ${s.waveName}` : ""}
                         </small>
                       </div>
                     </div>
@@ -769,7 +760,6 @@ function RepositoryQueueSection({
                         <small className="muted">
                           {s.roadmapTitle}
                           {s.workClass ? ` · ${workClassLabel(s.workClass)}` : ""}
-                          {s.waveName ? ` · ${s.waveName}` : ""}
                         </small>
                       </div>
                     </div>

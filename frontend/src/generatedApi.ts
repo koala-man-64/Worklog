@@ -4,26 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/discussions/messages/{identity}/open-chat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Open Agent Chat
-         * @deprecated
-         */
-        post: operations["open_agent_chat_api_v1_discussions_messages__identity__open_chat_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/work-items/{identity}/sessions": {
         parameters: {
             query?: never;
@@ -629,23 +609,6 @@ export interface paths {
         patch: operations["update_link_api_v1_links__identity__patch"];
         trace?: never;
     };
-    "/api/v1/references/{identity}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Supporting Detail */
-        get: operations["supporting_detail_api_v1_references__identity__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/notes": {
         parameters: {
             query?: never;
@@ -657,23 +620,6 @@ export interface paths {
         put?: never;
         /** Create Note */
         post: operations["create_note_api_v1_notes_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/references": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Reference */
-        post: operations["create_reference_api_v1_references_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -852,40 +798,6 @@ export interface paths {
         put?: never;
         /** Note Recover */
         post: operations["note_recover_api_v1_notes__identity__recover_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/references/{identity}/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reference Archive */
-        post: operations["reference_archive_api_v1_references__identity__archive_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/references/{identity}/recover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Reference Recover */
-        post: operations["reference_recover_api_v1_references__identity__recover_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2115,161 +2027,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/roadmaps/{identity}/gates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Roadmap Gates */
-        get: operations["roadmap_gates_api_v1_roadmaps__identity__gates_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/steps/{identity}/gates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Step Gates */
-        get: operations["step_gates_api_v1_steps__identity__gates_get"];
-        put?: never;
-        /** Gate Create */
-        post: operations["gate_create_api_v1_steps__identity__gates_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/gates/{identity}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Gate Detail */
-        get: operations["gate_detail_api_v1_gates__identity__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Gate Update */
-        patch: operations["gate_update_api_v1_gates__identity__patch"];
-        trace?: never;
-    };
-    "/api/v1/gates/{identity}/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Gate History */
-        get: operations["gate_history_api_v1_gates__identity__history_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/gates/{identity}/pass": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Gate Pass */
-        post: operations["gate_pass_api_v1_gates__identity__pass_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/gates/{identity}/waive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Gate Waive */
-        post: operations["gate_waive_api_v1_gates__identity__waive_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/gates/{identity}/reopen": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Gate Reopen */
-        post: operations["gate_reopen_api_v1_gates__identity__reopen_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/gates/{identity}/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Gate Archive */
-        post: operations["gate_archive_api_v1_gates__identity__archive_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/gates/{identity}/recover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Gate Recover */
-        post: operations["gate_recover_api_v1_gates__identity__recover_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/roadmaps/{identity}/blockers": {
         parameters: {
             query?: never;
@@ -2385,144 +2142,6 @@ export interface paths {
         get: operations["roadmap_dispatch_api_v1_roadmaps__identity__dispatch_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/roadmaps/{identity}/waves": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Roadmap Waves */
-        get: operations["roadmap_waves_api_v1_roadmaps__identity__waves_get"];
-        put?: never;
-        /** Wave Create */
-        post: operations["wave_create_api_v1_roadmaps__identity__waves_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/waves/{identity}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Wave Detail */
-        get: operations["wave_detail_api_v1_waves__identity__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Wave Update */
-        patch: operations["wave_update_api_v1_waves__identity__patch"];
-        trace?: never;
-    };
-    "/api/v1/waves/{identity}/steps": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Wave Steps */
-        post: operations["wave_steps_api_v1_waves__identity__steps_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/waves/{identity}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Wave Status */
-        post: operations["wave_status_api_v1_waves__identity__status_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/waves/{identity}/freeze": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Wave Freeze */
-        post: operations["wave_freeze_api_v1_waves__identity__freeze_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/waves/{identity}/repins/report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Wave Repin Report */
-        post: operations["wave_repin_report_api_v1_waves__identity__repins_report_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/waves/{identity}/repins/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Wave Repin Verify */
-        post: operations["wave_repin_verify_api_v1_waves__identity__repins_verify_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/waves/{identity}/{verb}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Wave Archive */
-        post: operations["wave_archive_api_v1_waves__identity___verb__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3630,26 +3249,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/discussions/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Requests
-         * @deprecated
-         */
-        get: operations["requests_api_v1_discussions_requests_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/discussions/inbox": {
         parameters: {
             query?: never;
@@ -3678,66 +3277,6 @@ export interface paths {
         get: operations["message_api_v1_discussions_messages__identity__get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/discussions/messages/{identity}/acknowledge": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Acknowledge
-         * @deprecated
-         */
-        post: operations["acknowledge_api_v1_discussions_messages__identity__acknowledge_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/discussions/messages/{identity}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cancel Request
-         * @deprecated
-         */
-        post: operations["cancel_request_api_v1_discussions_messages__identity__cancel_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/discussions/messages/{identity}/release": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Release Request
-         * @deprecated
-         */
-        post: operations["release_request_api_v1_discussions_messages__identity__release_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4174,11 +3713,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** Acknowledge */
-        Acknowledge: {
-            /** Targetids */
-            targetIds?: string[] | null;
-        };
         /** Acknowledgement */
         Acknowledgement: {
             /**
@@ -4546,40 +4080,6 @@ export interface components {
             avatar: string | null;
             roadmaps: components["schemas"]["TiedRoadmaps"];
             repositories: components["schemas"]["TiedRepositories"];
-        };
-        /** AgentChatOpen */
-        AgentChatOpen: {
-            /** Targetid */
-            targetId: string;
-        };
-        /**
-         * AgentChatOpened
-         * @description The person's handoff of a pending request to the agent its slot waits on: whether Worklog asked
-         *     the agent's desktop app to open its chat, why not, and the message for the person to paste there.
-         */
-        AgentChatOpened: {
-            /** Messageid */
-            messageId: string;
-            /** Targetid */
-            targetId: string;
-            /** Agentid */
-            agentId: string;
-            /** Agentlabel */
-            agentLabel: string;
-            /** Chatid */
-            chatId: string | null;
-            /** Directory */
-            directory: string | null;
-            /** Provider */
-            provider: ("codex" | "claude") | null;
-            /** Sessionid */
-            sessionId: string | null;
-            /** Opened */
-            opened: boolean;
-            /** Message */
-            message: string;
-            /** Paste */
-            paste: string;
         };
         /**
          * AgentContinuation
@@ -5559,19 +5059,6 @@ export interface components {
             /** Items */
             items: components["schemas"]["ClaudeSession"][];
         };
-        /** CompetingWaveStepRef */
-        CompetingWaveStepRef: {
-            /** Stepid */
-            stepId: string;
-            /** Steptitle */
-            stepTitle: string;
-            /** Roadmapid */
-            roadmapId: string;
-            /** Activewaveid */
-            activeWaveId: string;
-            /** Activewavename */
-            activeWaveName: string;
-        };
         /**
          * Context
          * @description A tag: a record of one kind by its id, or a ticket by its key or number.
@@ -5884,9 +5371,6 @@ export interface components {
             workClass: string;
             /** Repositoryids */
             repositoryIds: string[];
-            /** Waveids */
-            waveIds: string[];
-            gateSummary: components["schemas"]["GateSummary"];
             /** Roadmapid */
             roadmapId: string;
             /** Roadmaprevision */
@@ -6717,20 +6201,6 @@ export interface components {
             request: components["schemas"]["AcknowledgementRequest"] | null;
         };
         /**
-         * DiscussionRequests
-         * @description Requests the caller sent or that have a slot for it, newest first (v33).
-         */
-        DiscussionRequests: {
-            /** Items */
-            items: components["schemas"]["RequestListed"][];
-            /** Total */
-            total: number;
-            /** Limit */
-            limit: number;
-            /** Offset */
-            offset: number;
-        };
-        /**
          * DiscussionResume
          * @description What an agent needs to pick up a work context's discussions: roles, threads, pending requests and a feed cursor.
          */
@@ -6855,15 +6325,13 @@ export interface components {
         };
         /**
          * DispatchAdvisories
-         * @description Execution guardrails for overlaps and proposal review: WIP caps, freezes, re-pins, and multi-repo leaves.
+         * @description Execution guardrails for overlaps and proposal review: live WIP caps and multi-repo leaves.
          */
         DispatchAdvisories: {
             /** Repositories */
             repositories: components["schemas"]["RepoAdvisory"][];
             /** Multireposteps */
             multiRepoSteps: components["schemas"]["MultiRepoStepRef"][];
-            /** Competingwavesteps */
-            competingWaveSteps: components["schemas"]["CompetingWaveStepRef"][];
         };
         /**
          * DispatchCancel
@@ -7013,6 +6481,8 @@ export interface components {
             blockedLeaves: number;
             /** Openleaves */
             openLeaves: number;
+            /** Parkedleaves */
+            parkedLeaves: number;
         };
         /** DispatchQueue */
         DispatchQueue: {
@@ -7052,21 +6522,20 @@ export interface components {
             doingCount: number;
             /** Overwipcap */
             overWipCap: boolean;
-            freezeState: components["schemas"]["WaveRepository"] | null;
-            /** Repins */
-            repins: components["schemas"]["WaveRepin"][];
             /** Doing */
             doing: components["schemas"]["DispatchStepCard"][];
-            /** Competingwip */
-            competingWip: components["schemas"]["DispatchStepCard"][];
             /** Queued */
             queued: components["schemas"]["DispatchStepCard"][];
             /** Blocked */
             blocked: components["schemas"]["DispatchStepCard"][];
+            /** Parked */
+            parked: components["schemas"]["DispatchStepCard"][];
             /** Done */
             done: components["schemas"]["DispatchStepCard"][];
             /** Blockedcount */
             blockedCount: number;
+            /** Parkedcount */
+            parkedCount: number;
             /** Donecount */
             doneCount: number;
             /** Participations */
@@ -7110,17 +6579,12 @@ export interface components {
             repositoryIds: string[];
             /** Multirepo */
             multiRepo: boolean;
-            /** Waveid */
-            waveId: string | null;
-            /** Inactivewave */
-            inActiveWave: boolean;
             /** Queueposition */
             queuePosition: number | null;
             /** Phasepath */
             phasePath: components["schemas"]["DispatchPhaseLink"][];
             /** Activeagents */
             activeAgents: components["schemas"]["DispatchStepAgent"][];
-            gateSummary: components["schemas"]["GateSummary"];
             blockerSummary: components["schemas"]["BlockerSummary"];
         };
         /** DispatchSummary */
@@ -7131,18 +6595,16 @@ export interface components {
             doingLeaves: number;
             /** Blockedleaves */
             blockedLeaves: number;
+            /** Parkedleaves */
+            parkedLeaves: number;
             /** Doneleaves */
             doneLeaves: number;
             /** Overcaprepos */
             overCapRepos: number;
-            /** Competingdoingcount */
-            competingDoingCount: number;
             /** Multirepoleafcount */
             multiRepoLeafCount: number;
             /** Unassignedleafcount */
             unassignedLeafCount: number;
-            /** Pendingrepincount */
-            pendingRepinCount: number;
         };
         /** DispatchUnassignedStepCard */
         DispatchUnassignedStepCard: {
@@ -7160,17 +6622,12 @@ export interface components {
             repositoryIds: string[];
             /** Multirepo */
             multiRepo: boolean;
-            /** Waveid */
-            waveId: string | null;
-            /** Inactivewave */
-            inActiveWave: boolean;
             /** Queueposition */
             queuePosition: number | null;
             /** Phasepath */
             phasePath: components["schemas"]["DispatchPhaseLink"][];
             /** Activeagents */
             activeAgents: components["schemas"]["DispatchStepAgent"][];
-            gateSummary: components["schemas"]["GateSummary"];
             blockerSummary: components["schemas"]["BlockerSummary"];
             /** Suggestedrepoids */
             suggestedRepoIds: string[];
@@ -7198,8 +6655,6 @@ export interface components {
             /** Doneat */
             doneAt: string;
         };
-        /** Empty */
-        Empty: Record<string, never>;
         /**
          * EnsuredRepository
          * @description A repository as registering its address returns it: the record that holds it, new or not.
@@ -7297,171 +6752,6 @@ export interface components {
             title: string;
             /** Archived */
             archived: boolean;
-        };
-        /** FileReference */
-        FileReference: {
-            /** Id */
-            id: string;
-            /** Itemid */
-            itemId: string;
-            /** Path */
-            path: string;
-            /** Archived */
-            archived: boolean;
-            /** Revision */
-            revision: number;
-            /** Createdat */
-            createdAt: string;
-        };
-        /** FrozenWaveRef */
-        FrozenWaveRef: {
-            /** Waveid */
-            waveId: string;
-            /** Wavename */
-            waveName: string;
-            /** Roadmapid */
-            roadmapId: string;
-            /**
-             * Freezestatus
-             * @enum {string}
-             */
-            freezeStatus: "open" | "batching" | "frozen";
-            /** Frozenref */
-            frozenRef: string;
-        };
-        /** GateCreate */
-        GateCreate: {
-            /** Title */
-            title: string;
-            /**
-             * Criteria
-             * @default
-             */
-            criteria: string;
-            /** Kind */
-            kind?: ("manual" | "approval" | "verification" | "prerequisite") | null;
-            /**
-             * Humanonly
-             * @default false
-             */
-            humanOnly: boolean;
-            target?: components["schemas"]["GateTargetRef"] | null;
-            /** Position */
-            position?: number | null;
-        };
-        /** GatePass */
-        GatePass: {
-            /** Revision */
-            revision: number;
-            /**
-             * Note
-             * @default
-             */
-            note: string;
-        };
-        /** GateReopen */
-        GateReopen: {
-            /** Revision */
-            revision: number;
-            /** Reason */
-            reason: string;
-        };
-        /**
-         * GateResolution
-         * @description Who passed or waived a gate, when, and with what note or reason.
-         */
-        GateResolution: {
-            /** Resolvedat */
-            resolvedAt: string;
-            /** Actorid */
-            actorId: string;
-            /** Actorlabel */
-            actorLabel: string;
-            /**
-             * Actorkind
-             * @enum {string}
-             */
-            actorKind: "human" | "agent";
-            /** Proposalid */
-            proposalId: string | null;
-            /** Note */
-            note: string;
-        };
-        /**
-         * GateSummary
-         * @description Counts of active pre-completion gates on one roadmap step.
-         */
-        GateSummary: {
-            /** Total */
-            total: number;
-            /** Open */
-            open: number;
-            /** Passed */
-            passed: number;
-            /** Waived */
-            waived: number;
-            /** Unavailable */
-            unavailable: number;
-            /** Blocking */
-            blocking: number;
-            /** Humanonlyblocking */
-            humanOnlyBlocking: number;
-        };
-        /**
-         * GateTarget
-         * @description The Worklog record a linked gate auto-evaluates against.
-         */
-        GateTarget: {
-            /**
-             * Type
-             * @enum {string}
-             */
-            type: "step" | "deliverable" | "ticket" | "question";
-            /** Id */
-            id: string;
-            /** Title */
-            title: string;
-            /** Status */
-            status: string;
-            /** Available */
-            available: boolean;
-            /** Roadmapid */
-            roadmapId: string | null;
-            /** Href */
-            href: string | null;
-        };
-        /** GateTargetRef */
-        GateTargetRef: {
-            /**
-             * Type
-             * @enum {string}
-             */
-            type: "step" | "deliverable" | "ticket" | "question";
-            /** Id */
-            id: string;
-        };
-        /** GateUpdate */
-        GateUpdate: {
-            /** Revision */
-            revision: number;
-            /** Title */
-            title?: string | null;
-            /** Criteria */
-            criteria?: string | null;
-            /** Kind */
-            kind?: ("manual" | "approval" | "verification" | "prerequisite") | null;
-            /** Humanonly */
-            humanOnly?: boolean | null;
-            target?: components["schemas"]["GateTargetRef"] | null;
-            /** Position */
-            position?: number | null;
-        };
-        /** GateWaive */
-        GateWaive: {
-            /** Revision */
-            revision: number;
-            /** Reason */
-            reason: string;
         };
         /** GithubRefCreate */
         GithubRefCreate: {
@@ -8259,10 +7549,6 @@ export interface components {
             doingStepCount: number;
             /** Overwipcap */
             overWipCap: boolean;
-            /** Frozenwavename */
-            frozenWaveName: string | null;
-            /** Pendingrepinscount */
-            pendingRepinsCount: number;
             /** Maxactiveleases */
             maxActiveLeases: number;
             /** Activeleases */
@@ -8441,7 +7727,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "open" | "doing" | "waiting" | "blocked" | "done";
+            status: "open" | "doing" | "waiting" | "blocked" | "parked" | "done";
             /** Roadmapid */
             roadmapId: string | null;
             /** Roadmaptitle */
@@ -8769,7 +8055,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "repository.create" | "repository.update" | "repository.archive" | "repository.recover" | "dependency.create" | "dependency.confirm" | "dependency.archive" | "item.create" | "item.update" | "item.archive" | "item.recover" | "entry.upsert" | "note.create" | "note.update" | "roadmap.create" | "roadmap.revise" | "roadmap.move" | "progress.set" | "step.update" | "step.create" | "step.split" | "step.move" | "blocker.update" | "blocker.resolve" | "blocker.reopen" | "gate.create" | "gate.update" | "gate.pass" | "gate.reopen" | "deliverable.create" | "deliverable.update" | "deliverable.submit" | "deliverable.accept" | "deliverable.reopen" | "todo_list.create" | "todo_list.update" | "todo_item.create" | "todo_item.update" | "wave.create" | "wave.update" | "wave.steps" | "person.create" | "person.update" | "person.archive" | "person.recover" | "person.link" | "person.unlink" | "link.create" | "link.update" | "link.archive" | "link.recover" | "attachment.create" | "chat.create" | "chat.update" | "chat.archive" | "chat.recover" | "github.create" | "github.update" | "github.archive" | "github.recover" | "question.create" | "question.update" | "question.archive" | "question.recover" | "decision.create" | "decision.update" | "decision.archive" | "decision.recover" | "resource.create" | "resource.update" | "resource.archive" | "resource.recover" | "ticket.create" | "ticket.update";
+            action: "repository.create" | "repository.update" | "repository.archive" | "repository.recover" | "dependency.create" | "dependency.confirm" | "dependency.archive" | "item.create" | "item.update" | "item.archive" | "item.recover" | "entry.upsert" | "note.create" | "note.update" | "roadmap.create" | "roadmap.revise" | "roadmap.move" | "progress.set" | "step.update" | "step.create" | "step.split" | "step.move" | "blocker.update" | "blocker.resolve" | "blocker.reopen" | "deliverable.create" | "deliverable.update" | "deliverable.submit" | "deliverable.accept" | "deliverable.reopen" | "todo_list.create" | "todo_list.update" | "todo_item.create" | "todo_item.update" | "person.create" | "person.update" | "person.archive" | "person.recover" | "person.link" | "person.unlink" | "link.create" | "link.update" | "link.archive" | "link.recover" | "attachment.create" | "chat.create" | "chat.update" | "chat.archive" | "chat.recover" | "github.create" | "github.update" | "github.archive" | "github.recover" | "question.create" | "question.update" | "question.archive" | "question.recover" | "decision.create" | "decision.update" | "decision.archive" | "decision.recover" | "resource.create" | "resource.update" | "resource.archive" | "resource.recover" | "ticket.create" | "ticket.update";
             /** Payload */
             payload: {
                 [key: string]: unknown;
@@ -8794,9 +8080,6 @@ export interface components {
             workClass: string;
             /** Repositoryids */
             repositoryIds: string[];
-            /** Waveid */
-            waveId: string | null;
-            gateSummary: components["schemas"]["GateSummary"];
             blockerSummary: components["schemas"]["BlockerSummary"];
         };
         /** OutputNamed */
@@ -9298,26 +8581,6 @@ export interface components {
             /** Offset */
             offset: number;
         };
-        /** PendingRepinRef */
-        PendingRepinRef: {
-            /** Waveid */
-            waveId: string;
-            /** Wavename */
-            waveName: string;
-            /** Upstreamrepoid */
-            upstreamRepoId: string;
-            /** Upstreamreponame */
-            upstreamRepoName: string;
-            /** Consumerrepoid */
-            consumerRepoId: string;
-            /** Consumerreponame */
-            consumerRepoName: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "in_progress" | "verified" | "waived";
-        };
         /** People */
         People: {
             /** Items */
@@ -9693,9 +8956,6 @@ export interface components {
             workClass: string;
             /** Repositoryids */
             repositoryIds: string[];
-            /** Waveids */
-            waveIds: string[];
-            gateSummary: components["schemas"]["GateSummary"];
         };
         /**
          * Presence
@@ -9719,7 +8979,12 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "open" | "doing" | "blocked" | "done";
+            status: "open" | "doing" | "blocked" | "parked" | "done";
+            /**
+             * Cascade
+             * @default false
+             */
+            cascade: boolean;
         };
         /**
          * Proposal
@@ -10309,13 +9574,6 @@ export interface components {
             /** Archived */
             archived: boolean;
         };
-        /** ReferenceCreate */
-        ReferenceCreate: {
-            /** Itemid */
-            itemId: string;
-            /** Path */
-            path: string;
-        };
         /** RegisteredBy */
         RegisteredBy: {
             /** Kind */
@@ -10363,11 +9621,6 @@ export interface components {
             /** Roadmapid */
             roadmapId: string | null;
         };
-        /** ReleaseRequest */
-        ReleaseRequest: {
-            /** Reason */
-            reason: string;
-        };
         /** Reorder */
         Reorder: {
             /** Revision */
@@ -10393,10 +9646,6 @@ export interface components {
             doingSteps: number;
             /** Overwipcap */
             overWipCap: boolean;
-            /** Frozenwaves */
-            frozenWaves: components["schemas"]["FrozenWaveRef"][];
-            /** Pendingrepins */
-            pendingRepins: components["schemas"]["PendingRepinRef"][];
         };
         /** Repositories */
         Repositories: {
@@ -10579,10 +9828,6 @@ export interface components {
             doingCount: number;
             /** Overwipcap */
             overWipCap: boolean;
-            /** Freezes */
-            freezes: components["schemas"]["RepositoryQueueFreeze"][];
-            /** Repins */
-            repins: components["schemas"]["RepositoryQueueRepin"][];
             /** Participations */
             participations: components["schemas"]["DispatchParticipation"][];
             /** Doing */
@@ -10591,73 +9836,19 @@ export interface components {
             queued: components["schemas"]["RepositoryQueueStep"][];
             /** Blocked */
             blocked: components["schemas"]["RepositoryQueueStep"][];
+            /** Parked */
+            parked: components["schemas"]["RepositoryQueueStep"][];
             /** Done */
             done: components["schemas"]["RepositoryQueueStep"][];
+            /** Parkedcount */
+            parkedCount: number;
             /** Donecount */
             doneCount: number;
-        };
-        /** RepositoryQueueFreeze */
-        RepositoryQueueFreeze: {
-            /** Waveid */
-            waveId: string;
-            /** Wavename */
-            waveName: string;
-            /** Roadmapid */
-            roadmapId: string;
-            /** Roadmaptitle */
-            roadmapTitle: string;
-            /** Tier */
-            tier: number | null;
-            /**
-             * Freezestatus
-             * @enum {string}
-             */
-            freezeStatus: "open" | "batching" | "frozen";
-            /** Frozenref */
-            frozenRef: string;
-            /** Frozenat */
-            frozenAt: string | null;
-            /** Notes */
-            notes: string;
         };
         /** RepositoryQueueReorder */
         RepositoryQueueReorder: {
             /** Stepids */
             stepIds?: string[];
-        };
-        /** RepositoryQueueRepin */
-        RepositoryQueueRepin: {
-            /** Waveid */
-            waveId: string;
-            /** Wavename */
-            waveName: string;
-            /** Upstreamrepoid */
-            upstreamRepoId: string;
-            /** Upstreamreponame */
-            upstreamRepoName: string;
-            /** Consumerrepoid */
-            consumerRepoId: string;
-            /** Consumerreponame */
-            consumerRepoName: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "in_progress" | "verified" | "waived";
-            /** Pinnedref */
-            pinnedRef: string;
-            /** Prurl */
-            prUrl: string;
-            /** Commitsha */
-            commitSha: string;
-            /** Reportedbylabel */
-            reportedByLabel: string;
-            /** Verifiedat */
-            verifiedAt: string | null;
-            /** Revision */
-            revision: number;
-            /** Updatedat */
-            updatedAt: string;
         };
         /** RepositoryQueueStep */
         RepositoryQueueStep: {
@@ -10677,12 +9868,6 @@ export interface components {
             workClass: string;
             /** Queueposition */
             queuePosition: number | null;
-            /** Waveid */
-            waveId: string | null;
-            /** Wavename */
-            waveName: string | null;
-            /** Wavestatus */
-            waveStatus: string | null;
             /** Multirepo */
             multiRepo: boolean;
             blockerSummary: components["schemas"]["BlockerSummary"];
@@ -10952,6 +10137,7 @@ export interface components {
             createdAt: string;
             /** Updatedat */
             updatedAt: string;
+            stepCounts: components["schemas"]["StepCounts"];
             /** Steps */
             steps: components["schemas"]["RoadmapStep"][];
             /** Versions */
@@ -11075,9 +10261,6 @@ export interface components {
         RoadmapDispatch: {
             roadmap: components["schemas"]["DispatchRoadmapRef"];
             summary: components["schemas"]["DispatchSummary"];
-            /** Waves */
-            waves: components["schemas"]["WaveSummary"][];
-            activeWave: components["schemas"]["WaveDetail"] | null;
             /** Repolanes */
             repoLanes: components["schemas"]["DispatchRepoLane"][];
             /** Multirepoleaves */
@@ -11085,73 +10268,6 @@ export interface components {
             /** Unassignedleaves */
             unassignedLeaves: components["schemas"]["DispatchUnassignedStepCard"][];
             gates: components["schemas"]["DispatchGates"];
-        };
-        /**
-         * RoadmapGate
-         * @description One step gate listed at the roadmap level, with step status and phase context.
-         */
-        RoadmapGate: {
-            /** Id */
-            id: string;
-            /** Stepid */
-            stepId: string;
-            /** Roadmapid */
-            roadmapId: string;
-            /** Steptitle */
-            stepTitle: string;
-            /** Title */
-            title: string;
-            /** Criteria */
-            criteria: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "manual" | "approval" | "verification" | "prerequisite";
-            /** Humanonly */
-            humanOnly: boolean;
-            target: components["schemas"]["GateTarget"] | null;
-            /**
-             * Storedstatus
-             * @enum {string}
-             */
-            storedStatus: "open" | "passed" | "waived";
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "open" | "passed" | "waived" | "unavailable";
-            /** Satisfied */
-            satisfied: boolean;
-            /** Autoevaluated */
-            autoEvaluated: boolean;
-            resolution: components["schemas"]["GateResolution"] | null;
-            /** Position */
-            position: number;
-            /** Archived */
-            archived: boolean;
-            /** Revision */
-            revision: number;
-            /** Createdat */
-            createdAt: string;
-            /** Updatedat */
-            updatedAt: string;
-            /** Stepstatus */
-            stepStatus: string;
-            /** Isparent */
-            isParent: boolean;
-            /** Phaseid */
-            phaseId: string;
-            /** Phasetitle */
-            phaseTitle: string;
-        };
-        /** RoadmapGates */
-        RoadmapGates: {
-            /** Items */
-            items: components["schemas"]["RoadmapGate"][];
-            /** Total */
-            total: number;
-            summary: components["schemas"]["GateSummary"];
         };
         /** RoadmapListed */
         RoadmapListed: {
@@ -11244,7 +10360,7 @@ export interface components {
         };
         /**
          * RoadmapOutline
-         * @description A roadmap's plan without its text: each step in it, retired ones aside, depth-first in outline
+         * @description A roadmap's plan without its text: active-only and bounded by default, depth-first in outline
          *     order, each before its children.
          */
         RoadmapOutline: {
@@ -11256,6 +10372,9 @@ export interface components {
             archived: boolean;
             /** Revision */
             revision: number;
+            counts: components["schemas"]["StepCounts"];
+            /** Truncated */
+            truncated: boolean;
             /** Steps */
             steps: components["schemas"]["OutlineStep"][];
         };
@@ -11327,7 +10446,7 @@ export interface components {
         };
         /**
          * RoadmapStep
-         * @description A step as its roadmap lists it, with its notes and files.
+         * @description A step as its roadmap lists it, with note/attachment counts instead of eager full payloads.
          */
         RoadmapStep: {
             /** Id */
@@ -11352,13 +10471,10 @@ export interface components {
             workClass: string;
             /** Repositoryids */
             repositoryIds: string[];
-            /** Waveids */
-            waveIds: string[];
-            gateSummary: components["schemas"]["GateSummary"];
-            /** Notes */
-            notes: components["schemas"]["Note"][];
-            /** Attachments */
-            attachments: components["schemas"]["Attachment"][];
+            /** Notecount */
+            noteCount: number;
+            /** Attachmentcount */
+            attachmentCount: number;
             /** Agentactive */
             agentActive: boolean;
             blockerSummary: components["schemas"]["BlockerSummary"];
@@ -11644,9 +10760,6 @@ export interface components {
             workClass: string;
             /** Repositoryids */
             repositoryIds: string[];
-            /** Waveids */
-            waveIds: string[];
-            gateSummary: components["schemas"]["GateSummary"];
             /** Roadmapid */
             roadmapId: string;
         };
@@ -11975,7 +11088,7 @@ export interface components {
             /** Workclass */
             workClass?: ("" | "stabilization" | "critical_path" | "standard" | "refactor" | "gate") | null;
             /** Status */
-            status?: ("open" | "doing" | "blocked" | "done") | null;
+            status?: ("open" | "doing" | "blocked" | "parked" | "done") | null;
         };
         /**
          * SplitStepResult
@@ -12017,7 +11130,7 @@ export interface components {
         /**
          * Step
          * @description A step as its own read returns it: with its roadmap, retired or not, where it sits in the plan,
-         *     and the tracked chats on it.
+         *     its notes and files, and the tracked chats on it.
          */
         Step: {
             /** Id */
@@ -12042,16 +11155,13 @@ export interface components {
             workClass: string;
             /** Repositoryids */
             repositoryIds: string[];
-            /** Waveids */
-            waveIds: string[];
-            gateSummary: components["schemas"]["GateSummary"];
+            /** Agentactive */
+            agentActive: boolean;
+            blockerSummary: components["schemas"]["BlockerSummary"];
             /** Notes */
             notes: components["schemas"]["Note"][];
             /** Attachments */
             attachments: components["schemas"]["Attachment"][];
-            /** Agentactive */
-            agentActive: boolean;
-            blockerSummary: components["schemas"]["BlockerSummary"];
             /** Roadmapid */
             roadmapId: string;
             /** Ancestors */
@@ -12060,8 +11170,6 @@ export interface components {
             siblings: components["schemas"]["SiblingStep"][];
             /** Chats */
             chats: components["schemas"]["TrackedChat"][];
-            /** Gates */
-            gates: components["schemas"]["StepGate"][];
         };
         /** StepAdvisory */
         StepAdvisory: {
@@ -12143,6 +11251,24 @@ export interface components {
             roadmapTitle: string;
         };
         /**
+         * StepCounts
+         * @description Counts of active (non-retired) leaf steps by status.
+         */
+        StepCounts: {
+            /** Open */
+            open: number;
+            /** Doing */
+            doing: number;
+            /** Blocked */
+            blocked: number;
+            /** Parked */
+            parked: number;
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+        };
+        /**
          * StepCreate
          * @description revision is the roadmap's own. Inserts one step without rewriting the full tree.
          */
@@ -12175,65 +11301,6 @@ export interface components {
              * @enum {string}
              */
             workClass: "" | "stabilization" | "critical_path" | "standard" | "refactor" | "gate";
-        };
-        /**
-         * StepGate
-         * @description One pre-completion gate attached to a roadmap step, with live effective state.
-         */
-        StepGate: {
-            /** Id */
-            id: string;
-            /** Stepid */
-            stepId: string;
-            /** Roadmapid */
-            roadmapId: string;
-            /** Steptitle */
-            stepTitle: string;
-            /** Title */
-            title: string;
-            /** Criteria */
-            criteria: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "manual" | "approval" | "verification" | "prerequisite";
-            /** Humanonly */
-            humanOnly: boolean;
-            target: components["schemas"]["GateTarget"] | null;
-            /**
-             * Storedstatus
-             * @enum {string}
-             */
-            storedStatus: "open" | "passed" | "waived";
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "open" | "passed" | "waived" | "unavailable";
-            /** Satisfied */
-            satisfied: boolean;
-            /** Autoevaluated */
-            autoEvaluated: boolean;
-            resolution: components["schemas"]["GateResolution"] | null;
-            /** Position */
-            position: number;
-            /** Archived */
-            archived: boolean;
-            /** Revision */
-            revision: number;
-            /** Createdat */
-            createdAt: string;
-            /** Updatedat */
-            updatedAt: string;
-        };
-        /** StepGates */
-        StepGates: {
-            /** Items */
-            items: components["schemas"]["StepGate"][];
-            /** Total */
-            total: number;
-            summary: components["schemas"]["GateSummary"];
         };
         /** StepLinkedChat */
         StepLinkedChat: {
@@ -12454,11 +11521,6 @@ export interface components {
              * @default true
              */
             clearParentRepositories: boolean;
-            /**
-             * Inheritwaves
-             * @default true
-             */
-            inheritWaves: boolean;
             /** Rehometochildindex */
             rehomeToChildIndex?: number | null;
         };
@@ -13332,347 +12394,6 @@ export interface components {
             /** Condition */
             condition: string;
         };
-        /** WaveCreate */
-        WaveCreate: {
-            /** Name */
-            name: string;
-            /**
-             * Summary
-             * @default
-             */
-            summary: string;
-            /** Stepids */
-            stepIds?: string[];
-            /** Repositories */
-            repositories?: components["schemas"]["WaveRepoSpec"][];
-            /**
-             * Opendiscussion
-             * @default false
-             */
-            openDiscussion: boolean;
-        };
-        /** WaveDetail */
-        WaveDetail: {
-            /** Id */
-            id: string;
-            /** Roadmapid */
-            roadmapId: string;
-            /** Name */
-            name: string;
-            /** Summary */
-            summary: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "planning" | "active" | "completed" | "cancelled";
-            /** Position */
-            position: number;
-            /** Discussionid */
-            discussionId: string | null;
-            /** Archived */
-            archived: boolean;
-            /** Revision */
-            revision: number;
-            /** Createdat */
-            createdAt: string;
-            /** Updatedat */
-            updatedAt: string;
-            /** Activatedat */
-            activatedAt: string | null;
-            /** Completedat */
-            completedAt: string | null;
-            /** Stepcount */
-            stepCount: number;
-            /** Donestepcount */
-            doneStepCount: number;
-            /** Frozenrepocount */
-            frozenRepoCount: number;
-            /** Pendingrepincount */
-            pendingRepinCount: number;
-            /** Stepids */
-            stepIds: string[];
-            /** Steps */
-            steps: components["schemas"]["WaveStep"][];
-            /** Repositories */
-            repositories: components["schemas"]["WaveRepository"][];
-            /** Repins */
-            repins: components["schemas"]["WaveRepin"][];
-            /** Tierpipeline */
-            tierPipeline: components["schemas"]["WaveTierGroup"][];
-        };
-        /** WaveFreezeUpdate */
-        WaveFreezeUpdate: {
-            /** Revision */
-            revision: number;
-            /** Repositoryid */
-            repositoryId: string;
-            /**
-             * Freezestatus
-             * @enum {string}
-             */
-            freezeStatus: "open" | "batching" | "frozen";
-            /**
-             * Frozenref
-             * @default
-             */
-            frozenRef: string;
-            /**
-             * Notes
-             * @default
-             */
-            notes: string;
-        };
-        /** WaveRepin */
-        WaveRepin: {
-            /** Waveid */
-            waveId: string;
-            /** Upstreamrepoid */
-            upstreamRepoId: string;
-            /** Upstreamreponame */
-            upstreamRepoName: string;
-            /** Consumerrepoid */
-            consumerRepoId: string;
-            /** Consumerreponame */
-            consumerRepoName: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "in_progress" | "verified" | "waived";
-            /** Pinnedref */
-            pinnedRef: string;
-            /** Prurl */
-            prUrl: string;
-            /** Commitsha */
-            commitSha: string;
-            /** Reportedbylabel */
-            reportedByLabel: string;
-            /** Verifiedat */
-            verifiedAt: string | null;
-            /** Revision */
-            revision: number;
-            /** Updatedat */
-            updatedAt: string;
-        };
-        /** WaveRepinReport */
-        WaveRepinReport: {
-            /** Upstreamrepoid */
-            upstreamRepoId: string;
-            /** Consumerrepoid */
-            consumerRepoId: string;
-            /**
-             * Pinnedref
-             * @default
-             */
-            pinnedRef: string;
-            /**
-             * Prurl
-             * @default
-             */
-            prUrl: string;
-            /**
-             * Commitsha
-             * @default
-             */
-            commitSha: string;
-        };
-        /** WaveRepinVerify */
-        WaveRepinVerify: {
-            /** Revision */
-            revision: number;
-            /** Upstreamrepoid */
-            upstreamRepoId: string;
-            /** Consumerrepoid */
-            consumerRepoId: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "in_progress" | "verified" | "waived";
-            /** Pinnedref */
-            pinnedRef?: string | null;
-            /** Prurl */
-            prUrl?: string | null;
-            /** Commitsha */
-            commitSha?: string | null;
-        };
-        /** WaveRepoSpec */
-        WaveRepoSpec: {
-            /** Repositoryid */
-            repositoryId: string;
-            /** Tier */
-            tier?: number | null;
-        };
-        /** WaveRepository */
-        WaveRepository: {
-            /** Repositoryid */
-            repositoryId: string;
-            /** Repositoryname */
-            repositoryName: string;
-            /** Tier */
-            tier: number | null;
-            /**
-             * Freezestatus
-             * @enum {string}
-             */
-            freezeStatus: "open" | "batching" | "frozen";
-            /** Frozenref */
-            frozenRef: string;
-            /** Frozenat */
-            frozenAt: string | null;
-            /** Frozenbylabel */
-            frozenByLabel: string;
-            /** Notes */
-            notes: string;
-            /** Revision */
-            revision: number;
-            /** Updatedat */
-            updatedAt: string;
-        };
-        /** WaveStatusChange */
-        WaveStatusChange: {
-            /** Revision */
-            revision: number;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "planning" | "active" | "completed" | "cancelled";
-        };
-        /** WaveStep */
-        WaveStep: {
-            /** Id */
-            id: string;
-            /** Title */
-            title: string;
-            /** Status */
-            status: string;
-            /** Workclass */
-            workClass: string;
-            /** Parentid */
-            parentId: string | null;
-            /** Repositoryids */
-            repositoryIds: string[];
-        };
-        /** WaveStepsUpdate */
-        WaveStepsUpdate: {
-            /** Revision */
-            revision: number;
-            /**
-             * Mode
-             * @default replace
-             * @enum {string}
-             */
-            mode: "replace" | "add" | "remove";
-            /** Stepids */
-            stepIds?: string[];
-        };
-        /** WaveSummary */
-        WaveSummary: {
-            /** Id */
-            id: string;
-            /** Roadmapid */
-            roadmapId: string;
-            /** Name */
-            name: string;
-            /** Summary */
-            summary: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "planning" | "active" | "completed" | "cancelled";
-            /** Position */
-            position: number;
-            /** Discussionid */
-            discussionId: string | null;
-            /** Archived */
-            archived: boolean;
-            /** Revision */
-            revision: number;
-            /** Createdat */
-            createdAt: string;
-            /** Updatedat */
-            updatedAt: string;
-            /** Activatedat */
-            activatedAt: string | null;
-            /** Completedat */
-            completedAt: string | null;
-            /** Stepcount */
-            stepCount: number;
-            /** Donestepcount */
-            doneStepCount: number;
-            /** Frozenrepocount */
-            frozenRepoCount: number;
-            /** Pendingrepincount */
-            pendingRepinCount: number;
-        };
-        /** WaveTierGroup */
-        WaveTierGroup: {
-            /** Tier */
-            tier: number | null;
-            /** Repositories */
-            repositories: components["schemas"]["WaveTierRepo"][];
-        };
-        /** WaveTierRepo */
-        WaveTierRepo: {
-            /** Repositoryid */
-            repositoryId: string;
-            /** Repositoryname */
-            repositoryName: string;
-            /** Tier */
-            tier: number | null;
-            /**
-             * Freezestatus
-             * @enum {string}
-             */
-            freezeStatus: "open" | "batching" | "frozen";
-            /** Frozenref */
-            frozenRef: string;
-            /** Frozenat */
-            frozenAt: string | null;
-            /** Frozenbylabel */
-            frozenByLabel: string;
-            /** Notes */
-            notes: string;
-            /** Revision */
-            revision: number;
-            /** Updatedat */
-            updatedAt: string;
-            /** Stepcount */
-            stepCount: number;
-            /** Doingcount */
-            doingCount: number;
-            /** Donecount */
-            doneCount: number;
-            /** Blockedcount */
-            blockedCount: number;
-            /** Pendingdownstreamrepins */
-            pendingDownstreamRepins: number;
-            /** Pendingupstreamrepins */
-            pendingUpstreamRepins: number;
-        };
-        /** WaveUpdate */
-        WaveUpdate: {
-            /** Revision */
-            revision: number;
-            /** Name */
-            name?: string | null;
-            /** Summary */
-            summary?: string | null;
-            /** Position */
-            position?: number | null;
-            /** Repositories */
-            repositories?: components["schemas"]["WaveRepoSpec"][] | null;
-        };
-        /** Waves */
-        Waves: {
-            /** Items */
-            items: components["schemas"]["WaveSummary"][];
-            /** Total */
-            total: number;
-        };
         /** WebLink */
         WebLink: {
             /** Id */
@@ -13765,8 +12486,6 @@ export interface components {
             chats: components["schemas"]["TrackedChat"][];
             /** Github */
             github: components["schemas"]["ListedGithubReference"][];
-            /** References */
-            references: components["schemas"]["FileReference"][];
             /** People */
             people: components["schemas"]["RecordPerson"][];
             /** Agentactive */
@@ -13881,41 +12600,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    open_agent_chat_api_v1_discussions_messages__identity__open_chat_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgentChatOpen"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentChatOpened"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     start_session_api_v1_work_items__identity__sessions_post: {
         parameters: {
             query?: never;
@@ -15396,37 +14080,6 @@ export interface operations {
             };
         };
     };
-    supporting_detail_api_v1_references__identity__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileReference"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     create_note_api_v1_notes_post: {
         parameters: {
             query?: never;
@@ -15447,39 +14100,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Note"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    create_reference_api_v1_references_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReferenceCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileReference"];
                 };
             };
             /** @description Validation Error */
@@ -15833,76 +14453,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Note"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reference_archive_api_v1_references__identity__archive_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Expected"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileReference"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reference_recover_api_v1_references__identity__recover_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Expected"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FileReference"];
                 };
             };
             /** @description Validation Error */
@@ -16503,7 +15053,12 @@ export interface operations {
     };
     roadmap_detail_api_v1_roadmaps__identity__get: {
         parameters: {
-            query?: never;
+            query?: {
+                includeDone?: boolean;
+                includeParked?: boolean;
+                includeRetired?: boolean;
+                includeText?: boolean;
+            };
             header?: never;
             path: {
                 identity: string;
@@ -16637,7 +15192,12 @@ export interface operations {
     };
     roadmap_outline_api_v1_roadmaps__identity__outline_get: {
         parameters: {
-            query?: never;
+            query?: {
+                includeDone?: boolean;
+                includeParked?: boolean;
+                parentId?: string | null;
+                limit?: number;
+            };
             header?: never;
             path: {
                 identity: string;
@@ -18713,383 +17273,6 @@ export interface operations {
             };
         };
     };
-    roadmap_gates_api_v1_roadmaps__identity__gates_get: {
-        parameters: {
-            query?: {
-                archived?: boolean;
-                onlyOpen?: boolean;
-            };
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RoadmapGates"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    step_gates_api_v1_steps__identity__gates_get: {
-        parameters: {
-            query?: {
-                archived?: boolean;
-            };
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepGates"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    gate_create_api_v1_steps__identity__gates_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GateCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepGate"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    gate_detail_api_v1_gates__identity__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepGate"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    gate_update_api_v1_gates__identity__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GateUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepGate"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    gate_history_api_v1_gates__identity__history_get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["History"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    gate_pass_api_v1_gates__identity__pass_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GatePass"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepGate"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    gate_waive_api_v1_gates__identity__waive_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GateWaive"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepGate"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    gate_reopen_api_v1_gates__identity__reopen_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GateReopen"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepGate"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    gate_archive_api_v1_gates__identity__archive_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Expected"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepGate"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    gate_recover_api_v1_gates__identity__recover_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Expected"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepGate"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     roadmap_blockers_api_v1_roadmaps__identity__blockers_get: {
         parameters: {
             query?: never;
@@ -19360,9 +17543,9 @@ export interface operations {
     roadmap_dispatch_api_v1_roadmaps__identity__dispatch_get: {
         parameters: {
             query?: {
-                waveId?: string | null;
                 repositoryId?: string | null;
                 includeDone?: boolean;
+                includeParked?: boolean;
             };
             header?: never;
             path: {
@@ -19392,356 +17575,11 @@ export interface operations {
             };
         };
     };
-    roadmap_waves_api_v1_roadmaps__identity__waves_get: {
-        parameters: {
-            query?: {
-                status?: string | null;
-                archived?: boolean;
-            };
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Waves"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    wave_create_api_v1_roadmaps__identity__waves_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WaveCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaveDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    wave_detail_api_v1_waves__identity__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaveDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    wave_update_api_v1_waves__identity__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WaveUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaveDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    wave_steps_api_v1_waves__identity__steps_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WaveStepsUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaveDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    wave_status_api_v1_waves__identity__status_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WaveStatusChange"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaveDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    wave_freeze_api_v1_waves__identity__freeze_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WaveFreezeUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaveDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    wave_repin_report_api_v1_waves__identity__repins_report_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WaveRepinReport"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaveRepin"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    wave_repin_verify_api_v1_waves__identity__repins_verify_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WaveRepinVerify"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaveRepin"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    wave_archive_api_v1_waves__identity___verb__post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-                verb: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Expected"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WaveDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     repository_queue_api_v1_repositories__identity__queue_get: {
         parameters: {
             query?: {
                 includeDone?: boolean;
+                includeParked?: boolean;
             };
             header?: never;
             path: {
@@ -22329,40 +20167,6 @@ export interface operations {
             };
         };
     };
-    requests_api_v1_discussions_requests_get: {
-        parameters: {
-            query?: {
-                box?: "sent" | "received";
-                state?: "pending" | "ended" | "all";
-                limit?: number;
-                offset?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscussionRequests"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     inbox_api_v1_discussions_inbox_get: {
         parameters: {
             query?: {
@@ -22404,111 +20208,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscussionMessage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    acknowledge_api_v1_discussions_messages__identity__acknowledge_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Acknowledge"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscussionMessage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cancel_request_api_v1_discussions_messages__identity__cancel_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Empty"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiscussionMessage"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    release_request_api_v1_discussions_messages__identity__release_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                identity: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReleaseRequest"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             200: {

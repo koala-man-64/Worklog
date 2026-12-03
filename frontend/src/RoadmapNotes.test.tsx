@@ -439,7 +439,7 @@ it("removes legacy roadmap Notes from Material and shows Notes in its own view",
   });
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
-    if (url.endsWith(`/roadmaps/${ROADMAP}`)) return Response.json(road);
+    if (url.split("?")[0].endsWith(`/roadmaps/${ROADMAP}`)) return Response.json(road);
     if (url.endsWith(`/roadmaps/${ROADMAP}/board`))
       return Response.json({ waiting: [], recentlyDone: [] });
     if (url.endsWith(`/roadmaps/${ROADMAP}/agents`))

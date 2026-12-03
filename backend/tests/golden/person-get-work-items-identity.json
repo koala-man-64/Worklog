@@ -43,7 +43,7 @@
     "dailyEntries": [
       {
         "date": "<today>",
-        "id": "<id13>",
+        "id": "<id12>",
         "itemId": "<id1>",
         "outcome": "Half done",
         "planned": true,
@@ -132,9 +132,9 @@
       {
         "archived": false,
         "createdAt": "<time.ffffff+hh:mm>",
-        "id": "<id11>",
+        "id": "<id10>",
         "name": "Ada",
-        "personId": "<id12>",
+        "personId": "<id11>",
         "personTeam": "",
         "personTitle": "Engineer",
         "relationship": "Reviewer"
@@ -142,16 +142,6 @@
     ],
     "rank": 1,
     "rankedCount": 2,
-    "references": [
-      {
-        "archived": false,
-        "createdAt": "<time.ffffff+hh:mm>",
-        "id": "<id10>",
-        "itemId": "<id1>",
-        "path": "C:/work/spec.md",
-        "revision": 1
-      }
-    ],
     "repositoryIds": [],
     "revision": 3,
     "roadmapId": "<id2>",

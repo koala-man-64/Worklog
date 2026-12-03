@@ -154,7 +154,6 @@ class World:
                                                        "text": "Notes"})["id"]
         ids["link"] = self.write(p, "POST", "/links", {"ownerType": "item", "ownerId": item["id"],
                                                        "url": "https://example.com/spec"})["id"]
-        ids["reference"] = self.write(p, "POST", "/references", {"itemId": item["id"], "path": "C:/work/spec.md"})["id"]
         ids["attachment"] = self.write(p, "POST", f"/attachments?ownerType=item&ownerId={item['id']}&name=a.txt",
                                        content=b"text", headers={"Content-Type": "text/plain"})["id"]
         parent, child = str(uuid.uuid4()), str(uuid.uuid4())
@@ -198,15 +197,6 @@ class World:
         step_now = self.write(p, "GET", f"/steps/{child}")
         self.write(p, "PATCH", f"/steps/{child}", {
             "revision": step_now["revision"], "repositoryIds": [ids["repository"]], "workClass": "critical_path"})
-        wave = self.write(p, "POST", f"/roadmaps/{roadmap['id']}/waves", {
-            "name": "Wave 1", "summary": "Contract freeze", "stepIds": [child],
-            "repositories": [{"repositoryId": ids["repository"], "tier": 1},
-                             {"repositoryId": ids["consumer_repo"], "tier": 2}]})
-        ids["wave"] = wave["id"]
-        wave = self.write(p, "POST", f"/waves/{wave['id']}/status", {"revision": wave["revision"], "status": "active"})
-        self.write(p, "POST", f"/waves/{wave['id']}/freeze", {
-            "revision": wave["revision"], "repositoryId": ids["repository"],
-            "freezeStatus": "frozen", "frozenRef": "v1.0.0"})
         # The person tied to a work item, a roadmap and a repository, so each side's lists hold one.
         for kind, target in (("item", item["id"]), ("roadmap", roadmap["id"]), ("repository", ids["repository"])):
             self.write(p, "POST", "/person-links", {"personId": ids["person"], "targetType": kind, "targetId": target,
@@ -309,17 +299,6 @@ class World:
         todo_item = self.write(p, "POST", f"/todo-lists/{todo_list['id']}/items", {"text": "Check the release notes"})
         ids["todo_item"] = todo_item["id"]
         self.write(p, "PATCH", f"/todo-items/{todo_item['id']}", {"revision": todo_item["revision"], "completed": True})
-        gate = self.write(p, "POST", f"/steps/{child}/gates", {
-            "title": "Security review signed off",
-            "criteria": "Confirm auth boundary before marking done.",
-            "kind": "approval",
-            "humanOnly": True,
-        })
-        ids["gate"] = gate["id"]
-        self.write(p, "POST", f"/gates/{gate['id']}/pass", {
-            "revision": gate["revision"],
-            "note": "Reviewed auth boundary",
-        })
 
         blocker = self.write(a, "POST", f"/steps/{child}/blockers", {
             "title": "Vendor access pending", "details": "Await the access receipt.",
@@ -343,10 +322,10 @@ def concrete(template: str, ids: dict[str, str], today: str) -> str:
              "/roadmaps/{identity}/deliverable-options": "?kind=step",
              "/search": "?q=parser", "/repositories/resolve": "?url=https://github.com/example/worklog"}
     by_prefix = [("/work-items/", "item"), ("/notes/", "note"), ("/links/", "link"),
-                 ("/references/", "reference"), ("/attachments/", "attachment"), ("/roadmaps/", "roadmap"),
-                 ("/deliverables/", "deliverable"), ("/gates/", "gate"), ("/steps/", "step"), ("/questions/", "question"), ("/decisions/", "decision"),
+                 ("/attachments/", "attachment"), ("/roadmaps/", "roadmap"),
+                 ("/deliverables/", "deliverable"), ("/steps/", "step"), ("/questions/", "question"), ("/decisions/", "decision"),
                  ("/github/", "github"), ("/chats/", "chat"), ("/people/", "person"), ("/resources/", "resource"),
-                 ("/repositories/", "repository"), ("/waves/", "wave"),
+                 ("/repositories/", "repository"),
                  ("/dependencies/roadmaps/", "roadmap"), ("/dependencies/", "dependency"),
                  ("/blockers/", "blocker"), ("/todo-lists/", "todo_list"), ("/todo-items/", "todo_item"),
                  ("/discussions/messages/", "message"),
@@ -440,11 +419,9 @@ def test_proposal_current_reads_each_existing_target_family(tmp_path):
         "roadmap.move": ("roadmap", {"parentId": None}, "roadmap"),
         "step.update": ("step", {"title": "Rename step"}, "step"),
         "blocker.update": ("blocker", {}, "blocker"),
-        "gate.update": ("gate", {}, "gate"),
         "deliverable.update": ("deliverable", {}, "deliverable"),
         "todo_list.update": ("todo_list", {"title": "Rename list"}, "todo_list"),
         "todo_item.update": ("todo_item", {"completed": False}, "todo_item"),
-        "wave.update": ("wave", {}, "wave"),
         "person.update": ("person", {}, "person"),
         "link.update": ("link", {}, "link"),
         "chat.update": ("chat", {}, "chat"),

@@ -49,11 +49,11 @@ test("the guide shows what agents read in a view of its own, with its own addres
   ).toHaveAttribute("aria-current", "page");
   await page
     .getByRole("navigation", { name: "Contents" })
-    .getByRole("link", { name: "8. Errors", exact: true })
+    .getByRole("link", { name: "4. Key semantics to get right", exact: true })
     .click();
-  await expect(page).toHaveURL(/#agent-guide\/8-errors$/);
+  await expect(page).toHaveURL(/#agent-guide\/4-key-semantics-to-get-right$/);
   await expect(
-    page.getByRole("heading", { name: "8. Errors", exact: true }),
+    page.getByRole("heading", { name: "4. Key semantics to get right", exact: true }),
   ).toBeInViewport();
   await views.getByRole("link", { name: "For you", exact: true }).click();
   await expect(page).toHaveURL(/#guide$/);

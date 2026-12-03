@@ -34,7 +34,7 @@ from .common import (
 from .coordination import repository_takes_files
 from .discussions import communication_actor, identity_chat
 from .proposals import evidence_file
-from .records import FILE_OWNERS, check_owner, get_item, support_record
+from .records import FILE_OWNERS, check_owner, support_record
 from .repository_links import linked_repositories, replace_repository_associations
 
 NOTE_KINDS = ("general", "context", "meeting", "handoff", "risk", "reference")
@@ -347,8 +347,6 @@ def for_owner(c: sqlite3.Connection, owner_type: str, owner_id: str) -> dict:
     if owner_type == "roadmap":
         result["questions"] = [support_record(r) for r in c.execute("SELECT * FROM roadmap_questions WHERE roadmap_id=? ORDER BY created_at,id", (owner_id,))]
         result["decisions"] = [support_record(r) for r in c.execute("SELECT * FROM roadmap_decisions WHERE roadmap_id=? ORDER BY decided_date DESC,created_at DESC,id", (owner_id,))]
-    if owner_type == "item":
-        result["references"] = [support_record(r) for r in c.execute("SELECT * FROM file_references WHERE item_id=? ORDER BY created_at", (owner_id,))]
     return result
 
 
@@ -368,6 +366,26 @@ def for_steps(c: sqlite3.Connection, roadmap_id: str) -> dict[str, dict]:
                        f"WHERE owner_type='step' AND owner_id IN ({steps}) ORDER BY created_at", (roadmap_id,)):
         found.setdefault(r["owner_id"], {"notes": [], "attachments": []})["attachments"].append(support_record(r))
     return found
+
+
+def step_support_counts(c: sqlite3.Connection, step_ids: builtins.list[str]) -> dict[str, dict[str, int]]:
+    """Active note and attachment counts for each step ID, without loading full note/file payloads."""
+    counts = {sid: {"noteCount": 0, "attachmentCount": 0} for sid in step_ids}
+    if not step_ids:
+        return counts
+    for owner_id, total in rows_in(
+        c,
+        "SELECT owner_id, count(*) FROM notes WHERE owner_type='step' AND archived=0 AND owner_id IN ({}) GROUP BY owner_id",
+        step_ids,
+    ):
+        counts[owner_id]["noteCount"] = int(total)
+    for owner_id, total in rows_in(
+        c,
+        "SELECT owner_id, count(*) FROM attachments WHERE owner_type='step' AND archived=0 AND owner_id IN ({}) GROUP BY owner_id",
+        step_ids,
+    ):
+        counts[owner_id]["attachmentCount"] = int(total)
+    return counts
 
 
 def roadmap_notes(
@@ -539,7 +557,6 @@ def apply(c: sqlite3.Connection, actor: dict, action: str, p: dict, *, moved_to:
     kind, verb = action.split(".", 1)
     table = {
         "note": "notes",
-        "reference": "file_references",
         "attachment": "attachments",
         "link": "web_links",
         "chat": "agent_chats",
@@ -755,14 +772,6 @@ def apply(c: sqlite3.Connection, actor: dict, action: str, p: dict, *, moved_to:
         c.execute("INSERT INTO attachments(id,owner_type,owner_id,name,mime,size,sha256,content,archived,revision,created_at) "
                   "SELECT ?,?,?,name,mime,size,sha256,content,0,1,? FROM attachments WHERE id=?",
                   (identity, owner_type, owner_id, now(), source["id"]))
-        p = {**p, "id": identity}
-    elif kind == "reference" and creating:
-        get_item(c, p.get("itemId", ""))
-        identity = uid()
-        value = text(p.get("path"), "path", required=True, limit=32768)
-        if any(ord(ch) < 32 for ch in value):
-            raise AppError(422, "validation", "Path contains control characters")
-        c.execute("INSERT INTO file_references(id,item_id,path,archived,revision,created_at) VALUES(?,?,?,?,?,?)", (identity, p["itemId"], value, 0, 1, now()))
         p = {**p, "id": identity}
     else:
         raise AppError(422, "operation", "Unsupported supporting-record operation")

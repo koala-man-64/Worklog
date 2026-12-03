@@ -50,7 +50,7 @@ function respond(input: RequestInfo | URL) {
       roster: { items: roster, total: rosterTotal ?? roster.length },
     });
   return Response.json(
-    url.endsWith("/roadmaps/" + ROADMAP) ? served : { items: [], total: 0 },
+    url.split("?")[0].endsWith("/roadmaps/" + ROADMAP) ? served : { items: [], total: 0 },
   );
 }
 beforeEach(() => {
@@ -124,6 +124,10 @@ it("collapses the sections whose steps are all done, keeping the rest as they ar
     ],
   };
   const first = view("outline");
+  await screen.findByText("Child");
+  await userEvent.click(
+    screen.getByRole("checkbox", { name: "Hide done steps" }),
+  );
   expect(await screen.findByText("Released")).toBeVisible();
   const collapseDone = screen.getByRole("button", { name: "Collapse done" });
   await userEvent.click(collapseDone);
@@ -153,12 +157,12 @@ it("applies prominent state classes to step containers, status dots, and status 
   const select = screen.getByRole("combobox", { name: "Progress for Solo" });
   expect(select).toHaveClass("status-select", "open");
   expect(select).toHaveAttribute("data-status", "open");
-  // Only work items wait: a step keeps its four states.
+  // Steps offer open, doing, blocked, parked, and done (only work items wait).
   expect(
     within(select)
       .getAllByRole("option")
       .map((option) => option.getAttribute("value")),
-  ).toEqual(["open", "doing", "blocked", "done"]);
+  ).toEqual(["open", "doing", "blocked", "parked", "done"]);
   const soloStep = screen.getByText("Solo").closest(".step");
   expect(soloStep).toHaveClass("step", "status-open");
   expect(soloStep?.querySelector(".status-dot.open")).not.toBeNull();
@@ -281,6 +285,9 @@ it("shows retired steps at their places in the outline only when asked", async (
   const outline = await screen.findByRole("region", { name: "Plan outline" });
   await within(outline).findByText("Child");
   expect(within(outline).queryByText("Old idea")).toBeNull();
+  await userEvent.click(
+    within(outline).getByRole("checkbox", { name: "Hide done steps" }),
+  );
   await userEvent.click(
     within(outline).getByRole("checkbox", { name: "Show retired steps" }),
   );
@@ -786,7 +793,7 @@ it("never shows the last roadmap's agents on another roadmap while that one's lo
         roster: { items: [WRITER], total: 1 },
       });
     }
-    if (url.endsWith("/roadmaps/" + OTHER))
+    if (url.split("?")[0].endsWith("/roadmaps/" + OTHER))
       return Response.json({ ...road, id: OTHER, title: "Other plan" });
     return respond(input);
   });
@@ -856,12 +863,12 @@ it("says when it cannot tell who works on the roadmap, and keeps the plan", asyn
   expect(within(section).queryByText(/No agent has worked/)).toBeNull();
 });
 
-it("toggles done steps on and off in the outline, remembers the preference, and keeps folding working", async () => {
+it("hides done and parked steps by default in the outline, remembers toggles, and keeps folding working", async () => {
   const SHIPPED = "aaaaaaaa-0000-4000-8000-000000000004";
   const RELEASED = "aaaaaaaa-0000-4000-8000-000000000005";
   const DONE_CHILD = "aaaaaaaa-0000-4000-8000-000000000006";
-  const GATED_PARENT = "aaaaaaaa-0000-4000-8000-000000000007";
-  const GATED_CHILD = "aaaaaaaa-0000-4000-8000-000000000008";
+  const PARKED_PARENT = "aaaaaaaa-0000-4000-8000-000000000007";
+  const PARKED_CHILD = "aaaaaaaa-0000-4000-8000-000000000008";
   served = {
     ...road,
     steps: [
@@ -871,44 +878,32 @@ it("toggles done steps on and off in the outline, remembers the preference, and 
       { ...step(SOLO, "Solo done", null), status: "done" },
       { ...step(SHIPPED, "Shipped", null), status: "done" },
       { ...step(RELEASED, "Released", SHIPPED), status: "done" },
-      { ...step(GATED_PARENT, "Gated parent", null), status: "doing" },
-      { ...step(GATED_CHILD, "Gated child", GATED_PARENT), status: "done" },
+      { ...step(PARKED_PARENT, "Parked phase", null), status: "parked" },
+      { ...step(PARKED_CHILD, "Parked leaf", PARKED_PARENT), status: "parked" },
     ],
   };
 
   const first = view("outline");
   const outline = await screen.findByRole("region", { name: "Plan outline" });
-  expect(within(outline).getByText("Done child")).toBeVisible();
-  expect(within(outline).getByText("Solo done")).toBeVisible();
-  expect(within(outline).getByText("Shipped")).toBeVisible();
-  expect(within(outline).getByText("Released")).toBeVisible();
-  expect(within(outline).getByText("Gated child")).toBeVisible();
-
   const hideDone = within(outline).getByRole("checkbox", {
     name: "Hide done steps",
   });
-  expect(hideDone).not.toBeChecked();
-  expect(
-    within(outline).getByRole("button", { name: "Collapse done" }),
-  ).toBeEnabled();
-
-  await userEvent.click(hideDone);
+  const hideParked = within(outline).getByRole("checkbox", {
+    name: "Hide parked steps",
+  });
+  // Both done and parked steps are hidden by default.
   expect(hideDone).toBeChecked();
-  // Done leaves, done children, and fully done parent sections are hidden.
+  expect(hideParked).toBeChecked();
   expect(within(outline).queryByText("Done child")).toBeNull();
   expect(within(outline).queryByText("Solo done")).toBeNull();
   expect(within(outline).queryByText("Shipped")).toBeNull();
   expect(within(outline).queryByText("Released")).toBeNull();
-  expect(within(outline).queryByText("Gated child")).toBeNull();
-  // Non-done steps stay visible; a non-done parent whose children are all done loses its fold toggle.
+  expect(within(outline).queryByText("Parked phase")).toBeNull();
+  expect(within(outline).queryByText("Parked leaf")).toBeNull();
   expect(within(outline).getByText("Parent")).toBeVisible();
   expect(within(outline).getByText("Child")).toBeVisible();
-  expect(within(outline).getByText("Gated parent")).toBeVisible();
-  expect(
-    within(outline).queryByRole("button", { name: "Collapse Gated parent" }),
-  ).toBeNull();
 
-  // Folding still works for remaining visible parents while Hide done steps is active.
+  // Folding still works for remaining visible parents while Hide done/parked are active.
   expect(
     within(outline).getByRole("button", { name: "Collapse done" }),
   ).toBeDisabled();
@@ -925,27 +920,29 @@ it("toggles done steps on and off in the outline, remembers the preference, and 
   );
   expect(within(outline).getByText("Child")).toBeVisible();
 
-  // Preference persists when reopened.
+  // Toggling off Hide done and Hide parked reveals them and persists.
+  await userEvent.click(hideDone);
+  await userEvent.click(hideParked);
+  expect(within(outline).getByText("Done child")).toBeVisible();
+  expect(within(outline).getByText("Solo done")).toBeVisible();
+  expect(within(outline).getByText("Shipped")).toBeVisible();
+  expect(within(outline).getByText("Released")).toBeVisible();
+  expect(within(outline).getByText("Parked phase")).toBeVisible();
+  expect(within(outline).getByText("Parked leaf")).toBeVisible();
+
   first.unmount();
   const second = view("outline");
   const reopened = await screen.findByRole("region", { name: "Plan outline" });
   expect(
     within(reopened).getByRole("checkbox", { name: "Hide done steps" }),
-  ).toBeChecked();
-  expect(within(reopened).queryByText("Solo done")).toBeNull();
-  expect(within(reopened).getByText("Child")).toBeVisible();
-
-  // Toggling off restores all done steps.
-  await userEvent.click(
-    within(reopened).getByRole("checkbox", { name: "Hide done steps" }),
-  );
-  expect(within(reopened).getByText("Done child")).toBeVisible();
+  ).not.toBeChecked();
+  expect(
+    within(reopened).getByRole("checkbox", { name: "Hide parked steps" }),
+  ).not.toBeChecked();
   expect(within(reopened).getByText("Solo done")).toBeVisible();
-  expect(within(reopened).getByText("Shipped")).toBeVisible();
-  expect(within(reopened).getByText("Released")).toBeVisible();
-  expect(within(reopened).getByText("Gated child")).toBeVisible();
+  expect(within(reopened).getByText("Parked leaf")).toBeVisible();
 
-  // Clear filters resets Hide done steps as well.
+  // Re-hiding and clicking Clear filters shows everything again.
   await userEvent.click(
     within(reopened).getByRole("checkbox", { name: "Hide done steps" }),
   );
@@ -960,7 +957,7 @@ it("toggles done steps on and off in the outline, remembers the preference, and 
   second.unmount();
 });
 
-it("shows an empty message when Hide done steps hides every step, and handles retired steps", async () => {
+it("shows an empty message when Hide done/parked hides every step, and handles retired steps", async () => {
   served = {
     ...road,
     steps: [
@@ -981,10 +978,9 @@ it("shows an empty message when Hide done steps hides every step, and handles re
 
   view("outline");
   const outline = await screen.findByRole("region", { name: "Plan outline" });
-  await userEvent.click(
-    within(outline).getByRole("checkbox", { name: "Hide done steps" }),
-  );
-  expect(within(outline).getByText("All steps are done.")).toBeVisible();
+  expect(
+    within(outline).getByText("All steps are done or parked."),
+  ).toBeVisible();
 
   // With Show retired steps checked, non-done retired steps show while done retired steps stay hidden.
   await userEvent.click(
@@ -995,7 +991,7 @@ it("shows an empty message when Hide done steps hides every step, and handles re
 
   // Combined with another filter that matches nothing, shows the filter empty state.
   await userEvent.click(
-    within(outline).getByRole("checkbox", { name: "Open gates only" }),
+    within(outline).getByRole("checkbox", { name: "Multi-repo leaves only" }),
   );
   expect(
     within(outline).getByText("No steps match the current filters."),

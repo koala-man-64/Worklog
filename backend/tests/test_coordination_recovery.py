@@ -206,9 +206,10 @@ def test_populated_current_main_upgrades_without_losing_records(tmp_path, operat
         recovery.restore_database(target, source, tmp_path / "backups")
         # Candidate files are read-only, and all original identities remain in them.
         assert records_by_table(source, before) == before
-    # v25 and v26 drop the plan import and task tables, empty here.
-    assert before.pop("plan_imports") == []
-    assert before.pop("tasks") == []
+    # v25, v26 and v46 drop tables empty here.
+    for dropped_table in ("plan_imports", "tasks", "file_references", "discussion_acknowledgements", "discussion_targets", "discussion_requests"):
+        if dropped_table in before:
+            assert before.pop(dropped_table) == []
     after = records_by_table(target, before)
     if operation == "restore":
         assert after["settings"] != before["settings"]

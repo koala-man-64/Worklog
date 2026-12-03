@@ -21,7 +21,10 @@ const views = [
     label: "For agents",
     name: "Agent guide",
     markdown: agentGuide,
-    section: { slug: "8-errors", text: "8. Errors" },
+    section: {
+      slug: "4-key-semantics-to-get-right",
+      text: "4. Key semantics to get right",
+    },
   },
 ];
 

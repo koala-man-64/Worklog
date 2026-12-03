@@ -225,11 +225,10 @@ def test_today_entries_carry_rank_and_what_their_tabs_hold(client):
     gone = ok(write(client, "POST", "/links", {"ownerType": "item", "ownerId": first["id"], "url": "https://example.com/b"}))
     ok(write(client, "POST", f"/links/{gone['id']}/archive", {"revision": gone["revision"]}))
     ok(write(client, "POST", f"/attachments?ownerType=item&ownerId={first['id']}&name=a.txt", content=b"evidence", headers={"Content-Type": "text/plain"}))
-    ok(write(client, "POST", "/references", {"itemId": first["id"], "path": "C:\\work\\a.txt"}))
     ok(write(client, "POST", "/notes", {"ownerType": "item", "ownerId": first["id"], "title": "Scratchpad", "text": "Context"}))
     ok(write(client, "POST", "/notes", {"ownerType": "item", "ownerId": second["id"], "title": "Scratchpad", "text": "  \n"}))
     entries = {e["item"]["title"]: e for e in client.get(f"/api/v1/days/{day}").json()["entries"]}
-    assert entries["First"]["counts"] == {"links": 1, "files": 2, "scratchpad": True}
+    assert entries["First"]["counts"] == {"links": 1, "files": 1, "scratchpad": True}
     assert entries["Second"]["counts"] == {"links": 0, "files": 0, "scratchpad": False}
     assert (entries["Second"]["item"]["rank"], entries["First"]["item"]["rank"]) == (1, 2)
     patch(client, first["id"], status="done")

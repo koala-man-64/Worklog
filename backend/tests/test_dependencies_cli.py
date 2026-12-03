@@ -148,6 +148,6 @@ def test_context_scope_does_not_accept_agent(requests):
 )
 def test_route_allowlist_excludes_shared_writes_and_other_dependency_routes(requests, method, path):
     client = cli.AgentClient(token="private-agent-token")
-    with pytest.raises(ValueError, match="outside proposal/read scope"):
+    with pytest.raises(ValueError, match="outside allowed agent scope"):
         client.request(method, path)
     assert not requests

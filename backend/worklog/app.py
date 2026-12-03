@@ -25,7 +25,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, blockers, gates, git_activity, locations, operations, policy, support
+from . import __version__, blockers, git_activity, locations, operations, policy, support
 from . import models as m
 from . import responses as out
 from .active_sessions import running_sessions
@@ -49,14 +49,14 @@ from .deliverable_api import install_deliverable_routes
 from .dependency_api import install_dependency_routes
 from .discussion_api import install_discussion_routes
 from .discussions import bind_credential, communication_actor, registered_by, registered_chats
-from .gate_api import install_gate_routes
+from .dispatch_api import install_dispatch_routes
 from .guard import RequestGuard, error_response, read_body
 from .lease_api import install_lease_routes
 from .leases import LeaseService
 from .live_api import install_live_routes
 from .local_session_discovery import discover_local_sessions
 from .maintenance import prune_receipts
-from .plans import PlanService, recently_done, step_family, step_place
+from .plans import PlanService, prune_step_tree, recently_done, step_family, step_place
 from .proposal_current import current_values
 from .proposals import (
     ProposalService,
@@ -103,7 +103,6 @@ from .todo_api import install_todo_routes
 from .transcripts import MESSAGE_LIMIT, TranscriptReader, TranscriptRoots
 from .usage import FILE as USAGE_FILE
 from .usage import Usage, UsageMiddleware, catalog, live_report
-from .wave_api import install_wave_routes
 
 logger = logging.getLogger("worklog")
 
@@ -507,7 +506,6 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
         with db.read() as c:
             return support.note_detail(c, identity)
 
-    @app.get("/api/v1/references/{identity}", response_model=out.FileReference)
     @app.get("/api/v1/links/{identity}", response_model=out.WebLink)
     @app.get("/api/v1/chats/{identity}", response_model=out.TrackedChat)
     @app.get("/api/v1/github/{identity}", response_model=out.GithubReference)
@@ -516,7 +514,6 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     def supporting_detail(identity: str, request: Request) -> dict:
         resource = request.url.path.split("/")[-2]
         table = {
-            "references": "file_references",
             "links": "web_links",
             "chats": "agent_chats",
             "github": "github_refs",
@@ -536,10 +533,6 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     @app.patch("/api/v1/notes/{identity}", response_model=out.Note)
     def update_note(identity: str, request: Request, body: m.NoteUpdate) -> dict:
         return apply(request, "note.update", {**body.model_dump(exclude_unset=True), "id": identity})
-
-    @app.post("/api/v1/references", response_model=out.FileReference)
-    def create_reference(request: Request, body: m.ReferenceCreate) -> dict:
-        return apply(request, "reference.create", body.model_dump(), create=True)
 
     @app.post("/api/v1/links", response_model=out.WebLink)
     def create_link(request: Request, body: m.LinkCreate) -> dict:
@@ -654,10 +647,10 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     # moved behind the others to keep from shadowing them.
     # Each answers with the record as it stands after, as its read does; a GitHub reference also
     # names the chat that made it, as its owner's list does.
-    written = {"note": out.Note, "reference": out.FileReference, "attachment": out.Attachment,
+    written = {"note": out.Note, "attachment": out.Attachment,
                "link": out.WebLink, "chat": out.TrackedChat, "github": out.ListedGithubReference,
                "question": out.Question, "decision": out.Decision}
-    for resource, kind in {"notes": "note", "references": "reference", "attachments": "attachment",
+    for resource, kind in {"notes": "note", "attachments": "attachment",
                            "links": "link", "chats": "chat", "github": "github", "questions": "question",
                            "decisions": "decision"}.items():
         for verb in ("archive", "recover"):
@@ -727,17 +720,36 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
         return apply(request, "roadmap.create", body.model_dump(), create=True)
 
     @app.get("/api/v1/roadmaps/{identity}", response_model=out.Roadmap)
-    def roadmap_detail(identity: str) -> dict:
-        result = plans.detail(identity)
+    def roadmap_detail(
+        identity: str,
+        request: Request,
+        response: Response,
+        includeDone: bool = False,
+        includeParked: bool = False,
+        includeRetired: bool = False,
+        includeText: bool = False,
+    ) -> Any:
+        result = plans.detail(identity, include_text=includeText)
         with db.read() as c:
             result.update(support.for_owner(c, "roadmap", identity))
-            held = support.for_steps(c, identity)
-            for step in result["steps"]:
-                step.update(held.get(step["id"]) or {"notes": [], "attachments": []})
             active = active_work(c)
             mark_steps(c, result["steps"], active)
+            result["steps"] = prune_step_tree(
+                result["steps"],
+                include_done=includeDone,
+                include_parked=includeParked,
+                include_retired=includeRetired,
+            )
+            counts = support.step_support_counts(c, [step["id"] for step in result["steps"]])
+            for step in result["steps"]:
+                step.update(counts.get(step["id"]) or {"noteCount": 0, "attachmentCount": 0})
             result["workItems"] = work.items.roadmap_items(c, identity, active)
             result["people"] = people_on(c, "roadmap", [identity]).get(identity, [])
+        tag = '"' + hashlib.sha256(json.dumps(result, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:32] + '"'
+        given = {part.strip().removeprefix("W/") for part in request.headers.get("if-none-match", "").split(",")}
+        if tag in given:
+            return Response(status_code=304, headers={"ETag": tag})
+        response.headers["ETag"] = tag
         return result
 
     @app.get("/api/v1/roadmaps/{identity}/attachments", response_model=out.RoadmapAttachments)
@@ -781,8 +793,20 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
             return {"waiting": waiting_on(c, identity), "recentlyDone": done}
 
     @app.get("/api/v1/roadmaps/{identity}/outline", response_model=out.RoadmapOutline)
-    def roadmap_outline(identity: str) -> dict:
-        return plans.outline(identity)
+    def roadmap_outline(
+        identity: str,
+        includeDone: bool = False,
+        includeParked: bool = False,
+        parentId: str | None = None,
+        limit: int = Query(200, ge=1, le=2000),
+    ) -> dict:
+        return plans.outline(
+            identity,
+            include_done=includeDone,
+            include_parked=includeParked,
+            parent_id=parentId,
+            limit=limit,
+        )
 
     @app.post("/api/v1/roadmaps/{identity}/revisions", response_model=out.SavedRoadmap)
     def roadmap_revise(identity: str, request: Request, body: m.RoadmapRevision) -> dict:
@@ -835,7 +859,6 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
                 "SELECT ch.* FROM agent_chats ch JOIN chat_steps cs ON cs.chat_id=ch.id WHERE cs.step_id=? ORDER BY cs.created_at,ch.id",
                 (identity,)).fetchall())
             return {**current, "roadmapId": row["roadmap_id"], **step_place(steps, identity), "chats": chats,
-                    "gates": gates.list_for_step(c, identity)["items"],
                     **support.for_owner(c, "step", identity)}
 
     @app.get("/api/v1/steps/{identity}/history", response_model=out.History)
@@ -1131,9 +1154,8 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     # Install concrete writes before the /{verb} routes.
     install_deliverable_routes(app, work.deliverables, apply)
     install_todo_routes(app, work.todos, apply)
-    install_gate_routes(app, db, apply)
     install_blocker_routes(app, db, mutate, apply)
-    install_wave_routes(app, db, mutate, proposals)
+    install_dispatch_routes(app, db, mutate, proposals)
 
     @app.post("/api/v1/roadmaps/{identity}/{verb}", response_model=out.SavedRoadmap)
     def roadmap_archive(identity: str, verb: str, request: Request, body: m.Expected) -> dict:

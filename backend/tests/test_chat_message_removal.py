@@ -171,7 +171,7 @@ def test_the_agent_command_line_has_no_chat_inbox():
     # v33's `inbox` reads Discussions (`GET /discussions/inbox`); the chat inbox v30 removed stays out of reach.
     client = cli.AgentClient("http://127.0.0.1:8893", "token")
     for method, path in (("GET", "/inbox"), ("POST", "/inbox/acknowledge")):
-        with pytest.raises(ValueError, match="outside proposal/read scope"):
+        with pytest.raises(ValueError, match="outside allowed agent scope"):
             client.request(method, path, {} if method == "POST" else None)
-    with pytest.raises(ValueError, match="outside proposal/read scope"):
+    with pytest.raises(ValueError, match="outside allowed agent scope"):
         client.request("POST", "/inbox/receive", {})

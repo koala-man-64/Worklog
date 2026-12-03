@@ -164,22 +164,6 @@ def test_proposal_current_resolves_lookup_context_and_concurrent_record_edits(cl
     assert new["state"] == "new" and staged["state"] == "staged" and staged["createdBy"] == 8
 
 
-def test_proposal_current_marks_an_archived_wave_unavailable(client):
-    roadmap = write(client, "POST", "/roadmaps", {"title": "Wave roadmap"}).json()
-    wave = write(client, "POST", f"/roadmaps/{roadmap['id']}/waves", {"name": "Archive me"}).json()
-    response = write(client, "POST", f"/waves/{wave['id']}/archive", {"revision": wave["revision"]})
-    assert response.status_code == 200, response.text
-    revision = response.json()["revision"]
-    proposal = write(client, "POST", "/proposals", {"title": "Wave changes", "rationale": "Preview", "operations": [
-        {"action": "wave.update", "payload": {"id": wave["id"], "revision": revision, "name": "Rename it"}},
-    ]}).json()
-    preview = client.get(f"/api/v1/proposals/{proposal['id']}/current")
-    assert preview.status_code == 200, preview.text
-    operation, = preview.json()["operations"]
-    assert operation["state"] == "unavailable" and not operation["conflict"]
-    assert "Recover this wave" in operation["issue"]
-
-
 def test_shared_search_routes_discussion_history_and_respects_archive(client):
     created = write(client, "POST", "/discussions", {"text": "Searchable handoff information"})
     assert created.status_code == 200, created.text
@@ -1040,10 +1024,11 @@ def test_roadmap_questions_are_answered_and_decisions_are_recorded(client):
     with zipfile.ZipFile(io.BytesIO(client.get("/api/v1/export").content)) as archive:
         assert {"records/roadmap_questions.json", "records/roadmap_decisions.json"} <= set(archive.namelist())
 
-    # Agents cannot write them directly, but can propose them for approval.
+    # Agents can ask questions directly (bookkeeping), while decisions still require proposals.
     cred = write(client, "POST", "/credentials", {"label": "Planning agent"}).json()
     headers = {"Authorization": "Bearer " + cred["token"]}
-    assert write(client, "POST", "/questions", {"roadmapId": roadmap["id"], "title": "Direct"}, headers=headers).status_code == 403
+    assert write(client, "POST", "/questions", {"roadmapId": roadmap["id"], "title": "Direct"}, headers=headers).status_code == 200
+    assert write(client, "POST", "/decisions", {"roadmapId": roadmap["id"], "title": "Direct decision"}, headers=headers).status_code == 403
     operations = [
         {"action": "question.create", "payload": {"roadmapId": roadmap["id"], "title": "Do we shard by tenant?"}},
         {"action": "decision.create", "payload": {"roadmapId": roadmap["id"], "title": "Defer sharding", "rationale": "Below 10 GB.", "decidedDate": "2026-10-30"}},

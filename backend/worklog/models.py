@@ -5,8 +5,10 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
 
 Revision = Annotated[StrictInt, Field(ge=0)]
-# A ticket's or a roadmap step's state.
+# A ticket's state.
 State = Literal["open", "doing", "blocked", "done"]
+# A roadmap step's state, which can also be parked/deferred.
+StepState = Literal["open", "doing", "blocked", "parked", "done"]
 # A work item's state, which can also be waiting on someone else (v15).
 ItemState = Literal["open", "doing", "waiting", "blocked", "done"]
 
@@ -84,11 +86,6 @@ class NoteUpdate(Expected):
     kind: NoteKind | None = None
     tags: list[str] | None = Field(default=None, max_length=20)
     pinned: StrictBool | None = None
-
-
-class ReferenceCreate(Command):
-    itemId: str
-    path: str
 
 
 class AttachmentCreate(Command):
@@ -184,10 +181,6 @@ class StepSessionPair(Command):
     agentAssignmentMode: AgentAssignmentMode = "none"
     agentId: str | None = Field(default=None, min_length=1, max_length=200)
     agentLabel: str | None = Field(default=None, min_length=1, max_length=200)
-
-
-class AgentChatOpen(Command):
-    targetId: str = Field(min_length=1, max_length=200)
 
 
 class ChatUpdate(Expected):
@@ -422,13 +415,11 @@ class Restore(Expected):
 
 
 class Progress(Expected):
-    status: State
+    status: StepState
+    cascade: StrictBool = False
 
 
 WorkClass = Literal["", "stabilization", "critical_path", "standard", "refactor", "gate"]
-WaveStatus = Literal["planning", "active", "completed", "cancelled"]
-FreezeStatus = Literal["open", "batching", "frozen"]
-RepinStatus = Literal["pending", "in_progress", "verified", "waived"]
 
 
 class StepUpdate(Expected):
@@ -469,14 +460,13 @@ class SplitChild(Command):
     outcome: str = ""
     repositoryIds: list[str] = Field(default_factory=list, max_length=100)
     workClass: WorkClass | None = None
-    status: State | None = None
+    status: StepState | None = None
 
 
 class StepSplit(Expected):
     """revision is the target leaf step's own. Creates single-repo child steps under it."""
     children: list[SplitChild] = Field(min_length=2, max_length=50)
     clearParentRepositories: StrictBool = True
-    inheritWaves: StrictBool = True
     rehomeToChildIndex: Annotated[StrictInt, Field(ge=0)] | None = None
 
 
@@ -484,59 +474,6 @@ class StepMove(Expected):
     """revision is the roadmap's own. Moves one step to another parent or position."""
     parentId: str | None = None
     position: Annotated[StrictInt, Field(ge=0)] | None = None
-
-
-class WaveRepoSpec(Command):
-    repositoryId: str
-    tier: Annotated[StrictInt, Field(ge=1, le=9)] | None = None
-
-
-class WaveCreate(Command):
-    name: str
-    summary: str = ""
-    stepIds: list[str] = Field(default_factory=list, max_length=2000)
-    repositories: list[WaveRepoSpec] = Field(default_factory=list, max_length=100)
-    openDiscussion: StrictBool = False
-
-
-class WaveUpdate(Expected):
-    name: str | None = None
-    summary: str | None = None
-    position: Annotated[StrictInt, Field(ge=0)] | None = None
-    repositories: list[WaveRepoSpec] | None = Field(default=None, max_length=100)
-
-
-class WaveStepsUpdate(Expected):
-    mode: Literal["replace", "add", "remove"] = "replace"
-    stepIds: list[str] = Field(default_factory=list, max_length=2000)
-
-
-class WaveStatusChange(Expected):
-    status: WaveStatus
-
-
-class WaveFreezeUpdate(Expected):
-    repositoryId: str
-    freezeStatus: FreezeStatus
-    frozenRef: str = ""
-    notes: str = ""
-
-
-class WaveRepinReport(Command):
-    upstreamRepoId: str
-    consumerRepoId: str
-    pinnedRef: str = ""
-    prUrl: str = ""
-    commitSha: str = ""
-
-
-class WaveRepinVerify(Expected):
-    upstreamRepoId: str
-    consumerRepoId: str
-    status: RepinStatus
-    pinnedRef: str | None = None
-    prUrl: str | None = None
-    commitSha: str | None = None
 
 
 class Operation(Command):
@@ -547,10 +484,8 @@ class Operation(Command):
                     "roadmap.create", "roadmap.revise", "roadmap.move", "progress.set", "step.update",
                     "step.create", "step.split", "step.move",
                     "blocker.update", "blocker.resolve", "blocker.reopen",
-                    "gate.create", "gate.update", "gate.pass", "gate.reopen",
                     "deliverable.create", "deliverable.update", "deliverable.submit", "deliverable.accept", "deliverable.reopen",
                     "todo_list.create", "todo_list.update", "todo_item.create", "todo_item.update",
-                    "wave.create", "wave.update", "wave.steps",
                     "person.create", "person.update", "person.archive", "person.recover",
                     "person.link", "person.unlink",
                     "link.create", "link.update", "link.archive", "link.recover", "attachment.create",

@@ -9,7 +9,6 @@ const verb = (archived: boolean) => (archived ? "archive" : "recover");
 /** The records whose routes archive and recover them as /{kind}/{id}/archive and /recover. */
 export type ArchiveKind =
   | "notes"
-  | "references"
   | "attachments"
   | "links"
   | "chats"
@@ -198,8 +197,6 @@ export const commands = {
       "POST",
       body,
     ),
-  createReference: (body: Schema["ReferenceCreate"]) =>
-    request<Answer<"/api/v1/references", "post">>("/references", "POST", body),
   /** Keeps a copy of the file, named as it is, on the record. */
   uploadAttachment: (ownerType: string, ownerId: string, file: File) =>
     request<Answer<"/api/v1/attachments", "post">>(
@@ -350,11 +347,14 @@ export const commands = {
       "POST",
       body,
     ),
-  setStepProgress: (id: string, body: Schema["Progress"]) =>
+  setStepProgress: (
+    id: string,
+    body: Omit<Schema["Progress"], "cascade"> & { cascade?: boolean },
+  ) =>
     request<Answer<"/api/v1/steps/{identity}/progress", "patch">>(
       `/steps/${id}/progress`,
       "PATCH",
-      body,
+      { cascade: false, ...body },
     ),
   reportBlocker: (stepId: string, body: Schema["BlockerCreate"]) =>
     request<Answer<"/api/v1/steps/{identity}/blockers", "post">>(
@@ -375,99 +375,6 @@ export const commands = {
   ) =>
     request<Schema["StepBlocker"]>(
       `/blockers/${encodeURIComponent(id)}/${transition}`,
-      "POST",
-      body,
-    ),
-  createStepGate: (stepId: string, body: Schema["GateCreate"]) =>
-    request<Answer<"/api/v1/steps/{identity}/gates", "post">>(
-      `/steps/${encodeURIComponent(stepId)}/gates`,
-      "POST",
-      body,
-    ),
-  updateGate: (id: string, body: Schema["GateUpdate"]) =>
-    request<Answer<"/api/v1/gates/{identity}", "patch">>(
-      `/gates/${encodeURIComponent(id)}`,
-      "PATCH",
-      body,
-    ),
-  passGate: (id: string, body: Schema["GatePass"]) =>
-    request<Answer<"/api/v1/gates/{identity}/pass", "post">>(
-      `/gates/${encodeURIComponent(id)}/pass`,
-      "POST",
-      body,
-    ),
-  waiveGate: (id: string, body: Schema["GateWaive"]) =>
-    request<Answer<"/api/v1/gates/{identity}/waive", "post">>(
-      `/gates/${encodeURIComponent(id)}/waive`,
-      "POST",
-      body,
-    ),
-  reopenGate: (id: string, body: Schema["GateReopen"]) =>
-    request<Answer<"/api/v1/gates/{identity}/reopen", "post">>(
-      `/gates/${encodeURIComponent(id)}/reopen`,
-      "POST",
-      body,
-    ),
-  setGateArchived: (id: string, archived: boolean, body: Schema["Expected"]) => {
-    const gateId = encodeURIComponent(id);
-    return archived
-      ? request<Answer<"/api/v1/gates/{identity}/archive", "post">>(
-          `/gates/${gateId}/archive`,
-          "POST",
-          body,
-        )
-      : request<Answer<"/api/v1/gates/{identity}/recover", "post">>(
-          `/gates/${gateId}/recover`,
-          "POST",
-          body,
-        );
-  },
-  // Synchronized release waves.
-  createWave: (roadmapId: string, body: Schema["WaveCreate"]) =>
-    request<Answer<"/api/v1/roadmaps/{identity}/waves", "post">>(
-      `/roadmaps/${roadmapId}/waves`,
-      "POST",
-      body,
-    ),
-  updateWave: (id: string, body: Schema["WaveUpdate"]) =>
-    request<Answer<"/api/v1/waves/{identity}", "patch">>(
-      `/waves/${id}`,
-      "PATCH",
-      body,
-    ),
-  setWaveSteps: (id: string, body: Schema["WaveStepsUpdate"]) =>
-    request<Answer<"/api/v1/waves/{identity}/steps", "post">>(
-      `/waves/${id}/steps`,
-      "POST",
-      body,
-    ),
-  setWaveStatus: (id: string, body: Schema["WaveStatusChange"]) =>
-    request<Answer<"/api/v1/waves/{identity}/status", "post">>(
-      `/waves/${id}/status`,
-      "POST",
-      body,
-    ),
-  setWaveFreeze: (id: string, body: Schema["WaveFreezeUpdate"]) =>
-    request<Answer<"/api/v1/waves/{identity}/freeze", "post">>(
-      `/waves/${id}/freeze`,
-      "POST",
-      body,
-    ),
-  reportWaveRepin: (id: string, body: Schema["WaveRepinReport"]) =>
-    request<Answer<"/api/v1/waves/{identity}/repins/report", "post">>(
-      `/waves/${id}/repins/report`,
-      "POST",
-      body,
-    ),
-  verifyWaveRepin: (id: string, body: Schema["WaveRepinVerify"]) =>
-    request<Answer<"/api/v1/waves/{identity}/repins/verify", "post">>(
-      `/waves/${id}/repins/verify`,
-      "POST",
-      body,
-    ),
-  setWaveArchived: (id: string, archived: boolean, body: Schema["Expected"]) =>
-    request<Answer<"/api/v1/waves/{identity}/{verb}", "post">>(
-      `/waves/${id}/${verb(archived)}`,
       "POST",
       body,
     ),

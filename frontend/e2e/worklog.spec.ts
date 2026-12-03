@@ -165,7 +165,7 @@ test("roadmap immutable revisions and mobile navigation", async ({ page }) => {
     page.getByRole("heading", { name: "Settings", exact: true }),
   ).toBeVisible();
 });
-test("scratchpad, paths, attachments and archive recovery persist", async ({
+test("scratchpad, attachments and archive recovery persist", async ({
   page,
 }) => {
   await page.goto("/#work");
@@ -174,25 +174,12 @@ test("scratchpad, paths, attachments and archive recovery persist", async ({
   await page.getByRole("button", { name: "Add work", exact: true }).click();
   await page.getByRole("textbox", { name: "Filter work by text" }).fill(title);
   await page.getByRole("link", { name: title, exact: true }).click();
-  await page
-    .getByRole("button", { name: "Reference a local file", exact: true })
-    .click();
-  await page
-    .getByRole("textbox", { name: "Local path", exact: true })
-    .fill("C:\\Projects\\example.txt");
-  await page.getByRole("button", { name: "Add path", exact: true }).click();
-  await expect(
-    page.getByText("C:\\Projects\\example.txt", { exact: true }),
-  ).toBeVisible();
   const scratchpad = page.locator(".scratchpad");
   await scratchpad
     .getByRole("textbox", { name: "Scratchpad (Markdown)", exact: true })
     .fill("## Durable context\n\n- [x] Captured");
   await scratchpad.getByRole("button", { name: "Save now" }).click();
   await expect(scratchpad.getByRole("status")).toHaveText("Saved");
-  await page
-    .getByRole("button", { name: "Attach a copy", exact: true })
-    .click();
   await page.getByLabel("Attach a file").setInputFiles({
     name: "evidence.txt",
     mimeType: "text/plain",
@@ -924,7 +911,9 @@ test("a step's text edited alone survives a structure draft's rebase", async ({
   await expect(
     page.getByRole("button", { name: "Edit structure" }),
   ).toBeVisible();
-  const plan = await (await page.request.get(`/api/v1/roadmaps/${id}`)).json();
+  const plan = await (
+    await page.request.get(`/api/v1/roadmaps/${id}?includeText=true`)
+  ).json();
   const by = (title: string) =>
     plan.steps.find((s: { title: string }) => s.title === title);
   expect(by("Leaf one, renamed").revision).toBe(2);
@@ -1354,6 +1343,9 @@ test("the roadmap outline toggles done steps on and off and remembers the choice
   const { id } = await created.json();
   await page.goto(`/#roadmaps/${id}/outline`);
   const outline = page.getByRole("region", { name: "Plan outline" });
+  const hideDone = outline.getByRole("checkbox", { name: "Hide done steps" });
+  // Hide done steps defaults to checked so finished subtrees stay out of the way.
+  await expect(hideDone).toBeChecked();
   await expect(outline.getByRole("link", { name: "Shipped task" })).toBeVisible();
   await outline
     .getByRole("combobox", { name: "Progress for Shipped task" })
@@ -1361,41 +1353,31 @@ test("the roadmap outline toggles done steps on and off and remembers the choice
   await outline
     .getByRole("combobox", { name: "Progress for Finished task" })
     .selectOption("done");
-  await expect(
-    outline.getByRole("combobox", { name: "Progress for Completed phase" }),
-  ).toHaveValue("done");
-
-  const hideDone = outline.getByRole("checkbox", { name: "Hide done steps" });
-  await expect(hideDone).not.toBeChecked();
-  await hideDone.check();
-  await expect(hideDone).toBeChecked();
   await expect(outline.getByRole("link", { name: "Completed phase" })).toHaveCount(0);
   await expect(outline.getByRole("link", { name: "Shipped task" })).toHaveCount(0);
   await expect(outline.getByRole("link", { name: "Finished task" })).toHaveCount(0);
   await expect(outline.getByRole("link", { name: "Active phase" })).toBeVisible();
   await expect(outline.getByRole("link", { name: "Remaining task" })).toBeVisible();
 
+  await hideDone.uncheck();
+  await expect(
+    outline.getByRole("combobox", { name: "Progress for Completed phase" }),
+  ).toHaveValue("done");
+
   await page.reload();
   const reloadedOutline = page.getByRole("region", { name: "Plan outline" });
   const reloadedToggle = reloadedOutline.getByRole("checkbox", {
     name: "Hide done steps",
   });
-  await expect(reloadedToggle).toBeChecked();
+  await expect(reloadedToggle).not.toBeChecked();
+  await expect(
+    reloadedOutline.getByRole("link", { name: "Completed phase" }),
+  ).toBeVisible();
+  await reloadedToggle.check();
   await expect(
     reloadedOutline.getByRole("link", { name: "Completed phase" }),
   ).toHaveCount(0);
   await expect(
     reloadedOutline.getByRole("link", { name: "Remaining task" }),
-  ).toBeVisible();
-
-  await reloadedToggle.uncheck();
-  await expect(
-    reloadedOutline.getByRole("link", { name: "Completed phase" }),
-  ).toBeVisible();
-  await expect(
-    reloadedOutline.getByRole("link", { name: "Shipped task" }),
-  ).toBeVisible();
-  await expect(
-    reloadedOutline.getByRole("link", { name: "Finished task" }),
   ).toBeVisible();
 });

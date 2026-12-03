@@ -284,7 +284,7 @@ def test_the_cli_sends_no_call_the_table_refuses_and_can_make_every_agent_write(
         except Sent:
             pass
         except ValueError as exc:
-            assert "outside proposal/read scope" in str(exc), exc
+            assert "outside allowed agent scope" in str(exc), exc
             continue
         decided = policy.decide(app.router.routes, request_scope(method, path, query))
         assert decided is not None and policy.agent_may(decided), f"The CLI sends {method} {path}{query}, which the table gives {decided}"

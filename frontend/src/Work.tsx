@@ -665,13 +665,11 @@ export function ItemDetail({ id }: { id: string }) {
         ownerType="item"
         ownerId={id}
         files={item.attachments}
-        references={item.references ?? []}
       />
       <RecoverRecords
         groups={[
           // Archived notes are read under the scratchpad: beside it, one could only be refused.
           { label: "Files", path: "attachments", records: item.attachments },
-          { label: "Paths", path: "references", records: item.references },
           { label: "Links", path: "links", records: item.links ?? [] },
           {
             label: "Agent chats",

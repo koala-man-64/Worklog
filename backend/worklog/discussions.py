@@ -336,8 +336,7 @@ class DiscussionService:
     def _contexts(c: sqlite3.Connection, discussion_id: str) -> list[dict]:
         rows = c.execute("""SELECT context_type,context_id FROM discussion_contexts WHERE discussion_id=?
             UNION SELECT r.context_type,r.context_id FROM discussion_roles r JOIN discussion_messages m ON m.on_behalf_of_role_id=r.id WHERE m.discussion_id=?
-            UNION SELECT r.context_type,r.context_id FROM discussion_roles r JOIN discussion_targets t ON t.kind='role' AND t.recipient_id=r.id JOIN discussion_messages m ON m.id=t.message_id WHERE m.discussion_id=?
-            ORDER BY context_type,context_id""", (discussion_id, discussion_id, discussion_id)).fetchall()
+            ORDER BY context_type,context_id""", (discussion_id, discussion_id)).fetchall()
         return [{"type": row[0], "id": row[1]} for row in rows]
 
     @staticmethod
@@ -478,7 +477,15 @@ class DiscussionService:
         return builtins.list(recipients)
 
     def message(self, c: sqlite3.Connection, identity: str, actor: dict) -> dict:
-        m = self._get(c, "discussion_messages", identity)
+        m = c.execute("SELECT * FROM discussion_messages WHERE id=?", (identity,)).fetchone()
+        if m is None:
+            if c.execute("SELECT 1 FROM discussions WHERE id=?", (identity,)).fetchone() is not None:
+                raise AppError(
+                    404,
+                    "not_found",
+                    "Message not found; this ID is a discussion thread (omit --message to read the thread)",
+                )
+            raise AppError(404, "not_found", "Discussion message not found")
         return {"id": m["id"], "discussionId": m["discussion_id"], "text": m["text"],
                 "authorId": m["author_id"], "authorLabel": m["author_label"], "authorKind": m["author_kind"],
                 "createdAt": m["created_at"], "chatId": m["chat_id"], "onBehalfOfRoleId": m["on_behalf_of_role_id"],
@@ -648,18 +655,17 @@ class DiscussionService:
     def _discussion_scope(scope: tuple[str, str] | None) -> tuple[str, list]:
         if scope is None:
             return "1=1", []
-        # A role-addressed or role-owned message belongs to its work context even
+        # A role-owned message belongs to its work context even
         # when the original discussion has no explicit context link.
         clause = """(EXISTS(SELECT 1 FROM discussion_contexts dc WHERE dc.discussion_id=d.id AND dc.context_type=? AND dc.context_id=?) OR
-            EXISTS(SELECT 1 FROM discussion_messages m JOIN discussion_roles sr ON sr.id=m.on_behalf_of_role_id WHERE m.discussion_id=d.id AND sr.context_type=? AND sr.context_id=?) OR
-            EXISTS(SELECT 1 FROM discussion_messages m JOIN discussion_targets t ON t.message_id=m.id JOIN discussion_roles tr ON t.kind='role' AND tr.id=t.recipient_id WHERE m.discussion_id=d.id AND tr.context_type=? AND tr.context_id=?))"""
-        return clause, [*scope, *scope, *scope]
+            EXISTS(SELECT 1 FROM discussion_messages m JOIN discussion_roles sr ON sr.id=m.on_behalf_of_role_id WHERE m.discussion_id=d.id AND sr.context_type=? AND sr.context_id=?))"""
+        return clause, [*scope, *scope]
 
     @staticmethod
     def _roadmap_scope(roadmap_id: str) -> tuple[str, list]:
         """The threads within a roadmap: those tagged with it, a sub-roadmap of it at any depth, a step
         of one of them or a work item on one of them (a work item's step places it before its own
-        roadmap, as on Live), and those a role in one of those contexts wrote or was asked in, as
+        roadmap, as on Live), and those a role in one of those contexts wrote in, as
         `_discussion_scope` counts them. Archived sub-roadmaps and retired steps keep their threads.
         An unknown roadmap finds nothing, as an unknown context does."""
         clause = """d.id IN(WITH RECURSIVE tree(id) AS(SELECT id FROM roadmaps WHERE id=?
@@ -670,10 +676,7 @@ class DiscussionService:
                     WHERE COALESCE((SELECT s.roadmap_id FROM steps s WHERE s.id=w.step_id),w.roadmap_id) IN(SELECT id FROM tree))
             SELECT dc.discussion_id FROM discussion_contexts dc JOIN within ON within.type=dc.context_type AND within.id=dc.context_id
             UNION SELECT m.discussion_id FROM discussion_messages m JOIN discussion_roles sr ON sr.id=m.on_behalf_of_role_id
-                JOIN within ON within.type=sr.context_type AND within.id=sr.context_id
-            UNION SELECT m.discussion_id FROM discussion_messages m JOIN discussion_targets t ON t.message_id=m.id
-                JOIN discussion_roles tr ON t.kind='role' AND tr.id=t.recipient_id
-                JOIN within ON within.type=tr.context_type AND within.id=tr.context_id)"""
+                JOIN within ON within.type=sr.context_type AND within.id=sr.context_id)"""
         return clause, [text(roadmap_id, "roadmapId", required=True, limit=500)]
 
     def list(self, c: sqlite3.Connection, actor: dict, *, view: str = "all", q: str = "",

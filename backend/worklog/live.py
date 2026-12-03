@@ -1008,8 +1008,6 @@ class LiveService:
         home_discussions = DiscussionService.home_discussions(c, include_repo_ids)
         slot_summaries = repository_slot_summaries(c, include_repo_ids)
         doing_by_repo: dict[str, int] = defaultdict(int)
-        frozen_wave_by_repo: dict[str, str] = {}
-        pending_repins_by_repo: dict[str, int] = defaultdict(int)
         if include_repo_ids:
             parent_step_ids = {s["parent_id"] for s in steps_list if not s["retired"] and s["parent_id"]}
             doing_leaf_ids = {
@@ -1028,25 +1026,6 @@ class LiveService:
             for row in c.execute("SELECT step_id,repository_id FROM step_repositories"):
                 if row["repository_id"] in include_repo_ids and row["step_id"] in doing_leaf_ids:
                     doing_by_repo[row["repository_id"]] += 1
-            for row in c.execute(
-                "SELECT wr.repository_id,w.name,w.roadmap_id FROM wave_repositories wr "
-                "JOIN waves w ON w.id=wr.wave_id "
-                "WHERE wr.freeze_status='frozen' AND w.archived=0 AND w.status IN ('active','planning') "
-                "ORDER BY w.status='active' DESC,w.position,w.id"
-            ):
-                if row["repository_id"] in include_repo_ids and (scoped is None or row["roadmap_id"] in scoped):
-                    frozen_wave_by_repo.setdefault(row["repository_id"], row["name"])
-            for row in c.execute(
-                "SELECT rp.upstream_repo_id,rp.consumer_repo_id,w.roadmap_id FROM wave_repins rp "
-                "JOIN waves w ON w.id=rp.wave_id "
-                "WHERE rp.status IN ('pending','in_progress') AND w.archived=0 AND w.status IN ('active','planning')"
-            ):
-                if scoped is not None and row["roadmap_id"] not in scoped:
-                    continue
-                if row["upstream_repo_id"] in include_repo_ids:
-                    pending_repins_by_repo[row["upstream_repo_id"]] += 1
-                if row["consumer_repo_id"] in include_repo_ids and row["consumer_repo_id"] != row["upstream_repo_id"]:
-                    pending_repins_by_repo[row["consumer_repo_id"]] += 1
         open_branches: dict[str, set[str]] = defaultdict(set)
         overlap_by_repo: dict[str, set[str]] = defaultdict(set)
         for participation in participations:
@@ -1080,7 +1059,7 @@ class LiveService:
             eff_cap = int(wip_cap) if wip_cap is not None else (int(slot_info["maxActiveLeases"]) if slot_info.get("configured") else None)
             doing_steps = int(doing_by_repo.get(rid, 0))
             active_leases = int(slot_info.get("activeCount", 0))
-            over_cap = bool(eff_cap is not None and (len(overlap_agents) > eff_cap or active_leases > eff_cap or doing_steps > eff_cap))
+            over_cap = bool(eff_cap is not None and (len(overlap_agents) > eff_cap or active_leases > eff_cap))
             repo_nodes.append(
                 {
                     "id": rid,
@@ -1096,8 +1075,6 @@ class LiveService:
                     "tier": repository["tier"],
                     "doingStepCount": doing_steps,
                     "overWipCap": over_cap,
-                    "frozenWaveName": frozen_wave_by_repo.get(rid),
-                    "pendingRepinsCount": int(pending_repins_by_repo.get(rid, 0)),
                     "maxActiveLeases": int(slot_info.get("maxActiveLeases", 2)),
                     "activeLeases": active_leases,
                     "queuedLeases": int(slot_info.get("queuedCount", 0)),
@@ -1812,7 +1789,6 @@ class LiveService:
                 and (
                     repository["overlapCount"] > eff_cap
                     or repository["activeLeases"] > eff_cap
-                    or repository["doingStepCount"] > eff_cap
                 )
             )
             repository["branches"] = list(

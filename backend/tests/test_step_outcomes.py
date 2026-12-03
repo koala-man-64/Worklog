@@ -52,7 +52,7 @@ def plan(client):  # noqa: F811
 
 
 def steps(client, plan):  # noqa: F811
-    return {s["title"]: s for s in ok(read(client, f"/roadmaps/{plan['id']}"))["steps"]}
+    return {s["title"]: s for s in ok(read(client, f"/roadmaps/{plan['id']}?includeText=true&includeDone=true&includeParked=true"))["steps"]}
 
 
 def test_a_new_step_takes_its_outcome_or_none(client, plan):  # noqa: F811

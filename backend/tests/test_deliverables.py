@@ -202,7 +202,7 @@ def test_parent_tree_rollup_backlinks_and_unrelated_step_rejection(client):
 def test_step_progress_and_empty_dispatch_do_not_gate_acceptance(client):
     roadmap = create_roadmap(client, steps=[{"title": "Build"}])
     step_id = roadmap["steps"][0]["id"]
-    assert ok(request(client, "GET", f"/roadmaps/{roadmap['id']}/waves"))["total"] == 0
+    assert ok(request(client, "GET", f"/roadmaps/{roadmap['id']}/dispatch"))["repoLanes"] == []
     deliverable = create_deliverable(
         client, roadmap["id"], stepIds=[step_id], requirements=[requirement("Build is complete", note="Reviewed output")]
     )

@@ -296,8 +296,6 @@ function isRepoContended(repo: LiveRepoNode) {
     repo.overWipCap ||
     repo.queuedLeases > 0 ||
     repo.dirtySlots > 0 ||
-    Boolean(repo.frozenWaveName) ||
-    repo.pendingRepinsCount > 0 ||
     repo.maxActiveLeases === 0
   );
 }

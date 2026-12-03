@@ -137,5 +137,5 @@ def test_the_agent_command_line_has_no_ties(capsys):
     assert "invalid choice: 'ties'" in capsys.readouterr().err
     client = cli.AgentClient("http://127.0.0.1:8893", "token")
     for method, route in (("GET", "/agent-links"), ("POST", "/agent-links"), ("POST", "/agent-links/unlink")):
-        with pytest.raises(ValueError, match="outside proposal/read scope"):
+        with pytest.raises(ValueError, match="outside allowed agent scope"):
             client.request(method, route, {})

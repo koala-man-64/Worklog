@@ -772,7 +772,7 @@ it("shows a step Active once an agent starts on it, without a reload", async () 
       const url = String(input);
       const json = (data: unknown) =>
         new Response(JSON.stringify(data), { status: 200 });
-      if (url.endsWith(`/roadmaps/${ROADMAP}`))
+      if (url.split("?")[0].endsWith(`/roadmaps/${ROADMAP}`))
         return json(
           roadmap(4, [A, { ...B, status: "doing", agentActive: working }, C]),
         );
@@ -794,11 +794,11 @@ it("never shows the last roadmap's steps while another roadmap loads", async () 
   const OTHER = "33333333-3333-4333-8333-333333333333";
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const url = String(input);
-    if (url.endsWith(`/roadmaps/${OTHER}`))
+    if (url.split("?")[0].endsWith(`/roadmaps/${OTHER}`))
       return new Promise<Response>(() => undefined);
     const json = (data: unknown) =>
       new Response(JSON.stringify(data), { status: 200 });
-    if (url.endsWith(`/roadmaps/${ROADMAP}`))
+    if (url.split("?")[0].endsWith(`/roadmaps/${ROADMAP}`))
       return json(roadmap(4, [A, B, C]));
     return json({ items: [], total: 0 });
   });

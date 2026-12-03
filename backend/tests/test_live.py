@@ -96,8 +96,7 @@ def reports(c, issued, key, item, at, *, repository=None, released=False):
 
 
 def asks(c, message, discussion, author, targets, at):
-    """A pending acknowledgement request. `author` is None for the person, else an issued
-    credential; each target is ("human", "local-user") or ("agent", agent ID)."""
+    """A plain discussion message (retired acknowledgement tables were dropped in v46)."""
     c.execute(
         INSERT_MESSAGE,
         (
@@ -113,15 +112,6 @@ def asks(c, message, discussion, author, targets, at):
             None,
         ),
     )
-    c.execute(
-        "INSERT INTO discussion_requests(message_id,mode,state) VALUES(?,?,?)",
-        (message, "all", "pending"),
-    )
-    for number, (kind, recipient) in enumerate(targets):
-        c.execute(
-            "INSERT INTO discussion_targets VALUES(?,?,?,?)",
-            (f"{message}-target-{number}", message, kind, recipient),
-        )
 
 
 def base_graph(client):
@@ -268,18 +258,6 @@ def test_live_communication_edges_pulses_sponsorship_and_waiting_proposal(client
             ),
         )
         c.execute(
-            "INSERT INTO discussion_requests(message_id,mode,state) VALUES(?,?,?)",
-            ("message", "all", "pending"),
-        )
-        c.execute(
-            "INSERT INTO discussion_targets VALUES(?,?,?,?)",
-            ("target", "message", "agent", second["agentId"]),
-        )
-        c.execute(
-            "INSERT INTO discussion_targets VALUES(?,?,?,?)",
-            ("human-target", "message", "human", "local-user"),
-        )
-        c.execute(
             "INSERT INTO discussion_roles VALUES(?,?,?,?,?,?,?,?,?,?)",
             (
                 "role",
@@ -308,14 +286,6 @@ def test_live_communication_edges_pulses_sponsorship_and_waiting_proposal(client
                 None,
                 None,
             ),
-        )
-        c.execute(
-            "INSERT INTO discussion_requests(message_id,mode,state) VALUES(?,?,?)",
-            ("role-message", "all", "pending"),
-        )
-        c.execute(
-            "INSERT INTO discussion_targets VALUES(?,?,?,?)",
-            ("role-target", "role-message", "role", "role"),
         )
         c.execute(
             "INSERT INTO discussion_role_offers VALUES(?,?,?,?,?,?,?,?,?)",
@@ -420,18 +390,8 @@ def test_live_communication_edges_pulses_sponsorship_and_waiting_proposal(client
         for edge in everyone["commEdges"]
         if edge["kind"] == "sponsorship"
     ] == [(first["agentId"], second["agentId"])]
-
-    acknowledged = stamp()
-    with client.app.state.db.transaction() as c:
-        c.execute(
-            "INSERT INTO discussion_acknowledgements VALUES(?,?,?,?,?,?,?,?,?)",
-            ("ack", "target", second["agentId"], "Agent B", "agent", None, None, acknowledged, 0),
-        )
-    satisfied = client.get("/api/v1/live").json()
-    assert all(edge["kind"] != "ack_request" for edge in satisfied["commEdges"])
-    assert all(pulse["kind"] != "ack_satisfied" for pulse in satisfied["pulses"])
-    assert satisfied["summary"] == pending["summary"]
-    assert satisfied["summary"]["waitingOnAgents"] == 1
+    assert all(edge["kind"] != "ack_request" for edge in everyone["commEdges"])
+    assert all(pulse["kind"] != "ack_satisfied" for pulse in everyone["pulses"])
 
 
 def test_live_scopes_subtree_rejects_unknown_and_controls_idle_agents(client):
