@@ -21,9 +21,8 @@ jobs:
   backend:
     name: Backend
     runs-on: windows-latest
-    # The whole suite took 15 to 19 minutes on windows-latest by 2026-11-24 and then passed 20; per-test
-    # bounds are roadmap step 9.2.
-    timeout-minutes: 30
+    # Sharded across 4 parallel workers with a 90s per-test timeout (roadmap step 9.6).
+    timeout-minutes: 25
     defaults:
       run:
         # Bash stops at the first failing command; multi-line pwsh steps only check the last one.
@@ -43,7 +42,7 @@ jobs:
           python -m pip install --no-input --no-deps --no-build-isolation -e .
           python -m pip check
       - name: Tests
-        run: python -m pytest -q
+        run: python tools/run_backend_tests.py --workers 4 --test-timeout 90
       - name: Lint
         run: python -m ruff check backend tools
       - name: Type check
