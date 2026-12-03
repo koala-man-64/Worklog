@@ -16,7 +16,7 @@ const ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const OTHER_ID = "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d";
 const CREATED_NOTE = /^An earlier change in this proposal creates this target/;
 function renderWithClient(ui: ReactNode) {
-  render(
+  return render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -303,11 +303,27 @@ it("opens a 349-operation proposal within the five-request budget", async () => 
     if (path === "/settings") return { requireProposalApproval: true };
     throw new Error("Unexpected request: " + path);
   });
-  renderWithClient(<Review selectedId={ID} />);
-  const lastHeading = await screen.findByRole("heading", { name: "Change 349: step.update" });
+  const { container } = renderWithClient(<Review selectedId={ID} />);
+  const lastRow = await screen.findByRole("button", { name: /Current title 347/ });
+  expect(lastRow).toBeVisible();
+  expect(lastRow).toHaveAttribute("aria-expanded", "false");
+  // Initial collapsed render stays well under 2,000 DOM elements.
+  expect(container.querySelectorAll("*").length).toBeLessThan(2000);
+  // Proposal-wide summary and approval scope are visible while collapsed.
+  const summaryRegion = screen.getByRole("region", { name: "Proposal summary" });
+  expect(summaryRegion).toHaveTextContent("349 operations");
+  expect(summaryRegion).toHaveTextContent("349 records");
+  expect(summaryRegion).toHaveTextContent("step.update × 347");
+  expect(screen.getByText(/Approval applies all 349 operations together \(349 records/)).toBeVisible();
+  // Expanding individual groups mounts their diffs on demand with zero extra API calls.
+  await userEvent.click(lastRow);
+  expect(lastRow).toHaveAttribute("aria-expanded", "true");
+  const lastHeading = screen.getByRole("heading", { name: "Change 349: step.update" });
   expect(lastHeading).toBeVisible();
   expect(lastHeading.closest("article")).toHaveTextContent("Current title 347");
+  await userEvent.click(screen.getByRole("button", { name: /Change 1 · repository\.create/ }));
   expect(screen.getByText(/^Already registered as/)).toHaveTextContent("Service");
+  await userEvent.click(screen.getByRole("button", { name: /Change 2 · note\.create/ }));
   expect(screen.getByText(/^This work item has a scratchpad/)).toBeVisible();
   expect(requestMock.mock.calls.map(([path]) => path).sort()).toEqual([
     detail,
@@ -1102,4 +1118,91 @@ it("integrates blocker, deliverable, step.split, and step.move previews cleanly"
   expect(within(moveOp).getByText("parentId")).toBeVisible();
   expect(within(moveOp).getByText("position")).toBeVisible();
   expect(within(moveOp).queryByText("revision")).toBeNull();
+});
+
+it("summarizes mixed changes, counts canonical record/fields once, and keeps collapsed warnings visible", async () => {
+  const stepA = "11111111-1111-4111-8111-111111111111";
+  const stepStale = "22222222-2222-4222-8222-222222222222";
+  const stepMissing = "33333333-3333-4333-8333-333333333333";
+  const operations = [
+    // Two edits to the same record & field count as 1 record and 1 distinct field change (excluding id/revision).
+    { action: "step.update", payload: { id: stepA, revision: 1, title: "Step A v2" } },
+    { action: "step.update", payload: { id: stepA, revision: 2, title: "Step A v3", outcome: "Clear result" } },
+    // Named @ref create + update group into 1 canonical record.
+    { action: "person.create", payload: { id: "@sam", name: "Sam" } },
+    { action: "person.update", payload: { id: "@sam", revision: 1, team: "Infra" } },
+    // Structural/lifecycle action.
+    { action: "progress.set", payload: { id: stepA, revision: 3, status: "doing" } },
+    // Stale target and unavailable target.
+    { action: "step.update", payload: { id: stepStale, revision: 1, title: "Stale edit" } },
+    { action: "step.update", payload: { id: stepMissing, revision: 1, title: "Missing edit" } },
+    // Pad to >10 operations so the proposal opens collapsed by default.
+    ...Array.from({ length: 4 }, (_, idx) => ({
+      action: "step.update",
+      payload: {
+        id: `44444444-4444-4444-8444-00000000000${idx + 1}`,
+        revision: 1,
+        title: `Extra updated ${idx + 1}`,
+      },
+    })),
+  ];
+  requestMock.mockImplementation(async (path: string) => {
+    if (path === `/proposals/${ID}`) {
+      return {
+        id: ID,
+        title: "Mixed summary fixture",
+        rationale: "",
+        status: "submitted",
+        revision: 2,
+        actorLabel: "Planner",
+        attachments: [],
+        operations,
+      };
+    }
+    if (path === `/proposals/${ID}/current`) {
+      return snapshot(2, [
+        { target: { type: "step", id: stepA, title: "Step A" }, currentRevision: 1, current: { id: stepA, revision: 1, title: "Step A", outcome: "" } },
+        { target: { type: "step", id: stepA, title: "Step A" }, currentRevision: 2, current: { id: stepA, revision: 1, title: "Step A", outcome: "" } },
+        { state: "new" },
+        { state: "staged", createdBy: 3, currentRevision: 1 },
+        { target: { type: "step", id: stepA, title: "Step A" }, currentRevision: 3, current: { id: stepA, revision: 1, status: "open" } },
+        { target: { type: "step", id: stepStale, title: "Stale step" }, conflict: true, currentRevision: 9, current: { id: stepStale, revision: 9, title: "Current stale" } },
+        { state: "unavailable", issue: "Step not found" },
+        ...Array.from({ length: 4 }, (_, idx) => ({
+          target: { type: "step", id: `44444444-4444-4444-8444-00000000000${idx + 1}`, title: `Extra ${idx + 1}` },
+          currentRevision: 1,
+          current: { title: `Extra ${idx + 1}` },
+        })),
+      ]);
+    }
+    if (path === `/proposals/${ID}/guardrails`) return { repositories: [], multiRepoSteps: [] };
+    if (path === "/settings") return { requireProposalApproval: true };
+    return { items: [], total: 0 };
+  });
+  renderWithClient(<Review selectedId={ID} />);
+  const summaryRegion = await screen.findByRole("region", { name: "Proposal summary" });
+  // 11 ops across 8 canonical records (stepA x3, @sam x2, stepStale, stepMissing, 4 extras).
+  expect(summaryRegion).toHaveTextContent("11 operations");
+  expect(summaryRegion).toHaveTextContent("8 records");
+  // Distinct fields: stepA(title, outcome, status)=3 + @sam(name, team)=2 + stepStale(title)=1 + stepMissing(title)=1 + 4 extras(title)=4 => 11.
+  expect(summaryRegion).toHaveTextContent("11 changed fields");
+  // Structural: person.create + progress.set = 2.
+  expect(summaryRegion).toHaveTextContent("2 structural/lifecycle");
+  expect(summaryRegion).toHaveTextContent("1 stale");
+  expect(summaryRegion).toHaveTextContent("1 unavailable");
+  expect(summaryRegion).toHaveTextContent(/Counts incomplete/);
+
+  // Stale and unavailable warnings stay visible while groups are collapsed.
+  expect(screen.getByText(/Change 6: stale target \(expected revision 1, current 9\)/)).toBeVisible();
+  expect(screen.getByText(/Change 7: Step not found/)).toBeVisible();
+
+  // Keyboard toggle expands the grouped Step A row preserving Changes 1, 2, 5 in order.
+  const stepAButton = screen.getByRole("button", { name: /Step A.*Changes 1, 2, 5/ });
+  expect(stepAButton).toHaveAttribute("aria-expanded", "false");
+  stepAButton.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(stepAButton).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("heading", { name: "Change 1: step.update" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Change 2: step.update" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Change 5: progress.set" })).toBeVisible();
 });

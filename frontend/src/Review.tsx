@@ -32,12 +32,17 @@ import {
   type AnalyzedOperation,
   type CurrentOperation,
   type FieldChange,
+  type OperationGroup,
   type ProposalCurrent,
+  type ProposalDiffSummary,
   type RoadmapReviseDiff,
   type StepReviseChange,
 } from "./reviewDiff";
 // The list is paged 50 at a time, as Pages moves.
 const PAGE = 50;
+// Proposals above this size open grouped and collapsed so large structural
+// reviews stay fast and compact until expanded on demand.
+const LARGE_PROPOSAL_THRESHOLD = 10;
 export function Review({ selectedId }: { selectedId?: string }) {
   const [status, setStatus] = useState("submitted");
   const [offset, setOffset] = useState(0);
@@ -102,6 +107,7 @@ export function Review({ selectedId }: { selectedId?: string }) {
       {!selected && <ErrorMessage error={proposals.error} />}
       {selected ? (
         <ProposalDetail
+          key={selected}
           id={selected}
           onBack={() => {
             location.hash = "review";
@@ -148,6 +154,9 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [decision, setDecision] = useState<
     "approve" | "reopen" | "reject" | null
   >(null);
+  const [groupOpenOverrides, setGroupOpenOverrides] = useState<
+    Record<string, boolean>
+  >({});
   const p = query.data;
   const revision = p?.revision;
   const guardrails = useQuery({
@@ -207,6 +216,26 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
       </>
     );
   const declared = analyzed.declared;
+  const { summary, groups } = analyzed;
+  const defaultExpanded = p.operations.length <= LARGE_PROPOSAL_THRESHOLD;
+  const isGroupExpanded = (groupKey: string) =>
+    groupOpenOverrides[groupKey] ?? defaultExpanded;
+  const toggleGroup = (groupKey: string) =>
+    setGroupOpenOverrides((prev) => ({
+      ...prev,
+      [groupKey]: !(prev[groupKey] ?? defaultExpanded),
+    }));
+  const expandAllGroups = () =>
+    setGroupOpenOverrides(
+      Object.fromEntries(groups.map((group) => [group.key, true])),
+    );
+  const collapseAllGroups = () =>
+    setGroupOpenOverrides(
+      Object.fromEntries(groups.map((group) => [group.key, false])),
+    );
+  const expandedCount = groups.filter((group) =>
+    isGroupExpanded(group.key),
+  ).length;
   const staleList = p.operations.flatMap((operation, index) => {
     const preview = previews?.[index];
     return preview?.conflict
@@ -237,25 +266,67 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
           </button>
         </p>
       )}
-      {analyzed.operations.map((item) => (
-        <OperationDiff
-          key={item.index}
-          number={item.number}
-          action={item.operation.action}
-          payload={item.operation.payload}
-          files={p.attachments ?? []}
-          preview={item.preview}
-          previewPending={previewBusy}
-          analyzed={item}
-          priorDeliverable={(target) =>
-            priorDeliverableState(p.operations, item.index, target)
-          }
-          createdBy={(name) => {
-            const at = declared.get(name);
-            return at !== undefined && at < item.index ? at + 1 : undefined;
-          }}
+      {p.operations.length > 0 && (
+        <ProposalSummaryBar
+          summary={summary}
+          groupCount={groups.length}
+          expandedCount={expandedCount}
+          onExpandAll={expandAllGroups}
+          onCollapseAll={collapseAllGroups}
         />
-      ))}
+      )}
+      {groups.map((group) => {
+        const expanded = isGroupExpanded(group.key);
+        const warningText = collapsedGroupWarning(group);
+        return (
+          <div
+            className={expanded ? "review-group expanded" : "review-group"}
+            key={group.key}
+          >
+            <button
+              type="button"
+              className="review-group-toggle"
+              aria-expanded={expanded}
+              onClick={() => toggleGroup(group.key)}
+            >
+              <span className="review-group-title">
+                {expanded ? "▾" : "▸"} {group.title}
+              </span>
+              <span className="review-group-meta">
+                {groupSummaryText(group)}
+              </span>
+            </button>
+            {!expanded && warningText && (
+              <p className="warning review-group-warning">{warningText}</p>
+            )}
+            {expanded && (
+              <div className="review-group-body">
+                {group.items.map((item) => (
+                  <OperationDiff
+                    key={item.index}
+                    number={item.number}
+                    action={item.operation.action}
+                    payload={item.operation.payload}
+                    files={p.attachments ?? []}
+                    preview={item.preview}
+                    previewPending={previewBusy}
+                    analyzed={item}
+                    priorDeliverable={(target) =>
+                      priorDeliverableState(p.operations, item.index, target)
+                    }
+                    createdBy={(name) => {
+                      const at = declared.get(name);
+                      return at !== undefined && at < item.index
+                        ? at + 1
+                        : undefined;
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
       {(p.attachments?.length ?? 0) > 0 && (
         <Files
           ownerType="proposal"
@@ -276,8 +347,17 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
             </p>
           )}
           <p>
-            Approval applies all operations together. If any target has changed,
-            the server keeps the proposal pending.
+            Approval applies all {summary.totalOperations}{" "}
+            {summary.totalOperations === 1 ? "operation" : "operations"}{" "}
+            together ({summary.distinctRecords}{" "}
+            {summary.distinctRecords === 1 ? "record" : "records"},{" "}
+            {summary.distinctFieldChanges} changed{" "}
+            {summary.distinctFieldChanges === 1 ? "field" : "fields"}
+            {summary.structuralChanges > 0
+              ? `, ${summary.structuralChanges} structural/lifecycle ${summary.structuralChanges === 1 ? "change" : "changes"}`
+              : ""}
+            {summary.incomplete ? "; counts incomplete" : ""}). If any target
+            has changed, the server keeps the proposal pending.
           </p>
           {decision ? (
             <>
@@ -340,6 +420,128 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
     </section>
   );
 }
+function groupSummaryText(group: OperationGroup): string {
+  const nums = group.items.map((item) => item.number);
+  const changeLabel =
+    nums.length === 1 ? `Change ${nums[0]}` : `Changes ${nums.join(", ")}`;
+  const actions = Array.from(
+    new Set(group.items.map((item) => item.operation.action)),
+  ).join(", ");
+  const fields =
+    group.changedFields.length > 0
+      ? group.changedFields.slice(0, 4).join(", ") +
+        (group.changedFields.length > 4
+          ? ` (+${group.changedFields.length - 4} more)`
+          : "")
+      : "no field changes";
+  return `${changeLabel} · ${actions} · ${fields}`;
+}
+
+function collapsedGroupWarning(group: OperationGroup): string | null {
+  const parts: string[] = [];
+  for (const item of group.items) {
+    if (item.isStale) {
+      parts.push(
+        `Change ${item.number}: stale target (expected revision ${String(item.operation.payload.revision)}, current ${String(item.preview?.currentRevision)})`,
+      );
+    } else if (item.isUnavailable) {
+      parts.push(
+        `Change ${item.number}: ${item.preview?.issue ?? "Target record not found"}`,
+      );
+    } else if (item.isInvalid) {
+      parts.push(
+        `Change ${item.number}: ${item.preview?.issue ?? "Malformed target"}`,
+      );
+    }
+  }
+  return parts.length > 0 ? parts.join("; ") : null;
+}
+
+function ProposalSummaryBar({
+  summary,
+  groupCount,
+  expandedCount,
+  onExpandAll,
+  onCollapseAll,
+}: {
+  summary: ProposalDiffSummary;
+  groupCount: number;
+  expandedCount: number;
+  onExpandAll: () => void;
+  onCollapseAll: () => void;
+}) {
+  const allExpanded = groupCount > 0 && expandedCount === groupCount;
+  const allCollapsed = expandedCount === 0;
+  return (
+    <section
+      className="proposal-summary"
+      aria-label="Proposal summary"
+    >
+      <div className="proposal-summary-stats">
+        <span>
+          <strong>{summary.totalOperations}</strong>{" "}
+          {summary.totalOperations === 1 ? "operation" : "operations"}
+        </span>
+        <span>
+          <strong>{summary.distinctRecords}</strong>{" "}
+          {summary.distinctRecords === 1 ? "record" : "records"}
+        </span>
+        <span>
+          <strong>{summary.distinctFieldChanges}</strong> changed{" "}
+          {summary.distinctFieldChanges === 1 ? "field" : "fields"}
+        </span>
+        <span>
+          <strong>{summary.structuralChanges}</strong> structural/lifecycle
+        </span>
+        {summary.staleTargets > 0 && (
+          <span className="summary-flag warning-flag">
+            <strong>{summary.staleTargets}</strong> stale
+          </span>
+        )}
+        {summary.unavailableTargets > 0 && (
+          <span className="summary-flag warning-flag">
+            <strong>{summary.unavailableTargets}</strong> unavailable
+          </span>
+        )}
+      </div>
+      <div className="proposal-summary-actions">
+        {summary.actionCounts.map(({ action, count }) => (
+          <span className="badge" key={action}>
+            {action} × {count}
+          </span>
+        ))}
+      </div>
+      {summary.incomplete && summary.incompleteReason && (
+        <p className="warning proposal-summary-incomplete">
+          {summary.incompleteReason}
+        </p>
+      )}
+      <div className="toolbar proposal-summary-controls">
+        <button
+          type="button"
+          className="quiet"
+          disabled={allExpanded}
+          onClick={onExpandAll}
+        >
+          Expand all
+        </button>
+        <button
+          type="button"
+          className="quiet"
+          disabled={allCollapsed}
+          onClick={onCollapseAll}
+        >
+          Collapse all
+        </button>
+        <span className="muted">
+          {expandedCount} of {groupCount}{" "}
+          {groupCount === 1 ? "group" : "groups"} expanded
+        </span>
+      </div>
+    </section>
+  );
+}
+
 function timestamp(value: string) {
   return <time dateTime={value}>{new Date(value).toLocaleString()}</time>;
 }
