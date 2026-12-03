@@ -59,7 +59,25 @@ def partition_tests(files: list[Path], workers: int) -> list[list[Path]]:
     return [sorted(bucket, key=lambda p: p.name) for bucket in buckets if bucket]
 
 
-def _run_shard(index: int, files: list[Path], extra_args: list[str], timeout_s: float) -> tuple[int, float, int, str, str]:
+def parse_shard(spec: str) -> tuple[int, int]:
+    """Parse 'K/N' (1-based shard index and total shard count)."""
+    parts = spec.split("/")
+    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
+        raise argparse.ArgumentTypeError("Shard must be formatted as K/N (for example 1/4)")
+    index, total = int(parts[0]), int(parts[1])
+    if total < 1 or index < 1 or index > total:
+        raise argparse.ArgumentTypeError(f"Shard {index}/{total} is out of range")
+    return index, total
+
+
+def _run_shard(
+    index: int,
+    files: list[Path],
+    extra_args: list[str],
+    timeout_s: float,
+    *,
+    stream: bool = False,
+) -> tuple[int, float, int, str, str]:
     basetemp = Path(tempfile.mkdtemp(prefix=f"worklog-pytest-shard-{index}-"))
     env = os.environ.copy()
     env.setdefault("WORKLOG_TEST_TIMEOUT_S", str(timeout_s))
@@ -74,6 +92,10 @@ def _run_shard(index: int, files: list[Path], extra_args: list[str], timeout_s: 
     ]
     start = time.perf_counter()
     try:
+        if stream:
+            proc = subprocess.run(cmd, cwd=ROOT, env=env)
+            elapsed = time.perf_counter() - start
+            return index, elapsed, proc.returncode, "", ""
         proc = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True)
         elapsed = time.perf_counter() - start
         return index, elapsed, proc.returncode, proc.stdout, proc.stderr
@@ -84,6 +106,7 @@ def _run_shard(index: int, files: list[Path], extra_args: list[str], timeout_s: 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run backend pytest in parallel file shards.")
     parser.add_argument("--workers", type=int, default=min(4, max(1, os.cpu_count() or 2)))
+    parser.add_argument("--shard", type=parse_shard, default=None, help="Run a single K/N shard (for CI matrix jobs).")
     parser.add_argument("--test-timeout", type=float, default=90.0)
     args, extra = parser.parse_known_args(argv)
 
@@ -91,6 +114,23 @@ def main(argv: list[str] | None = None) -> int:
     if not files:
         print("No backend test files found.", file=sys.stderr)
         return 1
+
+    if args.shard is not None:
+        shard_index, shard_total = args.shard
+        shards = partition_tests(files, shard_total)
+        if shard_index > len(shards):
+            print(f"Shard {shard_index}/{shard_total} has no test files.", flush=True)
+            return 0
+        chosen = shards[shard_index - 1]
+        print(
+            f"Running backend shard {shard_index}/{shard_total} "
+            f"({len(chosen)}/{len(files)} test files, per-test timeout {args.test_timeout:g}s)...",
+            flush=True,
+        )
+        _, elapsed, rc, _, _ = _run_shard(shard_index, chosen, extra, args.test_timeout, stream=True)
+        print(f"Shard {shard_index}/{shard_total} finished with rc={rc} in {elapsed:.1f}s", flush=True)
+        return rc
+
     shards = partition_tests(files, args.workers)
     print(f"Running {len(files)} backend test files across {len(shards)} shards (per-test timeout {args.test_timeout:g}s)...", flush=True)
 

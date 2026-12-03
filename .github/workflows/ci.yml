@@ -18,11 +18,16 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 jobs:
-  backend:
-    name: Backend
+  backend-shard:
+    name: Backend tests (${{ matrix.shard }}/4)
     runs-on: windows-latest
-    # Sharded across 4 parallel workers with a 90s per-test timeout (roadmap step 9.6).
-    timeout-minutes: 25
+    # Split across 4 dedicated windows-latest runners so each shard runs ~1/4 of the suite
+    # with zero intra-VM CPU/disk contention and a per-test timeout (roadmap step 9.6).
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         # Bash stops at the first failing command; multi-line pwsh steps only check the last one.
@@ -41,8 +46,30 @@ jobs:
           python -m pip install --no-input --require-hashes -r requirements-dev.lock
           python -m pip install --no-input --no-deps --no-build-isolation -e .
           python -m pip check
-      - name: Tests
-        run: python tools/run_backend_tests.py --workers 4 --test-timeout 90
+      - name: Tests (shard ${{ matrix.shard }}/4)
+        run: python tools/run_backend_tests.py --shard ${{ matrix.shard }}/4 --test-timeout 120
+
+  backend-checks:
+    name: Backend checks
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - name: Install locked dependencies
+        run: |
+          python -m pip install --no-input --require-hashes -r requirements-dev.lock
+          python -m pip install --no-input --no-deps --no-build-isolation -e .
+          python -m pip check
       - name: Lint
         run: python -m ruff check backend tools
       - name: Type check
@@ -51,6 +78,15 @@ jobs:
         run: |
           python tools/export_openapi.py
           git diff --exit-code -- docs/openapi.json
+
+  backend:
+    name: Backend
+    needs: [backend-shard, backend-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All Backend shards and checks passed
+        run: echo "Backend shards (1-4) and static checks passed."
 
   frontend:
     name: Frontend

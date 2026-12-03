@@ -29,6 +29,7 @@ def test_partition_tests_covers_every_file_once():
     flattened = [p for shard in shards for p in shard]
     assert len(flattened) == len(files)
     assert set(flattened) == set(files)
+    assert runner.parse_shard("2/4") == (2, 4)
 
 
 def test_per_test_timeout_aborts_hung_test(tmp_path):
@@ -53,6 +54,7 @@ def test_per_test_timeout_aborts_hung_test(tmp_path):
         text=True,
     )
     elapsed = time.perf_counter() - start
-    assert proc.returncode != 0
+    # Exits with normal failure (1) or hard timeout (124), never pytest INTERNALERROR (3).
+    assert proc.returncode in {1, 124}
     assert elapsed < 10.0, f"Hung test took {elapsed:.1f}s to abort"
     assert "TIMEOUT:" in (proc.stderr + proc.stdout)

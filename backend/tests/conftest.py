@@ -45,14 +45,22 @@ def _test_timeout_seconds() -> float:
     return value if value > 0 else 0.0
 
 
+_ACTIVE_TIMEOUT_FIRED: threading.Event | None = None
+_ACTIVE_TIMEOUT_LABEL: str = ""
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
     """Bound each backend test so a hang fails promptly instead of burning the CI job timeout."""
+    global _ACTIVE_TIMEOUT_FIRED, _ACTIVE_TIMEOUT_LABEL
     timeout = _test_timeout_seconds()
     if timeout <= 0:
         yield
         return
     fired = threading.Event()
+    killer_holder: list[threading.Timer] = []
+    _ACTIVE_TIMEOUT_FIRED = fired
+    _ACTIVE_TIMEOUT_LABEL = f"Test exceeded {timeout:g}s timeout: {item.nodeid}"
 
     def _abort() -> None:
         fired.set()
@@ -68,9 +76,10 @@ def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
             print(banner, file=out, end="", flush=True)
             faulthandler.dump_traceback(file=out, all_threads=True)
         _thread.interrupt_main()
-        # If the main thread is blocked in C/OS I/O (including Windows time.sleep), exit hard.
+        # If the main thread is blocked in C/OS I/O (including Windows waits), exit hard.
         killer = threading.Timer(2.0, lambda: os._exit(124))
         killer.daemon = True
+        killer_holder.append(killer)
         killer.start()
 
     timer = threading.Timer(timeout, _abort)
@@ -80,8 +89,20 @@ def pytest_runtest_protocol(item: pytest.Item, nextitem: pytest.Item | None):
         yield
     finally:
         timer.cancel()
-        if fired.is_set():
-            pytest.fail(f"Test exceeded {timeout:g}s timeout: {item.nodeid}")
+        for killer in killer_holder:
+            killer.cancel()
+        _ACTIVE_TIMEOUT_FIRED = None
+        _ACTIVE_TIMEOUT_LABEL = ""
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_call(item: pytest.Item):
+    """Convert a timeout-triggered KeyboardInterrupt inside a test body into a clean test failure."""
+    outcome = yield
+    if _ACTIVE_TIMEOUT_FIRED is not None and _ACTIVE_TIMEOUT_FIRED.is_set():
+        exc = outcome.excinfo
+        if exc is not None and issubclass(exc[0], KeyboardInterrupt):
+            outcome.force_exception(TimeoutError(_ACTIVE_TIMEOUT_LABEL))
 
 
 @pytest.fixture(autouse=True)
