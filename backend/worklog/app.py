@@ -931,8 +931,8 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
         with db.read() as c:
             c.execute("BEGIN")
             current = today(setting(c, "timezone", "America/Chicago"))
-            activity = {**coordination.context_summaries(c, item_id=itemId, repository_id=repositoryId, limit=limit, offset=offset),
-                        "participations": coordination.participations(c, item_id=itemId, repository_id=repositoryId, limit=limit, offset=offset),
+            activity = {**coordination.context_summaries(c, item_id=itemId, repository_id=repositoryId, limit=limit, offset=offset, recent_only=summary),
+                        "participations": coordination.participations(c, item_id=itemId, repository_id=repositoryId, limit=limit, offset=offset, active_only=summary),
                         "updates": coordination.updates(c, item_id=itemId, repository_id=repositoryId,
                                                         limit=CONTEXT_UPDATES if summary else limit,
                                                         offset=0 if summary else offset),
@@ -948,6 +948,36 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
                                               "authorLabel": u["authorLabel"], "participationId": u["participationId"],
                                               "createdAt": u["createdAt"]} for u in updates["items"]],
                                    "total": updates["total"]}
+            repos = activity["repositories"]
+            activity["repositories"] = {
+                **repos,
+                "items": [{"id": r["id"], "name": r["name"], "url": r["url"], "discussionId": r["discussionId"],
+                           "tier": r["tier"], "archived": r["archived"]} for r in repos["items"]],
+            }
+            runs = activity["runs"]
+            activity["runs"] = {
+                **runs,
+                "items": [{"id": r["id"], "agentId": r["agentId"], "displayName": r["displayName"],
+                           "provider": r["provider"], "externalChatId": r["externalChatId"],
+                           "updatedAt": r["updatedAt"]} for r in runs["items"]],
+            }
+            parts = activity["participations"]
+            activity["participations"] = {
+                **parts,
+                "items": [{"id": p["id"], "runId": p["runId"], "itemId": p["itemId"], "stepId": p["stepId"],
+                           "description": first_line(p["description"], CONTEXT_LINE),
+                           "contexts": [{"repositoryId": ctx["repositoryId"], "repositoryName": ctx["repositoryName"],
+                                         "branch": ctx["branch"]} for ctx in p["contexts"]],
+                           "lastSeenAt": p["lastSeenAt"], "stale": p["stale"]} for p in parts["items"]],
+            }
+            tks = activity["tickets"]
+            activity["tickets"] = {
+                **tks,
+                "items": [{"id": t["id"], "number": t["number"], "key": t["key"], "title": t["title"],
+                           "status": t["status"], "priority": t["priority"], "kind": t["kind"],
+                           "assigneeId": t["assigneeId"], "itemId": t["itemId"],
+                           "commentCount": t["commentCount"]} for t in tks["items"]],
+            }
         return {"day": work.items.day(date or current),
                 "workItems": work.items.list(item_id=itemId, repository_id=repositoryId, limit=limit, offset=offset, summary=summary),
                 "roadmaps": plans.list(summary=summary), "people": work.people.list(summary=summary), **activity}

@@ -10421,6 +10421,23 @@
               "default": 200,
               "title": "Comments"
             }
+          },
+          {
+            "name": "commentsOffset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Commentsoffset"
+            }
           }
         ],
         "responses": {
@@ -17003,6 +17020,128 @@
         "title": "Context",
         "description": "A tag: a record of one kind by its id, or a ticket by its key or number."
       },
+      "ContextParticipation": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "runId": {
+            "type": "string",
+            "title": "Runid"
+          },
+          "itemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itemid"
+          },
+          "stepId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stepid"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "contexts": {
+            "items": {
+              "$ref": "#/components/schemas/ContextParticipationRepo"
+            },
+            "type": "array",
+            "title": "Contexts"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "title": "Lastseenat"
+          },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "runId",
+          "itemId",
+          "stepId",
+          "description",
+          "contexts",
+          "lastSeenAt",
+          "stale"
+        ],
+        "title": "ContextParticipation"
+      },
+      "ContextParticipationRepo": {
+        "properties": {
+          "repositoryId": {
+            "type": "string",
+            "title": "Repositoryid"
+          },
+          "repositoryName": {
+            "type": "string",
+            "title": "Repositoryname"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "repositoryId",
+          "repositoryName",
+          "branch"
+        ],
+        "title": "ContextParticipationRepo"
+      },
+      "ContextParticipations": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ContextParticipation"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ContextParticipations"
+      },
       "ContextPeople": {
         "properties": {
           "items": {
@@ -17043,6 +17182,91 @@
           "name"
         ],
         "title": "ContextPerson"
+      },
+      "ContextRepositories": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ContextRepository"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ContextRepositories"
+      },
+      "ContextRepository": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "discussionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discussionid"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "discussionId",
+          "tier",
+          "archived"
+        ],
+        "title": "ContextRepository"
       },
       "ContextRoadmap": {
         "properties": {
@@ -17090,6 +17314,84 @@
         ],
         "title": "ContextRoadmaps"
       },
+      "ContextRun": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "agentId": {
+            "type": "string",
+            "title": "Agentid"
+          },
+          "displayName": {
+            "type": "string",
+            "title": "Displayname"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "externalChatId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Externalchatid"
+          },
+          "updatedAt": {
+            "type": "string",
+            "title": "Updatedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "agentId",
+          "displayName",
+          "provider",
+          "externalChatId",
+          "updatedAt"
+        ],
+        "title": "ContextRun"
+      },
+      "ContextRuns": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ContextRun"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ContextRuns"
+      },
       "ContextSummary": {
         "properties": {
           "day": {
@@ -17108,19 +17410,19 @@
             "$ref": "#/components/schemas/OpenProposals"
           },
           "repositories": {
-            "$ref": "#/components/schemas/Repositories"
+            "$ref": "#/components/schemas/ContextRepositories"
           },
           "runs": {
-            "$ref": "#/components/schemas/AgentRuns"
+            "$ref": "#/components/schemas/ContextRuns"
           },
           "participations": {
-            "$ref": "#/components/schemas/Participations"
+            "$ref": "#/components/schemas/ContextParticipations"
           },
           "updates": {
             "$ref": "#/components/schemas/ContextUpdates"
           },
           "tickets": {
-            "$ref": "#/components/schemas/Tickets"
+            "$ref": "#/components/schemas/ContextTickets"
           },
           "resources": {
             "$ref": "#/components/schemas/Resources"
@@ -17142,7 +17444,7 @@
           "resources"
         ],
         "title": "ContextSummary",
-        "description": "What an agent reads first, by default (audit finding P3): titles, IDs and states. The work,\nplans and people by name; the latest ten updates, one line each; the day, who is at work where,\nthe open proposals, tickets and resources as the whole context gives them. detail=full answers\nthe whole context, and each record's own read its text."
+        "description": "What an agent reads first, by default (audit finding P3, step 5.10): compact titles, IDs\nand active states under 40 KB. Stale (>2h) participations and idle (>24h) runs are omitted from\nthe default summary; detail=full answers the whole context, and each record's own read its text."
       },
       "ContextTag": {
         "properties": {
@@ -17219,6 +17521,111 @@
         ],
         "title": "ContextTag",
         "description": "A record a discussion is tagged with, or that a role in it brings in, as record_kinds.summary\ngives it, with who added the tag and when. A missing record has a null title."
+      },
+      "ContextTicket": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "priority": {
+            "type": "string",
+            "title": "Priority"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "assigneeId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigneeid"
+          },
+          "itemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Itemid"
+          },
+          "commentCount": {
+            "type": "integer",
+            "title": "Commentcount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "key",
+          "title",
+          "status",
+          "priority",
+          "kind",
+          "assigneeId",
+          "itemId",
+          "commentCount"
+        ],
+        "title": "ContextTicket"
+      },
+      "ContextTickets": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ContextTicket"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ContextTickets"
       },
       "ContextUpdate": {
         "properties": {

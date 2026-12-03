@@ -3040,22 +3040,97 @@ class ContextUpdates(Answer):
     total: int
 
 
+class ContextRepository(Answer):
+    id: str
+    name: str
+    url: str
+    discussionId: str | None
+    tier: int | None
+    archived: bool
+
+
+class ContextRepositories(Answer):
+    items: list[ContextRepository]
+    total: int
+    limit: int
+    offset: int
+
+
+class ContextRun(Answer):
+    id: str
+    agentId: str
+    displayName: str
+    provider: str
+    externalChatId: str | None
+    updatedAt: str
+
+
+class ContextRuns(Answer):
+    items: list[ContextRun]
+    total: int
+    limit: int
+    offset: int
+
+
+class ContextParticipationRepo(Answer):
+    repositoryId: str
+    repositoryName: str
+    branch: str
+
+
+class ContextParticipation(Answer):
+    id: str
+    runId: str
+    itemId: str | None
+    stepId: str | None
+    description: str
+    contexts: list[ContextParticipationRepo]
+    lastSeenAt: str
+    stale: bool
+
+
+class ContextParticipations(Answer):
+    items: list[ContextParticipation]
+    total: int
+    limit: int
+    offset: int
+
+
+class ContextTicket(Answer):
+    id: str
+    number: int
+    key: str
+    title: str
+    status: str
+    priority: str
+    kind: str
+    assigneeId: str | None
+    itemId: str | None
+    commentCount: int
+
+
+class ContextTickets(Answer):
+    items: list[ContextTicket]
+    total: int
+    limit: int
+    offset: int
+
+
 class ContextSummary(Answer):
-    """What an agent reads first, by default (audit finding P3): titles, IDs and states. The work,
-    plans and people by name; the latest ten updates, one line each; the day, who is at work where,
-    the open proposals, tickets and resources as the whole context gives them. detail=full answers
-    the whole context, and each record's own read its text."""
+    """What an agent reads first, by default (audit finding P3, step 5.10): compact titles, IDs
+    and active states under 40 KB. Stale (>2h) participations and idle (>24h) runs are omitted from
+    the default summary; detail=full answers the whole context, and each record's own read its text."""
 
     day: Day
     workItems: ContextWorkItems
     roadmaps: ContextRoadmaps
     people: ContextPeople
     proposals: OpenProposals
-    repositories: Repositories
-    runs: AgentRuns
-    participations: Participations
+    repositories: ContextRepositories
+    runs: ContextRuns
+    participations: ContextParticipations
     updates: ContextUpdates
-    tickets: Tickets
+    tickets: ContextTickets
     resources: Resources
 
 
