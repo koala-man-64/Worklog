@@ -339,6 +339,44 @@ class AgentRegistry:
                 "runs": {"items": [{**CoordinationService.run_record(r), "chats": carried.get(r["external_chat_id"] or "", [])}
                                    for r in runs[:TIE_LIMIT]], "total": len(runs)}}
 
+    def roadmap_chat_ids(self, c: sqlite3.Connection, roadmap_id: str) -> set[str]:
+        """Non-archived chat IDs tied to this roadmap, its steps, or its active work items."""
+        item_ids = [
+            r[0]
+            for r in c.execute(
+                "SELECT w.id FROM work_items w LEFT JOIN steps s ON s.id=w.step_id "
+                "WHERE w.archived=0 AND COALESCE(s.roadmap_id,w.roadmap_id)=?",
+                (roadmap_id,),
+            )
+        ]
+        chat_ids = {
+            r[0]
+            for r in c.execute(
+                "SELECT chat_id FROM agent_chats WHERE archived=0 AND owner_type='roadmap' AND owner_id=?",
+                (roadmap_id,),
+            )
+        }
+        if item_ids:
+            chat_ids.update(
+                r[0]
+                for r in rows_in(
+                    c,
+                    "SELECT chat_id FROM agent_chats WHERE archived=0 AND owner_type='item' AND owner_id IN ({})",
+                    item_ids,
+                )
+            )
+        chat_ids.update(
+            r[0]
+            for r in c.execute(
+                "SELECT DISTINCT ac.chat_id FROM chat_steps cs "
+                "JOIN steps s ON s.id=cs.step_id "
+                "JOIN agent_chats ac ON ac.id=cs.chat_id "
+                "WHERE s.roadmap_id=? AND ac.archived=0",
+                (roadmap_id,),
+            )
+        )
+        return chat_ids
+
     def roadmap(self, c: sqlite3.Connection, roadmap_id: str, archived: Callable[[str], bool]) -> dict:
         """Who works on a roadmap now and on which of its steps, from current ties only.
 

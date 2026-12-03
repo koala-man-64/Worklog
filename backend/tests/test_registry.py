@@ -440,3 +440,28 @@ def test_rotation_keeps_one_identity_and_closing_runs_is_not_agent_activity(clie
     assert detail["runs"]["items"][0]["endReason"] == "credential_rotated"
     run(client, rotated)
     assert ok(get(client, "/agents"))["items"][0]["runCount"] == 2
+
+
+def test_roadmap_agents_scopes_transcript_archived_checks_to_target_roadmap(client, monkeypatch):
+    roadmap_a = ok(write(client, "/roadmaps", {"title": "Roadmap A", "steps": [{"title": "Step A"}]}))
+    roadmap_b = ok(write(client, "/roadmaps", {"title": "Roadmap B", "steps": [{"title": "Step B"}]}))
+    step_a = roadmap_a["steps"][0]["id"]
+    item_a = ok(write(client, "/work-items", {"title": "Item A", "roadmapId": roadmap_a["id"], "stepId": step_a}))
+    item_b = ok(write(client, "/work-items", {"title": "Item B", "roadmapId": roadmap_b["id"]}))
+
+    ok(write(client, "/chats", {"ownerType": "roadmap", "ownerId": roadmap_a["id"], "title": "A road chat", "chatId": "chat-a-roadmap"}))
+    ok(write(client, "/chats", {"ownerType": "item", "ownerId": item_a["id"], "title": "A item chat", "chatId": "chat-a-item"}))
+    ok(write(client, "/chats", {"ownerType": "roadmap", "ownerId": roadmap_b["id"], "title": "B road chat", "chatId": "chat-b-roadmap"}))
+    ok(write(client, "/chats", {"ownerType": "item", "ownerId": item_b["id"], "title": "B item chat", "chatId": "chat-b-item"}))
+
+    checked: list[str] = []
+
+    def record_archived(chat_id: str) -> bool:
+        checked.append(chat_id)
+        return False
+
+    monkeypatch.setattr(client.app.state.transcripts, "archived", record_archived)
+    ok(get(client, f"/roadmaps/{roadmap_a['id']}/agents"))
+    assert set(checked) == {"chat-a-roadmap", "chat-a-item"}
+    assert "chat-b-roadmap" not in checked
+    assert "chat-b-item" not in checked

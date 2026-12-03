@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -996,4 +997,59 @@ it("shows an empty message when Hide done/parked hides every step, and handles r
   expect(
     within(outline).getByText("No steps match the current filters."),
   ).toBeVisible();
+});
+
+it("pauses 30s roadmap agent polling while the browser tab is hidden", async () => {
+  vi.useFakeTimers();
+  const originalVisibility = Object.getOwnPropertyDescriptor(
+    Document.prototype,
+    "visibilityState",
+  );
+  let visibility: DocumentVisibilityState = "visible";
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    get: () => visibility,
+  });
+  try {
+    const fetchSpy = vi.mocked(globalThis.fetch);
+    const agentCalls = () =>
+      fetchSpy.mock.calls.filter(([input]) => String(input).endsWith(AGENTS)).length;
+
+    view("outline");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    const initialCount = agentCalls();
+    expect(initialCount).toBeGreaterThanOrEqual(1);
+
+    // Visible tab polls after 30s.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_100);
+    });
+    const afterVisiblePoll = agentCalls();
+    expect(afterVisiblePoll).toBeGreaterThan(initialCount);
+
+    // Hide tab -> no polling occurs across multiple 30s intervals.
+    visibility = "hidden";
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(95_000);
+    });
+    expect(agentCalls()).toBe(afterVisiblePoll);
+
+    // Return to visible tab -> polling resumes.
+    visibility = "visible";
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(30_100);
+    });
+    expect(agentCalls()).toBeGreaterThan(afterVisiblePoll);
+  } finally {
+    if (originalVisibility) {
+      Object.defineProperty(document, "visibilityState", originalVisibility);
+    } else {
+      delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+    }
+    vi.useRealTimers();
+  }
 });

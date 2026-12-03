@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   keepPreviousData,
   QueryClient as TanStackQueryClient,
@@ -57,6 +57,20 @@ export function dataQuery<T>(path: string, conditional = false) {
  * with `refreshMs`; pass false when another path's answer must never stand in, as for another
  * record's page.
  */
+function subscribeVisibility(callback: () => void) {
+  if (typeof document === "undefined") return () => undefined;
+  document.addEventListener("visibilitychange", callback);
+  return () => document.removeEventListener("visibilitychange", callback);
+}
+
+function isDocumentVisible() {
+  return typeof document === "undefined" || document.visibilityState !== "hidden";
+}
+
+function useDocumentVisible() {
+  return useSyncExternalStore(subscribeVisibility, isDocumentVisible, () => true);
+}
+
 export function useData<T>(
   path: string,
   /** How often to read again, in ms; or, from the latest answer, how often until the next. */
@@ -72,11 +86,14 @@ export function useData<T>(
     enabled?: boolean;
   } = {},
 ) {
+  const visible = useDocumentVisible();
   return useQuery({
     ...dataQuery<T>(path, conditional),
     enabled,
-    refetchInterval:
-      typeof refreshMs === "function"
+    refetchIntervalInBackground: false,
+    refetchInterval: !visible
+      ? false
+      : typeof refreshMs === "function"
         ? (query) => refreshMs(query.state.data as T | undefined)
         : refreshMs,
     placeholderData:
