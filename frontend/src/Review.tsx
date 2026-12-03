@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { download, request, getDataContext } from "./api";
 import { dataQuery, useData, useWrites } from "./hooks";
@@ -23,10 +23,21 @@ import { statusLabel } from "./ProposalHistory";
 import type {
   DeliverableDetail,
 } from "./deliverableTypes";
+import {
+  NAME,
+  analyzeProposal,
+  diffWords,
+  displayValue,
+  namesIn,
+  type AnalyzedOperation,
+  type CurrentOperation,
+  type FieldChange,
+  type ProposalCurrent,
+  type RoadmapReviseDiff,
+  type StepReviseChange,
+} from "./reviewDiff";
 // The list is paged 50 at a time, as Pages moves.
 const PAGE = 50;
-type ProposalCurrent = Answer<"/api/v1/proposals/{identity}/current">;
-type CurrentOperation = ProposalCurrent["operations"][number];
 export function Review({ selectedId }: { selectedId?: string }) {
   const [status, setStatus] = useState("submitted");
   const [offset, setOffset] = useState(0);
@@ -176,14 +187,26 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
     });
   }, [id, mismatch, reloadDetail, reloadPreview, revision, snapshot]);
 
-  if (!p)
+  const analyzed = useMemo(
+    () =>
+      p
+        ? analyzeProposal(p.operations, previews, {
+            previewPending: previewBusy,
+            previewError,
+            files: p.attachments ?? [],
+          })
+        : null,
+    [p, previews, previewBusy, previewError],
+  );
+
+  if (!p || !analyzed)
     return (
       <>
         <ErrorMessage error={query.error} />
         <p>Loading proposal…</p>
       </>
     );
-  const declared = declaredTargets(p.operations);
+  const declared = analyzed.declared;
   const staleList = p.operations.flatMap((operation, index) => {
     const preview = previews?.[index];
     return preview?.conflict
@@ -214,21 +237,22 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
           </button>
         </p>
       )}
-      {p.operations.map((op, index) => (
+      {analyzed.operations.map((item) => (
         <OperationDiff
-          key={index}
-          number={index + 1}
-          action={op.action}
-          payload={op.payload}
+          key={item.index}
+          number={item.number}
+          action={item.operation.action}
+          payload={item.operation.payload}
           files={p.attachments ?? []}
-          preview={previews?.[index]}
+          preview={item.preview}
           previewPending={previewBusy}
+          analyzed={item}
           priorDeliverable={(target) =>
-            priorDeliverableState(p.operations, index, target)
+            priorDeliverableState(p.operations, item.index, target)
           }
           createdBy={(name) => {
             const at = declared.get(name);
-            return at !== undefined && at < index ? at + 1 : undefined;
+            return at !== undefined && at < item.index ? at + 1 : undefined;
           }}
         />
       ))}
@@ -354,57 +378,6 @@ function Dates({
     </p>
   );
 }
-// A name a create gives its new record, such as @jane, which later changes in
-// the same proposal use in place of its ID until approval gives it one. The
-// server's rule (operations.NAME); it refuses a name nothing earlier declares.
-const NAME = /^@[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
-// The fields where a name can stand for a record's ID, as the server reads them.
-const NAME_FIELDS = new Set([
-  "id",
-  "itemId",
-  "roadmapId",
-  "stepId",
-  "waveId",
-  "parentId",
-  "personId",
-  "ownerId",
-  "targetId",
-  "repositoryIds",
-  "stepIds",
-  "deliverableId",
-  "todoListId",
-  "upstreamIds",
-]);
-function namesIn(key: string, value: unknown): string[] {
-  if (key === "target" && value && typeof value === "object") {
-    const id = (value as { id?: unknown }).id;
-    return typeof id === "string" && NAME.test(id) ? [id] : [];
-  }
-  if (!NAME_FIELDS.has(key)) return [];
-  return (Array.isArray(value) ? value : [value]).filter(
-    (v): v is string => typeof v === "string" && NAME.test(v),
-  );
-}
-// What a later operation may target before approval makes it: a step whose ID
-// roadmap.create or roadmap.revise chooses, or a record a create names. Maps
-// each to the first operation that declares it.
-function declaredTargets(operations: Operation[]) {
-  const first = new Map<string, number>();
-  operations.forEach(({ action, payload }, index) => {
-    if (action.endsWith(".create") && namesIn("id", payload.id).length) {
-      const name = payload.id as string;
-      if (!first.has(name)) first.set(name, index);
-    }
-    if (action !== "roadmap.create" && action !== "roadmap.revise") return;
-    if (!Array.isArray(payload.steps)) return;
-    for (const step of payload.steps as unknown[]) {
-      const id = (step as { id?: unknown } | null)?.id;
-      if (typeof id === "string" && !first.has(id)) first.set(id, index);
-    }
-  });
-  return first;
-}
-
 function priorDeliverableState(
   operations: Operation[],
   beforeIndex: number,
@@ -438,6 +411,7 @@ export function OperationDiff({
   createdBy,
   preview,
   previewPending,
+  analyzed,
 }: {
   number?: number;
   action: string;
@@ -447,7 +421,18 @@ export function OperationDiff({
   createdBy?: (name: string) => number | undefined;
   preview?: CurrentOperation;
   previewPending?: boolean;
+  analyzed?: AnalyzedOperation;
 }) {
+  const computed = useMemo(
+    () =>
+      analyzed ??
+      analyzeProposal(
+        [{ action, payload }],
+        preview ? [preview] : undefined,
+        { previewPending, files },
+      ).operations[0],
+    [analyzed, action, payload, preview, previewPending, files],
+  );
   const target = typeof payload.id === "string" ? payload.id : "";
   const creating = action.endsWith(".create");
   const before = preview?.current;
@@ -463,6 +448,11 @@ export function OperationDiff({
     action === "attachment.create"
       ? preview?.related?.find((record) => record.type === "resource")
       : undefined;
+  const { visibleFields, hiddenFieldCount, hiddenNames, reviseDiff } = computed;
+  const showNoFieldChanges =
+    visibleFields.length === 0 &&
+    hiddenFieldCount > 0 &&
+    !reviseDiff;
   return (
     <article className="operation">
       <h4>
@@ -540,36 +530,250 @@ export function OperationDiff({
           files={files ?? []}
         />
       )}
-      {Object.entries(payload).map(([key, value]) => (
-        <div className={isNew ? "diff-row new" : "diff-row"} key={key}>
-          <strong>{key}</strong>
-          {/* A new record has nothing to compare with, so its values take the row. */}
-          {!isNew && (
-            <div>
-              <small>Current</small>
-              <pre>
-                {key === "revision" && comparableRevision != null
-                  ? display(comparableRevision)
-                  : before && key in before
-                  ? display(before[key])
-                  : previewPending
-                    ? "Loading…"
-                    : "No current value"}
-              </pre>
-            </div>
-          )}
-          <div className="diff-after">
-            <small>Proposed</small>
-            <pre>{display(value)}</pre>
-            <NameNotes
-              names={namesIn(key, value)}
-              declares={creating && key === "id"}
-              createdBy={createdBy}
-            />
-          </div>
-        </div>
+      {hiddenNames.map(({ key, names, declares }) => (
+        <NameNotes
+          key={`hidden-${key}`}
+          names={names}
+          declares={declares}
+          createdBy={createdBy}
+        />
       ))}
+      {reviseDiff && <RoadmapReviseStepsDiff diff={reviseDiff} />}
+      {visibleFields.map((field) => (
+        <FieldDiffRow
+          key={field.key}
+          field={field}
+          creating={creating}
+          previewPending={previewPending}
+          createdBy={createdBy}
+        />
+      ))}
+      {showNoFieldChanges && (
+        <p className="muted">
+          No field changes ({hiddenFieldCount} unchanged{" "}
+          {hiddenFieldCount === 1 ? "field" : "fields"} hidden).
+        </p>
+      )}
     </article>
+  );
+}
+
+function FieldDiffRow({
+  field,
+  creating,
+  previewPending,
+  createdBy,
+}: {
+  field: FieldChange;
+  creating: boolean;
+  previewPending?: boolean;
+  createdBy?: (name: string) => number | undefined;
+}) {
+  const { key, beforeValue, afterValue, beforeMissing, isNewField } = field;
+  const afterText = displayValue(afterValue);
+  const parts =
+    !isNewField && !beforeMissing
+      ? diffWords(displayValue(beforeValue), afterText)
+      : null;
+  const hasRemoved = parts?.some((part) => part.kind === "removed") ?? false;
+  const hasAdded = parts?.some((part) => part.kind === "added") ?? false;
+
+  return (
+    <div className={isNewField ? "diff-row new" : "diff-row"}>
+      <strong>{key}</strong>
+      {/* A new record or unset staged field has nothing to compare with, so its values take the row. */}
+      {!isNewField && (
+        <div className="diff-before">
+          <div className="diff-head">
+            <small>Current</small>
+            {hasRemoved && (
+              <span
+                className="diff-marker removed"
+                title="Removed text"
+                aria-label="Removed"
+              >
+                −
+              </span>
+            )}
+          </div>
+          <pre>
+            {parts
+              ? parts.map((part, idx) =>
+                  part.kind === "added" ? null : part.kind === "removed" ? (
+                    <del className="diff-del" key={idx}>
+                      {part.text}
+                    </del>
+                  ) : (
+                    <span key={idx}>{part.text}</span>
+                  ),
+                )
+              : previewPending
+                ? "Loading…"
+                : "No current value"}
+          </pre>
+        </div>
+      )}
+      <div className="diff-after">
+        <div className="diff-head">
+          <small>Proposed</small>
+          {hasAdded && (
+            <span
+              className="diff-marker added"
+              title="Added text"
+              aria-label="Added"
+            >
+              +
+            </span>
+          )}
+        </div>
+        <pre>
+          {parts
+            ? parts.map((part, idx) =>
+                part.kind === "removed" ? null : part.kind === "added" ? (
+                  <ins className="diff-ins" key={idx}>
+                    {part.text}
+                  </ins>
+                ) : (
+                  <span key={idx}>{part.text}</span>
+                ),
+              )
+            : afterText}
+        </pre>
+        <NameNotes
+          names={namesIn(key, afterValue)}
+          declares={creating && key === "id"}
+          createdBy={createdBy}
+        />
+      </div>
+    </div>
+  );
+}
+
+const STEP_BADGE_LABELS: Record<StepReviseChange["kind"], string> = {
+  added: "+ Added",
+  changed: "~ Changed",
+  moved: "↕ Moved",
+  changed_and_moved: "~↕ Changed & moved",
+  retired: "− Retired",
+  restored: "↺ Restored",
+};
+
+function RoadmapReviseStepsDiff({ diff }: { diff: RoadmapReviseDiff }) {
+  if (diff.currentStepsUnavailable) {
+    return (
+      <p className="muted">
+        Current roadmap steps were unavailable for step-by-step comparison.
+      </p>
+    );
+  }
+  const summaryParts: string[] = [];
+  if (diff.addedCount > 0) summaryParts.push(`${diff.addedCount} added`);
+  if (diff.changedCount > 0) summaryParts.push(`${diff.changedCount} changed`);
+  if (diff.movedCount > 0) summaryParts.push(`${diff.movedCount} moved`);
+  if (diff.retiredCount > 0) summaryParts.push(`${diff.retiredCount} retired`);
+  if (diff.restoredCount > 0) summaryParts.push(`${diff.restoredCount} restored`);
+  const summaryLine =
+    summaryParts.length > 0
+      ? `Steps: ${summaryParts.join(" · ")}${diff.unchangedCount > 0 ? ` (${diff.unchangedCount} unchanged hidden)` : ""}`
+      : `Steps: no step changes (${diff.unchangedCount} unchanged hidden)`;
+
+  return (
+    <section className="revise-steps" aria-label="Roadmap step changes">
+      <p className="muted revise-steps-summary">{summaryLine}</p>
+      {diff.changes.length > 0 && (
+        <ul className="revise-step-list">
+          {diff.changes.map((change) => (
+            <li
+              key={change.key}
+              className={`revise-step revise-step-${change.kind}`}
+            >
+              <div className="revise-step-head">
+                <span className={`revise-step-badge ${change.kind}`}>
+                  {STEP_BADGE_LABELS[change.kind]}
+                </span>
+                {change.kind === "retired" ? (
+                  <del className="diff-del">{change.title}</del>
+                ) : change.kind === "added" ? (
+                  <ins className="diff-ins">{change.title}</ins>
+                ) : (
+                  <strong>{change.title}</strong>
+                )}
+              </div>
+              {change.parentChanged && (
+                <p className="muted revise-step-move">
+                  Moved from <strong>{change.parentBeforeLabel}</strong> to{" "}
+                  <strong>{change.parentAfterLabel}</strong>
+                </p>
+              )}
+              {!change.parentChanged && change.reordered && (
+                <p className="muted revise-step-move">
+                  Reordered under <strong>{change.parentAfterLabel}</strong>
+                </p>
+              )}
+              {change.kind === "retired" && change.parentBeforeLabel && (
+                <p className="muted revise-step-move">
+                  Was under <strong>{change.parentBeforeLabel}</strong>
+                </p>
+              )}
+              {change.kind === "added" && change.addedFields && (
+                <div className="revise-step-fields">
+                  {change.parentAfterLabel && (
+                    <p className="muted revise-step-move">
+                      Under <strong>{change.parentAfterLabel}</strong>
+                    </p>
+                  )}
+                  {(["outcome", "description", "workClass", "repositoryIds"] as const).map(
+                    (key) => {
+                      const val = change.addedFields?.[key];
+                      if (
+                        val === undefined ||
+                        val === null ||
+                        val === "" ||
+                        (Array.isArray(val) && val.length === 0)
+                      ) {
+                        return null;
+                      }
+                      return (
+                        <FieldDiffRow
+                          key={key}
+                          field={{
+                            key,
+                            beforeValue: undefined,
+                            afterValue: val,
+                            hasBefore: false,
+                            beforeMissing: false,
+                            isNewField: true,
+                          }}
+                          creating={false}
+                        />
+                      );
+                    },
+                  )}
+                </div>
+              )}
+              {change.fields.length > 0 && (
+                <div className="revise-step-fields">
+                  {change.fields.map((fieldDiff) => (
+                    <FieldDiffRow
+                      key={fieldDiff.key}
+                      field={{
+                        key: fieldDiff.key,
+                        beforeValue: fieldDiff.beforeValue,
+                        afterValue: fieldDiff.afterValue,
+                        hasBefore: true,
+                        beforeMissing: false,
+                        isNewField: false,
+                      }}
+                      creating={false}
+                    />
+                  ))}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -877,7 +1081,4 @@ function ProposalGuardrails({ data }: { data: DispatchAdvisories }) {
       </ul>
     </aside>
   );
-}
-function display(value: unknown) {
-  return typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }

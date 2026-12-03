@@ -304,8 +304,9 @@ it("opens a 349-operation proposal within the five-request budget", async () => 
     throw new Error("Unexpected request: " + path);
   });
   renderWithClient(<Review selectedId={ID} />);
-  expect(await screen.findByText("Current title 347")).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Change 349: step.update" })).toBeVisible();
+  const lastHeading = await screen.findByRole("heading", { name: "Change 349: step.update" });
+  expect(lastHeading).toBeVisible();
+  expect(lastHeading.closest("article")).toHaveTextContent("Current title 347");
   expect(screen.getByText(/^Already registered as/)).toHaveTextContent("Service");
   expect(screen.getByText(/^This work item has a scratchpad/)).toBeVisible();
   expect(requestMock.mock.calls.map(([path]) => path).sort()).toEqual([
@@ -826,8 +827,11 @@ it("says what approving a repository registration would do", async () => {
   const linked = screen
     .getByRole("heading", { name: "Change 1: repository.create" })
     .closest("article") as HTMLElement;
-  expect(within(linked).getByText("https://github.com/a/service")).toBeVisible();
-  expect(within(linked).getAllByText("Current")).toHaveLength(2);
+  expect(linked.querySelector(".diff-before pre")).toHaveTextContent(
+    "https://github.com/a/service",
+  );
+  // Only the differing url field is rendered; unchanged name is hidden.
+  expect(within(linked).getAllByText("Current")).toHaveLength(1);
   // Each change carries the number a failed approval names it by.
   expect(
     screen.getByRole("heading", { name: "Change 3: repository.create" }),
@@ -920,4 +924,182 @@ it("counts each listed proposal's changes from the list's operationCount", async
   expect(
     within(row).getByText("Parser agent, 7 proposed changes"),
   ).toBeInTheDocument();
+});
+
+it("marks added and removed words with non-colour cues and hides unchanged fields", () => {
+  show(
+    "step.update",
+    {
+      id: ID,
+      revision: 3,
+      title: "Ship fast reliable cache",
+      outcome: "Unchanged outcome",
+    },
+    {
+      currentRevision: 3,
+      current: {
+        id: ID,
+        revision: 3,
+        title: "Ship slow legacy cache",
+        outcome: "Unchanged outcome",
+      },
+    },
+  );
+  const article = screen.getByRole("article");
+  expect(within(article).queryByText("Unchanged outcome")).toBeNull();
+  expect(within(article).queryByText("outcome")).toBeNull();
+  expect(within(article).getByLabelText("Removed")).toHaveTextContent("−");
+  expect(within(article).getByLabelText("Added")).toHaveTextContent("+");
+  const del = article.querySelector("del.diff-del");
+  const ins = article.querySelector("ins.diff-ins");
+  expect(del).toHaveTextContent("slow legacy");
+  expect(ins).toHaveTextContent("fast reliable");
+  expect(article.querySelector(".diff-before pre")).toHaveTextContent(
+    "Ship slow legacy cache",
+  );
+  expect(article.querySelector(".diff-after pre")).toHaveTextContent(
+    "Ship fast reliable cache",
+  );
+});
+
+it("stages multi-step edits (A -> B -> C), @ref updates, and keeps warnings on no-op ops", async () => {
+  const proposal = {
+    id: ID,
+    title: "Multi-stage edits",
+    rationale: "",
+    status: "submitted",
+    revision: 2,
+    actorLabel: "Planner",
+    attachments: [],
+    operations: [
+      { action: "step.update", payload: { id: OTHER_ID, revision: 1, title: "Draft beta" } },
+      { action: "step.update", payload: { id: OTHER_ID, revision: 2, title: "Final gamma" } },
+      { action: "step.update", payload: { id: OTHER_ID, revision: 3, title: "Final gamma" } },
+      { action: "person.create", payload: { id: "@alex", name: "Alex One", team: "Core" } },
+      { action: "person.update", payload: { id: "@alex", revision: 1, name: "Alex Two", team: "Core" } },
+      { action: "step.update", payload: { id: "11111111-1111-4111-8111-111111111111", revision: 1, title: "Stale same" } },
+    ],
+  };
+  requestMock.mockImplementation(async (path: string) => {
+    if (path === `/proposals/${ID}`) return proposal;
+    if (path === `/proposals/${ID}/current`) {
+      return snapshot(2, [
+        { currentRevision: 1, current: { id: OTHER_ID, revision: 1, title: "Initial alpha" } },
+        { currentRevision: 2, current: { id: OTHER_ID, revision: 1, title: "Initial alpha" } },
+        { currentRevision: 3, current: { id: OTHER_ID, revision: 1, title: "Initial alpha" } },
+        { state: "new" },
+        { state: "staged", createdBy: 4, currentRevision: 1 },
+        { conflict: true, currentRevision: 5, current: { id: "11111111-1111-4111-8111-111111111111", revision: 5, title: "Stale same" } },
+      ]);
+    }
+    if (path === `/proposals/${ID}/guardrails`) return { repositories: [], multiRepoSteps: [] };
+    if (path === "/settings") return { requireProposalApproval: true };
+    return { items: [], total: 0 };
+  });
+  renderWithClient(<Review selectedId={ID} />);
+  const op1 = (await screen.findByRole("heading", { name: "Change 1: step.update" })).closest("article") as HTMLElement;
+  const op2 = screen.getByRole("heading", { name: "Change 2: step.update" }).closest("article") as HTMLElement;
+  const op3 = screen.getByRole("heading", { name: "Change 3: step.update" }).closest("article") as HTMLElement;
+  const op5 = screen.getByRole("heading", { name: "Change 5: person.update" }).closest("article") as HTMLElement;
+  const op6 = screen.getByRole("heading", { name: "Change 6: step.update" }).closest("article") as HTMLElement;
+
+  // A -> B on Change 1, then B -> C on Change 2 (not A -> C).
+  expect(op1.querySelector(".diff-before pre")).toHaveTextContent("Initial alpha");
+  expect(op1.querySelector(".diff-after pre")).toHaveTextContent("Draft beta");
+  expect(op2.querySelector(".diff-before pre")).toHaveTextContent("Draft beta");
+  expect(op2.querySelector(".diff-after pre")).toHaveTextContent("Final gamma");
+  // Change 3 matches Change 2's staged state -> no field rows, keeps Change 3 heading.
+  expect(within(op3).getByText(/No field changes/)).toBeVisible();
+  // Change 5 compares against @alex created in Change 4, hiding unchanged team.
+  expect(within(op5).queryByText("Core")).toBeNull();
+  expect(op5.querySelector("del.diff-del")).toHaveTextContent("One");
+  expect(op5.querySelector("ins.diff-ins")).toHaveTextContent("Two");
+  expect(within(op5).getByText("@alex: created by change 4")).toBeVisible();
+  // Change 6 has unchanged title but stale revision -> warning stays visible.
+  expect(within(op6).getByText(/This target changed: expected revision 1, current revision 5/)).toBeVisible();
+});
+
+it("diffs roadmap.revise step by step (added, changed, moved, retired, unchanged hidden)", () => {
+  const phase1 = "11111111-1111-4111-8111-111111111111";
+  const phase2 = "22222222-2222-4222-8222-222222222222";
+  const stepStay = "33333333-3333-4333-8333-333333333333";
+  const stepEdit = "44444444-4444-4444-8444-444444444444";
+  const stepMove = "55555555-5555-4555-8555-555555555555";
+  const stepRetire = "66666666-6666-4666-8666-666666666666";
+  const stepAdd = "77777777-7777-4777-8777-777777777777";
+  show(
+    "roadmap.revise",
+    {
+      id: ID,
+      revision: 4,
+      title: "Delivery plan",
+      steps: [
+        { id: phase1, title: "Phase 1", parentId: null, position: 0 },
+        { id: phase2, title: "Phase 2", parentId: null, position: 1 },
+        { id: stepStay, title: "Untouched step", parentId: phase1, position: 0 },
+        { id: stepEdit, title: "Updated API contract", outcome: "v2 ready", parentId: phase1, position: 1 },
+        { id: stepMove, title: "Moved task", parentId: phase2, position: 0 },
+        { id: stepAdd, title: "Brand new check", outcome: "CI green", parentId: phase2, position: 1 },
+      ],
+    },
+    {
+      currentRevision: 4,
+      current: {
+        id: ID,
+        revision: 4,
+        title: "Delivery plan",
+        steps: [
+          { id: phase1, title: "Phase 1", parentId: null, position: 0, retired: false, outcome: "", description: "", workClass: "", repositoryIds: [] },
+          { id: phase2, title: "Phase 2", parentId: null, position: 1, retired: false, outcome: "", description: "", workClass: "", repositoryIds: [] },
+          { id: stepStay, title: "Untouched step", parentId: phase1, position: 0, retired: false, outcome: "", description: "", workClass: "", repositoryIds: [] },
+          { id: stepEdit, title: "Old API contract", outcome: "v1 ready", parentId: phase1, position: 1, retired: false, description: "", workClass: "", repositoryIds: [] },
+          { id: stepMove, title: "Moved task", parentId: phase1, position: 2, retired: false, outcome: "", description: "", workClass: "", repositoryIds: [] },
+          { id: stepRetire, title: "Legacy step", parentId: phase1, position: 3, retired: false, outcome: "", description: "", workClass: "", repositoryIds: [] },
+        ],
+      },
+    },
+  );
+  const section = screen.getByRole("region", { name: "Roadmap step changes" });
+  expect(within(section).getByText(/1 added · 1 changed · 1 moved · 1 retired \(3 unchanged hidden\)/)).toBeVisible();
+  expect(within(section).queryByText("Untouched step")).toBeNull();
+  expect(within(section).getByText("+ Added")).toBeVisible();
+  expect(within(section).getByText("Brand new check")).toBeVisible();
+  expect(within(section).getByText("~ Changed")).toBeVisible();
+  expect(section.querySelector(".revise-step-changed del.diff-del")).toHaveTextContent("Old");
+  expect(section.querySelector(".revise-step-changed ins.diff-ins")).toHaveTextContent("Updated");
+  expect(within(section).getByText("↕ Moved")).toBeVisible();
+  expect(section.querySelector(".revise-step-moved .revise-step-move")).toHaveTextContent(
+    "Moved from Phase 1 to Phase 2",
+  );
+  expect(within(section).getByText("− Retired")).toBeVisible();
+  expect(section.querySelector(".revise-step-retired del.diff-del")).toHaveTextContent("Legacy step");
+});
+
+it("integrates blocker, deliverable, step.split, and step.move previews cleanly", () => {
+  renderWithClient(
+    <>
+      <OperationDiff
+        number={1}
+        action="blocker.resolve"
+        payload={{ id: ID, revision: 2, resolutionNote: "Fix merged in #277" }}
+        preview={current({ currentRevision: 2, current: { id: ID, revision: 2, title: "CI timeout" } })}
+      />
+      <OperationDiff
+        number={2}
+        action="step.move"
+        payload={{ id: OTHER_ID, revision: 5, parentId: ID, position: 2 }}
+        preview={current({
+          currentRevision: 5,
+          approvalTarget: { type: "roadmap", id: ID, title: "Plan" },
+          current: { id: OTHER_ID, parentId: null, position: 0, title: "Move me" },
+        })}
+      />
+    </>,
+  );
+  expect(screen.getByText("Resolves a roadmap blocker: CI timeout")).toBeVisible();
+  expect(screen.getByText("Fix merged in #277")).toBeVisible();
+  const moveOp = screen.getByRole("heading", { name: "Change 2: step.move" }).closest("article") as HTMLElement;
+  expect(within(moveOp).getByText("parentId")).toBeVisible();
+  expect(within(moveOp).getByText("position")).toBeVisible();
+  expect(within(moveOp).queryByText("revision")).toBeNull();
 });
