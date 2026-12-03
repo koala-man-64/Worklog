@@ -177,7 +177,7 @@ Open the item from **Work**. Its page holds, from top to bottom:
 - **The header:** the title, the status menu, the stack rank, and "Archive" or "Recover".
 - **"Title" and "Description (Markdown)".**
 - **"Context"**:
-  - the "Azure DevOps link", with "Open work item ↗" to follow it
+  - the "Azure DevOps link", with "Open work item ↗" to follow it. Once `boards sync` has read the link, a line under it starts "Azure Boards:" with the state Boards holds, the kind of item and when it was last checked, and ends "Done follows Azure Boards.": the work item is Done exactly while Boards has closed its item, and a status you set against that goes back at the next sync. You run `boards sync` yourself, from the command line or on a schedule; nothing runs it for you
   - the repositories the work touches ("Link repository")
   - the "Roadmap" and "Roadmap step" the item belongs to
   - "Plan for day", with a "Schedule date"

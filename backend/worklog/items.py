@@ -28,7 +28,7 @@ from .common import (
 )
 from .coordination import release_item_participations
 from .db import Database
-from .records import entry_record, get_item, item_record, people_on
+from .records import boards_state, entry_record, get_item, item_record, people_on
 from .repository_links import linked_repositories, replace_repository_associations
 
 # The stack rank orders unfinished, unarchived work, 1 first. It reads backlog_order, the one
@@ -153,6 +153,7 @@ class Items:
             result.update(support.for_owner(c, "item", item_id))
             result["people"] = people_on(c, "item", [item_id]).get(item_id, [])
             result["agentActive"] = item_active(active_work(c), result)
+            result["boards"] = boards_state(c, item_id)
             result["dailyEntries"] = [entry_record(r) for r in c.execute("SELECT * FROM daily_entries WHERE item_id=? ORDER BY date DESC", (item_id,))]
             result["linkedRoadmap"] = None
             result["linkedStep"] = None
@@ -303,6 +304,9 @@ class Items:
         val["updatedAt"] = now()
         c.execute("""INSERT INTO work_items(id,title,description,status,ado_url,step_id,backlog_order,archived,revision,created_at,updated_at,roadmap_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,description=excluded.description,status=excluded.status,ado_url=excluded.ado_url,step_id=excluded.step_id,archived=excluded.archived,revision=excluded.revision,updated_at=excluded.updated_at,roadmap_id=excluded.roadmap_id""",
                   (val["id"], val["title"], val["description"], val["status"], val["adoUrl"], val["stepId"], val["backlogOrder"], int(val["archived"]), val["revision"], val["createdAt"], val["updatedAt"], val["roadmapId"]))
+        if before and before["adoUrl"] != val["adoUrl"]:
+            # The state read for the old link says nothing about the new one; the next sync reads it.
+            c.execute("DELETE FROM boards_states WHERE item_id=?", (val["id"],))
         if "repositoryIds" in p:
             val["repositoryIds"] = replace_repository_associations(c, "item", val["id"], p["repositoryIds"])
         else:

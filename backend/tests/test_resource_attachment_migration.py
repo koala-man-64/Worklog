@@ -7,6 +7,7 @@ from contextlib import closing
 import sealed
 from test_sealed_schemas import contents
 from worklog.db import Database
+from worklog.migrations import SCHEMA_VERSION
 
 
 def test_v44_upgrade_preserves_attachment_data_and_rowids(tmp_path):
@@ -27,8 +28,8 @@ def test_v44_upgrade_preserves_attachment_data_and_rowids(tmp_path):
     Database(path).initialize()
 
     version, shape, rows = contents(path)
-    assert version == 45
-    assert shape == sealed.shape(45)
+    assert (version, shape) == (SCHEMA_VERSION, sealed.current())
+    assert rows.pop("boards_states") == []
     assert rows == old_rows
     with closing(sqlite3.connect(path)) as conn:
         assert conn.execute("SELECT rowid FROM attachments").fetchall() == [(27,)]

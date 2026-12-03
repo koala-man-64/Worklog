@@ -108,6 +108,16 @@ def check_owner(conn: sqlite3.Connection, owner_type: str, owner_id: str, *, fil
     return row
 
 
+def boards_state(conn: sqlite3.Connection, item_id: str) -> dict | None:
+    """The Azure Boards state last read for a work item's ADO link, or None when none was read."""
+    r = conn.execute("SELECT boards_id,state,work_item_type,closed,changed_at,fetched_at FROM boards_states WHERE item_id=?",
+                     (item_id,)).fetchone()
+    if r is None:
+        return None
+    return {"id": r["boards_id"], "state": r["state"], "workItemType": r["work_item_type"], "closed": bool(r["closed"]),
+            "changedAt": r["changed_at"], "fetchedAt": r["fetched_at"]}
+
+
 def get_item(conn: sqlite3.Connection, item_id: str, *, active: bool = False) -> Any:
     row = conn.execute("SELECT * FROM work_items WHERE id=?", (item_id,)).fetchone()
     if row is None or (active and row["archived"]):

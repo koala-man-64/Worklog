@@ -31,6 +31,7 @@ Keep the path and the original SHA-256 from the backup receipt. `./scripts/Workl
 
 ## What each version changes
 
+- **Version 46** adds `boards_states`: the Azure Boards state that `boards sync` last read for a work item's Azure DevOps link. The table starts empty and the upgrade changes no record. No work item's status changes until you run `boards sync` yourself; see [Operating Worklog](OPERATIONS.md).
 - **Version 44** creates `roadmap_todo_lists` and `roadmap_todo_items` for named lists and their ordered checkbox items. Both tables start empty, so existing roadmaps open with empty To-do views.
 - **Version 43** adds pinning (`notes.pinned_at`), categories (`notes.kind`: `general`, `context`, `meeting`, `handoff`, `risk`, or `reference`), and freeform tags (`note_tags`) to roadmap and step notes. Existing notes and work-item scratchpads keep all their text and revision history with `pinned_at` null, `kind='general'`, and no tags.
 - **Version 42** extends `dispatch_queue` so sessions can target either a work item or a roadmap step, run in the background (`running` / `stopped` states, `launch_mode`, `permission_mode`, `background_handle`), and bind a Worklog agent identity (`agent_id`). Existing work-item dispatches keep all their data with `launch_mode='prepare'`, empty `permission_mode` and `background_handle`, and null `step_id` and `agent_id`.
@@ -70,6 +71,20 @@ Keep the path and the original SHA-256 from the backup receipt. `./scripts/Workl
 ## Roll back
 
 Keep the previous version and its manual backup until verification succeeds. To roll back, stop Worklog, switch to the previous version and run its setup, then use that version’s `restore` command with the pre-upgrade backup. Start and check Worklog again. Restoring returns the data to the time of the snapshot, creates a new data identity, and revokes the restored credentials.
+
+### Version 46 to 45
+
+First remove any scheduled task that runs `boards sync`: version 45 has no such command.
+
+Restoring the verified v45 snapshot with a v45 checkout, as described for [version 44 to 43](#version-44-to-43), returns everything to the time of that snapshot.
+
+Version 46 adds one table and changes nothing else, so you can also keep the work done since the upgrade. With Worklog stopped, run [Verify a backup](#verify-a-backup) from the v46 checkout, then remove the table with the `sqlite3` shell (SQLite's own command-line program, which Worklog does not install) and start Worklog from the v45 checkout with `-Force`:
+
+```powershell
+sqlite3 -bail "$dataDir\worklog.sqlite3" "BEGIN; DROP TABLE boards_states; PRAGMA user_version=45; COMMIT;"
+```
+
+That returns the database to the exact v45 shape. The states read from Azure Boards are gone. A status that `boards sync` set stays as it is, as an ordinary change in the work item's history under the name Azure Boards, and nothing sets it back.
 
 ### Version 44 to 43
 

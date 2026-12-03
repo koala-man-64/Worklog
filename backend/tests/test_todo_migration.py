@@ -13,6 +13,7 @@ from worklog.migrations import SCHEMA_VERSION
 from worklog.recovery import validate_database
 
 TODO_TABLES = {"roadmap_todo_lists", "roadmap_todo_items"}
+LATER_TABLES = {"boards_states"}
 
 
 def test_v43_upgrade_adds_empty_todo_tables_and_preserves_existing_records(tmp_path):
@@ -40,9 +41,9 @@ def test_v43_upgrade_adds_empty_todo_tables_and_preserves_existing_records(tmp_p
 
     after_version, after_shape, after = contents(db_path)
     assert (after_version, after_shape) == (SCHEMA_VERSION, sealed.current())
-    assert set(after) - set(before) == TODO_TABLES
-    assert all(after[table] == [] for table in TODO_TABLES)
-    assert {table: rows for table, rows in after.items() if table not in TODO_TABLES} == before
+    assert set(after) - set(before) == TODO_TABLES | LATER_TABLES
+    assert all(after[table] == [] for table in TODO_TABLES | LATER_TABLES)
+    assert {table: rows for table, rows in after.items() if table not in TODO_TABLES | LATER_TABLES} == before
     with closing(sqlite3.connect(db_path)) as conn:
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     validate_database(db_path)

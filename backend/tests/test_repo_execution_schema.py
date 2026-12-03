@@ -70,24 +70,29 @@ V42_DISPATCH_COLUMNS = ("step_id", "launch_mode", "permission_mode", "agent_id",
 V43_TABLES = ("note_tags",)
 V43_NOTE_COLUMNS = ("pinned_at", "kind")
 V44_TABLES = ("roadmap_todo_lists", "roadmap_todo_items")
+V46_TABLES = ("boards_states",)
 
 
 def to_v43(path):
-    """Project away unused to-do and resource attachment features for older migration fixtures."""
+    """Project away unused to-do, resource attachment and Boards state features for older migration fixtures."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if version == 43 and not set(V44_TABLES) & tables:
             return
-        if version not in {44, 45} or not set(V44_TABLES) <= tables:
-            raise ValueError(f"Expected a v43, v44 or v45 schema shape, got version {version}")
+        if version not in {44, 45, 46} or not set(V44_TABLES) <= tables:
+            raise ValueError(f"Expected a v43, v44, v45 or v46 schema shape, got version {version}")
         populated = [table for table in V44_TABLES if conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()]
         if populated:
             raise ValueError("The v44 roadmap todo tables must be empty for the v43 fixture: " + ", ".join(populated))
-        if version == 45 and conn.execute("SELECT 1 FROM attachments WHERE owner_type='resource' LIMIT 1").fetchone():
+        if version >= 45 and conn.execute("SELECT 1 FROM attachments WHERE owner_type='resource' LIMIT 1").fetchone():
             raise ValueError("Resource attachments must be absent for the v43 fixture")
+        if version == 46 and conn.execute("SELECT 1 FROM boards_states LIMIT 1").fetchone():
+            raise ValueError("The v46 boards_states table must be empty for the v43 fixture")
         conn.execute("BEGIN")
-        if version == 45:
+        if version == 46:
+            conn.execute("DROP TABLE boards_states")
+        if version >= 45:
             shape = sealed.shape(44)
             conn.execute("ALTER TABLE attachments RENAME TO attachments_v45")
             conn.execute(shape["table", "attachments"])
@@ -105,7 +110,7 @@ def to_v42(path):
     """Project a v44/v43 fixture back to v42 when later additive fields are unused."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {44, 45}:
+    if version in {44, 45, 46}:
         to_v43(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -131,7 +136,7 @@ def to_v41(path):
     """Project a v44/v43/v42 fixture back to v41 when later fields are unused."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {43, 44, 45}:
+    if version in {43, 44, 45, 46}:
         to_v42(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -189,7 +194,7 @@ def to_v40(path):
     """Project an empty blocker table away to obtain the previous sealed fixture."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {42, 43, 44, 45}:
+    if version in {42, 43, 44, 45, 46}:
         to_v41(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -209,7 +214,7 @@ def to_v39(path):
     """Drop the v40 step_gates table only when empty to recover the v39 fixture shape."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {41, 42, 43, 44, 45}:
+    if version in {41, 42, 43, 44, 45, 46}:
         to_v40(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -230,7 +235,7 @@ def to_v38(path):
     """Drop the v39 deliverable tables only when empty to recover the v38 fixture shape."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {40, 41, 42, 43, 44, 45}:
+    if version in {40, 41, 42, 43, 44, 45, 46}:
         to_v39(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -254,7 +259,7 @@ def to_v37(path):
     """Project a v44/v43/v42/v41/v40/v39/v38 fixture back to v37 only while additions are empty."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {39, 40, 41, 42, 43, 44, 45}:
+    if version in {39, 40, 41, 42, 43, 44, 45, 46}:
         to_v38(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -324,7 +329,7 @@ def to_v34(path):
 def before_v38(rows):
     """Rows present in v37, excluding the v39 through v44 tables and empty additive fields."""
     kept = {table: values for table, values in rows.items()
-            if table not in (*V39_TABLES, *V40_TABLES, *V41_TABLES, *V43_TABLES, *V44_TABLES)}
+            if table not in (*V39_TABLES, *V40_TABLES, *V41_TABLES, *V43_TABLES, *V44_TABLES, *V46_TABLES)}
     if "repository_leases" in kept:
         kept["repository_leases"] = [row[:-2] for row in kept["repository_leases"]]
     if "notes" in kept:

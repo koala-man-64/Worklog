@@ -729,6 +729,19 @@ class PullRequestActivity(Answer):
     total: int
 
 
+class BoardsState(Answer):
+    """The Azure Boards state `worklog boards sync` last read for a work item's ADO link (v46)."""
+
+    id: int
+    state: str
+    workItemType: str
+    # Boards ended the work: the work item is done exactly while this holds.
+    closed: bool
+    # When Boards last changed the item, as Boards gave it; empty when it gave none.
+    changedAt: str
+    fetchedAt: str
+
+
 class WorkItem(Answer):
     """A work item with everything its page shows."""
 
@@ -758,6 +771,8 @@ class WorkItem(Answer):
     # The calculated Active status (agent_activity): an agent reported work on it within two hours
     # while its status is open or doing. Worked out on each read and never stored.
     agentActive: bool
+    # Null until a sync reads the link, and again whenever the link changes.
+    boards: BoardsState | None
     dailyEntries: list[DailyEntry]
     linkedRoadmap: LinkedRoadmap | None
     linkedStep: LinkedStep | None

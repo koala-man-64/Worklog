@@ -34,7 +34,7 @@ ORDER = [
     # Schema history, proposals, then backup and restore, offline compaction and the read-only doctor.
     "migrations", "proposals", "recovery", "compaction", "doctor",
     # Work: the shapes the domains share, supporting records, items, people, and the proposal preview.
-    "records", "support", "deliverables", "todos", "items", "people", "services", "proposal_current",
+    "records", "support", "deliverables", "todos", "items", "boards", "people", "services", "proposal_current",
     # Sessions and what reached each repository's default branch.
     "session_identities", "session_context", "session_launches", "live", "live_plans", "git_activity",
     # HTTP: the routes of each domain, the request guard in front of them all, the usage counts kept
@@ -42,7 +42,7 @@ ORDER = [
     "coordination_api", "lease_api", "wave_api", "dependency_api", "gate_api", "blocker_api", "discussion_api", "registry_api",
     "resource_api", "ticket_api", "deliverable_api", "todo_api", "session_api", "live_api", "push_api", "guard", "usage", "app",
     # The command line.
-    "push_notice", "push_providers", "push_channel", "push_cli", "local_sessions", "cli",
+    "push_notice", "push_providers", "push_channel", "push_cli", "local_sessions", "boards_azure", "cli",
 ]
 
 EXCEPTIONS = {

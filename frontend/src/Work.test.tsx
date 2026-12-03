@@ -53,6 +53,7 @@ function item(fields: Partial<Detail>): Detail {
     github: [],
     references: [],
     dailyEntries: [],
+    boards: null,
     rank: 2,
     rankedCount: 5,
     ...fields,
@@ -471,6 +472,27 @@ it("marks an Active work item in its page's header", () => {
   state.item = item({ status: "open", agentActive: false });
   rerender(view(newClient()));
   expect(within(screen.getByRole("banner")).queryByText("Active")).toBeNull();
+});
+it("shows the Azure Boards state a sync read, and nothing before one has", () => {
+  state.item = item({
+    status: "done",
+    boards: {
+      id: 4051,
+      state: "Closed",
+      workItemType: "User Story",
+      closed: true,
+      changedAt: "2026-12-01T10:00:00Z",
+      fetchedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    },
+  });
+  const { rerender } = render(view(newClient()));
+  const line = screen.getByText(/Azure Boards:/);
+  expect(line).toHaveTextContent(
+    "Azure Boards: Closed · User Story · checked 5 minutes ago. Done follows Azure Boards.",
+  );
+  state.item = item({ boards: null });
+  rerender(view(newClient()));
+  expect(screen.queryByText(/Azure Boards:/)).toBeNull();
 });
 it("shows a link that changed elsewhere while the page is open", () => {
   const client = newClient();

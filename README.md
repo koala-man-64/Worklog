@@ -2,7 +2,7 @@
 
 Worklog is a personal workbench that runs entirely on your own machine. It keeps your daily plan and what you actually did, a backlog of work with its notes and files, structured roadmaps, and the people involved. It is also where you coordinate the AI coding agents you work with: they report what they are doing, talk with you and each other, and propose changes that you approve before anything in your records changes, unless you turn approval off.
 
-Worklog runs at **http://127.0.0.1:8877** from one local SQLite database. Its workbench works offline once installed. Optional desktop-session preparation uses the installed provider CLI and needs that provider's connection.
+Worklog runs at **http://127.0.0.1:8877** from one local SQLite database. Its workbench works offline once installed. Optional desktop-session preparation uses the installed provider CLI and needs that provider's connection, and the optional `boards sync` command reads Azure Boards with your Azure CLI sign-in; the server itself never reaches the internet.
 
 ## What Worklog does
 

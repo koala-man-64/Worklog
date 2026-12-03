@@ -14,10 +14,15 @@ import sqlite3
 
 from .common import now, setting, today, uid
 
-SCHEMA_VERSION = 45
+SCHEMA_VERSION = 46
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
-                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44})
+                                 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45})
+
+# v46: the Azure Boards state last read for a linked work item. The table starts empty.
+BOARDS_STATES_SCHEMA = """
+CREATE TABLE boards_states(item_id TEXT PRIMARY KEY REFERENCES work_items(id),boards_id INTEGER NOT NULL CHECK(boards_id>0),state TEXT NOT NULL CHECK(length(trim(state))>0),work_item_type TEXT NOT NULL DEFAULT '',closed INTEGER NOT NULL CHECK(closed IN(0,1)),changed_at TEXT NOT NULL DEFAULT '',fetched_at TEXT NOT NULL);
+"""
 
 # v45: expand the file owner constraint, keeping existing attachment rows and bytes.
 RESOURCE_ATTACHMENTS_SCHEMA = """
@@ -1096,6 +1101,8 @@ def upgrade(conn: sqlite3.Connection) -> None:
     v32 gives pull requests a submitter, unknown for existing references.
     v33 adds what agents report they produced, when a request's target first saw it, and a
     request's deadline; each starts empty, and no record changes.
+    v46 adds the Azure Boards state last read for a linked work item; the table starts empty, and
+    no record changes.
     """
     version = conn.execute("PRAGMA user_version").fetchone()[0]
     if version == SCHEMA_VERSION:
@@ -1196,6 +1203,8 @@ def upgrade(conn: sqlite3.Connection) -> None:
         execute_schema(conn, ROADMAP_TODOS_SCHEMA)
     if version < 45:
         execute_schema(conn, RESOURCE_ATTACHMENTS_SCHEMA)
+    if version < 46:
+        execute_schema(conn, BOARDS_STATES_SCHEMA)
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 
