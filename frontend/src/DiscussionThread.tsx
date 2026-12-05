@@ -7,6 +7,7 @@ import { Empty, ErrorMessage } from "./ui/Messages";
 import { Pager } from "./ui/Pager";
 import { ContextReference } from "./discussionContexts";
 import { Composer } from "./DiscussionComposer";
+import { DiscussionApprovals } from "./DiscussionApprovals";
 import { useData, useWrites } from "./hooks";
 import { commands } from "./commands";
 import {
@@ -145,6 +146,7 @@ export function DiscussionThread({
         </div>
       </div>
       <ErrorMessage error={detail.error || action.error} />
+      <DiscussionApprovals id={id} />
       <div className="discussion-message-page">
         <Pager
           offset={queryOffset}

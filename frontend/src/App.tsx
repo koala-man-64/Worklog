@@ -25,6 +25,7 @@ import { Agents } from "./Agents";
 import { Live } from "./Live";
 import { Chats } from "./Chats";
 import { Discussions } from "./Discussions";
+import { ApprovalPage } from "./DiscussionApprovals";
 import { Review } from "./Review";
 import { Settings } from "./Settings";
 import { Usage } from "./UsagePage";
@@ -251,6 +252,8 @@ export default function App() {
             <Live />
           ) : page === "chats" ? (
             <Chats selected={id} />
+          ) : page === "approvals" && id ? (
+            <ApprovalPage key={id} id={id} />
           ) : page === "discussions" ? (
             <Discussions selected={id} />
           ) : page === "review" ? (

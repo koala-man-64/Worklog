@@ -1,0 +1,32 @@
+{
+  "body": {
+    "items": [
+      {
+        "decidedAt": "<time.ffffff+hh:mm>",
+        "decidedBy": {
+          "id": "local-user",
+          "kind": "human",
+          "label": "You"
+        },
+        "discussionId": "<id2>",
+        "id": "<id1>",
+        "requestedAt": "<time.ffffff+hh:mm>",
+        "requestedBy": {
+          "id": "<id3>",
+          "kind": "agent",
+          "label": "Builder"
+        },
+        "revision": 2,
+        "scope": "Only the results of this parser fixture.",
+        "sourceQuestionId": null,
+        "sourceQuestionRevision": null,
+        "status": "approved",
+        "title": "Review parser evidence"
+      }
+    ],
+    "limit": 20,
+    "offset": 0,
+    "total": 1
+  },
+  "status": 200
+}

@@ -21,6 +21,12 @@ All discussion writes require `Idempotency-Key`. Authentication selects the actu
 
 Context types are `item`, `roadmap`, `step`, `repository`, `ticket`, `person`, `resource`, `question` and `decision`. Roles take `item`, `roadmap` and `step`. Role ownership changes atomically with assignment generation.
 
+### Explicit approvals
+
+- `POST /api/v1/discussions/{id}/approvals` creates a pending request from `{title,scope}`. To reissue an open question with an empty answer, supply `{questionId,questionRevision}` instead. The transaction copies its title and Markdown details verbatim, retains its ID and reviewed revision, and archives the old question. A second reissue returns `409 question_reissued`.
+- `GET /api/v1/discussions/{id}/approvals` lists pending requests first, with `limit` and `offset`. `GET /api/v1/approvals/{id}` returns one request, including its scope, requester, revision and decision. Link the person directly with `#approvals/{id}`.
+- `POST /api/v1/approvals/{id}/decision` requires the person's session and `{revision,outcome}`, where `outcome` is `approved` or `rejected`. A stale revision or a second decision returns `409`. Both writes require an idempotency key and create standard audit events. The proposal approval setting does not apply to this flow.
+
 ## Live workflow
 
 `GET /api/v1/live?roadmapId=&roadmapIds=&stepId=&windowMinutes=60&includeIdle=false&includeRevoked=` returns a read-only snapshot of work as it happens. `roadmapId` or repeated `roadmapIds` limits it to the selected roadmap trees and their sub-roadmaps; `stepId` narrows it further to one step, its descendant steps and the work items attached to them (and only chats, ties, updates, discussions and proposals within that subtree); an unknown ID returns `404 not_found`. `includeRevoked=false` excludes revoked agents and their pulses even inside the window or when `includeIdle=true`. The route is person-only, so agents receive `403 agent_scope`. A pulse's `summary` and an agent's `latestNote` are one line of at most 300 characters; the snapshot reads no step description, work item description or roadmap overview, and the page polls it every 15 seconds (audit step 3.7). Each `work` node has `outcome` and `repositoryIds`: for a step, its outcome on one line of at most 300 characters and the repositories it lists among those in `repositories`, in that order; for a roadmap or a work item, `""` and `[]`.

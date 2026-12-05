@@ -42,6 +42,7 @@ BOARDS_TABLES = frozenset({"boards_states"})
 # digest against it, so a schema change needs a new version, its upgrade, the same change in
 # schema.BASELINE and a new seal.
 SEALED_SCHEMAS: dict[int, frozenset[str]] = {
+    48: frozenset({"dcd8d3e51393256ec327fbccd827044458ac623c7c000f24968703d2d487c7c0"}),  # discussion approvals
     47: frozenset({"3434606ddad111c3ed383773000f6506dfe9f2ae9b1feb6b11fa0e91a60530ca"}),  # drop step_gates, waves, file_references, and retired discussion request tables
     46: frozenset({"8e79cac71ea299045e87764c78323e5c80c79ec9680df9ac7ae31837c86bd438"}),  # Azure Boards state of linked work items
     45: frozenset({"07c00ebaee4f143886004765c3c75c83b357211cd1c1ce8bfa2229581210df64"}),  # resource file attachments
@@ -192,6 +193,7 @@ def validate_database(path: Path | str, *, require_current: bool = True) -> None
                     | (NOTE_TAG_TABLES if version >= 43 else frozenset())
                     | (TODO_TABLES if version >= 44 else frozenset())
                     | (BOARDS_TABLES if version >= 46 else frozenset())
+                    | ({"discussion_approvals"} if version >= 48 else set())
                 )
                 missing = required - tables
                 if missing:

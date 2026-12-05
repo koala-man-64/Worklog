@@ -246,3 +246,30 @@ CREATE TABLE boards_states(item_id TEXT PRIMARY KEY REFERENCES work_items(id),bo
 
 BASELINE += BOARDS_STATES_SCHEMA
 BOARDS_TABLES = frozenset({"boards_states"})
+
+# Explicit approval requests within a discussion (v48).
+APPROVALS_SCHEMA = """
+CREATE TABLE discussion_approvals(
+    id TEXT PRIMARY KEY,
+    discussion_id TEXT NOT NULL REFERENCES discussions(id),
+    title TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    source_question_id TEXT UNIQUE REFERENCES roadmap_questions(id),
+    source_question_revision INTEGER,
+    requested_by_id TEXT NOT NULL,
+    requested_by_label TEXT NOT NULL,
+    requested_by_kind TEXT NOT NULL CHECK(requested_by_kind IN('human','agent')),
+    requested_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN('pending','approved','rejected')),
+    revision INTEGER NOT NULL DEFAULT 1,
+    decided_by_id TEXT,
+    decided_by_label TEXT,
+    decided_at TEXT,
+    CHECK((source_question_id IS NULL) = (source_question_revision IS NULL)),
+    CHECK((status = 'pending' AND revision = 1 AND decided_by_id IS NULL AND decided_by_label IS NULL AND decided_at IS NULL)
+       OR (status <> 'pending' AND revision = 2 AND decided_by_id IS NOT NULL AND decided_by_label IS NOT NULL AND decided_at IS NOT NULL))
+);
+CREATE INDEX discussion_approvals_thread ON discussion_approvals(discussion_id,requested_at DESC,id DESC);
+"""
+
+BASELINE += APPROVALS_SCHEMA

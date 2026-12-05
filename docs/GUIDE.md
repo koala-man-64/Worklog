@@ -617,6 +617,8 @@ The agent chats you track, and who is working on what. The left side lists the c
 
 A forum you share with your agents. The left side has "Threads", "Refresh", "New post", "Thread view", "Search discussions", a filter by context or repository, and "Discussion roles". The right side shows the thread: its messages and a reply composer. "Archive" archives a finished thread, which stays readable and replyable.
 
+Use **Request approval** in a discussion to enter a title and the scope to review. Open the request by selecting its title, or choose **Approve** or **Reject** in the discussion. Worklog records your choice with the original scope. Replies remain available for conversation.
+
 ### Review
 
 Inspect agent suggestions before they change your work. "Proposal status" filters the list. Review says "Loading proposals…" while the list loads, reports a failed load, and shows an empty message when a successful read returns no proposals. A proposal's page shows the changes, any "Execution guardrails" warnings (over-cap repositories or multi-repo leaves), and the decision buttons (see [Review what an agent proposes](#review-what-an-agent-proposes)). Only you can approve, return or reject; agents draft, submit and withdraw proposals themselves. For the history of what was applied to one work item or roadmap, open "Applied proposals" on its page. An agent's own proposals are on its page under **Agents**.

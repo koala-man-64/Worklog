@@ -3335,6 +3335,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/discussions/{identity}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Discussion Approvals */
+        get: operations["discussion_approvals_api_v1_discussions__identity__approvals_get"];
+        put?: never;
+        /** Request Approval */
+        post: operations["request_approval_api_v1_discussions__identity__approvals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Approval */
+        get: operations["get_approval_api_v1_approvals__identity__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{identity}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide Approval */
+        post: operations["decide_approval_api_v1_approvals__identity__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/discussions/{identity}/archive": {
         parameters: {
             query?: never;
@@ -4481,6 +4533,42 @@ export interface components {
             items: components["schemas"]["AppliedProposal"][];
             /** Total */
             total: number;
+        };
+        /** ApprovalActor */
+        ApprovalActor: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "human" | "agent";
+        };
+        /** ApprovalCreate */
+        ApprovalCreate: {
+            /** Title */
+            title: string;
+            /** Scope */
+            scope: string;
+        };
+        /** ApprovalDecision */
+        ApprovalDecision: {
+            /** Revision */
+            revision: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "approved" | "rejected";
+        };
+        /** ApprovalFromQuestion */
+        ApprovalFromQuestion: {
+            /** Questionid */
+            questionId: string;
+            /** Questionrevision */
+            questionRevision: number;
         };
         /** Archive */
         Archive: {
@@ -6226,6 +6314,45 @@ export interface components {
             /** Downstreamids */
             downstreamIds: string[];
             slotSummary: components["schemas"]["RepositorySlotSummary"];
+        };
+        /** DiscussionApproval */
+        DiscussionApproval: {
+            /** Id */
+            id: string;
+            /** Discussionid */
+            discussionId: string;
+            /** Title */
+            title: string;
+            /** Scope */
+            scope: string;
+            /** Sourcequestionid */
+            sourceQuestionId: string | null;
+            /** Sourcequestionrevision */
+            sourceQuestionRevision: number | null;
+            requestedBy: components["schemas"]["ApprovalActor"];
+            /** Requestedat */
+            requestedAt: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
+            /** Revision */
+            revision: number;
+            decidedBy: components["schemas"]["ApprovalActor"] | null;
+            /** Decidedat */
+            decidedAt: string | null;
+        };
+        /** DiscussionApprovals */
+        DiscussionApprovals: {
+            /** Items */
+            items: components["schemas"]["DiscussionApproval"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
         };
         /**
          * DiscussionChange
@@ -20482,6 +20609,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DiscussionMessage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discussion_approvals_api_v1_discussions__identity__approvals_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscussionApprovals"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_approval_api_v1_discussions__identity__approvals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalCreate"] | components["schemas"]["ApprovalFromQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscussionApproval"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_approval_api_v1_approvals__identity__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscussionApproval"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_approval_api_v1_approvals__identity__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscussionApproval"];
                 };
             };
             /** @description Validation Error */

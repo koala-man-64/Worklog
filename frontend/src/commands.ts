@@ -540,6 +540,18 @@ export const commands = {
       body,
     ),
   /** Archives a thread, or recovers it, as the body's `archived` says. */
+  requestApproval: (id: string, body: Schema["ApprovalCreate"]) =>
+    request<Schema["DiscussionApproval"]>(
+      `/discussions/${id}/approvals`,
+      "POST",
+      body,
+    ),
+  decideApproval: (id: string, body: Schema["ApprovalDecision"]) =>
+    request<Schema["DiscussionApproval"]>(
+      `/approvals/${id}/decision`,
+      "POST",
+      body,
+    ),
   setDiscussionArchived: (id: string, body: Schema["Archive"]) =>
     request<Answer<"/api/v1/discussions/{identity}/archive", "post">>(
       `/discussions/${id}/archive`,

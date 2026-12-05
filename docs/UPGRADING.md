@@ -6,7 +6,7 @@ restores.
 
 ## Upgrade
 
-Keep the previous checkout and its dependencies available for rollback. Stop Worklog, make and [verify a manual backup](#verify-a-backup) with the installed version, run `Setup.ps1` in the new checkout, then start and check Worklog. Use the same data directory and port throughout. On first startup, v47 takes an automatic pre-migration snapshot and upgrades a supported v1 through v46 database in one transaction.
+Keep the previous checkout and its dependencies available for rollback. Stop Worklog, make and [verify a manual backup](#verify-a-backup) with the installed version, run `Setup.ps1` in the new checkout, then start and check Worklog. Use the same data directory and port throughout. On first startup, v48 takes an automatic pre-migration snapshot and upgrades a supported v1 through v47 database in one transaction.
 
 `./scripts/Run.ps1` does the stop, backup, setup, and start in one step from a checkout with Worklog already installed. It checks shared dependencies and serving ownership before stopping Worklog. Use the manual sequence to compare the backup hash before starting the upgrade. To intentionally change serving checkouts, use `./scripts/Worklog.ps1 start -Force` in the manual sequence or `./scripts/Run.ps1 -Force` with an existing installation. Both record the new serving checkout for the same data directory.
 
@@ -30,6 +30,8 @@ $backup.sha256
 Keep the path and the original SHA-256 from the backup receipt. `./scripts/Worklog.ps1 backups -DataDir $dataDir -Port $port -Verify` rehashes the retained backups, including any automatic `worklog-pre-migration-*.sqlite3` snapshot. Compare the selected file's hash with the recorded value before restoring.
 
 ## What each version changes
+
+- **Version 48** adds explicit approval requests to discussions. All requests begin pending. Existing questions and replies retain their data on upgrade.
 
 - **Version 47** simplifies Worklog's governance and execution model while keeping roadmaps, deliverables, to-do lists, Azure Boards sync, checkout slot leases, and per-repository lanes intact:
   - Preserves open completion gates on unfinished active steps and planning/active wave summaries as FTS-indexed `reference` Markdown notes before dropping ten unused/legacy tables (`step_gates`, `waves`, `wave_steps`, `wave_repositories`, `wave_repins`, `file_references`, `discussion_seen`, `discussion_acknowledgements`, `discussion_targets`, and `discussion_requests`). The pre-migration snapshot retains the pre-upgrade tables if you need historical wave or gate rows.
@@ -78,6 +80,10 @@ Keep the path and the original SHA-256 from the backup receipt. `./scripts/Workl
 ## Roll back
 
 Keep the previous version and its manual backup until verification succeeds. To roll back, stop Worklog, switch to the previous version and run its setup, then use that version’s `restore` command with the pre-upgrade backup. Start and check Worklog again. Restoring returns the data to the time of the snapshot, creates a new data identity, and revokes the restored credentials.
+
+### Version 48 to 47
+
+Restore a verified v47 snapshot taken before the upgrade. Keep a verified v48 backup to preserve approval requests and decisions recorded after the upgrade.
 
 ### Version 47 to 46
 

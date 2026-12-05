@@ -1535,6 +1535,34 @@ class TicketWorkItem(Answer):
     archived: bool
 
 
+class ApprovalActor(Answer):
+    id: str
+    label: str
+    kind: Literal["human", "agent"]
+
+
+class DiscussionApproval(Answer):
+    id: str
+    discussionId: str
+    title: str
+    scope: str
+    sourceQuestionId: str | None
+    sourceQuestionRevision: int | None
+    requestedBy: ApprovalActor
+    requestedAt: str
+    status: Literal["pending", "approved", "rejected"]
+    revision: int
+    decidedBy: ApprovalActor | None
+    decidedAt: str | None
+
+
+class DiscussionApprovals(Answer):
+    items: list[DiscussionApproval]
+    total: int
+    limit: int
+    offset: int
+
+
 class Participant(Author):
     """The person or an agent identity as they stand now: who a ticket is assigned to, or who is
     on the records an overlap check names."""
