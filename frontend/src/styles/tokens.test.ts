@@ -1,10 +1,7 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const dir = join(__dirname);
-const sheets = readdirSync(dir).filter((name) => name.endsWith(".css"));
-const base = readFileSync(join(dir, "base.css"), "utf8");
+const sheets: Record<string, string> = import.meta.glob("./*.css", { query: "?raw", import: "default", eager: true });
+const base = sheets["./base.css"];
 
 // Set from script as inline styles, so no sheet defines them.
 const RUNTIME = new Set(["--sidebar-width", "--live-panel-width", "--columns"]);
@@ -50,8 +47,7 @@ describe("colour tokens", () => {
   it("defines every custom property the style sheets read", () => {
     const defined = new Set<string>();
     const read = new Map<string, string>();
-    for (const sheet of sheets) {
-      const text = readFileSync(join(dir, sheet), "utf8");
+    for (const [sheet, text] of Object.entries(sheets)) {
       for (const m of text.matchAll(/(--[a-z0-9-]+)\s*:/g)) defined.add(m[1]);
       for (const m of text.matchAll(/var\(\s*(--[a-z0-9-]+)/g)) read.set(m[1], sheet);
     }
