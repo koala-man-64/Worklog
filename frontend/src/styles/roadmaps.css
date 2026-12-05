@@ -496,7 +496,7 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 16px;
   text-decoration: none;
@@ -716,7 +716,7 @@ section.step-outcome > h3 {
 }
 .exec-summary dt {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -813,7 +813,7 @@ section.step-outcome > h3 {
   gap: 6px;
 }
 .exec-ref {
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 .exec-warn-text {
@@ -1032,7 +1032,7 @@ section.step-outcome > h3 {
   padding: 1px 7px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--ink);
   background: var(--paper);
@@ -1232,7 +1232,7 @@ section.step-outcome > h3 {
 }
 .roadmap-live-panel .live-beacon {
   margin-right: auto;
-  font-size: 0.8rem;
+  font-size: 12px;
 }
 .roadmap-live-panel.has-tabs > .panel-head {
   padding: 4px 12px 0;
@@ -1276,7 +1276,7 @@ section.step-outcome > h3 {
   gap: 6px 10px;
   padding: 8px 16px;
   border-bottom: 1px solid var(--line);
-  font-size: 0.85rem;
+  font-size: 12px;
 }
 .roadmap-live-controls > .live-beacon {
   margin-right: 4px;
@@ -1292,7 +1292,7 @@ section.step-outcome > h3 {
   padding: 6px 16px;
   border-bottom: 1px solid var(--line);
   background: var(--teal-wash);
-  font-size: 0.8rem;
+  font-size: 12px;
 }
 .roadmap-live-scope > span {
   min-width: 0;
@@ -1304,7 +1304,7 @@ section.step-outcome > h3 {
   flex: none;
   min-height: 24px;
   padding: 2px 8px;
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 .roadmap-live-panel .panel-body {
   padding: 4px 16px 12px;
@@ -1338,7 +1338,7 @@ section.step-outcome > h3 {
 .roadmap-live-panel .live-waits h2 {
   color: var(--muted);
   font-family: var(--font-body);
-  font-size: 0.68rem;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1391,13 +1391,13 @@ section.step-outcome > h3 {
 .roadmap-live-meta {
   margin: 3px 0 0;
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: 12px;
 }
 .roadmap-live-ties {
   display: grid;
   gap: 3px;
   margin-top: 5px;
-  font-size: 0.8rem;
+  font-size: 12px;
 }
 .roadmap-live-ties li {
   display: flex;
@@ -1420,7 +1420,7 @@ section.step-outcome > h3 {
   flex: 1 1 0;
   min-width: 8ch;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 12px;
 }
 .roadmap-live-ties .is-stale {
   opacity: 0.6;
@@ -1429,14 +1429,14 @@ section.step-outcome > h3 {
   flex: none;
   width: 4rem;
   color: var(--muted);
-  font-size: 0.64rem;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .roadmap-live-caption {
   margin: 8px 0 2px;
-  font-size: 0.8rem;
+  font-size: 12px;
   font-weight: 600;
 }
 .roadmap-live-agent .live-note {
@@ -1446,7 +1446,7 @@ section.step-outcome > h3 {
   margin: 5px 0 0;
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 .roadmap-live-repo .live-branches code {
   max-width: 100%;
@@ -1461,7 +1461,7 @@ section.step-outcome > h3 {
   padding: 5px 0;
   border-top: 1px solid var(--line);
   color: inherit;
-  font-size: 0.78rem;
+  font-size: 12px;
   text-decoration: none;
 }
 .roadmap-live-pulses time {
@@ -1570,7 +1570,7 @@ section.step-outcome > h3 {
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 12px;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -1699,7 +1699,7 @@ section.step-outcome > h3 {
   gap: 6px !important;
   margin-top: 5px;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 12px;
 }
 .deliverable-reference-add {
   padding: 10px;
@@ -1759,7 +1759,7 @@ section.step-outcome > h3 {
   padding: 1px 7px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 12px;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -1839,7 +1839,7 @@ section.step-outcome > h3 {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.82rem;
+  font-size: 12px;
   color: var(--muted);
 }
 .gate-row {
@@ -1971,7 +1971,7 @@ section.step-outcome > h3 {
   border-radius: 999px;
   background: var(--line);
   color: var(--ink);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 .step-sessions {
@@ -2037,7 +2037,7 @@ section.step-outcome > h3 {
   justify-content: space-between;
 }
 .step-session-title-row code {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .step-session-message {
@@ -2071,7 +2071,7 @@ section.step-outcome > h3 {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 11.5px;
+  font-size: 12px;
   text-transform: capitalize;
   color: var(--muted);
 }
@@ -2093,7 +2093,7 @@ section.step-outcome > h3 {
   padding: 8px 10px;
   max-height: 180px;
   overflow: auto;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
   white-space: pre-wrap;
   word-break: break-word;
@@ -2231,13 +2231,13 @@ section.step-outcome > h3 {
   min-width: 0;
   height: 30px;
   padding: 2px 8px;
-  font-size: 0.82rem;
+  font-size: 12px;
 }
 .roadmap-notes-pin-toggle {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 0.82rem;
+  font-size: 12px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -2253,7 +2253,7 @@ section.step-outcome > h3 {
 }
 .roadmap-note-source {
   margin: 4px 0 0;
-  font-size: 0.85rem;
+  font-size: 12px;
 }
 .roadmap-note-excerpt {
   display: -webkit-box;
@@ -2270,7 +2270,7 @@ section.step-outcome > h3 {
   border-radius: 999px;
   background: var(--teal-wash);
   color: var(--teal);
-  font-size: 0.72rem;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -2282,7 +2282,7 @@ section.step-outcome > h3 {
   border-radius: 999px;
   background: var(--status-open-bg);
   color: var(--status-open-ink);
-  font-size: 0.72rem;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -2309,7 +2309,7 @@ section.step-outcome > h3 {
 }
 .note-source-label {
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2330,7 +2330,7 @@ section.step-outcome > h3 {
   border-radius: 999px;
   background: var(--paper);
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: 12px;
   line-height: 1.3;
   white-space: nowrap;
 }
@@ -2348,7 +2348,7 @@ button.note-tag-chip.is-clickable:hover {
   border: none;
   background: transparent;
   color: inherit;
-  font-size: 0.85rem;
+  font-size: 12px;
   line-height: 1;
   cursor: pointer;
 }
@@ -2368,7 +2368,7 @@ button.note-tag-chip.is-clickable:hover {
   gap: 6px;
 }
 .note-tag-editor-label {
-  font-size: 0.85rem;
+  font-size: 12px;
   font-weight: 600;
 }
 .note-tag-form {
@@ -2409,7 +2409,7 @@ button.note-tag-chip.is-clickable:hover {
 }
 .pinned-note-excerpt {
   margin: 3px 0 0;
-  font-size: 0.84rem;
+  font-size: 12px;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -2458,7 +2458,7 @@ button.note-tag-chip.is-clickable:hover {
   align-items: center;
   gap: 5px;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 12px;
   white-space: nowrap;
 }
 .roadmap-todo-create,
@@ -2473,7 +2473,7 @@ button.note-tag-chip.is-clickable:hover {
 .roadmap-todo-add-item > label,
 .roadmap-todo-item-edit > label {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 12px;
 }
 .roadmap-todo-create-row {
   display: flex;
@@ -2519,7 +2519,7 @@ button.note-tag-chip.is-clickable:hover {
 }
 .roadmap-todo-lists small {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 12px;
 }
 .roadmap-todos-pager {
   margin: 0;
@@ -2537,7 +2537,7 @@ button.note-tag-chip.is-clickable:hover {
 }
 .roadmap-todo-progress {
   margin: 3px 0 0;
-  font-size: 0.82rem;
+  font-size: 12px;
 }
 .roadmap-todo-list-actions,
 .roadmap-todo-item-actions {
