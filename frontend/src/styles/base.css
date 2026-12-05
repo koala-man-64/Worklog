@@ -20,6 +20,9 @@
   --teal: #27675d;
   --teal-wash: #e8eee8;
   --danger: #a83b2e;
+  --amber: #a1430a;
+  --warning: #8b5a00;
+  --paper-2: #f2f1ea;
   --sidebar: #eeeee6;
   --input: #fffefa;
   --status-open-bg: #eff0e8;
@@ -57,6 +60,9 @@
   --teal: #9bcbb8;
   --teal-wash: #2f4339;
   --danger: #ffad9d;
+  --amber: #f5b75a;
+  --warning: #e8b85c;
+  --paper-2: #2c322e;
   --sidebar: #202923;
   --input: #252a27;
   --status-open-bg: #2d3430;
@@ -97,6 +103,9 @@
     --teal: #9bcbb8;
     --teal-wash: #2f4339;
     --danger: #ffad9d;
+    --amber: #f5b75a;
+    --warning: #e8b85c;
+    --paper-2: #2c322e;
     --sidebar: #202923;
     --input: #252a27;
     --status-open-bg: #2d3430;

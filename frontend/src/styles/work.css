@@ -508,7 +508,7 @@
 }
 .dependency-state.is-waiting,
 .dependency-count {
-  color: var(--warning, #8b5a00);
+  color: var(--warning);
 }
 .dependency-row p {
   margin: 5px 0;

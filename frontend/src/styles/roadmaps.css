@@ -2005,7 +2005,7 @@ section.step-outcome > h3 {
   margin: 0;
   padding: 8px 10px;
   border-left: 3px solid var(--teal);
-  background: var(--paper-2, var(--paper));
+  background: var(--paper-2);
   font-size: 12.5px;
 }
 .step-session-list,
@@ -2064,8 +2064,8 @@ section.step-outcome > h3 {
 }
 .step-session-status.is-ready_manual,
 .step-session-status.is-queued {
-  background: color-mix(in srgb, var(--amber, #b54708) 16%, transparent);
-  color: var(--amber, #b54708);
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
+  color: var(--amber);
 }
 .session-state-pill {
   display: inline-flex;
@@ -2085,7 +2085,7 @@ section.step-outcome > h3 {
   background: var(--teal);
 }
 .session-state-dot.is-waiting {
-  background: var(--amber, #b54708);
+  background: var(--amber);
 }
 .step-session-brief pre,
 .step-session-handoff pre {
@@ -2187,10 +2187,10 @@ section.step-outcome > h3 {
   border-radius: 4px;
   font-size: 12px;
   border-left: 3px solid var(--line);
-  background: var(--paper-2, var(--paper));
+  background: var(--paper-2);
 }
 .step-advisory.is-warning {
-  border-left-color: var(--amber, #b54708);
+  border-left-color: var(--amber);
 }
 .step-advisory.is-info {
   border-left-color: var(--teal);
