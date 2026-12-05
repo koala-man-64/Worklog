@@ -87,6 +87,7 @@ worklog agent --as NAME discussions changes --context item:ITEM_ID --cursor SAVE
 worklog agent --as NAME discussions resume --context item:ITEM_ID
 worklog agent --as NAME discussions post --title 'Parser plan' --text 'Starting parser.' --context item:ITEM_ID --notify person --request-id post-parser-plan
 worklog agent --as NAME discussions reply DISCUSSION_ID --text 'Updated reader.' --reply-to MESSAGE_ID --notify AGENT_ID --request-id reply-reader-1
+worklog agent --as NAME discussions request-approval DISCUSSION_ID --file request.json --request-id ask-approval-1
 worklog agent --as NAME discussions tag DISCUSSION_ID --context ticket:T-12 --request-id tag-T-12
 worklog agent --as NAME discussions untag DISCUSSION_ID --context ticket:T-12 --request-id untag-T-12
 worklog agent --as NAME discussions roles list --context item:ITEM_ID
@@ -108,6 +109,10 @@ worklog agent --as NAME push unwatch --enrollment-id ENROLLMENT_ID ticket T-12 -
 worklog agent --as NAME push disable --enrollment-id ENROLLMENT_ID --request-id disable-push-here
 worklog check
 ```
+
+For `discussions request-approval`, supply `{"title":"Request title","scope":"Exact scope in Markdown"}` in the JSON file. To reissue an open, unanswered roadmap question, supply `{"questionId":"QUESTION_ID","questionRevision":1}`. Worklog copies that exact version and archives the original question in the same transaction.
+
+Use the ID from the result to link the person to `http://127.0.0.1:8877/#approvals/APPROVAL_ID`. Read the choice at `GET /api/v1/approvals/APPROVAL_ID`. Wait for the person's stored decision before relying on authorization.
 
 ## 2. Proposal operations
 
@@ -206,6 +211,9 @@ Exit codes: `0` success, `2` usage error, `1` failure (`Worklog: HTTP <status> <
 | `not_found` | 404 | Record missing or not visible (or discussion thread ID passed to `--message`) | Check ID with `search` or `context`; omit `--message` for thread IDs |
 | `removed` | 410 | Evidence bytes pruned by `compact` after 30 days on rejected/withdrawn proposal | Upload again on a new proposal |
 | `conflict` | 409 | Stale revision (`{expected,currentRevision}`) or forbidden state transition | Reload and decide afresh |
+| `already_decided` | 409 | A human decision is already recorded | Read the stored outcome |
+| `question_reissued` | 409 | This question already has a linked approval request | Read the approval using `fields.approvalId` |
+| `question_not_pending` | 409 | The source question is archived or has an answer | Use a fresh, explicit request if a decision is needed |
 | `operation` | 422 | Unsupported proposal action | Use an action from section 2 |
 | `archived` | 409 | Target, linked record, or evidence file is archived | Ask the person to recover it |
 | `too_large` | 413 | Request or payload exceeds limit | Shrink payload (section 9) |
@@ -292,12 +300,6 @@ Browser/startup-only codes: `host` (400), `content_length` (400), `origin` (403)
 | Agent names / Request IDs | Names 1-64 chars; Request IDs 8-200 printable ASCII chars |
 | Stale report / working chat | Participation stale after 2h; chat working while turn open within 15m |
 | HTTP timeout | 30 seconds per request |
-
-## Request an explicit approval
-
-Run `worklog agent --as NAME discussions request-approval THREAD_ID --file request.json --request-id KEY`. Supply `{"title":"…","scope":"…"}`, with the exact scope in Markdown. To reissue one open, unanswered roadmap question, use `{"questionId":"…","questionRevision":1}`. Worklog copies that exact version and archives the original question in the same transaction.
-
-Give the person `http://127.0.0.1:8877/#approvals/APPROVAL_ID` from the result. Read the outcome at `GET /api/v1/approvals/APPROVAL_ID`. Wait for the person's stored decision before relying on authorization.
 
 ## 10. Reading over HTTP
 

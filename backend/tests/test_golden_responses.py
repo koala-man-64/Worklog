@@ -309,6 +309,13 @@ class World:
         resolved = self.write(p, "POST", path + "/resolve", {"revision": edited["revision"], "note": "Access received."})
         self.write(p, "POST", path + "/reopen", {"revision": resolved["revision"], "note": "Access expired."})
 
+        approval = self.write(a, "POST", f"/discussions/{ids['discussion']}/approvals", {
+            "title": "Review parser evidence", "scope": "Only the results of this parser fixture.",
+        })
+        ids["approval"] = approval["id"]
+        self.write(p, "POST", f"/approvals/{approval['id']}/decision",
+                   {"revision": approval["revision"], "outcome": "approved"})
+
 
 # A read's other forms, each its own golden file: the context's summary is its default (audit 3.5).
 VARIANTS = {"/context": ("detail=full",)}
@@ -328,7 +335,7 @@ def concrete(template: str, ids: dict[str, str], today: str) -> str:
                  ("/repositories/", "repository"),
                  ("/dependencies/roadmaps/", "roadmap"), ("/dependencies/", "dependency"),
                  ("/blockers/", "blocker"), ("/todo-lists/", "todo_list"), ("/todo-items/", "todo_item"),
-                 ("/discussions/messages/", "message"),
+                 ("/approvals/", "approval"), ("/discussions/messages/", "message"),
                  ("/discussions/participants/", "agent"), ("/discussions/", "discussion"), ("/agents/", "agent"),
                  ("/agent-runs/", "run"), ("/participations/", "participation"), ("/leases/", "lease"), ("/proposals/", "proposal")]
     path = template

@@ -78,13 +78,15 @@ def test_write_routes_reject_type_confused_fields(client, records):
             content = operation.get("requestBody", {}).get("content", {}).get("application/json")
             if method not in {"post", "put", "patch"} or not content:
                 continue
-            schema = schemas[content["schema"]["$ref"].rsplit("/", 1)[-1]]
+            request_schema = content["schema"]
             path = fill(template.removeprefix("/api/v1"), records)
-            bodies = [[], "text"] + [{**baseline(schema, records), name: value}
-                                     for name in schema.get("properties", {}) for value in CONFUSED]
-            for body in bodies:
-                assert_handled(send(client, method.upper(), path, body), (method, template, body))
-                checked += 1
+            for variant in request_schema.get("anyOf", [request_schema]):
+                schema = schemas[variant["$ref"].rsplit("/", 1)[-1]]
+                bodies = [[], "text"] + [{**baseline(schema, records), name: value}
+                                         for name in schema.get("properties", {}) for value in CONFUSED]
+                for body in bodies:
+                    assert_handled(send(client, method.upper(), path, body), (method, template, body))
+                    checked += 1
     assert checked > 150
 
 
