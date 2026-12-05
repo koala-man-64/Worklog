@@ -1560,6 +1560,18 @@ code {
   color: var(--muted);
   margin: 8px 0;
 }
+/* The words a search matched, in a result's title and snippet. */
+.search-result mark {
+  background: var(--status-doing-bg);
+  color: var(--status-doing-ink);
+  border-radius: 2px;
+}
+/* The message or comment a search result opened. */
+.is-revealed {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 .two-column form + label {
   margin-top: 16px;
 }

@@ -642,3 +642,46 @@ it("opens a 120-message thread on its last page and keeps a new reply in view", 
   await user.click(screen.getByRole("button", { name: "Send reply" }));
   expect(await screen.findByText("Newest reply on page 3")).toBeInTheDocument();
 });
+
+it("opens a search result's message on an older page, scrolled to and focused", async () => {
+  const initialMessages = Array.from({ length: 120 }, (_, i) =>
+    message({
+      id: `message-${i + 1}`,
+      text: `Thread entry ${i + 1}`,
+      createdAt: `2026-11-01T10:${String(i % 60).padStart(2, "0")}:00Z`,
+    }),
+  );
+  serve({ initialMessages });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <Discussions selected="discussion-1" message="message-3" />
+    </QueryClientProvider>,
+  );
+  // The newest page holds 101-120, so the thread pages back to the first page to find message 3.
+  await waitFor(() =>
+    expect(document.getElementById("record-message-3")).toHaveFocus(),
+  );
+  const entry = screen.getByText("Thread entry 3").closest("li");
+  expect(entry).toHaveAttribute("id", "record-message-3");
+  expect(entry).toHaveClass("is-revealed");
+  expect(screen.queryByText("Thread entry 120")).not.toBeInTheDocument();
+});
+
+it("leaves a thread on its newest page when the named message is not in it", async () => {
+  serve({
+    initialMessages: [message({ id: "message-1", text: "Only entry" })],
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <Discussions selected="discussion-1" message="missing" />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("Only entry")).toBeInTheDocument();
+  expect(document.querySelector(".is-revealed")).toBeNull();
+});

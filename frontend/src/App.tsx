@@ -34,6 +34,7 @@ import { Icon, type IconName } from "./icons";
 import { sections } from "./navigation";
 import type { Answer } from "./apiTypes";
 import { countPageView } from "./usage";
+import { markMatches, RESULT_KINDS, resultHref } from "./searchResults";
 // The narrowest sidebar still fits the brand; the widest leaves the workspace room.
 const SIDEBAR_MIN = 190;
 const SIDEBAR_MAX = 420;
@@ -241,7 +242,7 @@ export default function App() {
           ) : page === "work" ? (
             <Work key={id ?? "list"} selected={id} />
           ) : page === "tickets" ? (
-            <Tickets key={id ?? "list"} selected={id} />
+            <Tickets key={id ?? "list"} selected={id} comment={sub} />
           ) : page === "roadmaps" ? (
             <Roadmaps key={id ?? "list"} selected={id} step={sub} chat={part} />
           ) : page === "repositories" ? (
@@ -261,7 +262,7 @@ export default function App() {
           ) : page === "approvals" && id ? (
             <ApprovalPage key={id} id={id} />
           ) : page === "discussions" ? (
-            <Discussions selected={id} />
+            <Discussions selected={id} message={sub} />
           ) : page === "review" ? (
             <Review key={id ?? "list"} selectedId={id} />
           ) : page === "settings" ? (
@@ -301,6 +302,19 @@ function Search({
   const results = useData<Answer<"/api/v1/search">>(
     `/search?q=${encodeURIComponent(stable)}&archived=${archived}&limit=50&offset=${offset}`,
   );
+  // Step results name their roadmap. The sidebar already reads the active list; a step of an
+  // archived roadmap shows only when archived records are searched.
+  const active = useData<Answer<"/api/v1/roadmaps">>("/roadmaps?archived=false");
+  const archivedRoadmaps = useData<Answer<"/api/v1/roadmaps">>(
+    "/roadmaps?archived=true",
+    undefined,
+    { enabled: archived },
+  );
+  const roadmapTitles = new Map(
+    [...(active.data?.items ?? []), ...(archived ? (archivedRoadmaps.data?.items ?? []) : [])].map(
+      (r) => [r.id, r.title] as const,
+    ),
+  );
   return (
     <>
       <header>
@@ -321,29 +335,22 @@ function Search({
       <p className="muted">
         {results.data?.total ?? 0} results for “{stable}”
       </p>
-      {results.data?.items.map((r) => (
-        <article className="search-result" key={r.type + r.id}>
-          <small>{r.type}</small>
-          <a
-            className="item-title"
-            onClick={onChoose}
-            href={
-              r.type === "note" && r.routeType === "roadmaps" && r.routeId
-                ? `#roadmaps/${r.routeId}/notes/${r.id}`
-                : r.routeType && r.routeId
-                  ? "#" + r.routeType + "/" + r.routeId
-                  : r.type === "roadmap"
-                    ? "#roadmaps/" + r.id
-                    : r.type === "person"
-                      ? "#people/" + r.id
-                      : "#work/" + (r.ownerId ?? r.id)
-            }
-          >
-            {r.title || "Untitled"}
-          </a>
-          <p>{r.snippet}</p>
-        </article>
-      ))}
+      {results.data?.items.map((r) => {
+        const roadmap =
+          r.type === "step" && r.routeId ? roadmapTitles.get(r.routeId) : undefined;
+        return (
+          <article className="search-result" key={r.type + r.id}>
+            <small>
+              {RESULT_KINDS[r.type] ?? r.type}
+              {roadmap !== undefined && <> · in {roadmap || "Untitled roadmap"}</>}
+            </small>
+            <a className="item-title" onClick={onChoose} href={resultHref(r)}>
+              {r.title ? markMatches(r.title, stable) : "Untitled"}
+            </a>
+            <p>{markMatches(r.snippet, stable)}</p>
+          </article>
+        );
+      })}
       <Pager
         offset={offset}
         total={results.data?.total ?? 0}

@@ -9,6 +9,7 @@ import { ContextReference } from "./discussionContexts";
 import { Composer } from "./DiscussionComposer";
 import { DiscussionApprovals } from "./DiscussionApprovals";
 import { useData, useWrites } from "./hooks";
+import { revealId, useReveal } from "./reveal";
 import { commands } from "./commands";
 import {
   exactDiscussionDate,
@@ -33,18 +34,28 @@ export function DiscussionThread({
   participants,
   roles,
   chats,
+  message,
 }: {
   id: string;
   summary?: DiscussionSummary;
   participants?: DiscussionParticipants;
   roles: DiscussionRole[];
   chats: ChatOverview[];
+  /** A message to bring into view, as a search result names it. */
+  message?: string;
 }) {
   const [offset, setOffset] = useState<number | null>(null);
   const queryOffset = offset ?? 0;
   const detail = useData<DiscussionDetail>(
     `/discussions/${id}?limit=${PAGE}&offset=${queryOffset}`,
     REFRESH_MS,
+  );
+  // The first read is at offset 0 only to learn `total`; the thread then opens on its newest page.
+  const revealed = useReveal(
+    message,
+    offset !== null && detail.isSuccess && !detail.isPlaceholderData,
+    (detail.data?.messages ?? []).map((m) => m.id),
+    queryOffset > 0 ? () => setOffset(Math.max(0, queryOffset - PAGE)) : null,
   );
   const action = useWrites();
   const queryClient = useQueryClient();
@@ -164,6 +175,7 @@ export function DiscussionThread({
               <DiscussionMessageView
                 key={message.id}
                 message={message}
+                revealed={message.id === revealed}
                 participants={participants}
                 roles={roles}
                 chat={chats.find(
@@ -207,6 +219,7 @@ export function DiscussionThread({
 
 function DiscussionMessageView({
   message,
+  revealed,
   participants,
   roles,
   chat,
@@ -214,6 +227,7 @@ function DiscussionMessageView({
   onReply,
 }: {
   message: DiscussionMessage;
+  revealed: boolean;
   participants?: DiscussionParticipants;
   roles: DiscussionRole[];
   chat?: ChatOverview;
@@ -223,7 +237,11 @@ function DiscussionMessageView({
   const author = participants?.items.find((participant) => participant.id === message.authorId);
   const messageRole = roles.find((role) => role.id === message.onBehalfOfRoleId);
   return (
-    <li className="discussion-message">
+    <li
+      className={"discussion-message" + (revealed ? " is-revealed" : "")}
+      id={revealId(message.id)}
+      tabIndex={-1}
+    >
       <div className="discussion-message-head">
         <Avatar name={author?.avatar} kind={message.authorKind} />
         <strong>{message.authorLabel}</strong>
