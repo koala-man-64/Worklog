@@ -18,23 +18,81 @@ export function RoadmapsLink({
   label: string;
 }) {
   const roads = useData<Answer<"/api/v1/roadmaps">>("/roadmaps?archived=false");
-  const description = useId();
   const open = roads.data?.items.reduce((n, r) => n + r.openQuestions, 0) ?? 0;
   return (
+    <CountedLink
+      route="roadmaps"
+      current={current}
+      icon={icon}
+      label={label}
+      count={open}
+      noun="open question"
+    />
+  );
+}
+
+/** How often the Review link reads its count again: agents submit proposals from outside. */
+export const REVIEW_COUNT_REFRESH_MS = 30_000;
+
+/** The sidebar's Review link, with how many proposals wait for the person's decision. */
+export function ReviewLink({
+  current,
+  icon,
+  label,
+}: {
+  current?: "page" | "true";
+  icon: IconName;
+  label: string;
+}) {
+  const waiting = useData<Answer<"/api/v1/proposals">>(
+    "/proposals?status=submitted&limit=1",
+    REVIEW_COUNT_REFRESH_MS,
+  );
+  return (
+    <CountedLink
+      route="review"
+      current={current}
+      icon={icon}
+      label={label}
+      count={waiting.data?.total ?? 0}
+      noun="waiting proposal"
+    />
+  );
+}
+
+/** A sidebar link with a count badge at its end, described in words; nothing shows at zero. */
+function CountedLink({
+  route,
+  current,
+  icon,
+  label,
+  count,
+  noun,
+}: {
+  route: string;
+  current?: "page" | "true";
+  icon: IconName;
+  label: string;
+  count: number;
+  noun: string;
+}) {
+  const description = useId();
+  return (
     <a
-      href="#roadmaps"
+      href={"#" + route}
       aria-current={current}
-      aria-describedby={open ? description : undefined}
+      aria-describedby={count ? description : undefined}
     >
       <Icon name={icon} size={18} />
       {label}
-      {open > 0 && (
+      {count > 0 && (
         <>
           <span className="nav-count" aria-hidden="true">
-            {open}
+            {count}
           </span>
           <span id={description} hidden>
-            {open} open question{open === 1 ? "" : "s"}
+            {count} {noun}
+            {count === 1 ? "" : "s"}
           </span>
         </>
       )}

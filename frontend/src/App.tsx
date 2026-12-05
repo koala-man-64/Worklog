@@ -15,7 +15,7 @@ import { Pager } from "./ui/Pager";
 import { Today } from "./Today";
 import { Work } from "./Work";
 import { Roadmaps } from "./Roadmaps";
-import { RoadmapNav, RoadmapsLink } from "./RoadmapNav";
+import { ReviewLink, RoadmapNav, RoadmapsLink } from "./RoadmapNav";
 import { Repositories } from "./Repositories";
 import { PullRequests } from "./PullRequests";
 import { Tickets } from "./Tickets";
@@ -171,6 +171,12 @@ export default function App() {
                           />
                         </button>
                       </div>
+                    ) : route === "review" && session.data ? (
+                      <ReviewLink
+                        current={current(route)}
+                        icon={icon}
+                        label={label}
+                      />
                     ) : (
                       link(route, icon, label)
                     )}

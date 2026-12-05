@@ -463,7 +463,8 @@ small {
 .nav-row {
   position: relative;
 }
-.nav-row > a {
+/* As specific as '.sidebar nav a' plus one, so the link's end leaves room for the toggle and the count. */
+.sidebar nav .nav-row > a {
   padding-right: 38px;
 }
 .sidebar nav .nav-toggle {
@@ -496,6 +497,24 @@ small {
   font-weight: 600;
   line-height: 1.5;
   text-align: center;
+}
+/* In a narrow sidebar the label and the count no longer fit before the toggle, so the count sits
+   on the icon's corner instead. 190px is the widest nav at which "Roadmaps" and its count overrun. */
+.sidebar nav {
+  container: sidebar-nav / inline-size;
+}
+@container sidebar-nav (max-width: 190px) {
+  .sidebar nav a {
+    position: relative;
+  }
+  .sidebar nav .nav-count {
+    position: absolute;
+    top: 0;
+    left: 22px;
+    min-width: 18px;
+    padding: 0 4px;
+    line-height: 18px;
+  }
 }
 /* Parent roadmaps in the sidebar tree get a smaller toggle at the row's end. */
 .sidebar nav .subnav .nav-row > a {
