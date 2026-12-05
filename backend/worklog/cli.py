@@ -616,9 +616,11 @@ def _discussion_route_allowed(method: str, route: str) -> bool:
             return str(uuid.UUID(value)) == value.lower()
         except ValueError:
             return False
-    if len(parts) == 3 and parts[1] == "discussions" and valid_id(parts[2]):
+    if len(parts) == 3 and parts[1] in {"discussions", "approvals"} and valid_id(parts[2]):
         return method == "GET"
     if len(parts) == 4 and parts[1] == "discussions":
+        if valid_id(parts[2]) and parts[3] == "approvals":
+            return method in {"GET", "POST"}
         if valid_id(parts[2]) and parts[3] in {"messages", "tags"}:
             return method == "POST"
         if parts[2] == "messages" and valid_id(parts[3]):
@@ -2002,6 +2004,9 @@ def discussion_command(client: AgentClient, args: argparse.Namespace) -> Any:
     if action == "read":
         route = base + ("/messages/" if args.message else "/") + args.id
         return client.request("GET", route + ("" if args.message else _discussion_query(args, "limit", "offset")))
+    if action == "request-approval":
+        return client.request("POST", base + "/" + args.id + "/approvals", _payload(args.file),
+                              request_id=args.request_id)
     if action == "roles":
         verb = args.role_action
         if verb == "list":
@@ -2104,6 +2109,10 @@ def _discussion_parser(actions: Any) -> None:
         command.add_argument("id")
         context(command, required=True)
         write(command)
+    approval = commands.add_parser("request-approval", help="Ask the person to approve or reject an exact scope")
+    approval.add_argument("id", help="Discussion ID")
+    approval.add_argument("--file", required=True, help="JSON with title and scope, or questionId and questionRevision")
+    approval.add_argument("--request-id", required=True, help="Reuse this key with the same input if retrying")
     roles = commands.add_parser("roles").add_subparsers(dest="role_action", required=True)
     role_list = roles.add_parser("list")
     context(role_list)

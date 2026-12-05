@@ -81,7 +81,7 @@ def test_v35_and_populated_v36_upgrades_preserve_existing_records(tmp_path):
     for table in (*V36_TABLES, *V37_TABLES):
         assert after_rows[table] == []
     for table in ("deliverables", "deliverable_steps", "deliverable_acceptances", "step_blockers", "note_tags",
-                  "roadmap_todo_lists", "roadmap_todo_items", "boards_states"):
+                  "roadmap_todo_lists", "roadmap_todo_items", "boards_states", "discussion_approvals"):
         assert after_rows[table] == []
 
     # Populate records introduced in T-26's v36, then project the empty v38 fields and v37 table
@@ -125,5 +125,5 @@ def test_v35_and_populated_v36_upgrades_preserve_existing_records(tmp_path):
             assert upgraded_rows[table] == rows, table
     assert upgraded_rows["dependencies"] == []
     for table in ("deliverables", "deliverable_steps", "deliverable_acceptances", "step_blockers", "note_tags",
-                  "roadmap_todo_lists", "roadmap_todo_items", "boards_states"):
+                  "roadmap_todo_lists", "roadmap_todo_items", "boards_states", "discussion_approvals"):
         assert upgraded_rows[table] == []

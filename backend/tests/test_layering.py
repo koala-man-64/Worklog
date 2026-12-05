@@ -34,7 +34,7 @@ ORDER = [
     # Schema history, proposals, then backup and restore, offline compaction and the read-only doctor.
     "migrations", "proposals", "recovery", "compaction", "doctor",
     # Work: the shapes the domains share, supporting records, items, people, and the proposal preview.
-    "records", "support", "deliverables", "todos", "items", "boards", "people", "services", "proposal_current",
+    "records", "support", "deliverables", "todos", "items", "boards", "people", "services", "proposal_current", "approvals",
     # Sessions and what reached each repository's default branch.
     "session_identities", "session_context", "session_launches", "live", "live_plans", "git_activity",
     # HTTP: the routes of each domain, the request guard in front of them all, the usage counts kept

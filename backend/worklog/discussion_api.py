@@ -5,6 +5,7 @@ from typing import Literal
 
 from fastapi import FastAPI, Query, Request
 
+from . import approvals
 from . import discussion_models as m
 from . import responses as out
 from .db import Database
@@ -133,6 +134,29 @@ def install_discussion_routes(app: FastAPI, db: Database, mutate: Callable) -> N
             # Preserve the digest for retries of replies saved before explicit reply routing.
             del payload["replyToMessageId"]
         return mutate(request, payload, lambda c, a: service.post(c, a, identity, payload), required_key=True)
+
+    approval_replay = ("discussion_approval", lambda c, a, identity: approvals.get(c, identity))
+
+    @app.get("/api/v1/discussions/{identity}/approvals", response_model=out.DiscussionApprovals)
+    def discussion_approvals(identity: str, limit: int = Query(20, ge=1, le=50),
+                             offset: int = Query(0, ge=0)) -> dict:
+        return db.snapshot(lambda c: approvals.for_discussion(c, identity, limit, offset))
+
+    @app.post("/api/v1/discussions/{identity}/approvals", response_model=out.DiscussionApproval)
+    def request_approval(identity: str, request: Request, body: m.ApprovalCreate | m.ApprovalFromQuestion) -> dict:
+        return mutate(request, body.model_dump(),
+                      lambda c, a: approvals.create(c, a, identity, body),
+                      required_key=True, replay=approval_replay)
+
+    @app.get("/api/v1/approvals/{identity}", response_model=out.DiscussionApproval)
+    def get_approval(identity: str) -> dict:
+        return db.snapshot(lambda c: approvals.get(c, identity))
+
+    @app.post("/api/v1/approvals/{identity}/decision", response_model=out.DiscussionApproval)
+    def decide_approval(identity: str, request: Request, body: m.ApprovalDecision) -> dict:
+        return mutate(request, body.model_dump(),
+                      lambda c, a: approvals.decide(c, a, identity, body.revision, body.outcome),
+                      required_key=True, replay=approval_replay)
 
     @app.post("/api/v1/discussions/{identity}/archive", response_model=out.DiscussionSummary)
     def archive_discussion(identity: str, request: Request, body: m.Archive) -> dict:

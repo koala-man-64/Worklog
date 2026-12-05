@@ -337,8 +337,9 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
                           (receipt_actor, key, digest, text, now()))
             return result
 
-    def discussion_mutate(request: Request, payload: Any, fn: Callable, *, required_key: bool = True) -> dict:
-        return mutate(request, payload, fn, required_key=True, communication=True)
+    def discussion_mutate(request: Request, payload: Any, fn: Callable, *, required_key: bool = True,
+                          replay: tuple[str, Callable[[sqlite3.Connection, dict, str], dict]] | None = None) -> dict:
+        return mutate(request, payload, fn, required_key=required_key, communication=True, replay=replay)
 
     # How a replayed receipt reads each family's record back, in the shape its route answers.
     proposal_replay = ("proposal", lambda c, actor, identity: proposals.record(c, identity, actor))

@@ -575,6 +575,11 @@ def apply(c: sqlite3.Connection, actor: dict, action: str, p: dict, *, moved_to:
     row = None if creating else c.execute(f"SELECT * FROM {table} WHERE id=?", (p.get("id", ""),)).fetchone()
     if not creating:
         require_revision(row, p.get("revision"))
+    if kind == "question" and verb in {"update", "recover"}:
+        approval = c.execute("SELECT id FROM discussion_approvals WHERE source_question_id=?", (p["id"],)).fetchone()
+        if approval:
+            raise AppError(409, "question_reissued", "This question was reissued as an approval request",
+                           {"approvalId": approval["id"]})
     before = (note_records(c, [row])[0] if kind == "note" else support_record(row)) if row else None
     if kind == "chat" and before is not None:
         before["repositoryIds"] = linked_repositories(c, "chat", [before["id"]]).get(before["id"], [])

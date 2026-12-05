@@ -144,6 +144,8 @@ ROUTES: dict[str, dict[str, str | Only]] = {
 
     "/discussions": {"GET": READ, "POST": DISCUSS},
     "/discussions/avatar": {"POST": DISCUSS},
+    "/approvals/{identity}": {"GET": READ},
+    "/approvals/{identity}/decision": {"POST": HUMAN},
     "/discussions/avatars": {"GET": READ},
     "/discussions/changes": {"GET": READ},
     "/discussions/inbox": {"GET": READ},
@@ -168,6 +170,7 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/discussions/roles/{identity}/release": {"POST": DISCUSS},
     "/discussions/roles/{identity}/withdraw": {"POST": DISCUSS},
     "/discussions/{identity}": {"GET": READ},
+    "/discussions/{identity}/approvals": {"GET": READ, "POST": COORDINATE},
     "/discussions/{identity}/archive": {"POST": HUMAN},
     "/discussions/{identity}/messages": {"POST": DISCUSS},
     "/discussions/{identity}/pin": {"POST": HUMAN},

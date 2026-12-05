@@ -192,6 +192,7 @@ def test_v40_upgrade_preserves_existing_progress_and_gates(tmp_path):
     assert after.pop("roadmap_todo_items") == []
     assert after.pop("roadmap_todo_lists") == []
     assert after.pop("boards_states") == []
+    assert after.pop("discussion_approvals") == []
     # v47 preserves the open gate on the unfinished step as a reference note before dropping step_gates.
     migrated_notes = after.pop("notes")
     assert len(migrated_notes) == 1 and "Approval" in str(migrated_notes[0])

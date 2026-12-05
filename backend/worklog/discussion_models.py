@@ -63,6 +63,21 @@ class MessageCreate(MessageFields):
     replyToMessageId: str | None = Field(default=None, min_length=1, max_length=200)
 
 
+class ApprovalCreate(Command):
+    title: str
+    scope: str
+
+
+class ApprovalFromQuestion(Command):
+    questionId: str = Field(min_length=1, max_length=200)
+    questionRevision: Revision
+
+
+class ApprovalDecision(Command):
+    revision: Revision
+    outcome: Literal["approved", "rejected"]
+
+
 class AvatarChoice(Command):
     avatar: str = Field(min_length=1, max_length=100)
 

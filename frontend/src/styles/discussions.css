@@ -489,3 +489,27 @@ a.context-tag:hover {
     scrollbar-gutter: stable;
   }
 }
+
+.approval-page {
+  max-width: 75ch;
+}
+.discussion-approvals {
+  display: grid;
+  gap: 12px;
+  margin-block: 12px 18px;
+}
+.approval-card {
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+}
+.approval-card h1,
+.approval-card h3 {
+  margin-top: 0;
+}
+.approval-form,
+.approval-form label {
+  display: grid;
+  gap: 8px;
+}

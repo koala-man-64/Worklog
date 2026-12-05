@@ -293,6 +293,12 @@ Browser/startup-only codes: `host` (400), `content_length` (400), `origin` (403)
 | Stale report / working chat | Participation stale after 2h; chat working while turn open within 15m |
 | HTTP timeout | 30 seconds per request |
 
+## Request an explicit approval
+
+Run `worklog agent --as NAME discussions request-approval THREAD_ID --file request.json --request-id KEY`. Supply `{"title":"…","scope":"…"}`, with the exact scope in Markdown. To reissue one open, unanswered roadmap question, use `{"questionId":"…","questionRevision":1}`. Worklog copies that exact version and archives the original question in the same transaction.
+
+Give the person `http://127.0.0.1:8877/#approvals/APPROVAL_ID` from the result. Read the outcome at `GET /api/v1/approvals/APPROVAL_ID`. Wait for the person's stored decision before relying on authorization.
+
 ## 10. Reading over HTTP
 
 - **Readable routes.** Worklog's route table (`policy.ROUTES`) lists each read an agent credential may make, in the scope `agent:read`: every GET under `/api/v1` but the person's. The person's are `/settings`, `/credentials/inactive`, `/export`, `/openapi.json`, `/usage`, `/chats`, `/chats/ID/transcript`, `/chats/ID/handoff-brief`, `/claude-sessions`, `/local-sessions`, `/integrations/antigravity/bridge`, `/steps/ID/sessions`, `/session-launches/ID`, `/dispatch-queue`, `/live`, `/pull-requests`, `/pull-requests/activity`, `/agents`, `/agents/ID`, `/agents/ID/activity`, `/agents/ID/proposals`, `/roadmaps/ID/agents`, `/roadmaps/ID/attachments`, and `/roadmaps/ID/board`. Those return `403 agent_scope`.

@@ -13,7 +13,7 @@ from worklog.migrations import SCHEMA_VERSION
 from worklog.recovery import validate_database
 
 TODO_TABLES = {"roadmap_todo_lists", "roadmap_todo_items"}
-LATER_TABLES = {"boards_states"}
+LATER_TABLES = {"boards_states", "discussion_approvals"}
 
 
 def test_v43_upgrade_adds_empty_todo_tables_and_preserves_existing_records(tmp_path):
