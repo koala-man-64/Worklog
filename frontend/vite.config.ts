@@ -17,5 +17,7 @@ export default defineConfig({
     setupFiles: ["./src/test-setup.ts"],
     // e2e/ holds Playwright specs, which vitest leaves alone, and unit tests of the suite's guard.
     exclude: ["node_modules/**", "e2e/**/*.spec.ts"],
+    // Style sheets import as empty modules in tests; the style tests read the text with ?raw.
+    css: { include: [/\.css\?raw$/] },
   },
 });

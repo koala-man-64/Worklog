@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { download, request, getDataContext } from "./api";
+import { ApiError, download, request, getDataContext } from "./api";
 import { dataQuery, useData, useWrites } from "./hooks";
 import { commands } from "./commands";
 import { Files } from "./sections/Files";
@@ -19,6 +19,7 @@ import type {
   Settings,
 } from "./apiTypes";
 import { Icon } from "./icons";
+import { ContextReference, type ContextRef } from "./discussionContexts";
 import { statusLabel } from "./ProposalHistory";
 import type {
   DeliverableDetail,
@@ -159,6 +160,19 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
   >({});
   const p = query.data;
   const revision = p?.revision;
+  // Only a waiting proposal is compared with the records it would change. Once decided, the
+  // current record holds what an approval applied (or later edits), so a comparison reads as stale;
+  // the current values then only name the records.
+  const waiting = p?.status === "submitted";
+  // The decision made on this page, which names the result and takes focus once the page shows it.
+  const [decidedHere, setDecidedHere] = useState<
+    "approve" | "reopen" | "reject" | null
+  >(null);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
+  const result = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (decidedHere && p && p.status !== "submitted") result.current?.focus();
+  }, [decidedHere, p]);
   const guardrails = useQuery({
     queryKey: [getDataContext(), "proposal-guardrails", id, revision],
     enabled: p?.status === "submitted",
@@ -176,9 +190,20 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
       enabled: revision !== undefined,
       queryFn: () => request<ProposalCurrent>(`/proposals/${id}/current`),
     });
-  const mismatch = snapshot !== undefined && snapshot.revision !== revision;
-  const previewBusy = mismatch || previewFetching;
-  const previews = previewBusy || previewError ? undefined : snapshot?.operations;
+  const mismatch =
+    waiting && snapshot !== undefined && snapshot.revision !== revision;
+  const previewBusy = waiting && (mismatch || previewFetching);
+  const previews = useMemo(
+    () =>
+      !waiting
+        ? snapshot?.operations?.map(
+            ({ number, target }): CurrentOperation => ({ number, target, state: "ready", conflict: false }),
+          )
+        : previewBusy || previewError
+          ? undefined
+          : snapshot?.operations,
+    [waiting, snapshot, previewBusy, previewError],
+  );
   const { refetch: reloadDetail } = query;
   const attemptedRefresh = useRef("");
   useEffect(() => {
@@ -201,11 +226,12 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
       p
         ? analyzeProposal(p.operations, previews, {
             previewPending: previewBusy,
-            previewError,
+            previewError: waiting ? previewError : undefined,
             files: p.attachments ?? [],
+            decided: p.status !== "submitted",
           })
         : null,
-    [p, previews, previewBusy, previewError],
+    [p, previews, previewBusy, previewError, waiting],
   );
 
   if (!p || !analyzed)
@@ -236,12 +262,39 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const expandedCount = groups.filter((group) =>
     isGroupExpanded(group.key),
   ).length;
-  const staleList = p.operations.flatMap((operation, index) => {
-    const preview = previews?.[index];
-    return preview?.conflict
-      ? [`Change ${index + 1} (${operation.action}: expected revision ${String(operation.payload.revision)}, current revision ${String(preview.currentRevision)})`]
-      : [];
-  });
+  // The records that changed after the proposal was written, each named once: the record whose
+  // revision the change checks (a step's roadmap, for a structural change), else its own target.
+  const staleTargets = [
+    ...new Map(
+      (previews ?? [])
+        .filter((preview) => preview.conflict)
+        .map((preview) => preview.approvalTarget ?? preview.target)
+        .filter((target): target is NonNullable<typeof target> => Boolean(target))
+        .map((target) => [`${target.type}:${target.id}`, target] as const),
+    ).values(),
+  ];
+  const stale = waiting && (previews ?? []).some((preview) => preview.conflict);
+  const decide = async (verb: "approve" | "reopen" | "reject") => {
+    setDecisionError(null);
+    await action
+      .mutateAsync(() =>
+        commands.transitionProposal(id, verb, { revision: p.revision }),
+      )
+      .then(() => {
+        setDecision(null);
+        setDecidedHere(verb);
+      })
+      .catch((error: unknown) => {
+        // The server's revision check speaks to whoever wrote the record; say what it means here.
+        if (error instanceof ApiError && error.code === "conflict") {
+          setDecision(null);
+          setDecisionError(
+            "Nothing was applied: this proposal, or a record it changes, was edited after this page loaded. The page now shows what changed.",
+          );
+          void reloadDetail().then(() => reloadPreview());
+        }
+      });
+  };
   return (
     <section>
       <button className="quiet back" onClick={onBack}>
@@ -250,14 +303,26 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
         <span>Proposal list</span>
       </button>
       <h2>{p.title}</h2>
+      {!waiting && (
+        <p
+          className={`proposal-result is-${p.status}`}
+          role="status"
+          tabIndex={-1}
+          ref={result}
+        >
+          {resultText(p, decidedHere)}
+        </p>
+      )}
       <p className="muted">
         Proposed by {p.actorLabel}, {statusLabel(p)}, revision {p.revision}
       </p>
       <Directory proposal={p} />
       <Dates proposal={p} className="muted" />
       <Markdown text={p.rationale} />
-      <h3>Proposed changes</h3>
-      <ErrorMessage error={previewError} />
+      <h3>
+        {p.status === "approved" ? "Applied changes" : "Proposed changes"}
+      </h3>
+      {waiting && <ErrorMessage error={previewError} />}
       {mismatch && (
         <p className="warning" role="status">
           The proposal changed while its current values were loading.
@@ -311,6 +376,7 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
                     preview={item.preview}
                     previewPending={previewBusy}
                     analyzed={item}
+                    valueLabel={p.status === "approved" ? "Set to" : "Proposed"}
                     priorDeliverable={(target) =>
                       priorDeliverableState(p.operations, item.index, target)
                     }
@@ -335,15 +401,30 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
           readOnly
         />
       )}
-      <ErrorMessage error={action.error} />
+      {decisionError ? (
+        <p className="error" role="alert">
+          {decisionError}
+        </p>
+      ) : (
+        <ErrorMessage error={action.error} />
+      )}
       {p.status === "submitted" && (
         <div className="decision">
           {guardrails.data && <ProposalGuardrails data={guardrails.data} />}
-          {staleList.length > 0 && (
-            <p className="warning">
-              Target record changed since this proposal was drafted:{" "}
-              {staleList.join("; ")}. Return this proposal to draft to notify{" "}
-              {p.actorLabel} to rebase and resubmit, or reject it.
+          {stale && (
+            <p className="warning" role="status">
+              Since this proposal was written,{" "}
+              {staleTargets.length === 0 && "a record it changes"}
+              {staleTargets.map((target, index) => (
+                <Fragment key={`${target.type}:${target.id}`}>
+                  {index > 0 && (index === staleTargets.length - 1 ? " and " : ", ")}
+                  <StaleTarget target={target} />
+                </Fragment>
+              ))}{" "}
+              {staleTargets.length > 1 ? "have" : "has"} changed, so approving
+              would act on an out-of-date copy. Return it to draft:{" "}
+              {p.actorLabel} is told to update it and submit it again. Or reject
+              it.
             </p>
           )}
           <p>
@@ -371,23 +452,17 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
               <div className="toolbar">
                 <button
                   className={
-                    decision === "approve"
-                      ? "primary"
-                      : decision === "reject"
-                        ? "danger"
+                    decision === "reject"
+                      ? "danger"
+                      : decision === "approve" || decision === "reopen"
+                        ? "primary"
                         : ""
                   }
-                  disabled={action.isPending || (decision === "approve" && previewBusy)}
-                  onClick={async () => {
-                    await action
-                      .mutateAsync(() =>
-                        commands.transitionProposal(id, decision, {
-                          revision: p.revision,
-                        }),
-                      )
-                      .then(() => setDecision(null))
-                      .catch(() => undefined);
-                  }}
+                  disabled={
+                    action.isPending ||
+                    (decision === "approve" && (previewBusy || stale))
+                  }
+                  onClick={() => void decide(decision)}
                 >
                   {decision === "reopen"
                     ? "Confirm return to draft"
@@ -399,21 +474,39 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
               </div>
             </>
           ) : (
-            <div className="toolbar">
-              <button
-                className="primary"
-                disabled={previewBusy}
-                onClick={() => setDecision("approve")}
-              >
-                Approve proposal
-              </button>
-              <button onClick={() => setDecision("reopen")}>
-                Return to draft
-              </button>
-              <button onClick={() => setDecision("reject")}>
-                Reject proposal
-              </button>
-            </div>
+            <>
+              <div className="toolbar">
+                {stale && (
+                  <button
+                    className="primary"
+                    onClick={() => setDecision("reopen")}
+                  >
+                    Return to draft
+                  </button>
+                )}
+                <button
+                  className={stale ? "" : "primary"}
+                  disabled={previewBusy || stale}
+                  aria-describedby={stale ? `approve-off-${id}` : undefined}
+                  onClick={() => setDecision("approve")}
+                >
+                  Approve proposal
+                </button>
+                {!stale && (
+                  <button onClick={() => setDecision("reopen")}>
+                    Return to draft
+                  </button>
+                )}
+                <button onClick={() => setDecision("reject")}>
+                  Reject proposal
+                </button>
+              </div>
+              {stale && (
+                <p className="muted" id={`approve-off-${id}`}>
+                  Approve is off until the proposal matches the current records.
+                </p>
+              )}
+            </>
           )}
         </div>
       )}
@@ -442,7 +535,7 @@ function collapsedGroupWarning(group: OperationGroup): string | null {
   for (const item of group.items) {
     if (item.isStale) {
       parts.push(
-        `Change ${item.number}: stale target (expected revision ${String(item.operation.payload.revision)}, current ${String(item.preview?.currentRevision)})`,
+        `Change ${item.number}: changed after this proposal was written (revision ${String(item.operation.payload.revision)} then, ${String(item.preview?.currentRevision)} now)`,
       );
     } else if (item.isUnavailable) {
       parts.push(
@@ -561,6 +654,46 @@ function Directory({
 }
 // Dated by its submission, or by its start until it is submitted; "updated"
 // shows only for a change after that: an edit, a withdrawal or a decision.
+/** What became of a decided proposal, said first so nobody reads its changes as still waiting. */
+function resultText(
+  p: Pick<Proposal, "status" | "autoApproved" | "updatedAt" | "operations" | "actorLabel">,
+  decidedHere: "approve" | "reopen" | "reject" | null,
+) {
+  const at = timestamp(p.updatedAt);
+  const changes = `${p.operations.length} ${p.operations.length === 1 ? "change" : "changes"}`;
+  switch (p.status) {
+    case "approved":
+      return (
+        <>
+          {p.autoApproved ? "Approved automatically" : "Approved"} {at}; {changes} applied.
+        </>
+      );
+    case "rejected":
+      return <>Rejected {at}; nothing was applied.</>;
+    case "withdrawn":
+      return <>Withdrawn by {p.actorLabel} {at}; nothing was applied.</>;
+    case "draft":
+      return decidedHere === "reopen" ? (
+        <>Returned to draft {at}; {p.actorLabel} was told to update it and submit it again.</>
+      ) : (
+        <>A draft: {p.actorLabel} has not submitted it for review.</>
+      );
+    default:
+      return <>{p.status}</>;
+  }
+}
+// The kinds a record link can open; any other changed record is named without a link.
+const LINKED_TYPES = new Set<string>([
+  "item", "roadmap", "step", "repository", "ticket", "person", "resource", "question", "decision",
+]);
+function StaleTarget({ target }: { target: { type: string; id: string; title: string | null } }) {
+  const title = target.title ?? undefined;
+  return LINKED_TYPES.has(target.type) ? (
+    <ContextReference context={{ type: target.type as ContextRef["type"], id: target.id, title }} />
+  ) : (
+    <span title={target.id}>{title ?? `${target.type} ${target.id.slice(0, 8)}`}</span>
+  );
+}
 function Dates({
   proposal: p,
   className,
@@ -614,6 +747,7 @@ export function OperationDiff({
   preview,
   previewPending,
   analyzed,
+  valueLabel = "Proposed",
 }: {
   number?: number;
   action: string;
@@ -624,6 +758,8 @@ export function OperationDiff({
   preview?: CurrentOperation;
   previewPending?: boolean;
   analyzed?: AnalyzedOperation;
+  /** The heading over each field's new value: "Proposed" while waiting, "Set to" once applied. */
+  valueLabel?: string;
 }) {
   const computed = useMemo(
     () =>
@@ -704,11 +840,11 @@ export function OperationDiff({
       )}
       {preview?.conflict && (
         <p className="warning">
-          This target changed: expected revision {String(payload.revision)},{" "}
           {action.startsWith("step.") && preview.approvalTarget?.type === "roadmap"
-            ? "current roadmap revision"
-            : "current revision"}{" "}
-          {String(comparableRevision)}. Approval will be checked by the server.
+            ? "Its roadmap"
+            : "This record"}{" "}
+          changed after this proposal was written (revision{" "}
+          {String(payload.revision)} then, {String(comparableRevision)} now).
         </p>
       )}
       {isNew && !created && <p className="muted">New record</p>}
@@ -748,6 +884,7 @@ export function OperationDiff({
           creating={creating}
           previewPending={previewPending}
           createdBy={createdBy}
+          valueLabel={valueLabel}
         />
       ))}
       {showNoFieldChanges && (
@@ -765,11 +902,13 @@ function FieldDiffRow({
   creating,
   previewPending,
   createdBy,
+  valueLabel = "Proposed",
 }: {
   field: FieldChange;
   creating: boolean;
   previewPending?: boolean;
   createdBy?: (name: string) => number | undefined;
+  valueLabel?: string;
 }) {
   const { key, beforeValue, afterValue, beforeMissing, isNewField } = field;
   const afterText = displayValue(afterValue);
@@ -817,7 +956,7 @@ function FieldDiffRow({
       )}
       <div className="diff-after">
         <div className="diff-head">
-          <small>Proposed</small>
+          <small>{valueLabel}</small>
           {hasAdded && (
             <span
               className="diff-marker added"

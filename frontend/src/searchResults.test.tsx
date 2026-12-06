@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { render } from "@testing-library/react";
+import { markMatches, RESULT_KINDS, resultHref } from "./searchResults";
+
+const base = { title: "T", snippet: "", ownerId: "owner" };
+
+describe("resultHref", () => {
+  it("opens a step on its roadmap with the step selected", () => {
+    expect(resultHref({ ...base, id: "s1", type: "step", routeType: "roadmaps", routeId: "r1" })).toBe("#roadmaps/r1/s1");
+  });
+  it("opens a discussion message in its thread at the message", () => {
+    expect(
+      resultHref({ ...base, id: "m1", type: "discussion_message", routeType: "discussions", routeId: "d1" }),
+    ).toBe("#discussions/d1/m1");
+  });
+  it("opens a ticket comment on its ticket at the comment", () => {
+    expect(resultHref({ ...base, id: "c1", type: "ticket_comment", routeType: "tickets", routeId: "t1" })).toBe(
+      "#tickets/t1/c1",
+    );
+  });
+  it("keeps the other routes as they were", () => {
+    expect(resultHref({ ...base, id: "n1", type: "note", routeType: "roadmaps", routeId: "r1" })).toBe(
+      "#roadmaps/r1/notes/n1",
+    );
+    expect(resultHref({ ...base, id: "q1", type: "question", routeType: "roadmaps", routeId: "r1" })).toBe("#roadmaps/r1");
+    expect(resultHref({ ...base, id: "i1", type: "item", routeType: "work", routeId: "i1" })).toBe("#work/i1");
+    expect(resultHref({ ...base, id: "r9", type: "roadmap", routeType: "roadmaps", routeId: null })).toBe("#roadmaps/r9");
+  });
+});
+
+it("names every kind of result in words", () => {
+  for (const label of Object.values(RESULT_KINDS)) expect(label).toMatch(/^[A-Z][A-Za-z ]+$/);
+  expect(RESULT_KINDS.discussion_message).toBe("Discussion message");
+  expect(RESULT_KINDS.ticket_comment).toBe("Ticket comment");
+});
+
+describe("markMatches", () => {
+  const marks = (text: string, query: string) =>
+    [...render(<p>{markMatches(text, query)}</p>).container.querySelectorAll("mark")].map((m) => m.textContent);
+
+  it("marks the searched prefix at the start of each word, in any case", () => {
+    expect(marks("Parser rewrite: the parsing pass reparses", "pars")).toEqual(["Pars", "pars"]);
+  });
+  it("marks every searched word", () => {
+    expect(marks("Retry the vendor sync tonight", "sync vendor")).toEqual(["vendor", "sync"]);
+  });
+  it("leaves text without a match unmarked", () => {
+    expect(marks("Nothing here", "absent")).toEqual([]);
+    expect(marks("Nothing here", "  ")).toEqual([]);
+  });
+});

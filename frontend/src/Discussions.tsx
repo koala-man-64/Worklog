@@ -82,9 +82,12 @@ const discussionAddress = (id: string, roadmapId?: string) =>
  */
 export function Discussions({
   selected,
+  message,
   roadmap,
 }: {
   selected?: string;
+  /** A message of the selected thread to bring into view, as a search result names it. */
+  message?: string;
   roadmap?: DiscussionsRoadmap;
 }) {
   const [view, setView] = useState<View>("all");
@@ -367,6 +370,7 @@ export function Discussions({
               participants={participants.data}
               roles={roles.data?.items ?? []}
               chats={chats.data?.items ?? []}
+              message={selectedId === selected ? message : undefined}
             />
           ) : (
             <Empty>

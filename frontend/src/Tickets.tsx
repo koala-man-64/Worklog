@@ -3,6 +3,7 @@ import { contextStorageKey } from "./api";
 import { commands } from "./commands";
 import { DependenciesPanel } from "./Dependencies";
 import { useCommand, useData, useWrites } from "./hooks";
+import { revealId, useReveal } from "./reveal";
 import { localStore } from "./storage";
 import { ChangeHistory } from "./sections/History";
 import { DraftField } from "./ui/DraftField";
@@ -47,9 +48,16 @@ function timestamp(value: string) {
   return <time dateTime={value}>{new Date(value).toLocaleString()}</time>;
 }
 
-export function Tickets({ selected }: { selected?: string }) {
+export function Tickets({
+  selected,
+  comment,
+}: {
+  selected?: string;
+  /** A comment on the selected ticket to bring into view, as a search result names it. */
+  comment?: string;
+}) {
   return selected ? (
-    <TicketView key={selected} id={selected} />
+    <TicketView key={selected} id={selected} comment={comment} />
   ) : (
     <TicketList />
   );
@@ -340,7 +348,7 @@ function TicketList() {
     </>
   );
 }
-function TicketView({ id }: { id: string }) {
+function TicketView({ id, comment }: { id: string; comment?: string }) {
   const [commentsOffset, setCommentsOffset] = useState<number | null>(null);
   useEffect(() => {
     setCommentsOffset(null);
@@ -352,6 +360,21 @@ function TicketView({ id }: { id: string }) {
   const query = useData<TicketDetail>(queryPath, undefined, {
     keepPrevious: commentsOffset !== null,
   });
+  const loaded = query.data?.comments;
+  // Where the page on screen starts, as Comments works it out.
+  const firstShown = !loaded
+    ? 0
+    : commentsOffset === null
+      ? Math.max(0, loaded.total - loaded.items.length)
+      : commentsOffset;
+  const revealed = useReveal(
+    comment,
+    query.isSuccess && !query.isPlaceholderData,
+    (loaded?.items ?? []).map((c) => c.id),
+    firstShown > 0
+      ? () => setCommentsOffset(Math.max(0, firstShown - COMMENTS_PAGE))
+      : null,
+  );
   const participants = useData<DiscussionParticipants>(
     "/discussions/participants",
   );
@@ -547,6 +570,7 @@ function TicketView({ id }: { id: string }) {
         ticket={ticket}
         commentsOffset={commentsOffset}
         onCommentsOffset={setCommentsOffset}
+        revealed={revealed}
       />
       <ChangeHistory id={ticket.id} changes={ticket.history.length} />
     </>
@@ -656,10 +680,13 @@ function Comments({
   ticket,
   commentsOffset,
   onCommentsOffset,
+  revealed,
 }: {
   ticket: TicketDetail;
   commentsOffset: number | null;
   onCommentsOffset: (offset: number | null) => void;
+  /** The comment a search result opened, to mark. */
+  revealed?: string;
 }) {
   const draftKey = contextStorageKey("ticket-comment-draft", ticket.id);
   const [text, setText] = useState(() => localStore.read(draftKey).value ?? "");
@@ -734,7 +761,14 @@ function Comments({
       )}
       {!total && <p className="muted">No comments yet.</p>}
       {items.map((comment) => (
-        <article className="ticket-comment" key={comment.id}>
+        <article
+          className={
+            "ticket-comment" + (comment.id === revealed ? " is-revealed" : "")
+          }
+          key={comment.id}
+          id={revealId(comment.id)}
+          tabIndex={-1}
+        >
           <p className="ticket-comment-head">
             <Who person={comment.author} /> · {timestamp(comment.createdAt)}
           </p>

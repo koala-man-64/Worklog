@@ -20,6 +20,9 @@
   --teal: #27675d;
   --teal-wash: #e8eee8;
   --danger: #a83b2e;
+  --amber: #a1430a;
+  --warning: #8b5a00;
+  --paper-2: #f2f1ea;
   --sidebar: #eeeee6;
   --input: #fffefa;
   --status-open-bg: #eff0e8;
@@ -57,6 +60,9 @@
   --teal: #9bcbb8;
   --teal-wash: #2f4339;
   --danger: #ffad9d;
+  --amber: #f5b75a;
+  --warning: #e8b85c;
+  --paper-2: #2c322e;
   --sidebar: #202923;
   --input: #252a27;
   --status-open-bg: #2d3430;
@@ -97,6 +103,9 @@
     --teal: #9bcbb8;
     --teal-wash: #2f4339;
     --danger: #ffad9d;
+    --amber: #f5b75a;
+    --warning: #e8b85c;
+    --paper-2: #2c322e;
     --sidebar: #202923;
     --input: #252a27;
     --status-open-bg: #2d3430;
@@ -361,7 +370,7 @@ small {
 }
 .brand small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   letter-spacing: 0;
   margin-top: 7px;
@@ -415,7 +424,7 @@ small {
   margin: 0 0 4px;
   padding: 0 14px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -454,7 +463,8 @@ small {
 .nav-row {
   position: relative;
 }
-.nav-row > a {
+/* As specific as '.sidebar nav a' plus one, so the link's end leaves room for the toggle and the count. */
+.sidebar nav .nav-row > a {
   padding-right: 38px;
 }
 .sidebar nav .nav-toggle {
@@ -487,6 +497,24 @@ small {
   font-weight: 600;
   line-height: 1.5;
   text-align: center;
+}
+/* In a narrow sidebar the label and the count no longer fit before the toggle, so the count sits
+   on the icon's corner instead. 190px is the widest nav at which "Roadmaps" and its count overrun. */
+.sidebar nav {
+  container: sidebar-nav / inline-size;
+}
+@container sidebar-nav (max-width: 190px) {
+  .sidebar nav a {
+    position: relative;
+  }
+  .sidebar nav .nav-count {
+    position: absolute;
+    top: 0;
+    left: 22px;
+    min-width: 18px;
+    padding: 0 4px;
+    line-height: 18px;
+  }
 }
 /* Parent roadmaps in the sidebar tree get a smaller toggle at the row's end. */
 .sidebar nav .subnav .nav-row > a {
@@ -1532,6 +1560,18 @@ code {
   color: var(--muted);
   margin: 8px 0;
 }
+/* The words a search matched, in a result's title and snippet. */
+.search-result mark {
+  background: var(--status-doing-bg);
+  color: var(--status-doing-ink);
+  border-radius: 2px;
+}
+/* The message or comment a search result opened. */
+.is-revealed {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 .two-column form + label {
   margin-top: 16px;
 }
@@ -1575,7 +1615,7 @@ code {
     font-size: 20px;
   }
   .brand small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .brand-mark {
     width: 40px;

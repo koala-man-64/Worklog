@@ -725,7 +725,12 @@ it("dates a proposal's detail", async () => {
     return { items: [], total: 0 };
   });
   renderWithClient(<Review selectedId={ID} />);
-  const time = await screen.findByText(local(CHANGED));
+  // The result line says when it was decided; the dates line keeps its own copy.
+  const result = await screen.findByText(/^Approved/);
+  expect(result).toHaveTextContent(`Approved ${local(CHANGED)}; 0 changes applied.`);
+  const time = screen
+    .getAllByText(local(CHANGED))
+    .find((element) => element.closest("p") !== result) as HTMLElement;
   expect(time).toHaveAttribute("datetime", CHANGED);
   expect(time.closest("p")).toHaveTextContent(
     `Submitted ${local(SUBMITTED)} · updated ${local(CHANGED)}`,
@@ -872,26 +877,51 @@ it("warns at the decision bar when a target changed and can return the proposal 
       },
     ],
   };
+  let reopened = false;
   requestMock.mockImplementation(
     async (path: string, method?: string, _body?: unknown) => {
-      if (path === `/proposals/${ID}` && !method) return proposal;
+      if (path === `/proposals/${ID}` && !method)
+        return reopened
+          ? { ...proposal, status: "draft", revision: 3, updatedAt: CHANGED }
+          : proposal;
       if (path === `/proposals/${ID}/current`)
-        return snapshot(2, [{ conflict: true, currentRevision: 17, current: { id: roadmap, revision: 17 } }]);
-      if (path === `/proposals/${ID}/reopen` && method === "POST")
-        return { ...proposal, status: "draft", revision: 3 };
+        return snapshot(2, [
+          {
+            conflict: true,
+            currentRevision: 17,
+            current: { id: roadmap, revision: 17 },
+            target: { type: "roadmap", id: roadmap, title: "NMWC" },
+            approvalTarget: { type: "roadmap", id: roadmap, title: "NMWC" },
+          },
+        ]);
+      if (path === `/proposals/${ID}/reopen` && method === "POST") {
+        reopened = true;
+        return { ...proposal, status: "draft", revision: 3, updatedAt: CHANGED };
+      }
       if (path === "/settings") return { requireProposalApproval: true };
       return { items: [], total: 0 };
     },
   );
   renderWithClient(<Review selectedId={ID} />);
-  expect(
-    await screen.findByText(
-      /Target record changed since this proposal was drafted: Change 1 \(roadmap\.revise: expected revision 15, current revision 17\)/,
-    ),
-  ).toBeInTheDocument();
-  await userEvent.click(
-    screen.getByRole("button", { name: "Return to draft" }),
+  // The changed record is named once, by a link, in words for whoever decides.
+  const notice = await screen.findByText(/^Since this proposal was written/);
+  expect(notice).toHaveTextContent(
+    "Since this proposal was written, NMWC has changed, so approving would act on an out-of-date copy. Return it to draft: Watchdog Architect is told to update it and submit it again. Or reject it.",
   );
+  expect(within(notice).getByRole("link", { name: "NMWC" })).toHaveAttribute(
+    "href",
+    `#roadmaps/${roadmap}`,
+  );
+  // Returning to draft leads; approving is off, and says why.
+  const reopen = screen.getByRole("button", { name: "Return to draft" });
+  expect(reopen).toHaveClass("primary");
+  const approve = screen.getByRole("button", { name: "Approve proposal" });
+  expect(approve).toBeDisabled();
+  expect(approve).not.toHaveClass("primary");
+  expect(approve).toHaveAccessibleDescription(
+    "Approve is off until the proposal matches the current records.",
+  );
+  await userEvent.click(reopen);
   expect(
     screen.getByText("Return this proposal to draft and notify its agent?"),
   ).toBeInTheDocument();
@@ -905,6 +935,93 @@ it("warns at the decision bar when a target changed and can return the proposal 
       { revision: 2 },
     ),
   );
+  // The page then reads as decided, and the result takes focus.
+  const result = await screen.findByText(/^Returned to draft/);
+  expect(result).toHaveTextContent(
+    "Watchdog Architect was told to update it and submit it again.",
+  );
+  expect(result).toHaveFocus();
+  expect(screen.queryByText(/^Since this proposal was written/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Approve proposal" })).toBeNull();
+});
+it("reads a decided proposal as applied, without comparing it with the records it changed", async () => {
+  const step = "6f1c0a52-3c4e-4b7a-9d1e-2a5b8c7d9e02";
+  requestMock.mockImplementation(async (path: string) => {
+    if (path === `/proposals/${ID}`)
+      return {
+        ...dated("Rename step", "approved", SUBMITTED, CHANGED),
+        id: ID,
+        operations: [
+          { action: "step.update", payload: { id: step, revision: 4, title: "New title" } },
+        ],
+      };
+    // The step now: renamed since, at a later revision. It only names the record.
+    if (path === `/proposals/${ID}/current`)
+      return snapshot(2, [
+        {
+          conflict: true,
+          currentRevision: 6,
+          current: { id: step, revision: 6, title: "Renamed since" },
+          target: { type: "step", id: step, title: "Renamed since" },
+        },
+      ]);
+    if (path === "/settings") return { requireProposalApproval: true };
+    throw new ApiError(404, "Not found", "not_found");
+  });
+  renderWithClient(<Review selectedId={ID} />);
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    `Approved ${local(CHANGED)}; 1 change applied.`,
+  );
+  expect(
+    await screen.findByRole("button", { name: /Renamed since/ }),
+  ).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Applied changes" })).toBeVisible();
+  // What was set, with no "current" side and no stale-target warning.
+  expect(screen.getByText("Set to")).toBeVisible();
+  expect(screen.queryByText("Current")).toBeNull();
+  expect(screen.queryByText(/changed after this proposal was written/)).toBeNull();
+  expect(screen.queryByText(/^Counts incomplete/)).toBeNull();
+  expect(screen.getByText("New title")).toBeVisible();
+  // The revision a change checked is bookkeeping; the step it names is not shown as a new field.
+  expect(screen.queryByText("revision")).toBeNull();
+});
+it("explains a decision the server refused because a record changed, and shows the change", async () => {
+  let reads = 0;
+  const proposal = {
+    ...dated("Rename step", "submitted", SUBMITTED, CHANGED),
+    id: ID,
+    operations: [{ action: "step.update", payload: { id: OTHER_ID, revision: 4, title: "New" } }],
+  };
+  requestMock.mockImplementation(async (path: string, method?: string) => {
+    if (path === `/proposals/${ID}` && !method) return proposal;
+    if (path === `/proposals/${ID}/current`) {
+      reads += 1;
+      return snapshot(2, [
+        reads === 1
+          ? { current: { id: OTHER_ID, revision: 4, title: "Old" }, currentRevision: 4 }
+          : {
+              conflict: true,
+              current: { id: OTHER_ID, revision: 5, title: "Edited" },
+              currentRevision: 5,
+              target: { type: "step", id: OTHER_ID, title: "Edited" },
+              approvalTarget: { type: "step", id: OTHER_ID, title: "Edited" },
+            },
+      ]);
+    }
+    if (path === `/proposals/${ID}/approve`)
+      throw new ApiError(409, "Reload and review your draft", "conflict");
+    if (path === "/settings") return { requireProposalApproval: true };
+    return { items: [], total: 0 };
+  });
+  renderWithClient(<Review selectedId={ID} />);
+  await userEvent.click(await screen.findByRole("button", { name: "Approve proposal" }));
+  await userEvent.click(screen.getByRole("button", { name: "Confirm approve" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Nothing was applied: this proposal, or a record it changes, was edited after this page loaded. The page now shows what changed.",
+  );
+  expect(screen.queryByText("Reload and review your draft")).toBeNull();
+  expect(await screen.findByText(/^Since this proposal was written/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Approve proposal" })).toBeDisabled();
 });
 it("counts each listed proposal's changes from the list's operationCount", async () => {
   // Audit 3.4 (P2): the list answered every proposal whole, 12.6 MB a page, for this count.
@@ -1032,7 +1149,7 @@ it("stages multi-step edits (A -> B -> C), @ref updates, and keeps warnings on n
   expect(op5.querySelector("ins.diff-ins")).toHaveTextContent("Two");
   expect(within(op5).getByText("@alex: created by change 4")).toBeVisible();
   // Change 6 has unchanged title but stale revision -> warning stays visible.
-  expect(within(op6).getByText(/This target changed: expected revision 1, current revision 5/)).toBeVisible();
+  expect(within(op6).getByText(/This record changed after this proposal was written \(revision 1 then, 5 now\)/)).toBeVisible();
 });
 
 it("diffs roadmap.revise step by step (added, changed, moved, retired, unchanged hidden)", () => {
@@ -1193,7 +1310,7 @@ it("summarizes mixed changes, counts canonical record/fields once, and keeps col
   expect(summaryRegion).toHaveTextContent(/Counts incomplete/);
 
   // Stale and unavailable warnings stay visible while groups are collapsed.
-  expect(screen.getByText(/Change 6: stale target \(expected revision 1, current 9\)/)).toBeVisible();
+  expect(screen.getByText(/Change 6: changed after this proposal was written \(revision 1 then, 9 now\)/)).toBeVisible();
   expect(screen.getByText(/Change 7: Step not found/)).toBeVisible();
 
   // Keyboard toggle expands the grouped Step A row preserving Changes 1, 2, 5 in order.

@@ -543,7 +543,9 @@ test("a person keeps a document with a repository, and search opens the reposito
   // Search from another page finds the file by name and opens its repository.
   await page.goto("/#today");
   await page.getByRole("searchbox", { name: "Search all work" }).fill(file);
-  const result = page.locator(".search-result", { hasText: "attachment" });
+  const result = page
+    .locator(".search-result")
+    .filter({ has: page.locator("small", { hasText: /^File$/ }) });
   await expect(result).toBeVisible();
   await result.getByRole("link", { name: file, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`#repositories/${repository.id}$`));

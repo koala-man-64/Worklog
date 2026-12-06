@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { contextStorageKey, setDataContext } from "./api";
-import { RoadmapNav, RoadmapsLink } from "./RoadmapNav";
+import { ReviewLink, RoadmapNav, RoadmapsLink } from "./RoadmapNav";
 
 const A = "22222222-2222-4222-8222-222222222221";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -162,6 +162,44 @@ it("counts the questions open on every roadmap beside the Roadmaps link", async 
   expect(link).toHaveAccessibleDescription("3 open questions");
   expect(link).toHaveAttribute("href", "#roadmaps");
   expect(link).toHaveAttribute("aria-current", "page");
+});
+
+function review(total: number) {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({ items: [], total }),
+  );
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <ReviewLink icon="review" label="Review" />
+    </QueryClientProvider>,
+  );
+  return screen.getByRole("link", { name: "Review" });
+}
+
+it("counts the proposals waiting for a decision beside the Review link", async () => {
+  const link = review(4);
+  expect(await within(link).findByText("4")).toHaveClass("nav-count");
+  expect(link).toHaveAccessibleDescription("4 waiting proposals");
+  expect(link).toHaveAttribute("href", "#review");
+  const url = String(vi.mocked(globalThis.fetch).mock.calls[0][0]);
+  expect(url).toContain("/proposals?status=submitted&limit=1");
+});
+
+it("says one waiting proposal in the singular", async () => {
+  const link = review(1);
+  await within(link).findByText("1");
+  expect(link).toHaveAccessibleDescription("1 waiting proposal");
+});
+
+it("shows no Review count when nothing waits", async () => {
+  const link = review(0);
+  await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+  expect(link.querySelector(".nav-count")).toBeNull();
+  expect(link).not.toHaveAttribute("aria-describedby");
 });
 
 it("shows no count when no question is open", async () => {
