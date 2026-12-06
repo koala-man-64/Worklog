@@ -56,7 +56,9 @@
   border-bottom-color: transparent;
   background: var(--teal-wash);
 }
+/* Positioned, so the state it reads out stays inside the panel's scroll rather than below the page. */
 .agents-row-toggle {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
