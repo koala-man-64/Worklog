@@ -120,6 +120,9 @@ def _related(action: str, payload: dict, target: dict | None) -> Iterable[tuple[
         yield "roadmap", payload.get("parentId")
     if action in {"step.create", "step.move"}:
         yield "step", payload.get("parentId")
+    if (action.startswith("step.") or action == "progress.set") and target is not None:
+        # The roadmap a step change lands in, which Review names as the proposal's target.
+        yield "roadmap", target.get("roadmapId")
     if action in {"item.create", "item.update"}:
         yield "roadmap", payload.get("roadmapId")
         yield "step", payload.get("stepId")

@@ -1538,6 +1538,54 @@ code {
 .decision p {
   font-size: 12px;
 }
+/* A proposal's title, target and decision, pinned while its changes scroll beneath. */
+.decision-bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin: 0 0 16px;
+  padding: 10px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.decision-bar-head {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.decision-bar h2 {
+  margin: 0 0 2px;
+  font-size: 24px;
+  /* Two lines at most, so the bar stays short; the full title is its tooltip. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.decision-bar p {
+  margin: 0;
+  font-size: 12px;
+}
+.decision-bar-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-left: auto;
+}
+.decision-bar-actions .toolbar {
+  margin: 0;
+}
+.decision-bar-actions strong {
+  font-size: 13px;
+}
+.decision-bar-error {
+  flex-basis: 100%;
+}
 .badge {
   border: 1px solid var(--line);
   padding: 4px 10px;
