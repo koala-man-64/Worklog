@@ -37,6 +37,33 @@ TAG_LIMIT = 30
 PERSON = {"id": "local-user", "label": "You", "kind": "human"}
 # How threads list: pinned ones first, the latest pinned first, then the most recently active.
 LISTED = "d.pinned_at IS NULL,d.pinned_at DESC,d.updated_at DESC,d.id"
+# What a thread `d` waits on the person for, the one definition Live's summary, the needs-you
+# counts and the "waiting" view share: approval requests only the person decides, and the agents
+# whose message notified the person with no reply from the person since. An automatic notice is
+# signed by the person but is not a reply.
+PENDING_APPROVALS = "(SELECT count(*) FROM discussion_approvals a WHERE a.discussion_id=d.id AND a.status='pending')"
+AGENTS_AWAITING_ANSWER = (
+    "(SELECT count(DISTINCT m.author_id) FROM discussion_messages m "
+    "JOIN discussion_changes ch ON ch.message_id=m.id AND ch.kind IN('discussion.create','discussion.message') "
+    "JOIN events e ON e.id=ch.event_id "
+    "WHERE m.discussion_id=d.id AND m.author_kind='agent' "
+    f"AND EXISTS(SELECT 1 FROM json_each(e.after_json,'$.notifiedActorIds') WHERE value='{PERSON['id']}') "
+    "AND NOT EXISTS(SELECT 1 FROM discussion_messages r WHERE r.discussion_id=d.id AND r.author_kind='human' "
+    "AND r.automatic=0 AND r.rowid>m.rowid))"
+)
+WAITING = f"({PENDING_APPROVALS}>0 OR {AGENTS_AWAITING_ANSWER}>0)"
+
+
+def waiting_threads(c: sqlite3.Connection) -> dict[str, tuple[int, int]]:
+    """The open threads that wait on the person, with their pending approvals and the agents
+    waiting on an answer. An archived thread waits on nobody."""
+    rows = c.execute(
+        f"SELECT d.id,{PENDING_APPROVALS} AS approvals,{AGENTS_AWAITING_ANSWER} AS agents "
+        f"FROM discussions d WHERE d.archived=0 AND {WAITING}"
+    )
+    return {row["id"]: (int(row["approvals"]), int(row["agents"])) for row in rows}
+
+
 # A repository's own discussion, which Worklog opens as the person when the repository is registered.
 # Its first message begins as migrations.REPOSITORY_DISCUSSION_TEXT does and names the repository's ID
 # in backticks, which is how the v22 upgrade finds one again after the way back. What agents do here is
@@ -692,7 +719,7 @@ class DiscussionService:
         """Pinned threads first, the latest pinned first, then the most recently active. `repo` keeps
         the threads with that free-text label, which no new thread gets (K8). `roadmap_id` keeps the
         threads within that roadmap and the roadmaps under it, for the roadmap's Discussions view."""
-        if view not in {"all", "for_you", "awaiting", "awaiting_you", "archived"}:
+        if view not in {"all", "for_you", "waiting", "awaiting", "awaiting_you", "archived"}:
             raise AppError(422, "validation", "Unknown discussion view")
         scope = self._scope(c, context_type, context_id)
         scope_clause, args = self._discussion_scope(scope)
@@ -716,6 +743,8 @@ class DiscussionService:
                 "EXISTS(SELECT 1 FROM json_each(e.after_json,'$.notifiedActorIds') WHERE value=?)))"
             )
             args.extend([actor["id"]] * 3)
+        if view == "waiting":
+            clauses.append(WAITING)
         if repo:
             clauses.append("EXISTS(SELECT 1 FROM discussion_repos dr WHERE dr.discussion_id=d.id AND dr.repo=?)")
             args.append(text(repo, "repo", required=True, limit=500))

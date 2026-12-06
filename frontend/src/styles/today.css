@@ -68,6 +68,20 @@
 .day-header h1 {
   margin-bottom: 0;
 }
+/* What waits on the person, first under the heading: each kind links to where it is answered. */
+.waiting-line {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.waiting-line strong {
+  color: var(--ink);
+}
+.waiting-line a {
+  font-weight: 600;
+}
 .date-label {
   display: inline-flex;
   align-items: center;

@@ -27,6 +27,8 @@ const snapshot: LiveSnapshot = {
     waitingOnAgents: 3,
     waitingProposals: 1,
     openQuestions: 2,
+    pendingApprovals: 0,
+    agentsAwaitingAnswer: 0,
     needsYou: 4,
   },
   roadmaps: [

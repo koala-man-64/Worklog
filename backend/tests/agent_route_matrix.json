@@ -49,6 +49,7 @@
   "GET /api/v1/links/{identity}": "reaches handler",
   "GET /api/v1/live": "refused",
   "GET /api/v1/local-sessions": "refused",
+  "GET /api/v1/needs-you": "refused",
   "GET /api/v1/notes/{identity}": "reaches handler",
   "GET /api/v1/owners": "reaches handler",
   "GET /api/v1/participations": "reaches handler",

@@ -3,7 +3,12 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { contextStorageKey, setDataContext } from "./api";
-import { ReviewLink, RoadmapNav, RoadmapsLink } from "./RoadmapNav";
+import {
+  DiscussionsLink,
+  ReviewLink,
+  RoadmapNav,
+  RoadmapsLink,
+} from "./RoadmapNav";
 
 const A = "22222222-2222-4222-8222-222222222221";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -197,6 +202,46 @@ it("says one waiting proposal in the singular", async () => {
 
 it("shows no Review count when nothing waits", async () => {
   const link = review(0);
+  await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
+  expect(link.querySelector(".nav-count")).toBeNull();
+  expect(link).not.toHaveAttribute("aria-describedby");
+});
+
+function discussions(pendingApprovals: number, agentsAwaitingAnswer: number) {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({
+      waitingProposals: 5,
+      openQuestions: 7,
+      pendingApprovals,
+      agentsAwaitingAnswer,
+      needsYou: 12 + pendingApprovals + agentsAwaitingAnswer,
+    }),
+  );
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <DiscussionsLink icon="chats" label="Discussions" />
+    </QueryClientProvider>,
+  );
+  return screen.getByRole("link", { name: "Discussions" });
+}
+
+it("counts approvals and agents waiting on an answer beside the Discussions link", async () => {
+  const link = discussions(1, 2);
+  expect(await within(link).findByText("3")).toHaveClass("nav-count");
+  expect(link).toHaveAccessibleDescription(
+    "1 approval to decide, 2 agents waiting on your answer",
+  );
+  expect(link).toHaveAttribute("href", "#discussions");
+  const url = String(vi.mocked(globalThis.fetch).mock.calls[0][0]);
+  expect(url).toContain("/needs-you");
+});
+
+it("leaves proposals and questions out of the Discussions count, and shows none at zero", async () => {
+  const link = discussions(0, 0);
   await vi.waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
   expect(link.querySelector(".nav-count")).toBeNull();
   expect(link).not.toHaveAttribute("aria-describedby");

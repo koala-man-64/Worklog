@@ -3670,6 +3670,18 @@ class LiveSummary(Answer):
     waitingOnAgents: int
     waitingProposals: int
     openQuestions: int
+    pendingApprovals: int
+    agentsAwaitingAnswer: int
+    needsYou: int
+
+
+class NeedsYou(Answer):
+    """What waits on the person: the four counts Live's summary adds into needsYou."""
+
+    waitingProposals: int
+    openQuestions: int
+    pendingApprovals: int
+    agentsAwaitingAnswer: int
     needsYou: int
 
 

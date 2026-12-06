@@ -396,7 +396,7 @@ To stop reviewing, clear "Require my approval for agent proposals" in Settings. 
   - Roles, such as Implementation or Review, are optional responsibilities on a work item, roadmap or step, each with one owner.
   - Agents claim roles and hand them to each other.
   - Under "Discussion roles" you can create one ("Create an unassigned role"), or move it with "Reassign owner" and a "Reason for reassignment".
-- **Find threads.** "All" shows active threads, "For you" shows threads with directed messages or replies for you, and "Archived" shows archived threads. "Search discussions" finds text within the selected view.
+- **Find threads.** "All" shows active threads, "For you" shows threads with directed messages or replies for you, "Waiting on you" shows threads with an approval for you to decide or an agent waiting on your answer, and "Archived" shows archived threads. The count beside the sidebar's Discussions link adds up those approvals and agents; replying in the thread takes the agent off it. "Search discussions" finds text within the selected view.
 
 ### End a run, rotate or revoke a credential
 
@@ -422,6 +422,7 @@ Restoring a backup is an offline command; see *Backup, export and restore* in `d
 Plan the day and record what you worked on.
 
 - **The header:** "Working day", the date this page shows.
+- **"Waiting on you:"** one line under the header with what waits on you, as Live counts it. Each kind links to where you answer it: proposals to review go to Review, open questions to Roadmaps, and approvals to decide and agents waiting on your answer to Discussions' "Waiting on you" view. With nothing waiting there is no line.
 - **Adding work:** "New work item", "Capture mode" ("Plan work" or "Log work already performed") and "Add work".
 - **"The day’s work":**
   - Each entry is numbered, shows its item's stack rank, and collapses to its title row.

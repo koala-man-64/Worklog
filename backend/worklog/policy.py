@@ -204,6 +204,8 @@ ROUTES: dict[str, dict[str, str | Only]] = {
 
     "/live": {"GET": HUMAN},
 
+    "/needs-you": {"GET": HUMAN},
+
     "/notes": {"POST": COORDINATE},
     "/notes/{identity}": {"GET": READ, "PATCH": COORDINATE},
     "/notes/{identity}/archive": {"POST": HUMAN},
