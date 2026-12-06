@@ -410,6 +410,8 @@ def before_v38(rows):
         kept["repository_leases"] = [row[:-2] for row in kept["repository_leases"]]
     if "notes" in kept:
         kept["notes"] = [row[:-2] for row in kept["notes"]]
+    if "discussion_messages" in kept:  # v50's automatic flag
+        kept["discussion_messages"] = [row[:-1] for row in kept["discussion_messages"]]
     return kept
 
 
@@ -654,8 +656,8 @@ def test_v36_way_back_drops_push_state_and_reupgrade_does_not_replay_it(tmp_path
         if table in V46_DROPPED_TABLES:
             assert rows == []
         elif table == "discussion_messages":
-            assert [row[:-1] for row in reupgraded_rows[table]] == rows
-            assert [row[-1] for row in reupgraded_rows[table]] == [None] * len(rows)
+            assert [row[:-2] for row in reupgraded_rows[table]] == rows
+            assert [row[-2:] for row in reupgraded_rows[table]] == [(None, 0)] * len(rows)  # unlinked (v36), not automatic (v50)
         else:
             assert reupgraded_rows[table] == rows, table
 
