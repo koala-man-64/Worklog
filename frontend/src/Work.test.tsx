@@ -689,11 +689,14 @@ it("files no tickets for archived work", () => {
   ).toBeDisabled();
 });
 it("captures work with or without repositories, folded to one button until used", async () => {
-  const posts: unknown[] = [];
+  const posts: { title: string }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
     if (init?.method === "POST") {
-      posts.push(JSON.parse(String(init.body)));
-      return new Response(JSON.stringify(item({})));
+      const body = JSON.parse(String(init.body));
+      posts.push(body);
+      return new Response(
+        JSON.stringify(item({ id: "new-" + posts.length, title: body.title })),
+      );
     }
     return new Response(
       JSON.stringify({
@@ -724,6 +727,13 @@ it("captures work with or without repositories, folded to one button until used"
       { title: "No repository", description: "", worked: false },
     ]),
   );
+  // The list keeps its sort, so a line beside the input names the new item (UI 2.3).
+  const added = await screen.findByText(/^Added:/);
+  expect(added).toHaveAttribute("role", "status");
+  expect(added).toHaveTextContent("Added: No repository");
+  expect(
+    within(added).getByRole("link", { name: "No repository" }),
+  ).toHaveAttribute("href", "#work/new-1");
   await userEvent.click(
     within(capture).getByRole("button", { name: "Link repository" }),
   );
@@ -740,6 +750,11 @@ it("captures work with or without repositories, folded to one button until used"
       repositoryIds: ["repo-1"],
     }),
   );
+  // The next add replaces the line: one line, naming the newest item.
+  await waitFor(() =>
+    expect(added).toHaveTextContent("Added: With a repository"),
+  );
+  expect(screen.getAllByText(/^Added:/)).toHaveLength(1);
 });
 it("links and unlinks repositories in the item's Context on its revision", async () => {
   state.item = item({ repositoryIds: ["repo-1"] });

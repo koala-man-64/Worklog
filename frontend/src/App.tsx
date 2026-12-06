@@ -124,7 +124,11 @@ export default function App() {
               // Each section is a group its label names, so a screen reader announces it on entry.
               <div
                 key={section.label}
-                className="nav-section"
+                className={
+                  section.destinations.some((d) => d.route === "roadmaps")
+                    ? "nav-section nav-section-roadmaps"
+                    : "nav-section"
+                }
                 role="group"
                 aria-labelledby={`nav-section-${section.label.toLowerCase()}`}
               >
@@ -185,6 +189,8 @@ export default function App() {
                       <RoadmapNav
                         key={session.data.dataId}
                         open={roadmapsOpen}
+                        // For this visit only: the stored choice stays for a taller window.
+                        onCramped={() => setRoadmapsOpen(false)}
                         selected={page === "roadmaps" ? id : undefined}
                       />
                     )}

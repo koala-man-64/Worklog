@@ -13,7 +13,7 @@ import { Scratchpad } from "./sections/Notes";
 import { PeopleLinks, PersonBadges } from "./sections/PeopleLinks";
 import { RecoverRecords } from "./sections/RecoverRecords";
 import { DraftField } from "./ui/DraftField";
-import { Empty, ErrorMessage } from "./ui/Messages";
+import { AddedLine, Empty, ErrorMessage } from "./ui/Messages";
 import {
   ACTIVE_TITLE,
   ActiveBadge,
@@ -41,6 +41,9 @@ export function CreateItem({ day }: { day?: string }) {
   const [title, setTitle] = useState("");
   const [repositoryIds, setRepositoryIds] = useState<string[]>([]);
   const [mode, setMode] = useState("plan");
+  const [added, setAdded] = useState<{ title: string; href: string } | null>(
+    null,
+  );
   const action = useCommand(commands.createItem);
   return (
     <form
@@ -56,7 +59,10 @@ export function CreateItem({ day }: { day?: string }) {
             worked: mode === "log",
             ...(repositoryIds.length ? { repositoryIds } : {}),
           })
-          .then(() => setTitle(""))
+          .then((item) => {
+            setTitle("");
+            setAdded({ title: item.title, href: "#work/" + item.id });
+          })
           .catch(() => undefined);
       }}
     >
@@ -88,6 +94,7 @@ export function CreateItem({ day }: { day?: string }) {
         Add work
       </button>
       <ErrorMessage error={action.error} />
+      <AddedLine added={added} />
     </form>
   );
 }

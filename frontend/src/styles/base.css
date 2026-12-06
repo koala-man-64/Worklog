@@ -375,20 +375,38 @@ small {
   letter-spacing: 0;
   margin-top: 7px;
 }
-/* Under the brand, the nav and the note scroll together once a long Roadmaps list leaves them taller than the window; while they fit, the note keeps to the foot. */
+/* Under the brand, the fixed links keep their natural height and the Roadmaps list scrolls in the
+   room left (UI roadmap step 3.1), so the sidebar shows one scrollbar at most. This area scrolls
+   only when a window is too short for the fixed links themselves; the note keeps to the foot. */
 .sidebar-scroll {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   margin-top: 26px;
+  overflow-x: hidden;
   overflow-y: auto;
 }
-/* The nav keeps its full height, so the Roadmaps list keeps its cap and its own scroll. Its column never outgrows the scroll area, so a narrow sidebar beside a scrollbar does not scroll sideways. */
+/* Only the section holding the Roadmaps list shrinks, and in it only the list. */
 .sidebar nav {
-  flex: none;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  flex: 0 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
   gap: 2px;
+}
+.sidebar nav > .nav-section {
+  flex: none;
+}
+.sidebar nav > .nav-section.nav-section-roadmaps {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar nav > .nav-section-roadmaps > * {
+  flex: none;
 }
 .sidebar nav a {
   color: var(--muted);
@@ -436,7 +454,6 @@ small {
   list-style: none;
   margin: 0 0 4px;
   padding: 0 0 0 36px;
-  max-height: 42vh;
   overflow-x: hidden;
   overflow-y: auto;
   display: grid;
@@ -450,6 +467,15 @@ small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* A title cut short shows in full on hover (its title) and on keyboard focus, wrapped. */
+.sidebar nav .subnav a:focus-visible {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sidebar nav > .nav-section-roadmaps > .subnav {
+  flex: 0 1 auto;
+  min-height: 0;
 }
 .sidebar nav .subnav ul {
   list-style: none;
@@ -1717,6 +1743,47 @@ code {
     max-width: 220px;
   }
 }
+/* Short windows make room in the sidebar so every fixed link fits from 768 px up with 30 or more
+   roadmaps and the Roadmaps list keeps four rows where it can (UI roadmap step 3.1): first the
+   note and the brand's tagline go, then, under 1040 px, the spacing tightens. */
+@media (max-height: 1100px) {
+  .brand small,
+  .sidebar-note {
+    display: none;
+  }
+}
+/* Under 760 px even the tightened fixed links outgrow the window: the list keeps its old cap and
+   the whole sidebar scrolls, so no section is squeezed under the next. */
+@media (max-height: 759px) {
+  .sidebar nav,
+  .sidebar nav > .nav-section.nav-section-roadmaps,
+  .sidebar nav > .nav-section-roadmaps > .subnav {
+    flex: none;
+  }
+  .sidebar nav > .nav-section-roadmaps > .subnav {
+    max-height: 42vh;
+  }
+}
+@media (max-height: 1040px) {
+  .sidebar {
+    padding-top: 16px;
+    padding-bottom: 10px;
+  }
+  .brand-mark {
+    width: 40px;
+    height: 40px;
+    font-size: 29px;
+  }
+  .sidebar-scroll {
+    margin-top: 14px;
+  }
+  .sidebar nav a {
+    padding-block: 4px;
+  }
+  .sidebar nav .nav-section + .nav-section {
+    margin-top: 8px;
+  }
+}
 @media (max-width: 760px) {
   .app {
     display: block;
@@ -1745,6 +1812,7 @@ code {
     display: contents;
   }
   .sidebar nav {
+    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 2px;
     margin-top: 18px;
@@ -1756,7 +1824,8 @@ code {
     white-space: nowrap;
   }
   /* The stacked sidebar keeps one grid of links, so the sections and their labels give way to it. */
-  .sidebar nav .nav-section {
+  .sidebar nav .nav-section,
+  .sidebar nav > .nav-section.nav-section-roadmaps {
     display: contents;
   }
   .sidebar nav .nav-section-label {
@@ -2434,5 +2503,20 @@ code {
 }
 .stale-proposals a {
   color: inherit;
+  font-weight: 600;
+}
+/* The record a quick-add just made (UI roadmap step 2.3): a full row under the input. Empty, it
+   stays mounted for screen readers but takes no row. */
+.quick-add .added-line {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.quick-add .added-line:empty {
+  position: absolute;
+}
+.quick-add .added-line a {
   font-weight: 600;
 }

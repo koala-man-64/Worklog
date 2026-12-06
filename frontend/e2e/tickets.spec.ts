@@ -43,7 +43,8 @@ test("the person files a ticket, an agent works and closes it, and search finds 
     page.getByRole("textbox", { name: "New ticket title" }),
   ).toHaveValue("");
   await page.getByRole("textbox", { name: "Find tickets" }).fill(suffix);
-  const link = page.getByRole("link", { name: new RegExp(title) });
+  // The form's "Added:" line links the new ticket too; the list's link comes after it.
+  const link = page.getByRole("link", { name: new RegExp(title) }).last();
   await expect(link).toBeVisible();
   const href = await link.getAttribute("href");
   const id = href!.split("/")[1];
