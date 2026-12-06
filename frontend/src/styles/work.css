@@ -243,11 +243,15 @@
 .work-grid .cell-description {
   font-size: 13px;
 }
+/* One line, cut after the last whole word that fits: the text wraps at spaces and the clamp shows
+   the first line with an ellipsis. Only a single word too long for the cell breaks inside. */
 .work-grid .cell-description > span {
-  display: block;
+  display: -webkit-box;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
 }
 /* "Ready for a next step" stands in for a missing description, a step quieter than a real one. */
 .work-grid .cell-description > .muted {

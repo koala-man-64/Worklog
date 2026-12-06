@@ -350,6 +350,32 @@ it("lays the work list out as a sheet, one row per item and one column per fact"
   expect(screen.getByText("2 work items")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Next work" })).toBeNull();
 });
+it("shows a Markdown description as plain text, cut at a word with an ellipsis", () => {
+  state.list = {
+    total: 1,
+    rankedCount: 1,
+    items: [
+      item({
+        description:
+          "## Plan\n\n**Owner:** follow [the runbook](https://example.com/wiki/runbooks/release) " +
+          "and check every dashboard twice before the release window opens on Thursday " +
+          "morning, then confirm the rollback path with the on-call engineer and the " +
+          "database owner, and write the outcome in the release notes for the next team.",
+      }),
+    ],
+  };
+  workList();
+  const cell = screen
+    .getByRole("table", { name: "Work items" })
+    .querySelector(".cell-description")!;
+  expect(cell.textContent).toMatch(
+    /^Plan Owner: follow the runbook and check every dashboard/,
+  );
+  expect(cell.textContent).not.toMatch(/[#*[\]]|https:/);
+  expect(cell.textContent).toMatch(/ [a-z]+…$/);
+  expect(cell.textContent!.length).toBeLessThanOrEqual(201);
+});
+
 it("opens a row's rank picker in a row of its own under it", async () => {
   state.list = {
     items: [row("a", "Alpha", 1), row("b", "Bravo", 2)],
