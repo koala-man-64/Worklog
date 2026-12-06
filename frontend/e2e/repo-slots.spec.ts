@@ -7,6 +7,10 @@ test("sets and inherits the WIP cap alongside checkout-slot settings", async ({
   await page.goto("/#repositories");
   await page.getByRole("textbox", { name: "Repository name" }).fill(repoName);
   await page.getByRole("button", { name: "Add repository" }).click();
+  // Other specs share the database, so the new repository may sit past the list's first page.
+  await page
+    .getByRole("textbox", { name: "Find repositories", exact: true })
+    .fill(repoName);
   await page.getByRole("link", { name: repoName, exact: true }).click();
 
   const slots = page.getByRole("region", { name: "Checkout slots and queue" });

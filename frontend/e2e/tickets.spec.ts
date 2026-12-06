@@ -106,10 +106,13 @@ test("the person files a ticket, an agent works and closes it, and search finds 
     page.getByRole("link", { name: new RegExp(title) }),
   ).toBeVisible();
   await page.getByRole("searchbox", { name: "Search all work" }).fill(clue);
-  const result = page.locator(".search-result", { hasText: "ticket_comment" });
+  const result = page
+    .locator(".search-result")
+    .filter({ has: page.locator("small", { hasText: /^Ticket comment$/ }) });
   await expect(result).toBeVisible();
   await result.getByRole("link").click();
-  await expect(page).toHaveURL(new RegExp(`#tickets/${id}$`));
+  // A comment result opens its ticket at the comment that matched.
+  await expect(page).toHaveURL(new RegExp(`#tickets/${id}/[0-9a-f-]{36}$`));
   await expect(
     page.getByRole("heading", { name: new RegExp(title) }),
   ).toBeVisible();
