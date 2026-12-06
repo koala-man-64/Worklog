@@ -131,7 +131,11 @@ test("Repository lane execution splits multi-repo leaf, respects live WIP caps, 
   // Verify Phase Outline preserved the phase hierarchy and shows the split children under the parent.
   await page.getByRole("link", { name: "Outline", exact: true }).click();
   const outline = page.getByRole("region", { name: "Plan outline" });
-  await outline.getByRole("checkbox", { name: "Hide parked steps" }).uncheck();
+  await outline.getByRole("button", { name: /^Filters/ }).click();
+  await outline
+    .getByRole("dialog", { name: "Filter outline" })
+    .getByRole("checkbox", { name: "Hide parked steps" })
+    .uncheck();
   await expect(outline).toContainText("Phase 1: Foundation");
   await expect(outline).toContainText(
     `Adopt shared DTO contract (${contractsName})`,

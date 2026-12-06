@@ -688,6 +688,36 @@ it("reads no Live while the panel stays hidden, and opens it again from the head
   await waitFor(() => expect(liveReads()).toHaveLength(1));
 });
 
+it("starts with the panel hidden in a window under 900 px tall, though it was left open", async () => {
+  localStorage.setItem("roadmap-live-panel", "open");
+  const asked: string[] = [];
+  vi.stubGlobal("matchMedia", (query: string) => {
+    asked.push(query);
+    return { matches: query === "(max-height: 899.98px)" } as MediaQueryList;
+  });
+  try {
+    render(page());
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Compiler" }),
+    ).toBeInTheDocument();
+    expect(asked).toContain("(max-height: 899.98px)");
+    const toggle = screen.getByRole("button", { name: "Live panel" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.queryByRole("complementary", { name: "Live activity" }),
+    ).toBeNull();
+    expect(liveReads()).toEqual([]);
+    // What was chosen stays stored, and the header still shows the panel.
+    expect(localStorage.getItem("roadmap-live-panel")).toBe("open");
+    await userEvent.click(toggle);
+    expect(
+      await screen.findByRole("complementary", { name: "Live activity" }),
+    ).toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("places Step details and Structure editor in a tab of the Live panel on Outline", async () => {
   const { rerender } = render(page("outline"));
   expect(

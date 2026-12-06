@@ -28,6 +28,7 @@ import { PeopleLinks, PersonBadges } from "./sections/PeopleLinks";
 import { RecoverRecords } from "./sections/RecoverRecords";
 import { Markdown } from "./ui/Markdown";
 import { Empty, ErrorMessage } from "./ui/Messages";
+import { Popover, useFitted } from "./ui/Popover";
 import { ResizeHandle } from "./ui/ResizeHandle";
 import {
   ActiveBadge,
@@ -95,6 +96,7 @@ const LIVE_PANEL_MIN = 300;
 const LIVE_MAIN_MIN = 624;
 // Whether the Live panel shows beside a roadmap's views: open unless closed, on every roadmap.
 const LIVE_PANEL_KEY = "roadmap-live-panel";
+const SHORT_WINDOW = "(max-height: 899.98px)";
 // Agents report as they work, so who works where refreshes as on the Agents page.
 const AGENTS_REFRESH = 30_000;
 // Steps by the status they show, in the order a status bar fills: done first, then active (an
@@ -447,8 +449,15 @@ export function RoadmapDetail({
   const outlineRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   const viewHeading = useId();
+  // In a window under 900 px tall the panel starts hidden, leaving the view the height; the toggle
+  // and the old Live address still show it.
   const [liveOpen, setLiveOpenState] = useState(
-    () => localStore.read(LIVE_PANEL_KEY).value !== "closed",
+    () =>
+      localStore.read(LIVE_PANEL_KEY).value !== "closed" &&
+      !(
+        typeof window.matchMedia === "function" &&
+        window.matchMedia(SHORT_WINDOW).matches
+      ),
   );
   const [liveTab, setLiveTab] = useState<RoadmapPanelTab>(() =>
     step ? "details" : "live",
@@ -479,6 +488,22 @@ export function RoadmapDetail({
     localStore.write(LIVE_PANEL_KEY, "open");
     location.replace(viewAddress(id, "status"));
   }, [oldLiveAddress, id]);
+  // The header keeps to one line of sub-roadmaps and one of views; what does not fit is a menu away.
+  const shownChildren = (road?.children ?? []).filter((c) => !c.archived);
+  const childrenRow = useRef<HTMLSpanElement>(null);
+  const childrenFit = useFitted(
+    childrenRow,
+    shownChildren.length,
+    56,
+    shownChildren.map((c) => c.title).join("\n"),
+  );
+  const viewsRow = useRef<HTMLElement>(null);
+  const viewsFit = useFitted(
+    viewsRow,
+    VIEWS.length,
+    176,
+    `${loaded}:${(road?.questions ?? []).length}`,
+  );
   // The structure editor and step details share a tab in the right panel on Outline. Another view
   // closes the editor (keeping its draft); opening a step opens that tab.
   const currentRouteKey = `${id}:${sub ?? ""}`;
@@ -566,7 +591,7 @@ export function RoadmapDetail({
       );
   }
   const parentStep = selected && active.find((s) => s.id === selected.parentId);
-  const children = road.children ?? [];
+  const archivedChildren = (road.children ?? []).filter((c) => c.archived);
   // Any active roadmap outside this one's own subtree can become its parent.
   const family = roadmapChildren(roads.data?.items ?? []);
   const placements = (
@@ -593,6 +618,11 @@ export function RoadmapDetail({
   const openQuestions = (road.questions ?? []).filter(
     (q) => q.status === "open" && !q.archived,
   ).length;
+  const viewName = (v: (typeof VIEWS)[number]) =>
+    v.id === "questions" && openQuestions > 0
+      ? `${v.label}, ${openQuestions} open`
+      : undefined;
+  const hiddenCurrent = VIEWS.slice(viewsFit).find((v) => v.id === view);
   /** A work item's row. Material names the step it is on, which its page attaches work to. */
   const renderWorkItem = (item: RoadmapWorkItem, onStepPage = false) => (
     <div className="line roadmap-work-item" key={item.id}>
@@ -650,6 +680,13 @@ export function RoadmapDetail({
       outlineMultiRepoOnly,
   );
   const outlineFiltered = outlineSearchFiltered || hideDone || hideParked;
+  const outlineFilterCount = [
+    outlineRepoFilter,
+    outlineClassFilter,
+    outlineMultiRepoOnly,
+    hideDone,
+    hideParked,
+  ].filter(Boolean).length;
   // Asked for, retired steps show at their old places in the outline.
   const baseTree = showRetired && hasRetired ? stepTree(road.steps) : tree;
   const visibleStepIds = (() => {
@@ -1319,6 +1356,94 @@ export function RoadmapDetail({
             >
               Live panel
             </button>
+            {/* Where the roadmap sits among the others, until a step opens into its own roadmap (2.1). */}
+            <Popover
+              label="Nesting"
+              button="Nesting"
+              className="roadmap-nesting"
+              align="end"
+            >
+              {() => (
+                <div className="roadmap-family">
+                  <label>
+                    Nested under
+                    <select
+                      aria-label="Nested under"
+                      value={road.parentId ?? ""}
+                      disabled={road.archived || action.isPending}
+                      onChange={(e) =>
+                        action.mutate(() =>
+                          commands.moveRoadmap(id, {
+                            revision: road.revision,
+                            parentId: e.target.value || null,
+                          }),
+                        )
+                      }
+                    >
+                      <option value="">Top level</option>
+                      {unlistedParent && (
+                        <option value={unlistedParent.id}>
+                          {unlistedParent.title +
+                            (unlistedParent.archived ? " (archived)" : "")}
+                        </option>
+                      )}
+                      {parentOptions.map(({ r, depth }) => (
+                        <option key={r.id} value={r.id}>
+                          {"  ".repeat(depth) + (r.title || "Untitled")}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <form
+                    className="roadmap-add-sub"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!subTitle.trim() || road.archived) return;
+                      await action
+                        .mutateAsync(() =>
+                          commands.createRoadmap({
+                            title: subTitle,
+                            overview: "",
+                            steps: [],
+                            parentId: id,
+                          }),
+                        )
+                        .then(() => setSubTitle(""))
+                        .catch(() => undefined);
+                    }}
+                  >
+                    <input
+                      aria-label="New sub-roadmap title"
+                      placeholder="Name a sub-roadmap…"
+                      value={subTitle}
+                      onChange={(e) => setSubTitle(e.target.value)}
+                      maxLength={1000}
+                      disabled={road.archived}
+                    />
+                    <button
+                      type="submit"
+                      disabled={
+                        road.archived || action.isPending || !subTitle.trim()
+                      }
+                    >
+                      Add sub-roadmap
+                    </button>
+                  </form>
+                  {archivedChildren.length > 0 && (
+                    <div className="roadmap-archived-children">
+                      <span className="muted">Archived sub-roadmaps</span>
+                      <ul>
+                        {archivedChildren.map((c) => (
+                          <li key={c.id}>
+                            <a href={"#roadmaps/" + c.id}>{c.title}</a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+            </Popover>
             <button
               onClick={() =>
                 action.mutate(() =>
@@ -1332,96 +1457,57 @@ export function RoadmapDetail({
             </button>
           </div>
         </div>
-        {/* Where the roadmap sits among the others, until a step opens into its own roadmap (2.1). */}
-        <div className="roadmap-family">
-          <label>
-            Nested under
-            <select
-              aria-label="Nested under"
-              value={road.parentId ?? ""}
-              disabled={road.archived || action.isPending}
-              onChange={(e) =>
-                action.mutate(() =>
-                  commands.moveRoadmap(id, {
-                    revision: road.revision,
-                    parentId: e.target.value || null,
-                  }),
-                )
-              }
-            >
-              <option value="">Top level</option>
-              {unlistedParent && (
-                <option value={unlistedParent.id}>
-                  {unlistedParent.title +
-                    (unlistedParent.archived ? " (archived)" : "")}
-                </option>
-              )}
-              {parentOptions.map(({ r, depth }) => (
-                <option key={r.id} value={r.id}>
-                  {"  ".repeat(depth) + (r.title || "Untitled")}
-                </option>
+        {shownChildren.length > 0 && (
+          <div className="roadmap-children-row">
+            <span className="muted">Sub-roadmaps:</span>
+            <span className="roadmap-children" ref={childrenRow}>
+              {shownChildren.map((c, n) => (
+                <a
+                  key={c.id}
+                  href={"#roadmaps/" + c.id}
+                  title={c.title}
+                  data-fit=""
+                  className={n < childrenFit ? undefined : "fit-hidden"}
+                  aria-hidden={n < childrenFit ? undefined : true}
+                  tabIndex={n < childrenFit ? undefined : -1}
+                >
+                  {c.title}
+                </a>
               ))}
-            </select>
-          </label>
-          {children.length > 0 && (
-            <span className="roadmap-children">
-              <span className="muted">Sub-roadmaps:</span>
-              {children.map((c) => {
-                const label = c.title + (c.archived ? " (archived)" : "");
-                return (
-                  <a key={c.id} href={"#roadmaps/" + c.id} title={label}>
-                    {label}
-                  </a>
-                );
-              })}
+              {childrenFit < shownChildren.length && (
+                <Popover
+                  label="More sub-roadmaps"
+                  button={"+" + (shownChildren.length - childrenFit)}
+                  buttonLabel={`${shownChildren.length - childrenFit} more sub-roadmaps`}
+                  buttonClassName="roadmap-children-more"
+                  align="end"
+                >
+                  {() => (
+                    <ul className="popover-links">
+                      {shownChildren.slice(childrenFit).map((c) => (
+                        <li key={c.id}>
+                          <a href={"#roadmaps/" + c.id}>{c.title}</a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Popover>
+              )}
             </span>
-          )}
-          <form
-            className="roadmap-add-sub"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!subTitle.trim() || road.archived) return;
-              await action
-                .mutateAsync(() =>
-                  commands.createRoadmap({
-                    title: subTitle,
-                    overview: "",
-                    steps: [],
-                    parentId: id,
-                  }),
-                )
-                .then(() => setSubTitle(""))
-                .catch(() => undefined);
-            }}
-          >
-            <input
-              aria-label="New sub-roadmap title"
-              placeholder="Name a sub-roadmap…"
-              value={subTitle}
-              onChange={(e) => setSubTitle(e.target.value)}
-              maxLength={1000}
-              disabled={road.archived}
-            />
-            <button
-              type="submit"
-              disabled={road.archived || action.isPending || !subTitle.trim()}
-            >
-              Add sub-roadmap
-            </button>
-          </form>
-        </div>
-        <nav className="roadmap-views" aria-label="Roadmap views">
-          {VIEWS.map((v) => (
+          </div>
+        )}
+        <nav className="roadmap-views" aria-label="Roadmap views" ref={viewsRow}>
+          {VIEWS.map((v, n) => (
             <a
               key={v.id}
               href={viewAddress(id, v.id)}
-              aria-current={v.id === view ? "page" : undefined}
+              data-fit=""
+              className={n < viewsFit ? undefined : "fit-hidden"}
+              aria-hidden={n < viewsFit ? undefined : true}
+              tabIndex={n < viewsFit ? undefined : -1}
+              aria-current={v.id === view && n < viewsFit ? "page" : undefined}
               // A count would read as a number run into the name, so the name says it in words.
-              aria-label={
-                v.id === "questions" && openQuestions > 0
-                  ? `${v.label}, ${openQuestions} open`
-                  : undefined
-              }
+              aria-label={viewName(v)}
             >
               {v.label}
               {v.id === "questions" && openQuestions > 0 && (
@@ -1429,6 +1515,40 @@ export function RoadmapDetail({
               )}
             </a>
           ))}
+          {viewsFit < VIEWS.length && (
+            <Popover
+              label="More views"
+              button={hiddenCurrent ? `More · ${hiddenCurrent.label}` : "More"}
+              buttonLabel={
+                hiddenCurrent
+                  ? `More views, ${viewName(hiddenCurrent) ?? hiddenCurrent.label} current`
+                  : "More views"
+              }
+              className="roadmap-views-more"
+              buttonClassName={hiddenCurrent ? "is-current" : undefined}
+              align="end"
+            >
+              {(close) => (
+                <ul className="popover-links">
+                  {VIEWS.slice(viewsFit).map((v) => (
+                    <li key={v.id}>
+                      <a
+                        href={viewAddress(id, v.id)}
+                        aria-current={v.id === view ? "page" : undefined}
+                        aria-label={viewName(v)}
+                        onClick={close}
+                      >
+                        {v.label}
+                        {v.id === "questions" && openQuestions > 0 && (
+                          <span className="count">{openQuestions}</span>
+                        )}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Popover>
+          )}
         </nav>
       </header>
       <ErrorMessage error={action.error} />
@@ -1523,90 +1643,114 @@ export function RoadmapDetail({
                 </div>
                 <div className="panel-body" ref={outlineRef}>
                   <ErrorMessage error={stepAgents.error} />
-                  {shownTree.size > 0 && (
-                    <div className="outline-filters" aria-label="Filter outline">
-                      <label>
-                        <span className="visually-hidden">Repository</span>
-                        <select
-                          aria-label="Filter outline by repository"
-                          value={outlineRepoFilter}
-                          onChange={(e) => setOutlineRepoFilter(e.target.value)}
+                  {(shownTree.size > 0 || workers.length > 0) && (
+                    <div className="outline-bar">
+                      {shownTree.size > 0 && (
+                        <Popover
+                          label="Filter outline"
+                          button={
+                            <>
+                              Filters
+                              {outlineFilterCount > 0 && (
+                                <span className="count">{outlineFilterCount}</span>
+                              )}
+                            </>
+                          }
+                          buttonLabel={
+                            outlineFilterCount > 0
+                              ? `Filters, ${outlineFilterCount} on`
+                              : "Filters"
+                          }
+                          buttonClassName="quiet outline-filters-trigger"
                         >
-                          <option value="">All repositories</option>
-                          {catalogRepos.map((repo) => (
-                            <option key={repo.id} value={repo.id}>
-                              {repo.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        <span className="visually-hidden">Work class</span>
-                        <select
-                          aria-label="Filter outline by work class"
-                          value={outlineClassFilter}
-                          onChange={(e) => setOutlineClassFilter(e.target.value)}
-                        >
-                          <option value="">All work classes</option>
-                          {WORK_CLASS_OPTIONS.filter((o) => o.value !== "").map(
-                            (opt) => (
-                              <option key={opt.value} value={opt.value}>
-                                {opt.label}
-                              </option>
-                            ),
+                          {() => (
+                            <div className="outline-filters">
+                              <label>
+                                <span className="visually-hidden">Repository</span>
+                                <select
+                                  aria-label="Filter outline by repository"
+                                  value={outlineRepoFilter}
+                                  onChange={(e) => setOutlineRepoFilter(e.target.value)}
+                                >
+                                  <option value="">All repositories</option>
+                                  {catalogRepos.map((repo) => (
+                                    <option key={repo.id} value={repo.id}>
+                                      {repo.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label>
+                                <span className="visually-hidden">Work class</span>
+                                <select
+                                  aria-label="Filter outline by work class"
+                                  value={outlineClassFilter}
+                                  onChange={(e) => setOutlineClassFilter(e.target.value)}
+                                >
+                                  <option value="">All work classes</option>
+                                  {WORK_CLASS_OPTIONS.filter((o) => o.value !== "").map(
+                                    (opt) => (
+                                      <option key={opt.value} value={opt.value}>
+                                        {opt.label}
+                                      </option>
+                                    ),
+                                  )}
+                                </select>
+                              </label>
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={outlineMultiRepoOnly}
+                                  onChange={(e) => setOutlineMultiRepoOnly(e.target.checked)}
+                                />{" "}
+                                Multi-repo leaves only
+                              </label>
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={hideDone}
+                                  onChange={(e) => setHideDone(e.target.checked)}
+                                />{" "}
+                                Hide done steps
+                              </label>
+                              <label>
+                                <input
+                                  type="checkbox"
+                                  checked={hideParked}
+                                  onChange={(e) => setHideParked(e.target.checked)}
+                                />{" "}
+                                Hide parked steps
+                              </label>
+                              {outlineFiltered && (
+                                <button
+                                  type="button"
+                                  className="quiet"
+                                  onClick={() => {
+                                    setOutlineRepoFilter("");
+                                    setOutlineClassFilter("");
+                                    setOutlineMultiRepoOnly(false);
+                                    setHideDone(false);
+                                    setHideParked(false);
+                                  }}
+                                >
+                                  Clear filters
+                                </button>
+                              )}
+                            </div>
                           )}
-                        </select>
-                      </label>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={outlineMultiRepoOnly}
-                          onChange={(e) => setOutlineMultiRepoOnly(e.target.checked)}
-                        />{" "}
-                        Multi-repo leaves only
-                      </label>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={hideDone}
-                          onChange={(e) => setHideDone(e.target.checked)}
-                        />{" "}
-                        Hide done steps
-                      </label>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={hideParked}
-                          onChange={(e) => setHideParked(e.target.checked)}
-                        />{" "}
-                        Hide parked steps
-                      </label>
-                      {outlineFiltered && (
-                        <button
-                          type="button"
-                          className="quiet"
-                          onClick={() => {
-                            setOutlineRepoFilter("");
-                            setOutlineClassFilter("");
-                            setOutlineMultiRepoOnly(false);
-                            setHideDone(false);
-                            setHideParked(false);
-                          }}
-                        >
-                          Clear filters
-                        </button>
+                        </Popover>
+                      )}
+                      {workers.length > 0 && (
+                        <span className="agents-here">
+                          <small className="muted">Agents working here</small>
+                          <AgentChips
+                            placed={workersOn(workers)}
+                            stepTitle={stepTitle}
+                            limit={8}
+                          />
+                        </span>
                       )}
                     </div>
-                  )}
-                  {workers.length > 0 && (
-                    <p className="agents-here">
-                      <small className="muted">Agents working here</small>
-                      <AgentChips
-                        placed={workersOn(workers)}
-                        stepTitle={stepTitle}
-                        limit={8}
-                      />
-                    </p>
                   )}
                   {!shownTree.size ? (
                     <Empty>Add the first step in the structure editor.</Empty>
