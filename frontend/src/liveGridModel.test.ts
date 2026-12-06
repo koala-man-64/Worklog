@@ -438,4 +438,25 @@ describe("buildLiveGrid", () => {
       "second",
     ]);
   });
+
+  it("places a lease-only agent into its leased repository column with the lease branch", () => {
+    const model = buildLiveGrid(
+      snapshot({
+        work: [roadmap, work("s1", "step", "r1", { repositoryIds: ["runtime"] })],
+        agents: [agent("lease-agent")],
+        repositories: [repo("runtime")],
+        workEdges: [workEdge("lease-agent", "s1", "step")],
+        repoEdges: [
+          {
+            ...repoEdge("lease-agent", "runtime", "agent/coinbase-runtime"),
+            via: ["lease"],
+          },
+        ],
+      }),
+    );
+    expect(seats(model)).toEqual({ "lease-agent": ["s1/runtime"] });
+    expect(model.groups[0].rows[0].cells[0].agents).toEqual([
+      { agentId: "lease-agent", branch: "agent/coinbase-runtime", active: true },
+    ]);
+  });
 });

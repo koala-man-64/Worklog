@@ -465,3 +465,68 @@ def test_roadmap_agents_scopes_transcript_archived_checks_to_target_roadmap(clie
     assert set(checked) == {"chat-a-roadmap", "chat-a-item"}
     assert "chat-b-roadmap" not in checked
     assert "chat-b-item" not in checked
+
+
+def test_registry_and_owners_include_checkout_leases(client):
+    repository = ok(write(client, "/repositories", {"name": "Worklog"}))
+    other_repo = ok(write(client, "/repositories", {"name": "QueuedOnly"}))
+    builder = enroll(client, "Lease Builder")
+    # Acquire an active checkout lease directly without creating a run or participation.
+    lease = ok(write(
+        client,
+        "/leases/acquire",
+        {
+            "repositoryId": repository["id"],
+            "branch": "agent/lease-only-branch",
+            "provider": "antigravity",
+            "reason": "Direct lease work",
+        },
+        builder,
+    ))
+    # Insert a caller_worktree_path on the active lease and a queued-only lease on another repo.
+    with client.app.state.db.transaction() as c:
+        c.execute(
+            "UPDATE repository_leases SET caller_worktree_path=? WHERE id=?",
+            ("C:/worktrees/lease-builder", lease["id"]),
+        )
+        c.execute(
+            "INSERT INTO repository_leases(id,repository_id,agent_id,credential_id,run_id,provider,chat_id,holder_label,"
+            "slot_index,worktree_path,branch,mode,state,priority,queue_seq,reason,requested_at,offered_at,acquired_at,"
+            "last_heartbeat_at,expires_at,released_at,release_reason,rescue_ref,revision) "
+            "VALUES('queued-only',?,?,?,?,?,'','Lease Builder',NULL,'','agent/queued','shared','queued','normal',99,"
+            "'Waiting',?,NULL,NULL,?,NULL,NULL,NULL,'',1)",
+            (other_repo["id"], builder["agentId"], builder["id"], None, "antigravity", lease["requestedAt"], lease["lastHeartbeatAt"]),
+        )
+
+    [listed] = ok(get(client, "/agents"))["items"]
+    assert listed["id"] == builder["agentId"]
+    assert listed["providers"] == ["antigravity"]
+    assert listed["lastActivityAt"] == lease["lastHeartbeatAt"]
+    assert [(r["id"], r["via"], r["current"]) for r in listed["repositories"]["items"]] == [
+        (repository["id"], ["lease"], True),
+    ]
+
+    detail = ok(get(client, f"/agents/{builder['agentId']}"))
+    assert [(r["id"], r["via"], r["current"]) for r in detail["repositories"]["items"]] == [
+        (repository["id"], ["lease"], True),
+    ]
+
+    # Owners resolves branch and lease worktree path to the lease-only agent.
+    by_branch = ok(client.get("/api/v1/owners", params={"ref": "agent/lease-only-branch"}))
+    assert by_branch["agents"][0]["id"] == builder["agentId"]
+    assert by_branch["agents"][0]["owner"] is True
+    assert by_branch["agents"][0]["relations"][0]["relation"] == "branch"
+    assert by_branch["agents"][0]["relations"][0]["current"] is True
+
+    by_path = ok(client.get("/api/v1/owners", params={"ref": "C:/worktrees/lease-builder/src/app.py"}))
+    assert by_path["agents"][0]["id"] == builder["agentId"]
+    assert by_path["agents"][0]["owner"] is True
+    assert by_path["agents"][0]["relations"][0]["relation"] == "checkout"
+    assert by_path["agents"][0]["relations"][0]["worktreePath"] == "C:/worktrees/lease-builder"
+
+    # Releasing the lease flips current to False while preserving the historical repository tie.
+    ok(write(client, f"/leases/{lease['id']}/release", {"revision": lease["revision"], "reason": "done"}, builder))
+    after = ok(get(client, f"/agents/{builder['agentId']}"))
+    assert [(r["id"], r["via"], r["current"]) for r in after["repositories"]["items"]] == [
+        (repository["id"], ["lease"], False),
+    ]

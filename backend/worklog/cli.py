@@ -1581,6 +1581,8 @@ def coordination_command(client: AgentClient, args: argparse.Namespace) -> Any:
                    else {"ownerType": "roadmap", "ownerId": args.roadmap})
         if args.step:
             payload["stepIds"] = args.step
+        if args.repo:
+            payload["repositoryIds"] = args.repo
         for flag in ("title", "provider", "model"):
             if getattr(args, flag) is not None:
                 payload[flag] = getattr(args, flag)
@@ -1720,6 +1722,7 @@ def _coordination_parser(actions: Any) -> None:
     owner.add_argument("--item", help="Work item ID")
     owner.add_argument("--roadmap", help="Roadmap ID")
     track.add_argument("--step", action="append", help="With --roadmap: a step you work on; repeat for several")
+    track.add_argument("--repo", action="append", help="Catalog repository ID to link; repeat for several")
     track.add_argument("--title", help="A new tracked chat's title (default: your identity's label)")
     track.add_argument("--provider", help="Your provider, such as claude or codex")
     track.add_argument("--model", help="Your model")

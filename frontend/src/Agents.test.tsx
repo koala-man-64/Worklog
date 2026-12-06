@@ -611,3 +611,34 @@ it("shows an agent's ties with their reasons, runs, messages and updates", async
     "#settings",
   );
 });
+
+it("renders Checkout lease as the tie reason on agent cards", async () => {
+  const leased: AgentSummary = {
+    ...summary,
+    id: "agent-lease",
+    label: "Lease Runner",
+    repositories: {
+      items: [
+        {
+          id: "repo-lease",
+          name: "RuntimeCommon",
+          archived: false,
+          via: ["lease"],
+          current: true,
+          lastAt: "2026-11-01T10:00:00Z",
+        },
+      ],
+      total: 1,
+    },
+  };
+  serve([leased]);
+  show(<Agents />);
+  const card = await within(stage()).findByRole("article", {
+    name: "Lease Runner",
+  });
+  expect(within(card).getByRole("link", { name: "RuntimeCommon" })).toHaveAttribute(
+    "href",
+    "#repositories/repo-lease",
+  );
+  expect(card).toHaveTextContent("Checkout lease");
+});

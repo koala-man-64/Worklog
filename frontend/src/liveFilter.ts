@@ -26,6 +26,7 @@ export type LiveFilterOptions = {
   showRevoked: boolean;
   hideUnconnectedWork: boolean;
   hideDoneWork: boolean;
+  edgeMode?: EdgeMode;
   search: string;
   kpiFilter: KpiFilter | null;
   isolateFocus: boolean;
@@ -406,17 +407,30 @@ export function filterLiveSnapshot(
 
   let workEdges = workEdgesAfterDone.filter((edge) => workIdSet.has(edge.workId));
 
-  // 3. Prune repositories that were only present via agents we hid.
+  // 3. Prune repositories that were only present via agents we hid, or only via stale/inactive
+  // edges hidden under edgeMode="active" (unless focused, searched, or holding live/contended slots).
   const rawReposWithAgentEdges = new Set(
     snapshot.repoEdges.map((edge) => edge.repositoryId),
   );
   let repoEdges = snapshot.repoEdges.filter((edge) => agentIds.has(edge.agentId));
+  const hideStaleOnlyRepos =
+    options.edgeMode === "active" &&
+    !options.focus &&
+    !options.pulse &&
+    !options.search.trim() &&
+    options.kpiFilter !== "overCap" &&
+    options.kpiFilter !== "overlaps";
   const visibleReposFromAgents = new Set(
-    repoEdges.map((edge) => edge.repositoryId),
+    repoEdges
+      .filter((edge) => !hideStaleOnlyRepos || (edge.active && !edge.stale))
+      .map((edge) => edge.repositoryId),
   );
+  const repoHasLiveSlot = (repo: LiveRepoNode) =>
+    repo.activeLeases > 0 || isRepoContended(repo);
   let repositories = snapshot.repositories.filter(
     (repo) =>
       visibleReposFromAgents.has(repo.id) ||
+      (hideStaleOnlyRepos && repoHasLiveSlot(repo)) ||
       (!rawReposWithAgentEdges.has(repo.id) && work.length > 0),
   );
   let repoIdSet = new Set(repositories.map((repo) => repo.id));

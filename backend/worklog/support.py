@@ -1010,6 +1010,7 @@ def track_own_chat(c: sqlite3.Connection, actor: dict, p: dict) -> dict:
     if owner["archived"]:
         raise AppError(409, "archived", f"This {kind} is archived and takes no new chats")
     step_ids = list(dict.fromkeys(p.get("stepIds") or []))
+    repo_ids = list(dict.fromkeys(p.get("repositoryIds") or []))
     # An active record before an archived one: the person may have tracked the chat there twice.
     row = c.execute("SELECT * FROM agent_chats WHERE owner_type=? AND owner_id=? AND chat_id=? ORDER BY archived,created_at,id",
                     (p["ownerType"], owner_id, chat_id)).fetchone()
@@ -1017,7 +1018,8 @@ def track_own_chat(c: sqlite3.Connection, actor: dict, p: dict) -> dict:
         title = agent["label"] if p.get("title") is None else p["title"]
         tracked = apply(c, actor, "chat.create", {"ownerType": p["ownerType"], "ownerId": owner_id, "chatId": chat_id,
                                                   "title": title, "provider": p.get("provider", ""),
-                                                  "model": p.get("model", ""), "stepIds": step_ids})
+                                                  "model": p.get("model", ""), "stepIds": step_ids,
+                                                  "repositoryIds": repo_ids})
         return {**tracked, "created": True}
     if row["archived"]:
         raise AppError(409, "archived", f"The person archived your chat on this {kind}; it stays archived unless they recover it",
@@ -1028,9 +1030,16 @@ def track_own_chat(c: sqlite3.Connection, actor: dict, p: dict) -> dict:
     if taken_off:
         raise AppError(403, "forbidden", "Your chat was taken off that step; ask the person to assign it again",
                        {"stepIds": taken_off})
-    if not added:
+    current_repos = linked_repositories(c, "chat", [row["id"]]).get(row["id"], [])
+    added_repos = [repo_id for repo_id in repo_ids if repo_id not in current_repos]
+    if not added and not added_repos:
         return {**chat_records(c, [row])[0], "created": False}
-    tracked = apply(c, actor, "chat.update", {"id": row["id"], "revision": row["revision"], "stepIds": [*current, *added]})
+    update: dict[str, Any] = {"id": row["id"], "revision": row["revision"]}
+    if added:
+        update["stepIds"] = [*current, *added]
+    if added_repos:
+        update["repositoryIds"] = [*current_repos, *added_repos]
+    tracked = apply(c, actor, "chat.update", update)
     return {**tracked, "created": False}
 
 

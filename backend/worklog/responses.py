@@ -2004,7 +2004,7 @@ class AgentRunsListed(Answer):
     total: int
 
 
-TieReason = Literal["participation", "role", "update", "message", "run", "chat"]
+TieReason = Literal["participation", "lease", "role", "update", "message", "run", "chat"]
 
 
 class TiedWorkItem(Answer):
@@ -3789,7 +3789,7 @@ class LiveRepoEdge(Answer):
     id: str
     agentId: str
     repositoryId: str
-    via: list[Literal["participation", "chat", "update"]]
+    via: list[Literal["participation", "lease", "chat", "update"]]
     branch: str
     worktreePath: str
     active: bool

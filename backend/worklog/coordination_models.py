@@ -93,6 +93,7 @@ class ChatTrack(Command):
     ownerType: Literal["item", "roadmap"]
     ownerId: str
     stepIds: list[str] = Field(default_factory=list, max_length=500)
+    repositoryIds: list[str] = Field(default_factory=list, max_length=40)
     # A new tracked chat's title: the identity's label unless given.
     title: str | None = None
     provider: str = ""
