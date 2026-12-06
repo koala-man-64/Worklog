@@ -2227,6 +2227,42 @@ code {
   text-align: start;
 }
 /* Tickets: the key and title first, then what kind of issue it is and how it stands. */
+/* Tickets: search and status in one row, the rest behind "Filters", which counts those set. A
+   select is as wide as its choices up to a limit, so a long agent label cuts short rather than
+   stretching the row. */
+.ticket-filters {
+  gap: 8px;
+  margin: 14px 0 10px;
+}
+.ticket-filters > input:not([type="checkbox"]) {
+  flex: 1 1 14rem;
+  max-width: 24rem;
+}
+.ticket-filters select,
+.ticket-filters > div > input {
+  width: auto;
+  max-width: 14rem;
+}
+.ticket-filters > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ticket-more-filters > input:not([type="checkbox"]) {
+  flex: 0 1 10rem;
+}
+.ticket-more-filters {
+  margin-top: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+.ticket-more.active {
+  border-color: var(--teal);
+  color: var(--teal);
+  font-weight: 600;
+}
 .ticket-key {
   font-family: var(--font-mono);
   font-size: 0.9em;
