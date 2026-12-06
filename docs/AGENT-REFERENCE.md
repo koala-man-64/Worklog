@@ -37,6 +37,8 @@ worklog agent --as NAME proposal reopen PROPOSAL_ID --revision 3
 worklog agent --as NAME proposal withdraw PROPOSAL_ID --revision 4
 ```
 
+`proposal show` returns `decisionReason`: why the person returned the proposal to draft or rejected it, or `""` when they gave no reason. A return also quotes it in the notice on the proposal's thread. The next transition clears it.
+
 ### 1.3 Repositories, dependencies, runs, participations, updates, leases, chats
 
 ```powershell

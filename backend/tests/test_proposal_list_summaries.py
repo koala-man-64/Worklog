@@ -16,7 +16,8 @@ from worklog.app import create_app
 
 ORIGIN = "http://127.0.0.1:8877"
 LISTED = {"id", "title", "status", "revision", "autoApproved", "supersedesId", "actorId", "actorLabel",
-          "actorDirectory", "createdAt", "submittedAt", "updatedAt", "operationCount"}
+          "actorDirectory", "createdAt", "submittedAt", "updatedAt", "operationCount",
+          "scope"}  # what a waiting proposal changes, named for its row (UI step 1.7); null otherwise
 
 
 @pytest.fixture
@@ -49,6 +50,7 @@ def test_a_listed_proposal_carries_its_count_and_not_its_operations(client):
     assert set(listed) == LISTED
     assert (listed["id"], listed["title"], listed["operationCount"], listed["status"]) == (written["id"], "Plan", 3, "draft")
     assert (listed["actorId"], listed["revision"], listed["submittedAt"]) == (written["actorId"], written["revision"], None)
+    assert listed["scope"] is None
     # One proposal's read has the rest.
     shown = call(client, "GET", f"/proposals/{written['id']}", agent=agent)
     assert len(shown["operations"]) == 3 and shown["rationale"] == "r" * 5_000

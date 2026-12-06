@@ -264,7 +264,7 @@ export default function App() {
           ) : page === "discussions" ? (
             <Discussions selected={id} message={sub} />
           ) : page === "review" ? (
-            <Review key={id ?? "list"} selectedId={id} />
+            <Review key={id ?? "list"} selectedId={id} page={sub} />
           ) : page === "settings" ? (
             <Settings />
           ) : page === "usage" ? (

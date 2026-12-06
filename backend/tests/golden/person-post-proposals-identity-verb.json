@@ -6,6 +6,7 @@
     "attachments": [],
     "autoApproved": false,
     "createdAt": "<time.ffffff+hh:mm>",
+    "decisionReason": "",
     "id": "<id1>",
     "operations": [
       {

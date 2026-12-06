@@ -1662,8 +1662,27 @@ class ProposalListed(Answer):
     updatedAt: str
     # Null until it is first submitted, and for a draft.
     submittedAt: str | None
+    # Why the person returned it to draft or rejected it, when they said; empty otherwise, and
+    # cleared by its next transition.
+    decisionReason: str
     # Always empty here: a proposal's own read lists its evidence files.
     attachments: list[Attachment]
+
+
+class ProposalScopeRecord(Answer):
+    type: str
+    id: str
+    title: str | None
+    # The roadmap it is in, or is: a link to a step opens it there.
+    roadmapId: str | None
+
+
+class ProposalScope(Answer):
+    """What a waiting proposal changes: the one record; else the one roadmap all its changes land
+    in; else its first record, and how many others."""
+
+    record: ProposalScopeRecord
+    others: int
 
 
 class ProposalSummary(Answer):
@@ -1689,6 +1708,9 @@ class ProposalSummary(Answer):
     updatedAt: str
     # How many changes it holds; 0 for stored operations that are not a list.
     operationCount: int
+    # What a submitted proposal changes, for its row; null for any other, or when none of its
+    # changes names a record.
+    scope: ProposalScope | None
 
 
 class Proposals(Answer):

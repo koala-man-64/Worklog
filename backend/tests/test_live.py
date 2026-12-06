@@ -342,7 +342,7 @@ def test_live_communication_edges_pulses_sponsorship_and_waiting_proposal(client
             ]
         )
         c.execute(
-            "INSERT INTO proposals VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO proposals VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 "proposal",
                 "Approve live work",
@@ -358,6 +358,7 @@ def test_live_communication_edges_pulses_sponsorship_and_waiting_proposal(client
                 at,
                 at,
                 0,
+                "",
             ),
         )
 
@@ -710,7 +711,7 @@ def road(c, at, *items, steps=()):
 def proposes(c, identity, status, item, at, *, actor=None):
     """A proposal to retitle `item`, last changed `at`, by the person unless `actor` is given."""
     c.execute(
-        "INSERT INTO proposals VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO proposals VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             identity,
             identity,
@@ -726,6 +727,7 @@ def proposes(c, identity, status, item, at, *, actor=None):
             at,
             at,
             0,
+            "",
         ),
     )
 

@@ -1199,10 +1199,13 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
         return apply(request, "roadmap." + verb, {"id": identity, **body.model_dump()})
 
     @app.post("/api/v1/proposals/{identity}/{verb}", response_model=out.ProposalListed)
-    def proposal_transition(identity: str, verb: str, request: Request, body: m.Expected) -> dict:
+    def proposal_transition(identity: str, verb: str, request: Request, body: m.ProposalTransition) -> dict:
         if verb not in {"submit", "withdraw", "reopen", "approve", "reject"}:
             raise AppError(404, "not_found", "Unknown proposal command")
         p = body.model_dump()
+        if p["reason"].strip() and verb in {"submit", "withdraw", "approve"}:
+            raise AppError(422, "validation", "Only returning a proposal to draft or rejecting it takes a reason",
+                           {"reason": "Only reopen and reject take a reason"})
 
         def transition(c: sqlite3.Connection, actor: dict) -> dict:
             if actor["kind"] == "agent":

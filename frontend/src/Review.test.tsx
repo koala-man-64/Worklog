@@ -711,8 +711,16 @@ it("dates each listed proposal by its submission and any later update", async ()
     (await screen.findByRole("link", { name: title }))
       .closest("article")
       ?.querySelectorAll("p")[1]?.textContent;
-  expect(await dates("Waiting")).toBe(`Submitted ${local(SUBMITTED)}`);
-  expect(await dates("Waiting longer")).toBe(`Submitted ${local(SUBMITTED)}`);
+  // A waiting row says how long it has waited in its first line, with the time on hover.
+  const waited = async (title: string) =>
+    (await screen.findByRole("link", { name: title })).closest("article")?.querySelector("time");
+  for (const title of ["Waiting", "Waiting longer"]) {
+    const time = await waited(title);
+    expect(time).toHaveAttribute("datetime", SUBMITTED);
+    expect(time).toHaveAttribute("title", new Date(SUBMITTED).toLocaleString());
+    expect(time?.textContent).toMatch(/^submitted \S/);
+    expect(await dates(title)).toBeUndefined();
+  }
   expect(await dates("Decided")).toBe(
     `Submitted ${local(SUBMITTED)} · updated ${local(CHANGED)}`,
   );
@@ -890,7 +898,7 @@ it("warns at the decision bar when a target changed and can return the proposal 
     async (path: string, method?: string, _body?: unknown) => {
       if (path === `/proposals/${ID}` && !method)
         return reopened
-          ? { ...proposal, status: "draft", revision: 3, updatedAt: CHANGED }
+          ? { ...proposal, status: "draft", revision: 3, updatedAt: CHANGED, decisionReason: "Rebase on 4.2." }
           : proposal;
       if (path === `/proposals/${ID}/current`)
         return snapshot(2, [
@@ -904,7 +912,7 @@ it("warns at the decision bar when a target changed and can return the proposal 
         ]);
       if (path === `/proposals/${ID}/reopen` && method === "POST") {
         reopened = true;
-        return { ...proposal, status: "draft", revision: 3, updatedAt: CHANGED };
+        return { ...proposal, status: "draft", revision: 3, updatedAt: CHANGED, decisionReason: "Rebase on 4.2." };
       }
       if (path === "/settings") return { requireProposalApproval: true };
       return { items: [], total: 0 };
@@ -933,6 +941,10 @@ it("warns at the decision bar when a target changed and can return the proposal 
   expect(
     screen.getByText("Return this proposal to draft and tell Watchdog Architect?"),
   ).toBeInTheDocument();
+  // The reason box takes focus, so the reason is typed at once; the agent reads it.
+  const reason = screen.getByRole("textbox", { name: /^Reason/ });
+  expect(reason).toHaveFocus();
+  await userEvent.type(reason, "  Rebase on 4.2.  ");
   await userEvent.click(
     screen.getByRole("button", { name: "Confirm return to draft" }),
   );
@@ -940,7 +952,7 @@ it("warns at the decision bar when a target changed and can return the proposal 
     expect(requestMock).toHaveBeenCalledWith(
       `/proposals/${ID}/reopen`,
       "POST",
-      { revision: 2 },
+      { revision: 2, reason: "Rebase on 4.2." },
     ),
   );
   // The page then reads as decided, and the result takes focus.
@@ -949,8 +961,28 @@ it("warns at the decision bar when a target changed and can return the proposal 
     "Watchdog Architect was told to update it and submit it again.",
   );
   expect(result).toHaveFocus();
+  expect(result).toHaveTextContent("Reason: Rebase on 4.2.");
   expect(screen.queryByText(/^Since this proposal was written/)).toBeNull();
   expect(screen.queryByRole("button", { name: "Approve proposal" })).toBeNull();
+});
+it("shows the reason a rejection gave under its result", async () => {
+  requestMock.mockImplementation(async (path: string) => {
+    if (path === `/proposals/${ID}`)
+      return {
+        ...dated("Rename step", "rejected", SUBMITTED, CHANGED),
+        id: ID,
+        decisionReason: "Step 4.2 waits on the API review.\nResubmit after it lands.",
+        operations: [{ action: "step.update", payload: { id: "s1", revision: 1, title: "New" } }],
+      };
+    if (path === `/proposals/${ID}/current`) return snapshot(2, [{ current: { id: "s1", revision: 1, title: "Old" } }]);
+    if (path === "/settings") return { requireProposalApproval: true };
+    return { items: [], total: 0 };
+  });
+  renderWithClient(<Review selectedId={ID} />);
+  const result = await screen.findByText(/^Rejected/);
+  expect(result).toHaveTextContent(
+    `Rejected ${local(CHANGED)}; nothing was applied.Reason: Step 4.2 waits on the API review. Resubmit after it lands.`,
+  );
 });
 it("reads a decided proposal as applied, without comparing it with the records it changed", async () => {
   const step = "6f1c0a52-3c4e-4b7a-9d1e-2a5b8c7d9e02";
@@ -1273,6 +1305,10 @@ it("counts each listed proposal's changes from the list's operationCount", async
             submittedAt: "2026-11-20T11:00:00Z",
             updatedAt: "2026-11-20T11:00:00Z",
             operationCount: 7,
+            scope: {
+              record: { type: "roadmap", id: OTHER_ID, title: "UI fixes", roadmapId: OTHER_ID },
+              others: 0,
+            },
           },
         ],
         total: 1,
@@ -1283,9 +1319,10 @@ it("counts each listed proposal's changes from the list's operationCount", async
   const row = (
     await screen.findByRole("link", { name: "Seven changes" })
   ).closest("article") as HTMLElement;
-  expect(
-    within(row).getByText("Parser agent, 7 proposed changes"),
-  ).toBeInTheDocument();
+  // A waiting row names what it changes and how long it has waited, in place of a status badge.
+  expect(row.querySelector("p")).toHaveTextContent(/^Parser agent, 7 changes to UI fixes · submitted \S/);
+  expect(within(row).getByRole("link", { name: "UI fixes" })).toHaveAttribute("href", `#roadmaps/${OTHER_ID}`);
+  expect(row.querySelector(".badge")).toBeNull();
 });
 
 it("marks added and removed words with non-colour cues and hides unchanged fields", () => {
@@ -1549,4 +1586,33 @@ it("summarizes mixed changes, counts canonical record/fields once, and keeps col
   expect(screen.getByRole("heading", { name: /^Change 1: Edit step/ })).toBeVisible();
   expect(screen.getByRole("heading", { name: /^Change 2: Edit step/ })).toBeVisible();
   expect(screen.getByRole("heading", { name: /^Change 5: Set progress/ })).toBeVisible();
+});
+
+it("keeps a list's status and page in the address and goes back to it from a proposal", async () => {
+  requestMock.mockImplementation(async (path: string) => {
+    if (path === "/settings") return { requireProposalApproval: true };
+    if (path.startsWith("/proposals?"))
+      return { items: [{ ...dated("Shipped", "approved", SUBMITTED, CHANGED), operationCount: 1 }], total: 120 };
+    if (path === "/proposals/Shipped") return dated("Shipped", "approved", SUBMITTED, CHANGED);
+    if (path === "/proposals/Shipped/current") return snapshot(2, []);
+    return { items: [], total: 0 };
+  });
+  // #review/approved/50 opens the approved list's second page.
+  const { unmount } = renderWithClient(<Review selectedId="approved" page="50" />);
+  await screen.findByRole("link", { name: "Shipped" });
+  expect(requestMock).toHaveBeenCalledWith("/proposals?status=approved&limit=50&offset=50");
+  expect(screen.getByRole("combobox", { name: "Proposal status" })).toHaveValue("approved");
+  expect(screen.getByText("Engineer, 1 proposed change")).toBeInTheDocument();
+  // Another status or page rewrites the address in place.
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Proposal status" }), "rejected");
+  expect(location.hash).toBe("#review/rejected");
+  await userEvent.selectOptions(screen.getByRole("combobox", { name: "Proposal status" }), "approved");
+  await userEvent.click(await screen.findByRole("button", { name: /^Next/ }));
+  expect(location.hash).toBe("#review/approved/50");
+  // Opened from there, its "Proposal list" goes back there.
+  await userEvent.click(await screen.findByRole("link", { name: "Shipped" }));
+  unmount();
+  renderWithClient(<Review selectedId="Shipped" />);
+  await userEvent.click(await screen.findByRole("button", { name: "Proposal list" }));
+  expect(location.hash).toBe("#review/approved/50");
 });

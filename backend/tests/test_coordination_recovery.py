@@ -230,7 +230,8 @@ def test_populated_current_main_upgrades_without_losing_records(tmp_path, operat
     # registration names, which a credential issued in Settings never has.
     assert after["communication_credentials"] == [(*row, None, "", None, None) for row in before["communication_credentials"]]
     after["communication_credentials"] = before["communication_credentials"]
-    assert after["proposals"] == [(*row, None, 0) for row in before["proposals"]]
+    # v49 adds the reason a return or rejection gave, empty for every earlier proposal.
+    assert after["proposals"] == [(*row, None, 0, "") for row in before["proposals"]]
     after["proposals"] = before["proposals"]
     # v22 adds a pin to each discussion, and says who added each tag: whoever wrote the first message.
     assert after["discussions"] == [(*row, None) for row in before["discussions"]]
