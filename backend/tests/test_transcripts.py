@@ -517,3 +517,56 @@ def test_a_renamed_subagent_answers_in_full_not_304(client, roots):
     renamed = client.get(path, headers={"If-None-Match": tag})
     assert renamed.status_code == 200
     assert any(t["task"] == "Review the API again, in depth" for t in renamed.json()["threads"])
+
+
+GUARDIAN = "01a194b9-6a1e-7c2d-9e3f-4a5b6c7d8e9f"
+
+
+def test_a_guardians_reviews_read_as_one_permission_record_each(client, roots):
+    def item(minute, role, value):
+        kind = "input_text" if role == "user" else "output_text"
+        return {"type": "response_item", "timestamp": at(minute), "payload": {"type": "message", "role": role, "content": [{"type": kind, "text": value}]}}
+
+    command = {"command": ["C:\\pwsh.exe", "-Command", "\n$ErrorActionPreference='Stop'\ngit status"], "cwd": "C:\\repo", "environment_id": "local",
+               "justification": "May I read the repository status?", "sandbox_permissions": "require_escalated", "tool": "exec_command", "tty": False}
+    patch = {"cwd": "C:\\repo", "environment_id": "local", "files": ["C:\\repo\\api\\routes.py", "C:/repo/docs/API.md"], "patch": "*** Begin Patch", "tool": "apply_patch"}
+    allow = {"risk_level": "low", "user_authorization": "high", "outcome": "allow", "rationale": "Read-only status check in the task's own repository."}
+    deny = {"risk_level": "high", "user_authorization": "low", "outcome": "deny", "rationale": "The patch touches files outside the task."}
+    lines(roots.codex[0] / "sessions" / "2026" / "11" / "01" / f"rollout-2026-11-01T08-02-00-{GUARDIAN}.jsonl", [
+        {"type": "session_meta", "timestamp": at(2), "payload": {"id": GUARDIAN, "session_id": CODEX, "parent_thread_id": CODEX,
+                                                                 "source": {"subagent": {"other": "guardian"}}}},
+        item(2, "user", json.dumps(command, indent=2)),
+        item(2, "assistant", json.dumps(allow)),
+        item(3, "user", json.dumps(patch, indent=2)),
+        item(3, "assistant", json.dumps(deny)),
+        # A decision whose request was let go stands alone, and plain text stays a message.
+        item(4, "assistant", json.dumps({"outcome": "allow"})),
+        item(5, "assistant", "Reviews done for now."),
+    ])
+    work = write(client, "POST", "/work-items", {"title": "Release"}).json()
+    record = chat(client, "item", work["id"], CODEX, "Release review")
+    body = client.get(f"/api/v1/chats/{record['id']}/transcript").json()
+
+    # The guardian is named for what it is, not as a second "Codex".
+    assert sorted(t["name"] for t in body["threads"]) == ["Codex", "Guardian", "Lorentz"]
+    reviews = [m for m in body["messages"] if m["kind"] == "permission"]
+    assert [(m["author"], m["tool"], m["target"], m["outcome"], m["risk"], m["rationale"]) for m in reviews] == [
+        ("Guardian", "exec_command", "May I read the repository status?", "allow", "low", allow["rationale"]),
+        ("Guardian", "apply_patch", "routes.py, API.md", "deny", "high", deny["rationale"]),
+        ("Guardian", "", "", "allow", None, ""),
+    ]
+    # Each record keeps the raw JSON of its request and decision, for the page's toggle.
+    assert reviews[0]["text"] == json.dumps(command, indent=2) + "\n\n" + json.dumps(allow)
+    assert reviews[0]["authorThread"] == GUARDIAN
+    assert ("assistant", "Guardian", "Reviews done for now.") in [(m["kind"], m["author"], m.get("text")) for m in body["messages"]]
+
+
+def test_a_permission_target_reads_what_the_review_was_about():
+    target = transcripts.permission_target
+    assert target({"tool": "mcp_tool_call", "server": "codex_app", "tool_name": "send_message_to_thread"}) == "codex_app send_message_to_thread"
+    assert target({"tool": "exec_command", "command": ["pwsh.exe", "-Command", "git   status\n--short"]}) == "git status --short"
+    assert target({"tool": "write_stdin", "chars": "yes\n"}) == "yes"
+    assert target({"tool": "exec_command"}) == ""
+    # Only a guardian's own rollout reads this way.
+    assert transcripts.is_guardian({"source": {"subagent": {"other": "guardian"}}})
+    assert not transcripts.is_guardian({"source": "exec"}) and not transcripts.is_guardian({"source": {"subagent": "review"}})

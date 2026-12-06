@@ -385,6 +385,107 @@ it("says when Codex kept a message between agents only encrypted", async () => {
   expect(answer).not.toHaveTextContent("Encrypted");
 });
 
+it("reads a guardian's reviews as one line each and gathers its identical chips", async () => {
+  const guardians: ChatThread[] = ["g1", "g2", "g3"].map((key) => ({
+    ...root,
+    key,
+    name: "Guardian",
+    title: "",
+    parent: "root",
+    state: "idle",
+  }));
+  const request = JSON.stringify(
+    { tool: "exec_command", justification: "May I read the status?" },
+    null,
+    2,
+  );
+  const decision = JSON.stringify({
+    outcome: "allow",
+    risk_level: "low",
+    rationale: "Read-only check in the task's repository.",
+  });
+  const review = {
+    thread: "g1",
+    kind: "permission" as const,
+    author: "Guardian",
+    authorThread: "g1",
+    truncated: false,
+  };
+  const urls = serve((url) =>
+    url.includes("/transcript")
+      ? transcript({
+          threads: [root, ...guardians.slice(0, 2), lorentz, guardians[2]],
+          messages: [
+            {
+              ...review,
+              id: "g1:1",
+              at: minutesAgo(3),
+              text: request + "\n\n" + decision,
+              tool: "exec_command",
+              target: "May I read the status?",
+              outcome: "allow",
+              rationale: "Read-only check in the task's repository.",
+              risk: "low",
+            },
+            {
+              ...review,
+              id: "g1:2",
+              at: minutesAgo(2),
+              text: '{"outcome":"deny"}',
+              tool: "",
+              target: "",
+              outcome: "deny",
+              rationale: "",
+              risk: null,
+            },
+          ],
+        })
+      : { items: [release] },
+  );
+  const messages = await screen.findByRole("list", { name: "Messages" });
+  const [allowed, denied] = within(messages).getAllByRole("listitem");
+  // One readable line; the reasons and the raw JSON wait behind it.
+  const line = within(allowed).getByText("Allowed").closest("summary")!;
+  expect(line).toHaveTextContent(
+    /^Allowed: exec_command May I read the status\?/,
+  );
+  const raw = within(allowed).getByLabelText("Raw request and decision");
+  expect(raw).not.toBeVisible();
+  await userEvent.click(line);
+  expect(raw).toBeVisible();
+  expect(raw).toHaveTextContent('"tool": "exec_command"');
+  expect(allowed).toHaveTextContent("Reviewed by Guardian · risk low");
+  expect(allowed).toHaveTextContent(
+    "Read-only check in the task's repository.",
+  );
+  expect(denied).toHaveTextContent(
+    "Denied · its request is no longer in the transcript",
+  );
+
+  // Three guardians show as one chip with their count, at the first one's place.
+  const filter = screen.getByRole("group", { name: "Show messages involving" });
+  const run = within(filter).getByRole("button", { name: /Guardian ×3/ });
+  expect(
+    within(filter)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+  ).toEqual(["Everyone", "Codex", "Guardian ×3", "Lorentz · pipeline_check"]);
+  expect(run).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(run);
+  expect(run).toHaveAttribute("aria-expanded", "true");
+  const each = within(filter).getAllByRole("button", { name: "Guardian" });
+  expect(each).toHaveLength(3);
+  await userEvent.click(each[2]);
+  await waitFor(() =>
+    expect(urls).toContain(
+      "/api/v1/chats/release/transcript?limit=200&thread=g3",
+    ),
+  );
+  // Folded away again, the chip still shows the agent chosen is one of these.
+  await userEvent.click(run);
+  expect(run).toHaveAttribute("data-chosen", "true");
+});
+
 it("describes times relative to now", () => {
   const now = Date.parse("2026-11-01T12:00:00Z");
   expect(ago("2026-11-01T11:59:40Z", now)).toBe("just now");

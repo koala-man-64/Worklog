@@ -8921,6 +8921,42 @@ export interface components {
             total: number;
         };
         /**
+         * PermissionMessage
+         * @description A Codex guardian's review of one escalated tool call: what was asked and what it decided. The text
+         *     holds the request's and the decision's raw JSON.
+         */
+        PermissionMessage: {
+            /** Id */
+            id: string;
+            /** Thread */
+            thread: string;
+            /** At */
+            at: string | null;
+            /** Text */
+            text: string;
+            /** Truncated */
+            truncated: boolean;
+            /** Author */
+            author: string;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "permission";
+            /** Authorthread */
+            authorThread: string;
+            /** Tool */
+            tool: string;
+            /** Target */
+            target: string;
+            /** Outcome */
+            outcome: string | null;
+            /** Rationale */
+            rationale: string;
+            /** Risk */
+            risk: string | null;
+        };
+        /**
          * Person
          * @description A person with what they are tied to and their history.
          */
@@ -12612,7 +12648,7 @@ export interface components {
             threads: components["schemas"]["TranscriptThread"][];
             chat: components["schemas"]["TrackedChat"];
             /** Messages */
-            messages: (components["schemas"]["UserMessage"] | components["schemas"]["AssistantMessage"] | components["schemas"]["AgentMessage"] | components["schemas"]["ToolsMessage"])[];
+            messages: (components["schemas"]["UserMessage"] | components["schemas"]["AssistantMessage"] | components["schemas"]["AgentMessage"] | components["schemas"]["PermissionMessage"] | components["schemas"]["ToolsMessage"])[];
             /** Total */
             total: number;
             /** More */

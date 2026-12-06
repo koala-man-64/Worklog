@@ -39,7 +39,7 @@ it("gives every command a route's answer", () => {
 it("sees a transcript message's kinds as one shape", () => {
   // Each kind's own fields, with the types the kinds that have them give.
   expectTypeOf<ChatMessage["kind"]>().toEqualTypeOf<
-    "user" | "assistant" | "agent" | "tools"
+    "user" | "assistant" | "agent" | "permission" | "tools"
   >();
   expectTypeOf<ChatMessage["authorThread"]>().toEqualTypeOf<
     string | null | undefined
