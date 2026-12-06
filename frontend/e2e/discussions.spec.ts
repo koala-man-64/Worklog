@@ -126,8 +126,9 @@ test("agent handoff offers and accepted ownership are visible in the role panel"
   const itemTitle = "Handoff context " + Date.now();
   await page.getByRole("textbox", { name: "New work item" }).fill(itemTitle);
   await page.getByRole("button", { name: "Add work", exact: true }).click();
+  // The form's "Added:" line links the new item too; the list's link comes after it.
   await expect(
-    page.getByRole("link", { name: itemTitle, exact: true }),
+    page.getByRole("link", { name: itemTitle, exact: true }).last(),
   ).toBeVisible();
 
   await page.goto("/#discussions");

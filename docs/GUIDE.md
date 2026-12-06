@@ -152,7 +152,7 @@ The work item itself doesn't change. While it isn't done it is back under "Open 
 
 ### Capture work and keep a backlog
 
-1. Open **Work** and type into "New work item". Pick repositories for it if you like, then press "Add work".
+1. Open **Work** and type into "New work item". Pick repositories for it if you like, then press "Add work". The list keeps its order, so a line under the field names the new item after "Added:", with a link to it; the next add replaces it. Today and Tickets do the same.
 2. Narrow the list:
    - by text ("Find in work…")
    - by repository
@@ -668,6 +668,7 @@ This guide, and the one your agents read:
 - **Navigation.**
   - The sidebar links to every page.
   - Under Roadmaps, it shows your roadmaps as a tree; "Collapse roadmaps" and "Expand roadmaps" fold it. Beside Roadmaps, a count of the questions open on them.
+  - Every page link stays in view from a window 768 px tall; the roadmap tree takes the room left and scrolls on its own. When that room is under four rows, the tree starts folded. Point at a cut-off roadmap title, or Tab to it, to read it whole.
   - Drag the sidebar's edge to resize it; double-click the edge to reset it.
 - **The header** shows the day and the page, and holds the search box.
 - **On a narrow window:**

@@ -81,7 +81,10 @@ test("repositories connect work, named agent reports, chat badges and human run 
   await page
     .getByRole("combobox", { name: "Filter work by repository" })
     .selectOption(repositoryId);
-  const workLink = page.getByRole("link", { name: workName, exact: true });
+  // The form's "Added:" line links the new item too; the list's link comes after it.
+  const workLink = page
+    .getByRole("link", { name: workName, exact: true })
+    .last();
   const workHref = await workLink.getAttribute("href");
   const itemId = workHref!.split("/")[1];
   await workLink.click();

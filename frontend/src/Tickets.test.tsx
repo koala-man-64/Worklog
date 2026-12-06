@@ -195,6 +195,12 @@ it("lists active tickets by priority, narrows them by filters and files a new on
   expect(screen.getByRole("textbox", { name: "New ticket title" })).toHaveValue(
     "",
   );
+  // The new ticket may sort off screen, so the form names it (UI 2.3).
+  const added = await screen.findByText(/^Added:/);
+  expect(added).toHaveAttribute("role", "status");
+  expect(
+    within(added).getByRole("link", { name: "Backup holds a lock" }),
+  ).toHaveAttribute("href", "#tickets/" + ID);
 });
 
 it("changes fields on the ticket's revision, explains why Done needs a resolution, and adds a comment", async () => {

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { contextStorageKey } from "./api";
 import { useCollapsed, useData } from "./hooks";
 import { Icon, type IconName } from "./icons";
@@ -117,12 +117,17 @@ export function roadmapChildren<
 }
 
 // Shares the Roadmaps list query, so renames and archives refresh the nav too.
+/** Fewer rows of room than this, and the sidebar starts with its roadmap list collapsed. */
+const CRAMPED_ROWS = 4;
 export function RoadmapNav({
   selected,
   open = true,
+  onCramped,
 }: {
   selected?: string;
   open?: boolean;
+  /** Called once, when the list first shows, if it gets fewer than four rows of room. */
+  onCramped?: () => void;
 }) {
   const roads = useData<Answer<"/api/v1/roadmaps">>("/roadmaps?archived=false");
   const { collapsed, toggle, reveal } = useCollapsed(
@@ -130,6 +135,23 @@ export function RoadmapNav({
   );
   const [revealed, setRevealed] = useState<string>();
   const items = roads.data?.items ?? [];
+  // The fixed links keep their height and the list takes the room left (UI roadmap step 3.1).
+  // Measured once, on the first render that shows roadmaps: a cramped list starts collapsed.
+  const list = useRef<HTMLUListElement>(null);
+  const measured = useRef(false);
+  useLayoutEffect(() => {
+    const ul = list.current;
+    if (measured.current || !ul) return;
+    measured.current = true;
+    const row = ul.querySelector("a")?.getBoundingClientRect().height ?? 0;
+    if (
+      open &&
+      row &&
+      ul.scrollHeight > ul.clientHeight &&
+      ul.clientHeight < CRAMPED_ROWS * row
+    )
+      onCramped?.();
+  });
   // A roadmap opened from elsewhere shows in the tree: expand its collapsed ancestors once.
   if (items.length && selected !== revealed) {
     setRevealed(selected);
@@ -183,6 +205,7 @@ export function RoadmapNav({
     });
   return (
     <ul
+      ref={list}
       className="subnav"
       id="roadmap-subnav"
       aria-label="Roadmaps"

@@ -8,7 +8,7 @@ import { localStore } from "./storage";
 import { ChangeHistory } from "./sections/History";
 import { DraftField } from "./ui/DraftField";
 import { Markdown } from "./ui/Markdown";
-import { Empty, ErrorMessage } from "./ui/Messages";
+import { AddedLine, Empty, ErrorMessage } from "./ui/Messages";
 import { STATUSES, StatusSelect } from "./ui/Status";
 import { Pager } from "./ui/Pager";
 import { Avatar } from "./Avatar";
@@ -120,6 +120,9 @@ function NewTicket({
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<TicketKind>("bug");
   const [priority, setPriority] = useState<TicketPriority>("normal");
+  const [added, setAdded] = useState<{ title: string; href: string } | null>(
+    null,
+  );
   const create = useCommand(commands.createTicket);
   return (
     <form
@@ -137,7 +140,12 @@ function NewTicket({
             resolution: "",
             itemId: itemId ?? null,
           },
-          { onSuccess: () => setTitle("") },
+          {
+            onSuccess: (ticket) => {
+              setTitle("");
+              setAdded({ title: ticket.title, href: "#tickets/" + ticket.id });
+            },
+          },
         );
       }}
     >
@@ -183,6 +191,7 @@ function NewTicket({
         File ticket
       </button>
       <ErrorMessage error={create.error} />
+      <AddedLine added={added} />
     </form>
   );
 }

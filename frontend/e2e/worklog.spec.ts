@@ -35,8 +35,9 @@ test("daily capture, outcome persistence and keyboard planning controls", async 
   const title = "Browser check " + Date.now();
   await page.getByRole("textbox", { name: "New work item" }).fill(title);
   await page.getByRole("button", { name: "Add work", exact: true }).click();
+  // The form's "Added:" line links the new item too; the list's link comes after it.
   await expect(
-    page.getByRole("link", { name: title, exact: true }),
+    page.getByRole("link", { name: title, exact: true }).last(),
   ).toBeVisible();
   const row = page
     .locator(".day-entry")
@@ -173,7 +174,8 @@ test("scratchpad, attachments and archive recovery persist", async ({
   await page.getByRole("textbox", { name: "New work item" }).fill(title);
   await page.getByRole("button", { name: "Add work", exact: true }).click();
   await page.getByRole("textbox", { name: "Filter work by text" }).fill(title);
-  await page.getByRole("link", { name: title, exact: true }).click();
+  // The form's "Added:" line links the new item too; the list's link comes after it.
+  await page.getByRole("link", { name: title, exact: true }).last().click();
   const scratchpad = page.locator(".scratchpad");
   await scratchpad
     .getByRole("textbox", { name: "Scratchpad (Markdown)", exact: true })
@@ -366,8 +368,9 @@ test("native day drag reorders actual entries without losing an outcome", async 
   for (const title of [first, second]) {
     await page.getByRole("textbox", { name: "New work item" }).fill(title);
     await page.getByRole("button", { name: "Add work", exact: true }).click();
+    // The form's "Added:" line links the new item too; the list's link comes after it.
     await expect(
-      page.getByRole("link", { name: title, exact: true }),
+      page.getByRole("link", { name: title, exact: true }).last(),
     ).toBeVisible();
   }
   const source = page
@@ -1118,6 +1121,128 @@ test("every page stays reachable from the sidebar on a short window", async ({
     ).toBeVisible();
   }
 });
+test("every page link stays in view beside 30 roadmaps, with one scrollbar at most", async ({
+  page,
+  baseURL,
+}) => {
+  // UI roadmap step 3.1: the fixed links keep their height; the Roadmaps list takes what is left.
+  const origin = new URL(baseURL!).origin;
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/");
+  const boot = await page.request.post("/api/v1/session/bootstrap", {
+    headers: { Origin: origin, "X-Worklog-Bootstrap": "1" },
+    data: {},
+  });
+  const { csrfToken } = await boot.json();
+  const listed = await (
+    await page.request.get("/api/v1/roadmaps?archived=false")
+  ).json();
+  for (let n = listed.items.length; n < 30; n++) {
+    const created = await page.request.post("/api/v1/roadmaps", {
+      headers: {
+        Origin: origin,
+        "X-CSRF-Token": csrfToken,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      data: { title: `Sidebar roadmap ${n} with a title too long to fit` },
+    });
+    expect(created.ok()).toBeTruthy();
+  }
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const pages = [
+    "Today",
+    "Work",
+    "Tickets",
+    "Roadmaps",
+    "Repositories",
+    "Pull requests",
+    "People",
+    "Resources",
+    "Live",
+    "Agents",
+    "Chats",
+    "Discussions",
+    "Review",
+    "Settings",
+    "Usage",
+    "Guide",
+  ];
+  // What the sidebar scrolls besides the Roadmaps list (whole pixels: layout rounds sub-pixel
+  // heights), and any section drawn over the next one.
+  const scrollbars = () =>
+    page.evaluate(() => {
+      const found = [".sidebar", ".sidebar-scroll"].filter((s) => {
+        const e = document.querySelector<HTMLElement>(s)!;
+        const style = getComputedStyle(e);
+        const scrolls = (o: string) => o === "auto" || o === "scroll";
+        return (
+          (scrolls(style.overflowY) && e.scrollHeight - e.clientHeight > 1) ||
+          (scrolls(style.overflowX) && e.scrollWidth - e.clientWidth > 1)
+        );
+      });
+      const sections = [
+        ...document.querySelectorAll(".sidebar nav > .nav-section"),
+      ];
+      sections.slice(1).forEach((next, n) => {
+        const last = [...sections[n].children]
+          .map((child) => child.getBoundingClientRect())
+          .filter((box) => box.height)
+          .at(-1)!;
+        if (last.bottom > next.getBoundingClientRect().top + 1)
+          found.push("section " + n + " overlaps the next");
+      });
+      return found;
+    });
+  for (const [width, height, startsOpen] of [
+    [1024, 768, false],
+    [1920, 1080, true],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.reload();
+    // Once the list has loaded and been measured: open with its links, or collapsed.
+    if (startsOpen)
+      await expect(
+        nav.getByRole("list", { name: "Roadmaps" }).getByRole("link").first(),
+      ).toBeVisible();
+    else
+      await expect(
+        nav.getByRole("button", { name: "Expand roadmaps" }),
+      ).toBeVisible();
+    for (const name of pages) {
+      const box = (await nav
+        .getByRole("link", { name, exact: true })
+        .boundingBox())!;
+      expect(
+        box.y + box.height,
+        `${name} at ${width}x${height}`,
+      ).toBeLessThanOrEqual(height);
+    }
+    // Under four rows of room the list starts collapsed; with room it starts open.
+    await expect(
+      nav.getByRole("button", {
+        name: startsOpen ? "Collapse roadmaps" : "Expand roadmaps",
+      }),
+    ).toBeVisible();
+    expect(await scrollbars()).toEqual([]);
+  }
+  // Opened by hand on the small window, only the list scrolls, and nothing sideways.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.reload();
+  await nav.getByRole("button", { name: "Expand roadmaps" }).click();
+  const guide = (await nav
+    .getByRole("link", { name: "Guide", exact: true })
+    .boundingBox())!;
+  expect(guide.y + guide.height).toBeLessThanOrEqual(768);
+  expect(await scrollbars()).toEqual([]);
+  const list = await page.evaluate(() => {
+    const ul = document.querySelector<HTMLElement>(".subnav")!;
+    return {
+      scrolls: ul.scrollHeight > ul.clientHeight,
+      sideways: ul.scrollWidth > ul.clientWidth,
+    };
+  });
+  expect(list).toEqual({ scrolls: true, sideways: false });
+});
 test("a roadmap's questions are answered and its decisions recorded", async ({
   page,
   baseURL,
@@ -1214,8 +1339,9 @@ test("an open page carries on after the server forgets its session", async ({
   const add = async (title: string) => {
     await page.getByRole("textbox", { name: "New work item" }).fill(title);
     await page.getByRole("button", { name: "Add work", exact: true }).click();
+    // The form's "Added:" line links the new item too; the list's link comes after it.
     await expect(
-      page.getByRole("link", { name: title, exact: true }),
+      page.getByRole("link", { name: title, exact: true }).last(),
     ).toBeVisible();
     const found = await page.request.get(
       "/api/v1/work-items?q=" + encodeURIComponent(title),
