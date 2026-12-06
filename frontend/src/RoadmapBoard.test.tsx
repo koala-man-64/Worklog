@@ -81,6 +81,7 @@ const quietLive: LiveSnapshot = {
     agentsAwaitingAnswer: 0,
     needsYou: 0,
   },
+  needsYou: [],
   roadmaps: [],
   work: [],
   agents: [],
@@ -625,7 +626,7 @@ it("shows Live beside every view but the Live tab, and remembers that it was hid
   // The Live tab shows all of it: no panel, and nothing to open one with.
   rerender(page("live"));
   expect(
-    await screen.findByRole("group", { name: "Activity window" }),
+    await screen.findByRole("group", { name: "Visualization mode" }),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole("complementary", { name: "Live activity" }),

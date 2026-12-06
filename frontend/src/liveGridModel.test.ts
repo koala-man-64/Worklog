@@ -166,6 +166,7 @@ function snapshot(parts: Partial<LiveSnapshot>): LiveSnapshot {
       agentsAwaitingAnswer: 0,
       needsYou: 0,
     },
+    needsYou: [],
     roadmaps: [],
     work: [],
     agents: [],

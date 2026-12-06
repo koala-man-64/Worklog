@@ -7742,6 +7742,31 @@ export interface components {
             /** Href */
             href: string;
         };
+        /**
+         * LiveNeedsYouItem
+         * @description One record the summary counts as needing the person, and where it is answered: a waiting
+         *     proposal (who wrote it), an open question (its roadmap), a pending approval (who asked, in
+         *     which thread), or a thread whose agent waits on an answer (`id` is that agent's message).
+         */
+        LiveNeedsYouItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "proposal" | "question" | "approval" | "answer";
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Who */
+            who: string | null;
+            /** Where */
+            where: string | null;
+            /** At */
+            at: string | null;
+            /** Href */
+            href: string;
+        };
         /** LivePulse */
         LivePulse: {
             /** Id */
@@ -7874,6 +7899,8 @@ export interface components {
             /** Roadmaptitle */
             roadmapTitle: string | null;
             summary: components["schemas"]["LiveSummary"];
+            /** Needsyou */
+            needsYou: components["schemas"]["LiveNeedsYouItem"][];
             /** Roadmaps */
             roadmaps: components["schemas"]["LiveRoadmapOption"][];
             /** Work */

@@ -27,6 +27,12 @@ def summary(client, **params):
     return {key: live[key] for key in COUNTS}
 
 
+def records(client, **params):
+    """Live's needsYou list as (kind, title, who, where, href) rows."""
+    items = client.get("/api/v1/live", params=params).json()["needsYou"]
+    return [(item["kind"], item["title"], item["who"], item["where"], item["href"]) for item in items]
+
+
 def waiting(client, **params):
     found = client.get("/api/v1/discussions", params={"view": "waiting", **params}).json()
     return {item["id"] for item in found["items"]}, found["total"]
@@ -70,6 +76,27 @@ def test_each_kind_counts_once_and_a_reply_or_decision_takes_it_away(client):
     assert summary(client, roadmapId="road") == full | {"pendingApprovals": 0, "agentsAwaitingAnswer": 1,
                                                         "needsYou": 3}
     assert waiting(client, roadmapId="road") == ({asked}, 1)
+
+    # Live lists each record it counts, by kind, with where it is answered.
+    # The link opens the message that notified the person, not the agent's later aside.
+    message: dict[tuple[str, str], str] = {}
+    with client.app.state.db.read() as c:
+        for row in c.execute("SELECT discussion_id,author_label,id FROM discussion_messages ORDER BY rowid"):
+            message.setdefault((row["discussion_id"], row["author_label"]), row["id"])
+    listed = records(client)
+    assert listed == [
+        ("proposal", "waiting", "Agent", None, "#review/waiting"),
+        ("question", "Which way?", None, "Delivery", "#roadmaps/road/questions"),
+        ("approval", "Ship", "Other", "Quiet", f"#approvals/{approval['id']}"),
+        ("answer", "Asked", "Asker", None, f"#discussions/{asked}/{message[(asked, 'Asker')]}"),
+        ("answer", "Both", "Asker", None, f"#discussions/{both}/{message[(both, 'Asker')]}"),
+        ("answer", "Both", "Other", None, f"#discussions/{both}/{message[(both, 'Other')]}"),
+    ]
+    kinds = {"proposal": "waitingProposals", "question": "openQuestions", "approval": "pendingApprovals",
+             "answer": "agentsAwaitingAnswer"}
+    for kind, count in kinds.items():
+        assert sum(row[0] == kind for row in listed) == full[count]
+    assert [row[0] for row in records(client, roadmapId="road")] == ["proposal", "question", "answer"]
 
     # The person's reply answers every agent before it; an agent asking again waits again.
     says(client, both, "Answered")

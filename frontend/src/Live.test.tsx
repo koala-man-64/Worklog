@@ -31,6 +31,7 @@ const snapshot: LiveSnapshot = {
     agentsAwaitingAnswer: 0,
     needsYou: 4,
   },
+  needsYou: [],
   roadmaps: [
     { id: "road-1", title: "Ship Worklog", parentId: null, openQuestions: 2 },
     { id: "road-1-sub", title: "Live sub-plan", parentId: "road-1", openQuestions: 0 },
@@ -288,6 +289,14 @@ beforeEach(() => {
   mocks.useData.mockReturnValue({ data: snapshot, error: null, isPending: false });
 });
 
+/** The Options panel, opened if it is not open yet (UI roadmap step 3.4). */
+async function openOptions(user: ReturnType<typeof userEvent.setup>) {
+  if (!screen.queryByRole("dialog", { name: "Live options" })) {
+    await user.click(screen.getByRole("button", { name: /^Options/ }));
+  }
+  return screen.getByRole("dialog", { name: "Live options" });
+}
+
 describe("Live", () => {
   it("renders the flow top down with provenance, relative age, overlap, active connections and pulses", () => {
     const { container } = render(<Live />);
@@ -425,7 +434,7 @@ describe("Live", () => {
     expect(within(grid).getByRole("button", { name: /Reviewer/ })).toHaveAttribute("aria-pressed", "true");
 
     // Compact keeps who and where, and drops the outcome and each agent's second line.
-    await user.click(screen.getByRole("button", { name: "Compact" }));
+    await user.click(within(await openOptions(user)).getByRole("checkbox", { name: "Compact" }));
     expect(within(grid).getByRole("rowheader", { name: /Visualize agent work/ })).not.toHaveTextContent(
       "One picture",
     );
@@ -501,16 +510,24 @@ describe("Live", () => {
     );
     await user.keyboard("{Escape}");
 
-    await user.click(screen.getByRole("button", { name: "15m" }));
+    // The settings changed once and left sit behind Options, which names the window.
+    const options = await openOptions(user);
+    await user.click(within(options).getByRole("button", { name: "15m" }));
     expect(lastRead("/live?")?.[0]).toContain("windowMinutes=15");
-    await user.click(screen.getByRole("button", { name: /^All$/ }));
+    expect(screen.getByRole("button", { name: /^Options/ })).toHaveTextContent("Options 15m");
+    await user.click(
+      within(within(options).getByRole("group", { name: "Agent visibility" })).getByRole("button", { name: "All" }),
+    );
     expect(lastRead("/live?")?.[0]).toContain("includeIdle=true");
-    await user.click(screen.getByRole("checkbox", { name: "Show revoked" }));
+    await user.click(within(options).getByRole("checkbox", { name: "Show revoked" }));
     expect(lastRead("/live?")?.[0]).toContain("includeRevoked=true");
 
-    await user.click(screen.getByRole("button", { name: "Pause live updates" }));
+    await user.click(within(options).getByRole("button", { name: "Pause live updates" }));
     expect(lastRead("/live?")?.[1]).toBeUndefined();
     expect(lastRead("/dependencies/waits")?.[1]).toBeUndefined();
+    // Paused is the exception: the way back is in the row as well as in Options.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Live options" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Resume live updates" }));
     expect(lastRead("/live?")?.[1]).toBe(15_000);
     expect(lastRead("/dependencies/waits")?.[1]).toBe(15_000);
@@ -579,14 +596,13 @@ describe("Live", () => {
     expect(screen.getByText("Completed migration", { selector: ".live-card h3" })).toBeInTheDocument();
 
     // Compact mode hides secondary card prose.
-    await user.click(screen.getByRole("button", { name: "Compact" }));
+    const menu = await openOptions(user);
+    await user.click(within(menu).getByRole("checkbox", { name: "Compact" }));
     expect(container.querySelector(".live-canvas")).toHaveClass("is-compact");
     expect(container.querySelector(".live-provenance")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Compact" }));
+    await user.click(within(menu).getByRole("checkbox", { name: "Compact" }));
 
-    // Display menu controls connection lines and recent pulses.
-    await user.click(screen.getByRole("button", { name: "Display cleanup options" }));
-    const menu = screen.getByRole("dialog", { name: "Display cleanup options" });
+    // Options controls connection lines and recent pulses too.
     await user.click(within(menu).getByRole("button", { name: "Focus only" }));
     expect(container.querySelectorAll("path[data-edge-id]")).toHaveLength(0);
     await user.click(within(menu).getByLabelText("Show recent pulses"));
@@ -653,7 +669,7 @@ describe("Live", () => {
     });
     const { container } = render(<Live />);
     // Switch to Recent so idle agents are shown alongside reporting ones.
-    await user.click(screen.getByRole("button", { name: /^Recent$/ }));
+    await user.click(within(await openOptions(user)).getByRole("button", { name: /^Recent$/ }));
     const session = (id: string) =>
       container.querySelector(`[data-node-key="agent:${id}"] .live-provenance`)?.textContent;
     expect(session("agent-1")).toContain("Session: not observable");
@@ -675,8 +691,8 @@ describe("Live", () => {
       isPending: false,
     });
     const { container } = render(<Live />);
-    await user.click(screen.getByRole("button", { name: "Display cleanup options" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Display cleanup options" })).getByRole("button", { name: "All" }));
+    const lines = within(await openOptions(user)).getByRole("group", { name: "Connection lines" });
+    await user.click(within(lines).getByRole("button", { name: "All" }));
     const bows = [...container.querySelectorAll(".comm-edge path")].map((path) => {
       const [, fromY, , controlY] = path.getAttribute("d")!.match(/-?\d+(\.\d+)?/g)!.map(Number);
       return controlY - fromY;
@@ -735,5 +751,68 @@ describe("Live", () => {
     // Two lines into one card arrive side by side, not on one point.
     const end = (id: string) => container.querySelector(`[data-edge-id="${id}"]`)!.getAttribute("d")!.split(" ").slice(-2).join(" ");
     expect(end("agent-y-step-a")).not.toBe(end("agent-y-item-a"));
+  });
+  it("leads with what needs the person, one linked line per record, before the controls and tiles", async () => {
+    const user = userEvent.setup();
+    const item = (kind: "proposal" | "question" | "approval" | "answer", n: number) => ({
+      kind,
+      id: `${kind}-${n}`,
+      title: `${kind} ${n}`,
+      who: kind === "question" ? null : "Builder",
+      where: kind === "question" ? "Ship Worklog" : kind === "approval" ? "Release thread" : null,
+      at: "2026-11-14T11:00:00Z",
+      href: `#${kind}/${n}`,
+    });
+    const needsYou = [
+      item("proposal", 1),
+      item("question", 1),
+      item("approval", 1),
+      item("answer", 1),
+      ...[2, 3, 4].map((n) => item("answer", n)),
+    ];
+    mocks.useData.mockReturnValue({ data: { ...snapshot, needsYou }, error: null, isPending: false });
+    const { container } = render(<Live />);
+    const list = screen.getByRole("region", { name: /Needs you/ });
+    expect(screen.getByRole("heading", { name: "Needs you 7" })).toBeInTheDocument();
+    // First on the page: before the toolbar and the tiles.
+    const toolbar = container.querySelector(".live-toolbar")!;
+    expect(list.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Proposal to reviewproposal 1from Builder",
+      "Open questionquestion 1on Ship Worklog",
+      "Approval to decideapproval 1Builder asks in Release thread",
+      "Agent's questionanswer 1Builder asked",
+      "Agent's questionanswer 2Builder asked",
+      "Agent's questionanswer 3Builder asked",
+    ]);
+    expect(within(rows[0]).getByRole("link", { name: "proposal 1" })).toHaveAttribute("href", "#proposal/1");
+    await user.click(within(list).getByRole("button", { name: "Show all 7" }));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(7);
+    await user.click(within(list).getByRole("button", { name: "Show fewer" }));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(6);
+  });
+
+  it("shows no Needs you list when nothing waits, and mutes the tiles that are zero", () => {
+    const { container } = render(<Live />);
+    expect(screen.queryByRole("region", { name: /Needs you/ })).toBeNull();
+    const zero = [...container.querySelectorAll(".live-summary > div.is-zero dt")].map(
+      (tile) => tile.textContent,
+    );
+    expect(zero).toEqual(["Over-cap repos"]);
+  });
+
+  it("keeps the toolbar to the roadmaps, the filter, the view and Options", () => {
+    const { container } = render(<Live />);
+    const toolbar = container.querySelector(".live-toolbar") as HTMLElement;
+    expect(within(toolbar).getAllByRole("button").map((button) => button.textContent)).toEqual([
+      expect.stringContaining("All roadmaps"),
+      "Flow map",
+      "Swimlanes",
+      "Grid",
+      "Options 1h",
+    ]);
+    expect(within(toolbar).getByRole("searchbox", { name: "Filter live view" })).toBeInTheDocument();
+    expect(within(toolbar).queryByRole("checkbox")).toBeNull();
   });
 });

@@ -35,6 +35,7 @@ const baseSnapshot: LiveSnapshot = {
     agentsAwaitingAnswer: 0,
     needsYou: 2,
   },
+  needsYou: [],
   roadmaps,
   work: [
     {

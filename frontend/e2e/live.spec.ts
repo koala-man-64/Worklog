@@ -245,11 +245,15 @@ test("live shows agents taking work, overlapping on repositories and communicati
   // Unselected roadmap tree and revoked agents stay hidden by default.
   await expect(flow.locator("h3", { hasText: secondAgentLabel })).toHaveCount(0);
   await expect(flow.locator("h3", { hasText: revokedLabel })).toHaveCount(0);
-  // Toggling Show revoked reveals the recently revoked agent, and selecting a second tree adds it.
-  await page.getByRole("checkbox", { name: "Show revoked" }).check();
+  // Toggling Show revoked in Options reveals the recently revoked agent, and selecting a second
+  // tree adds it.
+  const options = page.getByRole("dialog", { name: "Live options" });
+  await page.getByRole("button", { name: /^Options/ }).click();
+  await options.getByRole("checkbox", { name: "Show revoked" }).check();
   await expect(flow.locator("h3", { hasText: revokedLabel })).toBeVisible();
-  await page.getByRole("checkbox", { name: "Show revoked" }).uncheck();
+  await options.getByRole("checkbox", { name: "Show revoked" }).uncheck();
   await expect(flow.locator("h3", { hasText: revokedLabel })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Filter by roadmap trees" }).click();
   await treeDialog.getByRole("checkbox", { name: new RegExp(secondRoadmapTitle) }).check();
   await page.keyboard.press("Escape");
@@ -269,10 +273,18 @@ test("live shows agents taking work, overlapping on repositories and communicati
     page.locator(".live-summary > div", { hasText: label }).locator("dd");
   await expect(tile("Needs you")).toHaveText("1");
   await expect(tile("Waiting on agents")).toHaveText("0");
+  // Live leads with it, by name and linked to Review.
+  const needs = page.getByRole("region", { name: /Needs you/ });
+  await expect(needs.getByRole("link", { name: "Live proposal " + suffix })).toHaveAttribute(
+    "href",
+    "#review/" + proposal.id,
+  );
 
-  await page.getByRole("button", { name: "Compact", exact: true }).click();
+  await page.getByRole("button", { name: /^Options/ }).click();
+  await options.getByRole("checkbox", { name: "Compact" }).check();
   await expect(flow).toHaveClass(/is-compact/);
-  await page.getByRole("button", { name: "Compact", exact: true }).click();
+  await options.getByRole("checkbox", { name: "Compact" }).uncheck();
+  await page.keyboard.press("Escape");
 
   // Grid: the same picture as a table, with no lines. The step is a row with its outcome, the
   // repository a column, and both agents sit in the cell where their work item's step meets it.
