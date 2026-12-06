@@ -85,6 +85,9 @@ const openWork = () =>
   screen.getByRole("heading", { name: /^Open work/ }).closest("section")!;
 const entryOf = (title: string) =>
   screen.getByRole("link", { name: title }).closest("article")!;
+// An entry is one row until opened; this opens it, as its chevron does.
+const openEntry = (title: string) =>
+  fireEvent.click(screen.getByRole("button", { name: "Expand " + title }));
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -161,6 +164,7 @@ it("uses historical API summary and makes archived actuals read only", () => {
     summary: { worked: [{}], completed: [], blocked: [] },
   };
   render(view("2026-10-28", "2026-10-20"));
+  openEntry("Archived work");
   expect(
     [...document.querySelectorAll(".day-summary strong")].map(
       (el) => el.textContent,
@@ -191,7 +195,7 @@ it("uses historical API summary and makes archived actuals read only", () => {
   expect(screen.queryByRole("tablist")).toBeNull();
 });
 
-it("keeps an entry's controls on its title row and the day's counts beside its heading", () => {
+it("keeps what an entry records and its status on its row, its other actions where it opens, and the day's counts beside its heading", () => {
   state.day = day("2026-10-28", [
     entry("release", "Ship the release", "doing"),
   ]);
@@ -199,14 +203,27 @@ it("keeps an entry's controls on its title row and the day's counts beside its h
   const head = screen
     .getByRole("link", { name: "Ship the release" })
     .closest(".entry-head") as HTMLElement;
-  expect(within(head).getByLabelText("Planned")).toBeInTheDocument();
-  expect(within(head).getByLabelText("Worked on")).toBeInTheDocument();
+  expect(within(head).getByLabelText("Planned")).toBeVisible();
+  expect(within(head).getByLabelText("Worked on")).toBeVisible();
+  expect(within(head).getByRole("combobox", { name: "Status" })).toBeVisible();
+  // Ordering, rescheduling and removing wait until the entry opens.
+  for (const name of [
+    "Move Ship the release down",
+    "Reschedule Ship the release",
+    "Remove Ship the release from today",
+  ]) {
+    expect(within(head).queryByRole("button", { name })).toBeNull();
+    expect(
+      screen.getByRole("button", { name, hidden: true }),
+    ).not.toBeVisible();
+  }
+  openEntry("Ship the release");
   expect(
-    within(head).getByRole("button", { name: "Move Ship the release down" }),
-  ).toBeInTheDocument();
+    screen.getByRole("button", { name: "Move Ship the release down" }),
+  ).toBeVisible();
   expect(
-    within(head).getByRole("combobox", { name: "Status" }),
-  ).toBeInTheDocument();
+    screen.getByRole("button", { name: "Reschedule Ship the release" }),
+  ).toBeVisible();
   // The outcome's Save now sits beside its label, not on a row of its own.
   const outcome = screen
     .getByRole("textbox", { name: "Outcome / next action" })
@@ -250,6 +267,7 @@ it("shows an entry's outcome first and reads its work item only once another tab
   ]);
   state.detail = release();
   render(view("2026-10-28", "2026-10-28"));
+  openEntry("Ship the release");
   const tabs = screen.getByRole("tablist", { name: "Ship the release" });
   // The counts say what each tab holds before anything is read.
   expect(
@@ -299,6 +317,7 @@ it("moves between an entry's tabs with the arrow keys, Home and End", async () =
   ]);
   state.detail = release();
   render(view("2026-10-28", "2026-10-28"));
+  openEntry("Ship the release");
   const tab = (name: string) => screen.getByRole("tab", { name });
   await userEvent.click(tab("Outcome / next action"));
   await userEvent.keyboard("{ArrowRight}");
@@ -344,12 +363,12 @@ it("shows the stack rank of the day's work and of open work", () => {
   render(view("2026-10-28", "2026-10-28"));
   const heading = screen
     .getByRole("link", { name: "Ship the release" })
-    .closest<HTMLElement>(".section-heading")!;
+    .closest<HTMLElement>(".entry-head")!;
   expect(within(heading).getByText("Stack rank 2")).toBeInTheDocument();
   expect(within(openWork()).getByText("Stack rank 5")).toBeInTheDocument();
 });
 
-it("marks the day's work an agent is on as Active, in its heading and its dot", () => {
+it("marks the day's work an agent is on as Active, in its row and its dot", () => {
   state.day = day("2026-10-28", [
     entry("release", "Ship the release", "doing", {
       item: {
@@ -363,7 +382,7 @@ it("marks the day's work an agent is on as Active, in its heading and its dot", 
   const heading = (title: string) =>
     screen
       .getByRole("link", { name: title })
-      .closest<HTMLElement>(".section-heading")!;
+      .closest<HTMLElement>(".entry-head")!;
   expect(within(heading("Ship the release")).getByText("Active")).toBeVisible();
   expect(
     heading("Ship the release").querySelector(".status-dot.active"),
@@ -431,6 +450,7 @@ it("shows the repositories work links to, and links another from an entry's Repo
     screen.getByRole("group", { name: "New work repositories" }),
   ).toBeInTheDocument();
   // The tab counts the item's repositories before the item is read.
+  openEntry("Ship the release");
   await userEvent.click(
     within(day_).getByRole("tab", { name: "Repositories, 1" }),
   );
@@ -503,6 +523,7 @@ it("names the day it plans for when that day is not today", () => {
     }),
   ).toHaveTextContent(`Work on ${weekday}`);
   // Taking work off the day names that day too.
+  openEntry("Draft the plan");
   expect(
     screen.getByRole("button", {
       name: `Remove Draft the plan from ${weekday}`,
@@ -519,7 +540,7 @@ it("says when no other open work is left", () => {
   ).toBeInTheDocument();
 });
 
-it("moves an entry from the picker beside its title, or cancels", async () => {
+it("moves an entry from the picker under its row, or cancels", async () => {
   state.day = day("2026-10-28", [
     entry("release", "Ship the release", "doing"),
   ]);
@@ -537,6 +558,7 @@ it("moves an entry from the picker beside its title, or cancels", async () => {
         ),
     );
   render(view("2026-10-28", "2026-10-28"));
+  openEntry("Ship the release");
   const reschedule = screen.getByRole("button", {
     name: "Reschedule Ship the release",
   });
@@ -572,6 +594,7 @@ it("takes an entry that only plans its work off the day at once", async () => {
       async () => new Response('{"ok":true}', { status: 200 }),
     );
   render(view("2026-10-28", "2026-10-28"));
+  openEntry("Ship the release");
   const remove = screen.getByRole("button", {
     name: "Remove Ship the release from today",
   });
@@ -602,6 +625,8 @@ it("asks before taking off an entry the day records work on, and keeps it on Can
       async () => new Response('{"ok":true}', { status: 200 }),
     );
   render(view("2026-10-28", "2026-10-28"));
+  openEntry("Ship the release");
+  openEntry("Write the runbook");
   const question = () => screen.queryByRole("group", { name: /anyway\?$/ });
   const remove = screen.getByRole("button", {
     name: "Remove Ship the release from today",
@@ -658,6 +683,7 @@ it("asks before discarding an outcome typed on the day and not saved yet", async
   render(view("2026-10-28", "2026-10-28"));
   const removals = () =>
     writes(network).filter(([url]) => String(url).endsWith("/remove"));
+  openEntry("Ship the release");
   await userEvent.type(
     screen.getByRole("textbox", { name: "Outcome / next action" }),
     "Blocked on infra, retry Monday",
@@ -694,6 +720,7 @@ it("keeps the question open and says why when the day refuses the removal", asyn
       ),
   );
   render(view("2026-10-28", "2026-10-28"));
+  openEntry("Ship the release");
   await userEvent.click(
     screen.getByRole("button", { name: "Remove Ship the release from today" }),
   );
@@ -708,26 +735,19 @@ it("keeps the question open and says why when the day refuses the removal", asyn
   ).toBeInTheDocument();
 });
 
-it("collapses an entry to its heading row and keeps it collapsed on any day", async () => {
+it("shows an entry as one row until opened, and keeps it open on any day", async () => {
   state.day = day("2026-10-28", [
     entry("release", "Ship the release", "doing"),
     entry("runbook", "Write the runbook", "open"),
   ]);
   const first = render(view("2026-10-28", "2026-10-28"));
-  await userEvent.click(
-    screen.getByRole("button", { name: "Collapse Ship the release" }),
-  );
   const release = entryOf("Ship the release");
-  expect(
-    within(release).getByRole("button", { name: "Expand Ship the release" }),
-  ).toHaveAttribute("aria-expanded", "false");
-  // The heading row stays usable, its controls included; the outcome and
-  // the other tabs are hidden but still mounted.
-  expect(
-    within(release).getByRole("button", {
-      name: "Reschedule Ship the release",
-    }),
-  ).toBeVisible();
+  const toggle = within(release).getByRole("button", {
+    name: "Expand Ship the release",
+  });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  // The row stays usable; the outcome, the tabs and the actions under it are hidden but still
+  // mounted, so a draft keeps saving.
   expect(
     within(release).getByLabelText("Worked on", { exact: true }),
   ).toBeVisible();
@@ -743,29 +763,43 @@ it("collapses an entry to its heading row and keeps it collapsed on any day", as
   expect(
     within(release).getByRole("tablist", { hidden: true }),
   ).not.toBeVisible();
+  await userEvent.click(toggle);
+  expect(
+    within(release).getByRole("button", { name: "Collapse Ship the release" }),
+  ).toHaveAttribute("aria-expanded", "true");
+  expect(
+    within(release).getByRole("textbox", { name: "Outcome / next action" }),
+  ).toBeVisible();
+  expect(
+    within(release).getByRole("button", {
+      name: "Reschedule Ship the release",
+    }),
+  ).toBeVisible();
+  // Only the entry opened opens.
   expect(
     within(entryOf("Write the runbook")).getByRole("textbox", {
       name: "Outcome / next action",
+      hidden: true,
     }),
-  ).toBeVisible();
-  // The same work item planned on another day opens collapsed too.
+  ).not.toBeVisible();
+  // The same work item planned on another day opens open too.
   first.unmount();
   state.day = day("2026-10-29", [
     entry("release", "Ship the release", "doing", { id: "entry-release-29" }),
   ]);
   render(view("2026-10-28", "2026-10-29"));
-  await userEvent.click(
-    screen.getByRole("button", { name: "Expand Ship the release" }),
-  );
-  expect(
-    screen.getByRole("button", { name: "Collapse Ship the release" }),
-  ).toHaveAttribute("aria-expanded", "true");
   expect(
     screen.getByRole("textbox", { name: "Outcome / next action" }),
   ).toBeVisible();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Collapse Ship the release" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Expand Ship the release" }),
+  ).toHaveAttribute("aria-expanded", "false");
 });
 
-it("collapses and expands every entry of the day at once", async () => {
+it("expands and collapses every entry of the day at once", async () => {
   state.day = day("2026-10-28", [
     entry("release", "Ship the release", "doing"),
     entry("runbook", "Write the runbook", "open"),
@@ -773,23 +807,119 @@ it("collapses and expands every entry of the day at once", async () => {
   render(view("2026-10-28", "2026-10-28"));
   const expandAll = screen.getByRole("button", { name: "Expand all" });
   const collapseAll = screen.getByRole("button", { name: "Collapse all" });
-  expect(expandAll).toBeDisabled();
-  await userEvent.click(collapseAll);
-  for (const title of ["Ship the release", "Write the runbook"])
-    expect(
-      screen.getByRole("button", { name: "Expand " + title }),
-    ).toHaveAttribute("aria-expanded", "false");
   expect(collapseAll).toBeDisabled();
-  await userEvent.click(
-    screen.getByRole("button", { name: "Expand Write the runbook" }),
-  );
-  expect(collapseAll).toBeEnabled();
   await userEvent.click(expandAll);
   for (const title of ["Ship the release", "Write the runbook"])
     expect(
       screen.getByRole("button", { name: "Collapse " + title }),
     ).toHaveAttribute("aria-expanded", "true");
   expect(expandAll).toBeDisabled();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Collapse Write the runbook" }),
+  );
+  expect(expandAll).toBeEnabled();
+  await userEvent.click(collapseAll);
+  for (const title of ["Ship the release", "Write the runbook"])
+    expect(
+      screen.getByRole("button", { name: "Expand " + title }),
+    ).toHaveAttribute("aria-expanded", "false");
+  expect(collapseAll).toBeDisabled();
+});
+
+// jsdom has no scrollIntoView; these record which rows ask for it.
+function recordScrolls() {
+  const scrolled: [Element, unknown][] = [];
+  Element.prototype.scrollIntoView = function (options) {
+    scrolled.push([this, options]);
+  };
+  return scrolled;
+}
+
+it("scrolls work planned from Open work into view once its row is on the day, and marks it", async () => {
+  const scrolled = recordScrolls();
+  state.day = day("2026-10-28", [
+    entry("release", "Ship the release", "doing"),
+  ]);
+  state.work = {
+    items: [item("runbook", "Write the runbook", "open")],
+    total: 1,
+  };
+  const network = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () => new Response("{}", { status: 200 }));
+  const { rerender } = render(view("2026-10-28", "2026-10-28"));
+  await userEvent.click(
+    within(openWork()).getByRole("button", {
+      name: "Work on Write the runbook today",
+    }),
+  );
+  await waitFor(() => expect(writes(network)).toHaveLength(1));
+  expect(scrolled).toEqual([]);
+  // The day read again holds the new entry, closed like the rest.
+  state.day = day("2026-10-28", [
+    entry("release", "Ship the release", "doing"),
+    entry("runbook", "Write the runbook", "open"),
+  ]);
+  state.work = { items: [], total: 0 };
+  rerender(view("2026-10-28", "2026-10-28"));
+  await waitFor(() =>
+    expect(scrolled).toEqual([
+      [entryOf("Write the runbook"), { block: "nearest" }],
+    ]),
+  );
+  expect(entryOf("Write the runbook")).toHaveClass("added");
+  expect(entryOf("Ship the release")).not.toHaveClass("added");
+  expect(
+    screen.getByRole("button", { name: "Expand Write the runbook" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  // Work that reaches the day some other way, from an agent say, moves nothing.
+  state.day = day("2026-10-28", [
+    entry("release", "Ship the release", "doing"),
+    entry("runbook", "Write the runbook", "open"),
+    entry("agent", "Agent's work", "doing"),
+  ]);
+  rerender(view("2026-10-28", "2026-10-28"));
+  expect(scrolled).toHaveLength(1);
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
+});
+
+it("scrolls work added in the day's quick add into view once its row is on the day", async () => {
+  const scrolled = recordScrolls();
+  state.day = day("2026-10-28", [
+    entry("release", "Ship the release", "doing"),
+  ]);
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    async (_url, init) =>
+      new Response(
+        (init?.method ?? "GET") === "POST"
+          ? JSON.stringify({ id: "notes", title: "Write the notes" })
+          : "{}",
+        { status: 200 },
+      ),
+  );
+  const { rerender } = render(view("2026-10-28", "2026-10-28"));
+  await userEvent.type(
+    screen.getByRole("textbox", { name: "New work item" }),
+    "Write the notes{Enter}",
+  );
+  await screen.findByText(/Write the notes/);
+  state.day = day("2026-10-28", [
+    entry("release", "Ship the release", "doing"),
+    entry("notes", "Write the notes", "open"),
+  ]);
+  rerender(view("2026-10-28", "2026-10-28"));
+  await waitFor(() =>
+    expect(scrolled).toEqual([
+      [
+        screen
+          .getAllByRole("link", { name: "Write the notes" })
+          .map((link) => link.closest("article"))
+          .find(Boolean),
+        { block: "nearest" },
+      ],
+    ]),
+  );
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
 });
 
 it("sums up the work done below the day's entries and above the open work", () => {
