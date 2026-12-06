@@ -470,7 +470,7 @@ Plans broken into steps, with every saved version kept.
     - "Edit structure", "Live panel", and "Archive" or "Recover".
     - The progress bar.
     - "Nested under", the sub-roadmaps and "Add sub-roadmap".
-    - Its views, each at its own address: "Status", "Outline", "To-do", "Notes", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Live", "Material" and "History".
+    - Its views, each at its own address: "Status", "Outline", "To-do", "Notes", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Material" and "History". Live shows in the panel beside them; an old address for the roadmap's "Live" view opens the roadmap with the panel showing.
   - **"Status"**, which the roadmap opens on:
     - "Open blockers": each unresolved blocker recorded on a step or phase.
     - "Pinned notes": pinned notes across the roadmap tree when any exist, with their category, tags and source, linking directly into "Notes".
@@ -516,13 +516,12 @@ Plans broken into steps, with every saved version kept.
     - "Track a chat" tracks a new one on the roadmap and opens it. The roadmap's archived chats are under "Archived supporting records".
     - "Chat history" shows the chosen chat's "Agents" and transcript, the most recently active chat first. A chat tracked on the roadmap itself also has "Copy ID", "Edit" and "Archive" there; a work item's or sub-roadmap's chat is changed on that record's page.
   - **"Discussions"**: **Discussions** for this roadmap alone: the threads tagged with the roadmap, its steps, its work items or its sub-roadmaps and theirs, and those a responsibility role there wrote or was asked in, with the same views, search and filters. "New post" starts a thread tagged with the roadmap; take the tag off to post it elsewhere. Responsibility roles are managed on **Discussions**.
-  - **"Live"**: **Live** for this roadmap and its sub-roadmaps alone.
-  - **The Live panel**, beside every view but "Live": the same activity, for this roadmap and its sub-roadmaps, in a column narrow enough to sit next to the outline. On "Outline", "Step details" (and "Structure editor" while editing) shares this panel as a second tab beside "Live", and selecting a step narrows the "Live" tab to that step, its nested sub-steps and their work items, with "Show whole roadmap" to widen it back out.
+  - **The Live panel**, beside every view, the one place a roadmap shows Live: the activity for this roadmap and its sub-roadmaps, in a column narrow enough to sit next to the outline. On "Outline", "Step details" (and "Structure editor" while editing) shares this panel as a second tab beside "Live", and selecting a step narrows the "Live" tab to that step, its nested sub-steps and their work items, with "Show whole roadmap" to widen it back out.
     - First what needs you and what moves; "Overlaps", "Over-cap repos" and "Waiting on agents" show only when there are any.
     - "Agents": each with its state, its session, the steps, work items and repositories it is tied to (a tie whose report went stale is greyed), its chat and its latest note.
     - "Plans & work": the steps and work items moving, a sub-roadmap's under its own line, each with its connected agents and "Needs you" when something waits on you.
     - "Repositories": their slots, caps, overlap and branches. Then the open agent waits and the eight latest "Recent pulses".
-    - "Activity window" sets the time range and "Pause live updates" stops refreshing. "Open full Live" opens the "Live" view, with the flow map and swimlanes.
+    - "Activity window" sets the time range and "Pause live updates" stops refreshing. "Open full Live" opens the **Live** page with this roadmap tree chosen, with the flow map and swimlanes.
     - "Hide" in the panel, or "Live panel" in the header, closes and opens it. It stays as you leave it, on every roadmap, and reads nothing while closed (opening a step or "Edit structure" on "Outline" still opens its tab without reading Live until you switch to "Live"). Drag its edge to resize it. When the window is too narrow for both, it sits under the view.
   - **"Material"**: "Work items", the work on the roadmap, each with a link to the step it is on; add and attach work on a step's page. Then links and GitHub references. "Files" lists active attachments from the roadmap, its current steps and active work items, and the same records on nested active sub-roadmaps. Each file links to its source. Uploads here attach to the current roadmap. Archive or recover a file on the record that owns it. Open an archived sub-roadmap directly to see its files.
   - **"History"**: "Immutable versions", each with its note and "Restore as new version", then "Applied proposals" and "Activity history".

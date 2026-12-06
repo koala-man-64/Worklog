@@ -469,7 +469,6 @@ it("links each view at its own address and marks the one shown", async () => {
     ["Questions and decisions1", `#roadmaps/${ROADMAP}/questions`],
     ["Chats", `#roadmaps/${ROADMAP}/chats`],
     ["Discussions", `#roadmaps/${ROADMAP}/discussions`],
-    ["Live", `#roadmaps/${ROADMAP}/live`],
     ["Material", `#roadmaps/${ROADMAP}/material`],
     ["History", `#roadmaps/${ROADMAP}/history`],
   ]);
@@ -599,7 +598,7 @@ it("gives each title it may cut short in full on hover", async () => {
   );
 });
 
-it("shows Live beside every view but the Live tab, and remembers that it was hidden", async () => {
+it("shows Live beside every view, and remembers that it was hidden", async () => {
   const { rerender } = render(page());
   const panel = await screen.findByRole("complementary", {
     name: "Live activity",
@@ -623,15 +622,6 @@ it("shows Live beside every view but the Live tab, and remembers that it was hid
   expect(
     screen.getByRole("complementary", { name: "Live activity" }),
   ).toBeInTheDocument();
-  // The Live tab shows all of it: no panel, and nothing to open one with.
-  rerender(page("live"));
-  expect(
-    await screen.findByRole("group", { name: "Visualization mode" }),
-  ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("complementary", { name: "Live activity" }),
-  ).toBeNull();
-  expect(screen.queryByRole("button", { name: "Live panel" })).toBeNull();
   rerender(page("questions"));
   await userEvent.click(
     within(
@@ -653,6 +643,28 @@ it("shows Live beside every view but the Live tab, and remembers that it was hid
   expect(
     screen.queryByRole("complementary", { name: "Live activity" }),
   ).toBeNull();
+});
+
+it("opens the old Live address as the roadmap with the panel showing", async () => {
+  localStorage.setItem("roadmap-live-panel", "closed");
+  location.hash = `#roadmaps/${ROADMAP}/live`;
+  render(page("live"));
+  const panel = await screen.findByRole("complementary", {
+    name: "Live activity",
+  });
+  expect(screen.getByRole("button", { name: "Live panel" })).toHaveAttribute(
+    "aria-controls",
+    panel.id,
+  );
+  expect(localStorage.getItem("roadmap-live-panel")).toBe("open");
+  // The roadmap's own address takes its place, on the status board, with no Live view to pick.
+  expect(location.hash).toBe(`#roadmaps/${ROADMAP}`);
+  const views = screen.getByRole("navigation", { name: "Roadmap views" });
+  expect(within(views).getAllByRole("link")).toHaveLength(11);
+  expect(within(views).queryByRole("link", { name: "Live" })).toBeNull();
+  expect(
+    within(views).getByRole("link", { name: "Status" }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 it("reads no Live while the panel stays hidden, and opens it again from the header", async () => {

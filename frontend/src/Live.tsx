@@ -790,12 +790,26 @@ const KPI_LABELS: Record<KpiFilter, string> = {
 export function Live({
   roadmapId: pinnedRoadmapId,
   embedded = false,
+  openRoadmapId,
 }: {
   roadmapId?: string;
   embedded?: boolean;
+  /** The roadmap an address names (#live/<id>, a roadmap's "Open full Live"): the page selects it,
+   * as picking it would, and the address gives way to #live. */
+  openRoadmapId?: string;
 }) {
   const initial = useMemo(() => readPreferences(embedded), [embedded]);
-  const [selectedRoadmapIds, setSelectedRoadmapIds] = useState<string[]>(initial.roadmapIds);
+  const [selectedRoadmapIds, setSelectedRoadmapIds] = useState<string[]>(
+    openRoadmapId ? [openRoadmapId] : initial.roadmapIds,
+  );
+  const [openedRoadmapId, setOpenedRoadmapId] = useState(openRoadmapId);
+  if (openRoadmapId !== openedRoadmapId) {
+    setOpenedRoadmapId(openRoadmapId);
+    if (openRoadmapId) setSelectedRoadmapIds([openRoadmapId]);
+  }
+  useEffect(() => {
+    if (openRoadmapId) location.replace("#live");
+  }, [openRoadmapId]);
   const [windowMinutes, setWindowMinutes] = useState<WindowMinutes>(initial.windowMinutes);
   const [agentScope, setAgentScope] = useState<AgentScope>(initial.agentScope);
   const [showRevoked, setShowRevoked] = useState<boolean>(initial.showRevoked);
