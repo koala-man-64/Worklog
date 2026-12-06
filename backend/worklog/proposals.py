@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from contextlib import nullcontext
 
 from . import proposal_names, proposal_scope, proposal_targets, scratchpad
@@ -39,6 +40,34 @@ NOTICE_TAG_ORDER = {"roadmap": 0, "item": 1, "step": 2}
 def _cut(value: str, limit: int) -> str:
     """value cut to at most limit UTF-8 bytes, never inside a character."""
     return value.encode("utf-8")[:limit].decode("utf-8", "ignore")
+
+
+def markdown_text(value: str) -> str:
+    """Text written elsewhere, such as a proposal's title, on one line and escaped so a notice's
+    Markdown shows it as written: it can open no link, code span or emphasis of its own."""
+    return re.sub(r"([\\`*_\[\]()<>~])", r"\\\1", " ".join(str(value).split()))
+
+
+def _changed_targets(conflicts: list[dict]) -> str:
+    """The records a proposal's stale changes name, each linked to its page: 'A', 'A and B',
+    'A, B and C', or the first three and how many others."""
+    named: dict[tuple[str, str], str] = {}
+    for c in conflicts:
+        key = (c["targetType"], c["targetId"])
+        if key in named:
+            continue
+        if c["targetType"] == "roadmap":
+            href = f"#roadmaps/{c['targetId']}"
+        elif c["targetType"] == "step":
+            href = f"#roadmaps/{c['roadmapId']}/{c['targetId']}"
+        else:
+            href = f"#roadmaps/{c['roadmapId']}"
+        named[key] = f"[{markdown_text(c['targetTitle'])}]({href})"
+    links = list(named.values())
+    if len(links) > 3:
+        others = len(links) - 3
+        return ", ".join(links[:3]) + f" and {others} other record{'' if others == 1 else 's'}"
+    return ", ".join(links[:-1]) + " and " + links[-1] if len(links) > 1 else "".join(links)
 
 
 # Approves under the person's standing choice in Settings rather than a decision on one
@@ -791,7 +820,7 @@ class ProposalService:
                 continue
             discussion = self._notify_proposer(conn, row, conflicts=conflicts, reason="plan_changed")
             if discussion is not None:
-                notified.append({"proposalId": row["id"], "discussionId": discussion["discussion"]["id"],
+                notified.append({"proposalId": row["id"], "title": row["title"], "discussionId": discussion["discussion"]["id"],
                                  "messageId": discussion["message"]["id"], "conflicts": conflicts})
         return notified
 
@@ -826,16 +855,20 @@ class ProposalService:
                         contexts.append({"type": ctype, "id": val})
         # A discussion takes TAG_LIMIT tags: roadmaps first, then work items, then steps.
         contexts = sorted(contexts, key=lambda ctx: NOTICE_TAG_ORDER[ctx["type"]])[:TAG_LIMIT]
-        lines = [
-            f"Change {c['operation']} ({c['action']} on {c['targetTitle']!r} `{c['targetId']}`): expected revision {c['expectedRevision']}, current revision {c['currentRevision']}"
+        # The notice opens in words, with links to what it names (UI roadmap step 2.2); the IDs and
+        # revisions its agent needs close it.
+        proposal = f"[{markdown_text(row['title'])}](#review/{row['id']})"
+        changed = _changed_targets(conflicts)
+        details = "Details: proposal `" + row["id"] + "`" + "".join(
+            f"; change {c['operation']} ({c['action']} on {c['targetType']} `{c['targetId']}`): "
+            f"expected revision {c['expectedRevision']}, current revision {c['currentRevision']}"
             for c in conflicts
-        ]
-        summary = "; ".join(lines)
+        ) + "."
         if reason == "reopened":
             title = _cut(f"Proposal returned to draft: {row['title']}", NOTICE_TITLE_BYTES)
             body = (
-                f"Proposal **{row['title']}** (`{row['id']}`) was returned to draft for re-review."
-                + (f" Stale target(s): {summary}." if summary else "")
+                f"{proposal} was returned to draft for re-review."
+                + (f" {changed} changed after it was written." if changed else "")
                 + " Reload the current plan, update the draft, and resubmit."
             )
             if said:
@@ -844,9 +877,10 @@ class ProposalService:
         else:
             title = _cut(f"Plan changed — re-review proposal: {row['title']}", NOTICE_TITLE_BYTES)
             body = (
-                f"Proposal **{row['title']}** (`{row['id']}`) has stale target revision(s) after a plan update: {summary}. "
+                f"{changed} changed after {proposal} was written. "
                 "Reload the plan, reopen or supersede the proposal, and resubmit."
             )
+        body += "\n\n" + details
         notifier = {"id": "local-user", "label": "You", "kind": "human"}
         # The notice is posted inside the person's own write (a plan change, an approval, a
         # reopening), which it must never fail. One the discussion refuses is rolled back to its own
@@ -863,6 +897,7 @@ class ProposalService:
                     "contexts": contexts,
                     "notify": [{"kind": "agent", "id": agent["id"]}],
                 },
+                automatic=True,
             )
         except AppError as exc:
             conn.execute("ROLLBACK TO proposal_notice")

@@ -15,11 +15,11 @@ import sqlite3
 from .common import now, setting, today, uid
 from .schema import APPROVALS_SCHEMA
 
-SCHEMA_VERSION = 49
+SCHEMA_VERSION = 50
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
                                  24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-                                 48})
+                                 48, 49})
 
 # v46: the Azure Boards state last read for a linked work item. The table starts empty.
 BOARDS_STATES_SCHEMA = """
@@ -1214,6 +1214,16 @@ def upgrade(conn: sqlite3.Connection) -> None:
     if version < 49:
         # The reason the person gave for returning or rejecting a proposal; every proposal starts without one.
         conn.execute("ALTER TABLE proposals ADD COLUMN decision_reason TEXT NOT NULL DEFAULT ''")
+    if version < 50:
+        # A message Worklog posts itself, such as a notice to a proposal's agent, is marked automatic.
+        # The notices posted before were the person's: the opening message of each notice thread.
+        conn.execute("ALTER TABLE discussion_messages ADD COLUMN automatic INTEGER NOT NULL DEFAULT 0 "
+                     "CHECK(automatic IN(0,1))")
+        conn.execute("""UPDATE discussion_messages SET automatic=1 WHERE author_id='local-user' AND text LIKE 'Proposal **%'
+                        AND rowid IN (SELECT min(m.rowid) FROM discussion_messages m JOIN discussions d ON d.id=m.discussion_id
+                                      WHERE d.title LIKE 'Plan changed — re-review proposal: %'
+                                         OR d.title LIKE 'Proposal returned to draft: %'
+                                      GROUP BY m.discussion_id)""")
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 

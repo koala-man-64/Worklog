@@ -87,8 +87,18 @@ V47_DROPPED_TABLES = (
 V46_DROPPED_TABLES = V47_DROPPED_TABLES
 
 
+def to_v49(path):
+    """Project the messages' automatic marks out of a fixture for an older Worklog, as the way back
+    in UPGRADING.md does: the messages stay."""
+    with closing(sqlite3.connect(path)) as conn:
+        if conn.execute("PRAGMA user_version").fetchone()[0] != 50:
+            return
+        conn.executescript("BEGIN; ALTER TABLE discussion_messages DROP COLUMN automatic; PRAGMA user_version=49; COMMIT;")
+
+
 def to_v48(path):
     """Project the proposals' empty decision reasons out of a fixture for an older Worklog."""
+    to_v49(path)
     with closing(sqlite3.connect(path)) as conn:
         if conn.execute("PRAGMA user_version").fetchone()[0] != 49:
             return
@@ -139,8 +149,8 @@ def to_v43(path):
         tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if version == 43 and not set(V44_TABLES) & tables:
             return
-        if version not in {44, 45, 46, 47, 48, 49} or not set(V44_TABLES) <= tables:
-            raise ValueError(f"Expected a v43 through v49 schema shape, got version {version}")
+        if version not in {44, 45, 46, 47, 48, 49, 50} or not set(V44_TABLES) <= tables:
+            raise ValueError(f"Expected a v43 through v50 schema shape, got version {version}")
         populated = [table for table in V44_TABLES if conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()]
         if populated:
             raise ValueError("The v44 roadmap todo tables must be empty for the v43 fixture: " + ", ".join(populated))
@@ -148,7 +158,7 @@ def to_v43(path):
             raise ValueError("Resource attachments must be absent for the v43 fixture")
         if version >= 46 and conn.execute("SELECT 1 FROM boards_states LIMIT 1").fetchone():
             raise ValueError("The v46 boards_states table must be empty for the v43 fixture")
-    if version in {47, 48, 49}:
+    if version in {47, 48, 49, 50}:
         to_v46(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -173,7 +183,7 @@ def to_v42(path):
     """Project a v47..v43 fixture back to v42 when later additive fields are unused."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {44, 45, 46, 47, 48, 49}:
+    if version in {44, 45, 46, 47, 48, 49, 50}:
         to_v43(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -199,7 +209,7 @@ def to_v41(path):
     """Project a v47..v42 fixture back to v41 when later fields are unused."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {43, 44, 45, 46, 47, 48, 49}:
+    if version in {43, 44, 45, 46, 47, 48, 49, 50}:
         to_v42(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -257,7 +267,7 @@ def to_v40(path):
     """Project an empty blocker table away to obtain the previous sealed fixture."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {42, 43, 44, 45, 46, 47, 48, 49}:
+    if version in {42, 43, 44, 45, 46, 47, 48, 49, 50}:
         to_v41(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -277,7 +287,7 @@ def to_v39(path):
     """Drop the v40 step_gates table only when empty to recover the v39 fixture shape."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {41, 42, 43, 44, 45, 46, 47, 48, 49}:
+    if version in {41, 42, 43, 44, 45, 46, 47, 48, 49, 50}:
         to_v40(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -298,7 +308,7 @@ def to_v38(path):
     """Drop the v39 deliverable tables only when empty to recover the v38 fixture shape."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {40, 41, 42, 43, 44, 45, 46, 47, 48, 49}:
+    if version in {40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50}:
         to_v39(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -322,7 +332,7 @@ def to_v37(path):
     """Project a v47..v38 fixture back to v37 only while additions are empty."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49}:
+    if version in {39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50}:
         to_v38(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -400,6 +410,8 @@ def before_v38(rows):
         kept["repository_leases"] = [row[:-2] for row in kept["repository_leases"]]
     if "notes" in kept:
         kept["notes"] = [row[:-2] for row in kept["notes"]]
+    if "discussion_messages" in kept:  # v50's automatic flag
+        kept["discussion_messages"] = [row[:-1] for row in kept["discussion_messages"]]
     return kept
 
 
@@ -644,8 +656,8 @@ def test_v36_way_back_drops_push_state_and_reupgrade_does_not_replay_it(tmp_path
         if table in V46_DROPPED_TABLES:
             assert rows == []
         elif table == "discussion_messages":
-            assert [row[:-1] for row in reupgraded_rows[table]] == rows
-            assert [row[-1] for row in reupgraded_rows[table]] == [None] * len(rows)
+            assert [row[:-2] for row in reupgraded_rows[table]] == rows
+            assert [row[-2:] for row in reupgraded_rows[table]] == [(None, 0)] * len(rows)  # unlinked (v36), not automatic (v50)
         else:
             assert reupgraded_rows[table] == rows, table
 

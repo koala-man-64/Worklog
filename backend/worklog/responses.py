@@ -2566,6 +2566,9 @@ class DiscussionSummary(Answer):
     title: str
     archived: bool
     revision: int
+    # True when Worklog opened the thread itself, such as a notice to a proposal's agent (schema v50).
+    # Older idempotency receipts have none.
+    automatic: bool = False
     createdAt: str
     updatedAt: str
     pinned: bool
@@ -2683,6 +2686,9 @@ class DiscussionMessage(Answer):
     # The role it was sent on behalf of, and that role's generation then.
     onBehalfOfRoleId: str | None
     ownershipGeneration: int | None
+    # True when Worklog wrote it itself, such as a notice to a proposal's agent (schema v50). It
+    # keeps the person as its author, whose write posted it.
+    automatic: bool = False
     # Null unless it asks to be acknowledged.
     request: AcknowledgementRequest | None
 
@@ -3198,6 +3204,13 @@ class RankResult(Answer):
     rankedCount: int
 
 
+class StaleProposal(Answer):
+    """A waiting proposal the person's plan edit left stale, whose agent Worklog told (UI step 2.1)."""
+
+    id: str
+    title: str
+
+
 class SavedRoadmap(PlanRoadmap):
     """A roadmap as its commands return it: its steps, retired ones included, and versions. The
     supporting lists are always empty here; its read fills them."""
@@ -3211,12 +3224,24 @@ class SavedRoadmap(PlanRoadmap):
     github: list[ListedGithubReference]
     questions: list[Question]
     decisions: list[Decision]
+    # The waiting proposals this edit left stale, whose agents were told; empty when there are
+    # none, and always empty for a new roadmap or an approved proposal's change.
+    staleProposals: list[StaleProposal] = []
 
 
 class SavedStep(PlanStep):
     """A step as its update returns it, with its roadmap."""
 
     roadmapId: str
+    # As SavedRoadmap.staleProposals.
+    staleProposals: list[StaleProposal] = []
+
+
+class SavedProgress(PlanStep):
+    """A step as its progress change returns it."""
+
+    # As SavedRoadmap.staleProposals.
+    staleProposals: list[StaleProposal] = []
 
 
 class CreatedStep(SavedStep):
@@ -3232,6 +3257,8 @@ class SplitStepResult(Answer):
     children: list[PlanStep]
     roadmapId: str
     roadmapRevision: int
+    # As SavedRoadmap.staleProposals.
+    staleProposals: list[StaleProposal] = []
 
 
 class DispatchRoadmapRef(Answer):

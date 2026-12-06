@@ -320,15 +320,21 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
                     if isinstance(answer, dict) and isinstance(answer.get(RECEIPT_MARK), dict):
                         if replay is None:
                             raise AppError(409, "idempotency_conflict", "This key was already used for a different request")
-                        return replay[1](c, actor, answer[RECEIPT_MARK]["id"])
+                        mark = answer[RECEIPT_MARK]
+                        replayed = replay[1](c, actor, mark["id"])
+                        if "staleProposals" in mark:  # what the edit sent back then, not now
+                            replayed = {**replayed, "staleProposals": mark["staleProposals"]}
+                        return replayed
                     return answer
             result = fn(c, actor)
             if key:
                 text = json.dumps({**result, **dict.fromkeys(redact)})
                 if len(text) > RECEIPT_LIMIT:
                     if replay is not None and isinstance(result.get("id"), str):
-                        text = json.dumps({RECEIPT_MARK: {"kind": replay[0], "id": result["id"],
-                                                          "revision": result.get("revision")}})
+                        mark = {"kind": replay[0], "id": result["id"], "revision": result.get("revision")}
+                        if "staleProposals" in result:
+                            mark["staleProposals"] = result["staleProposals"]
+                        text = json.dumps({RECEIPT_MARK: mark})
                     else:
                         route = request.scope.get("route")
                         logger.warning("A receipt of %s bytes was kept whole for %s %s", len(text), request.method,
@@ -345,11 +351,13 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     proposal_replay = ("proposal", lambda c, actor, identity: proposals.record(c, identity, actor))
     replays: dict[str, tuple[str, Callable[[sqlite3.Connection, dict, str], dict]]] = {
         "deliverable": ("deliverable", lambda c, actor, identity: work.deliverables.record(c, identity)),
-        "roadmap": ("roadmap", lambda c, actor, identity: plans.saved(c, identity)),
+        # A plan write's receipt from before v50 kept no staleProposals: it replays as none.
+        "roadmap": ("roadmap", lambda c, actor, identity: {**plans.saved(c, identity), "staleProposals": []}),
         "todo_list": ("todo_list", lambda c, actor, identity: work.todos.list_record(c, identity)),
         "todo_item": ("todo_item", lambda c, actor, identity: work.todos.item_record(c, identity)),
-        "progress.set": ("step", lambda c, actor, identity: plans.step_answer(c, identity)),
-        "step.update": ("step", lambda c, actor, identity: plans.step_answer(c, identity, with_roadmap=True)),
+        "progress.set": ("step", lambda c, actor, identity: {**plans.step_answer(c, identity), "staleProposals": []}),
+        "step.update": ("step", lambda c, actor, identity: {**plans.step_answer(c, identity, with_roadmap=True),
+                                                            "staleProposals": []}),
     }
 
     def apply(request: Request, action: str, payload: dict, *, create: bool = False) -> dict:
@@ -833,7 +841,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     def step_create(identity: str, request: Request, body: m.StepCreate) -> dict:
         return apply(request, "step.create", {"roadmapId": identity, **body.model_dump(exclude_unset=True)}, create=True)
 
-    @app.patch("/api/v1/steps/{identity}/progress", response_model=out.PlanStep)
+    @app.patch("/api/v1/steps/{identity}/progress", response_model=out.SavedProgress)
     def progress(identity: str, request: Request, body: m.Progress) -> dict:
         return apply(request, "progress.set", {"id": identity, **body.model_dump()})
 

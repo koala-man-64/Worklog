@@ -2417,3 +2417,22 @@ code {
   border-radius: 6px;
   background: var(--bg);
 }
+/* A plan edit's line naming the waiting proposals it sent back (UI roadmap step 2.1). */
+.stale-proposals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--status-doing-ink);
+  background: var(--status-doing-bg);
+  color: var(--status-doing-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.stale-proposals a {
+  color: inherit;
+  font-weight: 600;
+}

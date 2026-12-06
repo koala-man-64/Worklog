@@ -56,6 +56,7 @@ function summary(fields: Partial<DiscussionSummary> = {}): DiscussionSummary {
     title: "Project notes",
     archived: false,
     revision: 1,
+    automatic: false,
     createdAt: "2026-11-01T10:00:00Z",
     updatedAt: "2026-11-01T10:00:00Z",
     pinned: false,
@@ -125,6 +126,7 @@ function message(fields: Partial<DiscussionMessage> = {}): DiscussionMessage {
     chatId: null,
     onBehalfOfRoleId: null,
     ownershipGeneration: null,
+    automatic: false,
     request: null,
     ...fields,
   };
@@ -455,6 +457,44 @@ it("shows each author's avatar beside their messages", async () => {
   expect(
     (await avatarOf("Beta here."))?.querySelector("circle"),
   ).toHaveAttribute("fill", AVATAR_COLORS.amber);
+});
+
+it("marks Worklog's own notices as automatic and keeps their links to its pages", async () => {
+  const user = userEvent.setup();
+  serve({
+    initialSummary: summary({ title: "Plan changed — re-review proposal: Start step 0", automatic: true }),
+    initialMessages: [
+      message({
+        text:
+          "[Step 0](#roadmaps/r-1/s-1) changed after [Start step 0](#review/p-1) was written.\n\n" +
+          "Details: proposal `p-1`.",
+        automatic: true,
+        request: null,
+      }),
+      message({
+        id: "message-2",
+        text: "Open [Settings](#settings) first.",
+        authorId: agentA.id,
+        authorLabel: agentA.label,
+        authorKind: "agent",
+        request: null,
+      }),
+    ],
+  });
+  renderPage();
+  const thread = await screen.findByRole("link", { name: /Plan changed/ });
+  expect(thread.closest("li")).toHaveTextContent("Automatic");
+  await user.click(thread);
+  const notice = (await screen.findByText(/changed after/)).closest(".discussion-message")!;
+  const head = notice.querySelector(".discussion-message-head")!;
+  expect(head).toHaveTextContent(/^w\.Worklogautomatic/);
+  expect(head.querySelector("svg.avatar")).toBeNull();
+  expect(within(notice as HTMLElement).getByRole("link", { name: "Start step 0" })).toHaveAttribute("href", "#review/p-1");
+  expect(within(notice as HTMLElement).getByRole("link", { name: "Step 0" })).toHaveAttribute("href", "#roadmaps/r-1/s-1");
+  // An agent's message still links nowhere in Worklog.
+  const agents = screen.getByText(/first\./).closest(".discussion-message") as HTMLElement;
+  expect(within(agents).queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+  expect(agents.querySelector(".discussion-message-head")).toHaveTextContent("Agent Alphaagent");
 });
 
 it("keeps archived threads visible in Archived and replyable", async () => {

@@ -419,6 +419,14 @@ function DiscussionListItem({
         <strong>{discussion.title || "Untitled discussion"}</strong>
         <small>{when(discussion.updatedAt || discussion.createdAt)}</small>
       </a>
+      {discussion.automatic && (
+        <span
+          className="discussion-archived-label"
+          title="Worklog posted this notice itself"
+        >
+          Automatic
+        </span>
+      )}
       {discussion.archived && (
         <span className="discussion-archived-label">Archived</span>
       )}

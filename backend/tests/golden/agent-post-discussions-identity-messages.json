@@ -3,6 +3,7 @@
     "authorId": "<id3>",
     "authorKind": "agent",
     "authorLabel": "Builder",
+    "automatic": false,
     "chatId": "chat-1",
     "createdAt": "<time.ffffff+hh:mm>",
     "discussionId": "<id2>",

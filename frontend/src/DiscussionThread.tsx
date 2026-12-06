@@ -243,9 +243,22 @@ function DiscussionMessageView({
       tabIndex={-1}
     >
       <div className="discussion-message-head">
-        <Avatar name={author?.avatar} kind={message.authorKind} />
-        <strong>{message.authorLabel}</strong>
-        <span className="person-badge">{message.authorKind}</span>
+        {message.automatic ? (
+          // Worklog wrote it, inside the person's write that it reports.
+          <>
+            <span className="brand-mark worklog-avatar" aria-hidden="true">
+              w.
+            </span>
+            <strong>Worklog</strong>
+            <span className="person-badge">automatic</span>
+          </>
+        ) : (
+          <>
+            <Avatar name={author?.avatar} kind={message.authorKind} />
+            <strong>{message.authorLabel}</strong>
+            <span className="person-badge">{message.authorKind}</span>
+          </>
+        )}
         {messageRole && (
           <span className="muted">on behalf of {messageRole.label}</span>
         )}
@@ -261,7 +274,8 @@ function DiscussionMessageView({
           {parentLabel ? "Reply to " + parentLabel : "Reply to an earlier message"}
         </small>
       )}
-      <Markdown text={message.text} untrusted />
+      {/* Worklog's own text links to pages of Worklog; what it quotes is escaped. */}
+      <Markdown text={message.text} untrusted routes={message.automatic} />
       {message.chatId && (
         <p className="discussion-chat-reference">
           Agent chat:{" "}

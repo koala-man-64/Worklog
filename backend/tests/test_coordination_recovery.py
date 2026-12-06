@@ -239,7 +239,8 @@ def test_populated_current_main_upgrades_without_losing_records(tmp_path, operat
     assert after["discussion_contexts"] == [(*row, 0, "credential", "agent", STAMP) for row in before["discussion_contexts"]]
     after["discussion_contexts"] = before["discussion_contexts"]
     # Version 36 adds reply correlation; existing messages keep every prior field and start unlinked.
-    assert after["discussion_messages"] == [(*row, None) for row in before["discussion_messages"]]
+    # Version 50 marks the messages Worklog wrote itself; this one is not.
+    assert after["discussion_messages"] == [(*row, None, 0) for row in before["discussion_messages"]]
     after["discussion_messages"] = before["discussion_messages"]
     # v31 gives each step an outcome, empty; v35 adds work_class, empty.
     assert after["steps"] == [(*row, "", "") for row in before["steps"]]

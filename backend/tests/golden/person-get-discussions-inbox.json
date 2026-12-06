@@ -10,6 +10,7 @@
           "authorId": "<id4>",
           "authorKind": "agent",
           "authorLabel": "Builder",
+          "automatic": false,
           "chatId": null,
           "createdAt": "<time.ffffff+hh:mm>",
           "discussionId": "<id1>",
