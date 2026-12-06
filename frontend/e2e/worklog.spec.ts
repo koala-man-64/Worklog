@@ -1129,6 +1129,10 @@ test("every page link stays in view beside 30 roadmaps, with one scrollbar at mo
   const origin = new URL(baseURL!).origin;
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto("/");
+  // Bootstrap after the page has its session, so both share one CSRF token.
+  await expect(
+    page.getByRole("heading", { name: "Today", exact: true }),
+  ).toBeVisible();
   const boot = await page.request.post("/api/v1/session/bootstrap", {
     headers: { Origin: origin, "X-Worklog-Bootstrap": "1" },
     data: {},
@@ -1146,7 +1150,7 @@ test("every page link stays in view beside 30 roadmaps, with one scrollbar at mo
       },
       data: { title: `Sidebar roadmap ${n} with a title too long to fit` },
     });
-    expect(created.ok()).toBeTruthy();
+    expect(created.ok(), await created.text()).toBeTruthy();
   }
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   const pages = [
