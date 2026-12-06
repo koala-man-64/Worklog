@@ -2,7 +2,8 @@
 bar's rule: the one record; else the one roadmap all its changes land in; else its first record and
 how many others. A record the proposal creates counts as the roadmap it lands in."""
 
-from test_proposal_notices import client, ok, plan, progress, submit, write  # noqa: F401  (client is a fixture)
+from test_proposal_notices import client as client  # a fixture
+from test_proposal_notices import ok, plan, progress, submit, write
 
 
 def scope_of(c, proposal_id, status="submitted"):
