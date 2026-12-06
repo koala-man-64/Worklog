@@ -9,6 +9,7 @@ import {
 import type { Query, QueryClient } from "@tanstack/react-query";
 import { request, contextStorageKey, getDataContext, ApiError } from "./api";
 import { localStore, readIdSet } from "./storage";
+import { noteWrite } from "./staleProposals";
 /**
  * The app's query client, with the defaults every read and write starts from. The server runs on
  * this machine, so a read never waits for the browser to report itself online, as writes don't
@@ -111,7 +112,11 @@ export function useCommand<TBody, TResult>(
   return useMutation({
     mutationFn: command,
     networkMode: "always",
-    onSuccess: () => refreshAfterWrite(client),
+    onSuccess: (answer) => {
+      // A plan edit says which waiting proposals it sent back (UI roadmap step 2.1).
+      noteWrite(answer);
+      return refreshAfterWrite(client);
+    },
   });
 }
 /** Starts a write; one that throws before its request is under way fails as a refused one does. */

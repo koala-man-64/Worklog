@@ -6,7 +6,7 @@ restores.
 
 ## Upgrade
 
-Keep the previous checkout and its dependencies available for rollback. Stop Worklog, make and [verify a manual backup](#verify-a-backup) with the installed version, run `Setup.ps1` in the new checkout, then start and check Worklog. Use the same data directory and port throughout. On first startup, v49 takes an automatic pre-migration snapshot and upgrades a supported v1 through v48 database in one transaction.
+Keep the previous checkout and its dependencies available for rollback. Stop Worklog, make and [verify a manual backup](#verify-a-backup) with the installed version, run `Setup.ps1` in the new checkout, then start and check Worklog. Use the same data directory and port throughout. On first startup, v50 takes an automatic pre-migration snapshot and upgrades a supported v1 through v49 database in one transaction.
 
 `./scripts/Run.ps1` does the stop, backup, setup, and start in one step from a checkout with Worklog already installed. It checks shared dependencies and serving ownership before stopping Worklog. Use the manual sequence to compare the backup hash before starting the upgrade. To intentionally change serving checkouts, use `./scripts/Worklog.ps1 start -Force` in the manual sequence or `./scripts/Run.ps1 -Force` with an existing installation. Both record the new serving checkout for the same data directory.
 
@@ -31,6 +31,7 @@ Keep the path and the original SHA-256 from the backup receipt. `./scripts/Workl
 
 ## What each version changes
 
+- **Version 50** marks the discussion messages Worklog writes itself, such as the notices to a proposal's agent, as automatic (`automatic` on `discussion_messages`). The upgrade marks the opening message of each earlier notice thread, those titled "Plan changed — re-review proposal:" or "Proposal returned to draft:" whose first message the person posted and starts "Proposal **".
 - **Version 49** lets a proposal keep the reason the person gave for returning it to draft or rejecting it (`decision_reason` on `proposals`). Every existing proposal starts without one.
 
 - **Version 48** adds explicit approval requests to discussions. All requests begin pending. Existing questions and replies retain their data on upgrade.
@@ -82,6 +83,10 @@ Keep the path and the original SHA-256 from the backup receipt. `./scripts/Workl
 ## Roll back
 
 Keep the previous version and its manual backup until verification succeeds. To roll back, stop Worklog, switch to the previous version and run its setup, then use that version’s `restore` command with the pre-upgrade backup. Start and check Worklog again. Restoring returns the data to the time of the snapshot, creates a new data identity, and revokes the restored credentials.
+
+### Version 50 to 49
+
+Restore a verified v49 snapshot taken before the upgrade. Keep a verified v50 backup to preserve the discussions written after the upgrade; in it, only the automatic marks are new.
 
 ### Version 49 to 48
 

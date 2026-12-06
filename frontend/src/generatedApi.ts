@@ -5585,6 +5585,11 @@ export interface components {
             repositoryIds: string[];
             /** Roadmapid */
             roadmapId: string;
+            /**
+             * Staleproposals
+             * @default []
+             */
+            staleProposals: components["schemas"]["StaleProposal"][];
             /** Roadmaprevision */
             roadmapRevision: number;
         };
@@ -6449,6 +6454,11 @@ export interface components {
             onBehalfOfRoleId: string | null;
             /** Ownershipgeneration */
             ownershipGeneration: number | null;
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
             request: components["schemas"]["AcknowledgementRequest"] | null;
         };
         /**
@@ -6532,6 +6542,11 @@ export interface components {
             archived: boolean;
             /** Revision */
             revision: number;
+            /**
+             * Automatic
+             * @default false
+             */
+            automatic: boolean;
             /** Createdat */
             createdAt: string;
             /** Updatedat */
@@ -10984,6 +10999,39 @@ export interface components {
             externalChatId?: string | null;
         };
         /**
+         * SavedProgress
+         * @description A step as its progress change returns it.
+         */
+        SavedProgress: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Outcome */
+            outcome: string;
+            /** Parentid */
+            parentId: string | null;
+            /** Position */
+            position: number;
+            /** Status */
+            status: string;
+            /** Revision */
+            revision: number;
+            /** Retired */
+            retired: boolean;
+            /** Workclass */
+            workClass: string;
+            /** Repositoryids */
+            repositoryIds: string[];
+            /**
+             * Staleproposals
+             * @default []
+             */
+            staleProposals: components["schemas"]["StaleProposal"][];
+        };
+        /**
          * SavedRoadmap
          * @description A roadmap as its commands return it: its steps, retired ones included, and versions. The
          *     supporting lists are always empty here; its read fills them.
@@ -11023,6 +11071,11 @@ export interface components {
             questions: components["schemas"]["Question"][];
             /** Decisions */
             decisions: components["schemas"]["Decision"][];
+            /**
+             * Staleproposals
+             * @default []
+             */
+            staleProposals: components["schemas"]["StaleProposal"][];
         };
         /**
          * SavedStep
@@ -11053,6 +11106,11 @@ export interface components {
             repositoryIds: string[];
             /** Roadmapid */
             roadmapId: string;
+            /**
+             * Staleproposals
+             * @default []
+             */
+            staleProposals: components["schemas"]["StaleProposal"][];
         };
         /** SearchResult */
         SearchResult: {
@@ -11393,6 +11451,21 @@ export interface components {
             roadmapId: string;
             /** Roadmaprevision */
             roadmapRevision: number;
+            /**
+             * Staleproposals
+             * @default []
+             */
+            staleProposals: components["schemas"]["StaleProposal"][];
+        };
+        /**
+         * StaleProposal
+         * @description A waiting proposal the person's plan edit left stale, whose agent Worklog told (UI step 2.1).
+         */
+        StaleProposal: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
         };
         /**
          * StatusContextTag
@@ -15710,7 +15783,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlanStep"];
+                    "application/json": components["schemas"]["SavedProgress"];
                 };
             };
             /** @description Validation Error */

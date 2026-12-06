@@ -380,14 +380,20 @@ class DiscussionService:
         contexts = self._described(c, self._contexts(c, identity), tags)
         home = next((ctx for ctx in contexts if ctx["home"]), None)
         repos = [row[0] for row in c.execute("SELECT repo FROM discussion_repos WHERE discussion_id=? ORDER BY repo", (identity,))]
+        # A thread Worklog opened itself, such as a notice to a proposal's agent.
+        opening = c.execute("SELECT automatic FROM discussion_messages WHERE discussion_id=? ORDER BY rowid LIMIT 1",
+                            (identity,)).fetchone()
         return {"id": r["id"], "title": r["title"], "archived": bool(r["archived"]), "revision": r["revision"],
+                "automatic": bool(opening and opening[0]),
                 "createdAt": r["created_at"], "updatedAt": r["updated_at"],
                 "pinned": r["pinned_at"] is not None, "pinnedAt": r["pinned_at"], "contexts": contexts, "repos": repos,
                 "pendingCount": 0, "repository": {"id": home["id"], "name": home["title"]} if home else None}
 
-    def create(self, c: sqlite3.Connection, actor: dict, p: dict, *, home: tuple[str, str] | None = None) -> dict:
+    def create(self, c: sqlite3.Connection, actor: dict, p: dict, *, home: tuple[str, str] | None = None,
+               automatic: bool = False) -> dict:
         """Start a thread with its first message. `home` names the tag that makes it a repository's own
-        discussion, which only Worklog opens (open_repository_discussion)."""
+        discussion, which only Worklog opens (open_repository_discussion). `automatic` marks a first
+        message Worklog wrote itself, such as a notice to a proposal's agent; no request can set it."""
         body = text(p["text"], "text", required=True)
         if p.get("repos"):
             # K8: the labels a discussion already has stay readable, and new ones are refused.
@@ -404,11 +410,11 @@ class DiscussionService:
                       "VALUES(?,?,?,?,?,?,?)", [(identity, kind, context_id, int((kind, context_id) == home), actor["id"],
                                                  actor["kind"], at) for kind, context_id in contexts])
         search.put(c, identity, "discussion", title, "", identity, replace=False)
-        message = self.post(c, actor, identity, p, first=True)
+        message = self.post(c, actor, identity, p, first=True, automatic=automatic)
         return {"discussion": self.summary(c, identity), "message": message}
 
     def post(self, c: sqlite3.Connection, actor: dict, discussion_id: str,
-             p: dict, *, first: bool = False) -> dict:
+             p: dict, *, first: bool = False, automatic: bool = False) -> dict:
         discussion = self._get(c, "discussions", discussion_id)
         body = text(p["text"], "text", required=True)
         reply_to = p.get("replyToMessageId")
@@ -433,9 +439,9 @@ class DiscussionService:
             generation = role["generation"]
         identity, at = uid(), now()
         c.execute("INSERT INTO discussion_messages(id,discussion_id,text,author_id,author_label,author_kind,created_at,chat_id,"
-                  "on_behalf_of_role_id,ownership_generation,reply_to_message_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                  "on_behalf_of_role_id,ownership_generation,reply_to_message_id,automatic) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                   (identity, discussion_id, body, actor["id"], actor["label"], actor["kind"], at, chat,
-                   role_id, generation, reply_to))
+                   role_id, generation, reply_to, int(automatic)))
         if not first:
             c.execute("UPDATE discussions SET revision=revision+1,updated_at=? WHERE id=?", (at, discussion_id))
         search.put(c, identity, "discussion_message", discussion["title"], body, discussion_id, bool(discussion["archived"]),
@@ -490,7 +496,7 @@ class DiscussionService:
                 "authorId": m["author_id"], "authorLabel": m["author_label"], "authorKind": m["author_kind"],
                 "createdAt": m["created_at"], "chatId": m["chat_id"], "onBehalfOfRoleId": m["on_behalf_of_role_id"],
                 "ownershipGeneration": m["ownership_generation"], "replyToMessageId": m["reply_to_message_id"],
-                "request": None}
+                "automatic": bool(m["automatic"]), "request": None}
 
     def _listed(self, c: sqlite3.Connection, actor: dict, message_ids: Iterable[str]) -> builtins.list[dict]:
         """Pair inbox messages with their thread's id and title."""

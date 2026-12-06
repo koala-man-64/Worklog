@@ -1,6 +1,7 @@
 {
   "body": {
     "archived": false,
+    "automatic": false,
     "contexts": [
       {
         "addedAt": "<time.ffffff+hh:mm>",

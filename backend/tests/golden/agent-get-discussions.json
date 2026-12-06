@@ -3,6 +3,7 @@
     "items": [
       {
         "archived": false,
+        "automatic": false,
         "contexts": [
           {
             "addedAt": "<time.ffffff+hh:mm>",
@@ -147,6 +148,7 @@
       },
       {
         "archived": false,
+        "automatic": false,
         "contexts": [
           {
             "addedAt": "<time.ffffff+hh:mm>",
@@ -179,6 +181,7 @@
       },
       {
         "archived": false,
+        "automatic": false,
         "contexts": [
           {
             "addedAt": "<time.ffffff+hh:mm>",

@@ -86,6 +86,7 @@ import type {
   StepDetail,
 } from "./apiTypes";
 import { Icon } from "./icons";
+import { StaleProposals } from "./staleProposals";
 // Matches the Live panel's clamp in styles/roadmaps.css: the panel keeps 300px, the outline keeps
 // 300px beside the 24px handle, and other views keep 624px when the panel sits beside them.
 const OUTLINE_MIN = 300;
@@ -498,6 +499,8 @@ export function RoadmapDetail({
     return ids;
   };
   const selected = step ? active.find((s) => s.id === step) : undefined;
+  // The records whose plan edits the page-wide line reports: the roadmap and every step.
+  const roadmapRecords = [road.id, ...road.steps.map((s) => s.id)];
   // A step opened by link shows in the outline: expand its collapsed ancestors once.
   if (step !== revealed) {
     setRevealed(step);
@@ -869,6 +872,7 @@ export function RoadmapDetail({
           </div>
         </div>
       )}
+      <StaleProposals records={[selected.id]} beside />
       {parentStep && (
         <p className="muted">
           Part of{" "}
@@ -1383,6 +1387,7 @@ export function RoadmapDetail({
         </nav>
       </header>
       <ErrorMessage error={action.error} />
+      <StaleProposals records={roadmapRecords} />
       <div className="roadmap-body">
         <div
           className={

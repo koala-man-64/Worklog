@@ -47,7 +47,8 @@ def test_a_return_quotes_its_reason_and_the_next_submit_clears_it(client):
                         {"revision": proposal["revision"], "reason": reason}))
     assert reopened["status"] == "draft" and reopened["decisionReason"] == reason
     [text] = notice_text(client, proposal["id"])
-    assert text.endswith("The reason given:\n\n> Split this in two.\n> The second half needs the **new** API.")
+    # Quoted after the opening sentence, before the details line that closes every notice.
+    assert "\n\nThe reason given:\n\n> Split this in two.\n> The second half needs the **new** API.\n\nDetails: " in text
     again = ok(write(client, "POST", f"/proposals/{proposal['id']}/submit", {"revision": reopened["revision"]}, agent))
     assert again["decisionReason"] == ""
     assert [kind for kind, _ in history(client, proposal["id"])][-2:] == ["proposal.reopen", "proposal.submit"]

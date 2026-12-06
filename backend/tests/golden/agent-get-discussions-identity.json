@@ -2,6 +2,7 @@
   "body": {
     "discussion": {
       "archived": false,
+      "automatic": false,
       "contexts": [
         {
           "addedAt": "<time.ffffff+hh:mm>",
@@ -150,6 +151,7 @@
         "authorId": "local-user",
         "authorKind": "human",
         "authorLabel": "You",
+        "automatic": false,
         "chatId": null,
         "createdAt": "<time.ffffff+hh:mm>",
         "discussionId": "<id1>",
@@ -164,6 +166,7 @@
         "authorId": "<id13>",
         "authorKind": "agent",
         "authorLabel": "Builder",
+        "automatic": false,
         "chatId": "chat-1",
         "createdAt": "<time.ffffff+hh:mm>",
         "discussionId": "<id1>",
@@ -178,6 +181,7 @@
         "authorId": "local-user",
         "authorKind": "human",
         "authorLabel": "You",
+        "automatic": false,
         "chatId": null,
         "createdAt": "<time.ffffff+hh:mm>",
         "discussionId": "<id1>",
@@ -192,6 +196,7 @@
         "authorId": "<id13>",
         "authorKind": "agent",
         "authorLabel": "Builder",
+        "automatic": false,
         "chatId": null,
         "createdAt": "<time.ffffff+hh:mm>",
         "discussionId": "<id1>",
@@ -206,6 +211,7 @@
         "authorId": "local-user",
         "authorKind": "human",
         "authorLabel": "You",
+        "automatic": false,
         "chatId": null,
         "createdAt": "<time.ffffff+hh:mm>",
         "discussionId": "<id1>",

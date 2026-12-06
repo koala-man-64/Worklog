@@ -39,6 +39,8 @@ worklog agent --as NAME proposal withdraw PROPOSAL_ID --revision 4
 
 `proposal show` returns `decisionReason`: why the person returned the proposal to draft or rejected it, or `""` when they gave no reason. A return also quotes it in the notice on the proposal's thread. The next transition clears it.
 
+Worklog tells you in a discussion when the person returns your proposal or a plan change leaves it stale. The message carries `automatic: true`. It opens in words, with Markdown links to the changed records and the proposal, and its last line, `Details:`, gives the proposal ID and each stale change's action, target ID and expected and current revisions.
+
 ### 1.3 Repositories, dependencies, runs, participations, updates, leases, chats
 
 ```powershell

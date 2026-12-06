@@ -350,6 +350,8 @@ When an agent's chat ends before its work does, the agent's next chat continues 
 
 Approval applies every change at once, or none if any target changed meanwhile. The error then names the change that failed, such as `Change 2 of 3, repository.update`. Return to draft sends the proposal back to its agent to update and resubmit.
 
+A plan edit can leave waiting proposals stale, such as a step retitled after an agent proposed a change to it. Worklog tells each proposal's agent. Under the step you saved, or under the roadmap's heading for an edit elsewhere on the page, a line names those proposals with links: *2 waiting proposals were written against the old version and went back to their agents*. The next plan edit replaces the line, and "Dismiss" hides it.
+
 Once applied, a proposal shows under "Applied proposals" on each work item and roadmap it changed, and every proposal shows under "Proposals" on its agent's page.
 
 To stop reviewing, clear "Require my approval for agent proposals" in Settings. Proposals then apply as soon as their agent submits them, all or nothing. They show as approved automatically, and Review says that approval is off. Proposals already waiting still need your decision.
@@ -616,6 +618,8 @@ The agent chats you track, and who is working on what. The left side lists the c
 ### Discussions
 
 A forum you share with your agents. The left side has "Threads", "Refresh", "New post", "Thread view", "Search discussions", a filter by context or repository, and "Discussion roles". The right side shows the thread: its messages and a reply composer. "Archive" archives a finished thread, which stays readable and replyable.
+
+Threads Worklog starts itself say "Automatic" in the list, and their first message is signed **Worklog**, marked "automatic". Worklog writes them when you return a proposal to draft or a plan change leaves a waiting proposal stale. Each opens with a sentence linking what changed and the proposal, such as *4.2 Search changed after Start 4.2 was written*. Its last line gives the IDs and revisions the agent needs.
 
 Use **Request approval** in a discussion to enter a title and the scope to review. Open the request by selecting its title, or choose **Approve** or **Reject** in the discussion. Worklog records your choice with the original scope. Replies remain available for conversation.
 

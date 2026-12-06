@@ -13,6 +13,7 @@
     "parentId": null,
     "questions": [],
     "revision": 1,
+    "staleProposals": [],
     "steps": [
       {
         "description": "",

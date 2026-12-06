@@ -65,9 +65,13 @@ class WorkService:
             # Moving changes no indexed text or archive state.
             elif action not in {"progress.set", "roadmap.move", "step.move"}:
                 search.index_plans(c, result["id"])
+            notified = []
             if self.proposals is not None and action != "roadmap.create":
-                self.proposals.notify_stale_proposals(
+                notified = self.proposals.notify_stale_proposals(
                     c, result.get("roadmapId") if action in {"progress.set", "step.update", "step.create", "step.split", "step.move"} else result.get("id"))
+            if not proposed:
+                # The person's edit says which waiting proposals it left stale (UI roadmap step 2.1).
+                result = {**result, "staleProposals": [{"id": n["proposalId"], "title": n["title"]} for n in notified]}
             return result
         if action.startswith("blocker."):
             author = proposer_identity(c, actor)

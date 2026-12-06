@@ -43,6 +43,7 @@ BOARDS_TABLES = frozenset({"boards_states"})
 # schema.BASELINE and a new seal.
 SEALED_SCHEMAS: dict[int, frozenset[str]] = {
     49: frozenset({"d883ef4f8dcf057ef8387c813c35221bfefe8e5020ed91715c8f6f31f45853a9"}),  # the reason a proposal was returned or rejected
+    50: frozenset({"a694da24acf2ae267c3711c8fa6ac956eb9d43a610b787d370972b91e8157295"}),  # messages Worklog wrote itself
     48: frozenset({"dcd8d3e51393256ec327fbccd827044458ac623c7c000f24968703d2d487c7c0"}),  # discussion approvals
     47: frozenset({"3434606ddad111c3ed383773000f6506dfe9f2ae9b1feb6b11fa0e91a60530ca"}),  # drop step_gates, waves, file_references, and retired discussion request tables
     46: frozenset({"8e79cac71ea299045e87764c78323e5c80c79ec9680df9ac7ae31837c86bd438"}),  # Azure Boards state of linked work items

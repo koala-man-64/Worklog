@@ -833,7 +833,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     def step_create(identity: str, request: Request, body: m.StepCreate) -> dict:
         return apply(request, "step.create", {"roadmapId": identity, **body.model_dump(exclude_unset=True)}, create=True)
 
-    @app.patch("/api/v1/steps/{identity}/progress", response_model=out.PlanStep)
+    @app.patch("/api/v1/steps/{identity}/progress", response_model=out.SavedProgress)
     def progress(identity: str, request: Request, body: m.Progress) -> dict:
         return apply(request, "progress.set", {"id": identity, **body.model_dump()})
 

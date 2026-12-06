@@ -328,6 +328,50 @@ it("edits one step's text alone, with the step's own revision", async () => {
   ).toBeInTheDocument();
   expect(screen.queryByRole("form", { name: "Edit step Beta" })).toBeNull();
 });
+it("says under a saved step which waiting proposals the edit sent back", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input);
+    const json = (data: unknown) =>
+      new Response(JSON.stringify(data), { status: 200 });
+    if ((init?.method ?? "GET") !== "GET")
+      return json({
+        ...B,
+        title: "Beta, renamed",
+        revision: 3,
+        roadmapId: ROADMAP,
+        staleProposals: [
+          { id: "p-1", title: "Start Beta" },
+          { id: "p-2", title: "Finish Beta" },
+        ],
+      });
+    if (url.includes(`/roadmaps/${ROADMAP}`))
+      return json(roadmap(4, [A, { ...B, revision: 2 }, C]));
+    return json({ items: [], total: 0 });
+  });
+  render(withClient(<RoadmapDetail id={ROADMAP} step={B.id} />));
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Edit step" }),
+  );
+  const form = screen.getByRole("form", { name: "Edit step Beta" });
+  await userEvent.type(
+    within(form).getByRole("textbox", { name: "Step title" }),
+    ", renamed",
+  );
+  await userEvent.click(within(form).getByRole("button", { name: "Save step" }));
+  const line = await screen.findByRole("status");
+  // Beside the step, where it was saved, and only there.
+  expect(screen.getAllByRole("status")).toHaveLength(1);
+  expect(line.closest('[aria-label="Step details"]')).not.toBeNull();
+  expect(line).toHaveTextContent(
+    "2 waiting proposals were written against the old version and went back to their agents: Start Beta, Finish Beta.",
+  );
+  expect(within(line).getByRole("link", { name: "Finish Beta" })).toHaveAttribute(
+    "href",
+    "#review/p-2",
+  );
+  await userEvent.click(within(line).getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByRole("status")).toBeNull();
+});
 it("shows the step's new text before replacing it, when it changed meanwhile", async () => {
   const patches: unknown[] = [];
   let current = roadmap(4, [A, { ...B, revision: 2 }, C]);

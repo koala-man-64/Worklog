@@ -4258,7 +4258,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PlanStep"
+                  "$ref": "#/components/schemas/SavedProgress"
                 }
               }
             }
@@ -18540,6 +18540,14 @@
             "type": "string",
             "title": "Roadmapid"
           },
+          "staleProposals": {
+            "items": {
+              "$ref": "#/components/schemas/StaleProposal"
+            },
+            "type": "array",
+            "title": "Staleproposals",
+            "default": []
+          },
           "roadmapRevision": {
             "type": "integer",
             "title": "Roadmaprevision"
@@ -21275,6 +21283,11 @@
             ],
             "title": "Ownershipgeneration"
           },
+          "automatic": {
+            "type": "boolean",
+            "title": "Automatic",
+            "default": false
+          },
           "request": {
             "anyOf": [
               {
@@ -21513,6 +21526,11 @@
           "revision": {
             "type": "integer",
             "title": "Revision"
+          },
+          "automatic": {
+            "type": "boolean",
+            "title": "Automatic",
+            "default": false
           },
           "createdAt": {
             "type": "string",
@@ -34657,6 +34675,89 @@
         ],
         "title": "RunCreate"
       },
+      "SavedProgress": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentid"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "retired": {
+            "type": "boolean",
+            "title": "Retired"
+          },
+          "workClass": {
+            "type": "string",
+            "title": "Workclass"
+          },
+          "repositoryIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Repositoryids"
+          },
+          "staleProposals": {
+            "items": {
+              "$ref": "#/components/schemas/StaleProposal"
+            },
+            "type": "array",
+            "title": "Staleproposals",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "outcome",
+          "parentId",
+          "position",
+          "status",
+          "revision",
+          "retired",
+          "workClass",
+          "repositoryIds"
+        ],
+        "title": "SavedProgress",
+        "description": "A step as its progress change returns it."
+      },
       "SavedRoadmap": {
         "properties": {
           "id": {
@@ -34760,6 +34861,14 @@
             },
             "type": "array",
             "title": "Decisions"
+          },
+          "staleProposals": {
+            "items": {
+              "$ref": "#/components/schemas/StaleProposal"
+            },
+            "type": "array",
+            "title": "Staleproposals",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -34845,6 +34954,14 @@
           "roadmapId": {
             "type": "string",
             "title": "Roadmapid"
+          },
+          "staleProposals": {
+            "items": {
+              "$ref": "#/components/schemas/StaleProposal"
+            },
+            "type": "array",
+            "title": "Staleproposals",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -36085,6 +36202,14 @@
           "roadmapRevision": {
             "type": "integer",
             "title": "Roadmaprevision"
+          },
+          "staleProposals": {
+            "items": {
+              "$ref": "#/components/schemas/StaleProposal"
+            },
+            "type": "array",
+            "title": "Staleproposals",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -36097,6 +36222,26 @@
         ],
         "title": "SplitStepResult",
         "description": "A split leaf step and its newly created single-repo child steps."
+      },
+      "StaleProposal": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "StaleProposal",
+        "description": "A waiting proposal the person's plan edit left stale, whose agent Worklog told (UI step 2.1)."
       },
       "StatusContextTag": {
         "properties": {

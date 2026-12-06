@@ -77,14 +77,19 @@ function anchorHeadings(anchors: string) {
  * `anchors` names the page the text fills, such as `guide`: its headings get ids
  * (`guide-<slug>`) and its `#slug` links become routes to them (`#guide/<slug>`).
  * Other `#` links, such as `#work/<id>`, already name a route and stay as written.
+ *
+ * `routes` lets untrusted text link to Worklog's own pages by route (`#review/<id>`), never to
+ * another address of Worklog: for text Worklog wrote itself, which escapes what it quotes.
  */
 export function Markdown({
   text,
   untrusted = false,
+  routes = false,
   anchors,
 }: {
   text: string;
   untrusted?: boolean;
+  routes?: boolean;
   anchors?: string;
 }) {
   const plugins = useMemo(
@@ -117,7 +122,10 @@ export function Markdown({
           },
         }}
         urlTransform={(url) =>
-          resolveLink(url) && !(untrusted && isSameOrigin(url)) ? url : ""
+          resolveLink(url) &&
+          !(untrusted && isSameOrigin(url) && !(routes && url.startsWith("#")))
+            ? url
+            : ""
         }
       >
         {text || "Nothing written yet."}

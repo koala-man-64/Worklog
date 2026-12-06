@@ -356,6 +356,15 @@ a.context-tag:hover {
 .discussion-message-head strong {
   font-weight: 600;
 }
+/* Worklog's own messages carry its mark at an avatar's size. */
+.discussion-message-head .worklog-avatar {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  font-size: 17px;
+  line-height: 24px;
+  border-radius: 6px;
+}
 .discussion-message-head time {
   margin-left: auto;
   color: var(--muted);

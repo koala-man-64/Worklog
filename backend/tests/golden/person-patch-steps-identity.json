@@ -11,6 +11,7 @@
     "retired": false,
     "revision": 2,
     "roadmapId": "<id4>",
+    "staleProposals": [],
     "status": "open",
     "title": "Child",
     "workClass": "critical_path"

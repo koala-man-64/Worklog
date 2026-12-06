@@ -2,6 +2,7 @@
   "body": {
     "discussion": {
       "archived": false,
+      "automatic": false,
       "contexts": [
         {
           "addedAt": "<time.ffffff+hh:mm>",
@@ -33,6 +34,7 @@
       "authorId": "local-user",
       "authorKind": "human",
       "authorLabel": "You",
+      "automatic": false,
       "chatId": null,
       "createdAt": "<time.ffffff+hh:mm>",
       "discussionId": "<id1>",
