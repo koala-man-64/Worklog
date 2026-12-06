@@ -583,13 +583,14 @@ class CoordinationService:
             c.execute("INSERT INTO participation_contexts(participation_id,position,repository_id,checkout_path,worktree_path,branch) VALUES(?,?,?,?,?,?)",
                       (identity, position, context["repositoryId"], context["checkoutPath"], context["worktreePath"], context["branch"]))
 
-    def _track_chat(self, c, actor, run_id, item_id, step_id=None) -> None:
+    def _track_chat(self, c, actor, run_id, item_id, step_id=None, repository_ids=()) -> None:
         """Track a registered identity's chat on the work item or roadmap step its run reports, once,
         so the agent's chat appears with its work without anyone tracking it by hand. The person asked
         for this to happen without a proposal. Only the chat the identity registered with
         counts: any other chat ID a run reports stays provenance, so an agent cannot fill work
         with chats by naming them. A chat already tracked on that item, archived there
-        included, is left as the person keeps it."""
+        included, is left as the person keeps it, except that active steps and repositories from
+        the participation are added to non-archived tracked chats."""
         if item_id is None and step_id is None:
             return
         run = _get(c, "agent_runs", run_id)
@@ -602,13 +603,31 @@ class CoordinationService:
         # with this module, and a tracked chat is a supporting record like any other.
         from . import support
 
-        if item_id is not None and not c.execute(
-            "SELECT 1 FROM agent_chats WHERE owner_type='item' AND owner_id=? AND chat_id=?",
-            (item_id, chat_id),
-        ).fetchone():
-            support.apply(c, actor, "chat.create", {
-                "ownerType": "item", "ownerId": item_id, "chatId": chat_id,
-                "title": run["display_name"], "provider": run["provider"]})
+        active_repos = [
+            rid
+            for rid in dict.fromkeys(r for r in repository_ids if r)
+            if c.execute(
+                "SELECT 1 FROM repositories WHERE id=? AND archived=0 AND merged_into IS NULL",
+                (rid,),
+            ).fetchone()
+        ]
+        stamp = now()
+        if item_id is not None:
+            existing_item_chat = c.execute(
+                "SELECT id,archived FROM agent_chats WHERE owner_type='item' AND owner_id=? AND chat_id=?",
+                (item_id, chat_id),
+            ).fetchone()
+            if existing_item_chat is None:
+                support.apply(c, actor, "chat.create", {
+                    "ownerType": "item", "ownerId": item_id, "chatId": chat_id,
+                    "title": run["display_name"], "provider": run["provider"],
+                    "repositoryIds": active_repos})
+            elif not existing_item_chat["archived"]:
+                for rid in active_repos:
+                    c.execute(
+                        "INSERT OR IGNORE INTO chat_repositories(chat_id,repository_id,created_at) VALUES(?,?,?)",
+                        (existing_item_chat["id"], rid, stamp),
+                    )
         if step_id is not None:
             step = c.execute("SELECT roadmap_id FROM steps WHERE id=?", (step_id,)).fetchone()
             if step is not None:
@@ -620,10 +639,18 @@ class CoordinationService:
                 if existing is None:
                     support.apply(c, actor, "chat.create", {
                         "ownerType": "roadmap", "ownerId": roadmap_id, "chatId": chat_id,
-                        "title": run["display_name"], "provider": run["provider"], "stepIds": [step_id]})
+                        "title": run["display_name"], "provider": run["provider"],
+                        "stepIds": [step_id], "repositoryIds": active_repos})
                 elif not existing["archived"]:
-                    c.execute("INSERT OR IGNORE INTO chat_steps(chat_id,step_id) VALUES(?,?)",
-                              (existing["id"], step_id))
+                    c.execute(
+                        "INSERT OR IGNORE INTO chat_steps(chat_id,step_id,created_at) VALUES(?,?,?)",
+                        (existing["id"], step_id, stamp),
+                    )
+                    for rid in active_repos:
+                        c.execute(
+                            "INSERT OR IGNORE INTO chat_repositories(chat_id,repository_id,created_at) VALUES(?,?,?)",
+                            (existing["id"], rid, stamp),
+                        )
 
     def create_participation(self, c, actor, p) -> dict:
         self._own_run(c, actor, p["runId"])
@@ -636,7 +663,7 @@ class CoordinationService:
         self._replace_contexts(c, identity, contexts)
         result = self.participation_record(c, _get(c, "participations", identity))
         event(c, actor, "participation.create", identity, None, result)
-        self._track_chat(c, actor, p["runId"], item_id, step_id)
+        self._track_chat(c, actor, p["runId"], item_id, step_id, [ctx["repositoryId"] for ctx in contexts])
         return result
 
     def change_participation(self, c, actor, identity, p, verb="update") -> dict:
@@ -667,7 +694,7 @@ class CoordinationService:
             touch_agent_leases(c, run["agent_id"], [ctx["repositoryId"] for ctx in contexts])
         result = self.participation_record(c, _get(c, "participations", identity))
         event(c, actor, "participation." + verb, identity, before, result)
-        self._track_chat(c, actor, row["run_id"], item_id, step_id)
+        self._track_chat(c, actor, row["run_id"], item_id, step_id, [ctx["repositoryId"] for ctx in contexts])
         return result
 
     def participations(self, c, item_id=None, repository_id=None, run_id=None, include_released=False, limit=50, offset=0, step_id=None, *, active_only: bool = False) -> dict:

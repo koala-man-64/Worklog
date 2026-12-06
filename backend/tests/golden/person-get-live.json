@@ -277,13 +277,14 @@
       {
         "active": true,
         "agentId": "<id9>",
-        "branch": "",
+        "branch": "claude/golden",
         "id": "repo:<id9>:<id7>",
         "lastAt": "<time.ffffff+hh:mm>",
         "repositoryId": "<id7>",
         "stale": false,
         "via": [
           "participation",
+          "lease",
           "update"
         ],
         "worktreePath": ""
@@ -294,7 +295,9 @@
         "activeLeases": 1,
         "agentCount": 1,
         "baseReadonly": false,
-        "branches": [],
+        "branches": [
+          "claude/golden"
+        ],
         "dirtySlots": 0,
         "discussionId": "<id11>",
         "doingStepCount": 0,
