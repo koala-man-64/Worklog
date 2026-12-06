@@ -56,7 +56,14 @@ from .leases import LeaseService
 from .live_api import install_live_routes
 from .local_session_discovery import discover_local_sessions
 from .maintenance import prune_receipts
-from .plans import PlanService, prune_step_tree, recently_done, step_family, step_place
+from .plans import (
+    PlanService,
+    leaf_counts_by_roadmap,
+    prune_step_tree,
+    recently_done,
+    step_family,
+    step_place,
+)
 from .proposal_current import current_values
 from .proposals import (
     ProposalService,
@@ -725,7 +732,10 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
             people_map = people_on(c, "roadmap", [r["id"] for r in items_list])
             asked = dict(c.execute("SELECT roadmap_id,count(*) FROM roadmap_questions WHERE status='open' AND archived=0 "
                                    "GROUP BY roadmap_id").fetchall())
-            enriched = [{**r, "people": people_map.get(r["id"], []), "openQuestions": asked.get(r["id"], 0)} for r in items_list]
+            counts = leaf_counts_by_roadmap(c)
+            empty = {"open": 0, "doing": 0, "blocked": 0, "parked": 0, "done": 0, "total": 0}
+            enriched = [{**r, "people": people_map.get(r["id"], []), "openQuestions": asked.get(r["id"], 0),
+                         "stepCounts": counts.get(r["id"], empty)} for r in items_list]
         return {"items": enriched, "total": len(enriched)}
 
     @app.post("/api/v1/roadmaps", response_model=out.SavedRoadmap)

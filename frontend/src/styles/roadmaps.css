@@ -388,8 +388,50 @@
   margin: 0;
   font-size: 12px;
 }
-.roadmaps-split .panel-body {
+.roadmaps-list .panel-body {
   padding: 0 16px;
+}
+/* Starting a roadmap takes one row above the list; the archive switch closes the row. */
+.roadmap-create {
+  display: flex;
+  flex: 1 1 24rem;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.roadmap-create input {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+/* A long title or an unbroken URL wraps rather than pushing the list sideways. The text keeps at
+   least 20rem beside the progress; a row narrower than both puts the progress on a line of its own
+   under the text. */
+.roadmap-row {
+  flex-wrap: wrap;
+}
+.roadmap-row > .roadmap-summary {
+  flex: 1 1 20rem;
+}
+.roadmap-text {
+  min-width: 0;
+}
+.roadmap-row .item-title,
+.roadmap-row p {
+  overflow-wrap: anywhere;
+}
+.roadmap-row-progress {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.roadmap-row-progress > .status-bar {
+  flex: 0 0 96px;
+  width: 96px;
+  height: 6px;
 }
 .roadmap-tree {
   list-style: none;
@@ -629,9 +671,6 @@ button.agent-chip.more {
   }
 }
 @media (min-width: 900px) and (min-height: 560px) {
-  .roadmaps-split {
-    grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
-  }
   /* Every view but the outline fills the screen under the header and scrolls on its own. */
   .roadmap-view {
     flex: 1;

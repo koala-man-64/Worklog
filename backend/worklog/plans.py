@@ -456,6 +456,21 @@ def step_leaf_counts(steps):
     return counts
 
 
+def leaf_counts_by_roadmap(conn):
+    """step_leaf_counts for every roadmap at once, keyed by roadmap id: a leaf is an active step
+    with no active child. Roadmaps without steps are left out."""
+    result: dict[str, dict[str, int]] = {}
+    for roadmap_id, status, count in conn.execute(
+        "SELECT s.roadmap_id,s.status,count(*) FROM steps s WHERE s.retired=0 AND NOT EXISTS "
+        "(SELECT 1 FROM steps c WHERE c.parent_id=s.id AND c.retired=0) GROUP BY s.roadmap_id,s.status"
+    ):
+        counts = result.setdefault(roadmap_id, {"open": 0, "doing": 0, "blocked": 0, "parked": 0, "done": 0, "total": 0})
+        if status in counts:
+            counts[status] += count
+        counts["total"] += count
+    return result
+
+
 def prune_step_tree(steps, *, include_done=False, include_parked=False, include_retired=False):
     """Return steps with hidden done/parked leaves and empty hidden subtrees removed bottom-up."""
     active = [s for s in steps if not s.get("retired")]

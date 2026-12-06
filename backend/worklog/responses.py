@@ -1358,6 +1358,8 @@ class RoadmapListed(PlanRoadmap):
     people: list[RecordPerson]
     # Its questions still open, archived ones aside.
     openQuestions: int
+    # Its leaf steps by status, as the roadmap's own page counts them.
+    stepCounts: StepCounts
 
 
 class Roadmaps(Answer):

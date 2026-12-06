@@ -726,13 +726,14 @@ const TOP = "33333333-3333-4333-8333-333333333331";
 const CHILD = "33333333-3333-4333-8333-333333333332";
 const OTHER = "33333333-3333-4333-8333-333333333333";
 const DEEP = "33333333-3333-4333-8333-333333333334";
+const NO_STEPS = { open: 0, doing: 0, blocked: 0, parked: 0, done: 0, total: 0 };
 const nestedList = [
   { id: TOP, title: "Platform", parentId: null, revision: 1 },
   { id: ROADMAP, title: "Plan", parentId: TOP, revision: 4 },
   { id: CHILD, title: "Storage", parentId: ROADMAP, revision: 1 },
   { id: OTHER, title: "Other", parentId: null, revision: 1 },
   { id: DEEP, title: "Deep", parentId: OTHER, revision: 1 },
-];
+].map((r) => ({ ...r, stepCounts: NO_STEPS }));
 function mockNested(roadData?: Roadmap) {
   const calls: { url: string; method: string; body: unknown }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -790,7 +791,7 @@ it("shows a Markdown overview in the list as plain text, cut at a word with an e
     new Response(
       JSON.stringify(
         String(input).includes("/roadmaps?archived=false")
-          ? { items: [{ id: TOP, title: "Platform", parentId: null, revision: 1, overview }], total: 1 }
+          ? { items: [{ id: TOP, title: "Platform", parentId: null, revision: 1, overview, stepCounts: NO_STEPS }], total: 1 }
           : { items: [], total: 0 },
       ),
       { status: 200 },
@@ -803,6 +804,54 @@ it("shows a Markdown overview in the list as plain text, cut at a word with an e
   expect(text).not.toMatch(/[#*[\]]|https:/);
   expect(text).toMatch(/ [a-z]+…$/);
   expect(text.length).toBeLessThanOrEqual(161);
+});
+it("leads each roadmaps row with its title and progress, and keeps Archive on the roadmap's page", async () => {
+  const counts = { open: 4, doing: 2, blocked: 1, parked: 2, done: 3, total: 12 };
+  const list = (archived: boolean) =>
+    archived
+      ? [{ id: OTHER, title: "Retired plan", parentId: null, revision: 2, archived: true, stepCounts: NO_STEPS }]
+      : [
+          { id: TOP, title: "Platform", parentId: null, revision: 1, stepCounts: counts },
+          { id: CHILD, title: "Idea", parentId: null, revision: 1, stepCounts: NO_STEPS },
+        ];
+  const calls: { url: string; body: unknown }[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = String(input);
+    if ((init?.method ?? "GET") !== "GET") {
+      calls.push({ url, body: JSON.parse(String(init!.body)) });
+      return new Response(JSON.stringify({ id: "new", revision: 1 }), { status: 200 });
+    }
+    const archived = url.includes("/roadmaps?archived=true");
+    return new Response(
+      JSON.stringify(
+        url.includes("/roadmaps?archived=")
+          ? { items: list(archived), total: 1 }
+          : { items: [], total: 0 },
+      ),
+      { status: 200 },
+    );
+  });
+  render(withClient(<Roadmaps />));
+  const row = (await screen.findByRole("link", { name: "Platform" })).closest("article")!;
+  // Parked steps are set aside: 3 of the 10 others are done.
+  expect(row).toHaveTextContent("3 of 10 done · 1 blocked");
+  expect(
+    screen.getByRole("link", { name: "Idea" }).closest("article"),
+  ).toHaveTextContent("No steps yet");
+  expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+  // Starting a roadmap is one row above the list.
+  const list_ = screen.getByRole("region", { name: "Your roadmaps" });
+  const create = within(list_).getByRole("form", { name: "Start a roadmap" });
+  await userEvent.type(within(create).getByRole("textbox", { name: "Roadmap title" }), "Exports");
+  await userEvent.click(within(create).getByRole("button", { name: "Create roadmap" }));
+  await waitFor(() => expect(calls).toHaveLength(1));
+  expect(calls[0].body).toMatchObject({ title: "Exports" });
+  // The archive keeps Recover on each row.
+  await userEvent.click(screen.getByRole("checkbox", { name: "Show archive" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Recover" }));
+  await waitFor(() => expect(calls).toHaveLength(2));
+  expect(calls[1].url).toContain(`/roadmaps/${OTHER}/recover`);
+  expect(calls[1].body).toEqual({ revision: 2 });
 });
 it("shows where a roadmap sits, adds sub-roadmaps, and moves it", async () => {
   const calls = mockNested({
