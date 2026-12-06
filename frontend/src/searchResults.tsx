@@ -41,6 +41,34 @@ export function resultHref(r: SearchResult): string {
   return "#work/" + (r.ownerId ?? r.id);
 }
 
+/** A search as its address holds it, so Back and reload show the same results. */
+export type SearchRoute = { query: string; offset: number; archived: boolean };
+
+/**
+ * The address of a search: `#search/<query>`, then the page's offset when it isn't the first or
+ * the archive is searched, then `archived` when it is.
+ */
+export function searchHash({ query, offset, archived }: SearchRoute): string {
+  const rest = archived ? `/${offset}/archived` : offset ? `/${offset}` : "";
+  return "#search/" + encodeURIComponent(query) + rest;
+}
+
+/** The search a `#search/…` address names; a malformed query or offset reads as none. */
+export function parseSearchRoute(
+  query = "",
+  offset = "",
+  archived = "",
+): SearchRoute {
+  let text = "";
+  try {
+    text = decodeURIComponent(query);
+  } catch {
+    // An address typed by hand can hold a lone %; it opens an empty search, not an error.
+  }
+  const page = /^\d+$/.test(offset) ? Number(offset) : 0;
+  return { query: text, offset: page, archived: archived === "archived" };
+}
+
 // The words search matched on: what the backend's prefix_match takes from the query (\w+).
 function words(query: string): string[] {
   return [...new Set(query.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [])];

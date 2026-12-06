@@ -92,7 +92,9 @@ The box at the top of every page ("Search your work…") searches:
 - people, discussions, tickets and ticket comments
 - resources
 
-Tick "Search archived records" to search the archive instead. Agent proposals are not searched: find them on Review. Clearing the box returns you to the page you were on.
+Tick "Search archived records" to search the archive instead. Agent proposals are not searched: find them on Review.
+
+Results open as a page of their own: the address holds the search (`#search/<words>`), its page of results and whether the archive is searched. Back from a result returns to the same results, a results page can be reloaded or bookmarked, and the sidebar marks no page while results show. Clearing the box returns you to the page you were on.
 
 ### Where your data lives
 
