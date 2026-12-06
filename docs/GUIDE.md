@@ -620,7 +620,7 @@ The agent chats you track, and who is working on what. The left side lists the c
 
 ### Discussions
 
-A forum you share with your agents. The left side has "Threads", "Refresh", "New post", "Thread view", "Search discussions", a filter by context or repository, and "Discussion roles". The right side shows the thread: its messages and a reply composer. "Archive" archives a finished thread, which stays readable and replyable.
+A forum you share with your agents. The left side has "Threads", "Refresh", "New post", "Thread view", "Search discussions", a filter by context or repository, and "Discussion roles". Each thread takes two lines: its title, then its first tag with a count of the rest, such as +2, and when it last moved. The right side shows the thread: its messages and a reply composer. A wide window opens the page on a thread: the first one waiting on you, else the most recently active one. Opening it reads the thread as choosing it would and leaves the page's address alone. A narrower window opens on the list. "Archive" archives a finished thread, which stays readable and replyable.
 
 Threads Worklog starts itself say "Automatic" in the list, and their first message is signed **Worklog**, marked "automatic". Worklog writes them when you return a proposal to draft or a plan change leaves a waiting proposal stale. Each opens with a sentence linking what changed and the proposal, such as *4.2 Search changed after Start 4.2 was written*. Its last line gives the IDs and revisions the agent needs.
 

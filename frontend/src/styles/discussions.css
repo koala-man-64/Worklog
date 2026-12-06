@@ -12,8 +12,8 @@
 }
 .discussion-filters {
   display: grid;
-  gap: 10px;
-  padding: 12px 16px;
+  gap: 8px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--line);
 }
 @container (min-width: 560px) {
@@ -82,13 +82,14 @@
   margin: 0;
   padding: 0;
 }
-/* A thread reads as its title and when it last moved, then what waits on it, then where it belongs. */
+/* A thread reads as its title, then one line of what it is, where it belongs and when it last moved,
+   so a small window still shows a screenful of threads. */
 .discussion-list > li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 12px 8px;
+  gap: 4px;
+  padding: 8px;
   border-top: 1px solid var(--line);
   border-radius: 4px;
   overflow-wrap: anywhere;
@@ -102,17 +103,24 @@
 .discussion-list-link {
   flex: 1 1 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: 2px 12px;
+  min-width: 0;
   color: var(--ink);
   text-decoration: none;
 }
+/* A title takes one line, cut short where it runs long; hovering it or opening the thread shows it
+   whole. */
 .discussion-list-link strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 600;
   line-height: 1.4;
 }
-.discussion-list-link small {
+.discussion-list-when {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 6px;
+  color: var(--muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -132,10 +140,35 @@
   gap: 4px 6px;
   min-width: 0;
 }
-/* In the list a row's chips share lines, so a thread with one context and one repository takes one line for both. */
+/* In the list a row's labels and chips share one line; a chip that does not fit is cut short. */
+.discussion-list-tags {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
 .discussion-list .discussion-contexts,
 .discussion-list .discussion-repos {
   display: contents;
+}
+.discussion-list-tags .discussion-archived-label {
+  flex-shrink: 0;
+}
+/* Positioned, so the hidden words it holds stay inside the list's scroll rather than below the page. */
+.discussion-more-tags {
+  position: relative;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.discussion-list-tags :is(.context-tag, .repo-tag) {
+  flex: 0 1 auto;
+  min-width: 2.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .discussion-archived-label {
   width: fit-content;

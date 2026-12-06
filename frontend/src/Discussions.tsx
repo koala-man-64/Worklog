@@ -55,11 +55,12 @@ function viewPath(
   repo: string,
   offset: number,
   roadmapId: string | undefined,
+  limit = PAGE,
 ) {
   const params = new URLSearchParams({
     view,
     q: query,
-    limit: String(PAGE),
+    limit: String(limit),
     offset: String(offset),
   });
   if (roadmapId) params.set("roadmapId", roadmapId);
@@ -83,6 +84,20 @@ export type DiscussionsRoadmap = { id: string; title: string };
 /** Where a thread opens: on the Discussions page, or in the roadmap's Discussions view. */
 const discussionAddress = (id: string, roadmapId?: string) =>
   roadmapId ? `#roadmaps/${roadmapId}/discussions/${id}` : "#discussions/" + id;
+
+/** Wide enough to show the open thread beside the list; narrower, an open thread comes first. */
+const SIDE_BY_SIDE = "(min-width: 900px) and (min-height: 560px)";
+const sideBySide = () =>
+  typeof window.matchMedia === "function" &&
+  window.matchMedia(SIDE_BY_SIDE).matches;
+
+/** The most recently active thread, wherever pinning puts it in the list. */
+function newest(items: DiscussionSummary[]) {
+  return items.reduce<DiscussionSummary | undefined>(
+    (best, item) => (!best || item.updatedAt > best.updatedAt ? item : best),
+    undefined,
+  );
+}
 
 /**
  * The Discussions page, or a roadmap's Discussions view: the same threads, filters and composer,
@@ -131,6 +146,17 @@ export function Discussions({
   const [contextQuery, setContextQuery] = useState("");
   const contextSearch = useContextSearch(contextQuery);
   const items = list.data?.items ?? [];
+  const unfiltered =
+    view === "all" && !stableQuery && !contextFilter && !repoFilter.trim();
+  // With nothing open beside the list, the first thread waiting on the person opens, else the most
+  // recently active one. Opening it reads the thread as a click would and leaves the address alone.
+  const choosing =
+    !selectedId && !newPostOpen && !list.isPending && sideBySide();
+  const firstWaiting = useData<DiscussionList>(
+    viewPath("waiting", "", null, "", 0, roadmap?.id, 1),
+    REFRESH_MS,
+    { enabled: choosing && unfiltered },
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -143,6 +169,15 @@ export function Discussions({
   useEffect(() => {
     setSelectedId(thread ?? "");
   }, [thread]);
+
+  const waitingFirst = unfiltered ? firstWaiting.data?.items[0]?.id : undefined;
+  const choice =
+    !choosing || (unfiltered && firstWaiting.isPending)
+      ? undefined
+      : (waitingFirst ?? newest(items)?.id);
+  useEffect(() => {
+    if (choice) setSelectedId(choice);
+  }, [choice]);
 
   // Following a link to the waiting view shows it, even when another view was chosen here.
   useEffect(() => {
@@ -255,7 +290,7 @@ export function Discussions({
               ))}
             </div>
             <label className="discussion-search">
-              Search discussions
+              <span className="visually-hidden">Search discussions</span>
               <input
                 type="search"
                 value={query}
@@ -443,39 +478,47 @@ function DiscussionListItem({
         aria-current={selected ? "true" : undefined}
         onClick={onSelect}
       >
-        <strong>{discussion.title || "Untitled discussion"}</strong>
-        <small>{when(discussion.updatedAt || discussion.createdAt)}</small>
+        <strong title={discussion.title || undefined}>
+          {discussion.title || "Untitled discussion"}
+        </strong>
       </a>
-      {discussion.automatic && (
-        <span
-          className="discussion-archived-label"
-          title="Worklog posted this notice itself"
-        >
-          Automatic
-        </span>
-      )}
-      {discussion.archived && (
-        <span className="discussion-archived-label">Archived</span>
-      )}
-      {discussion.contexts.length > 0 && (
-        <div className="discussion-contexts" aria-label="Linked context">
-          {discussion.contexts.map((context) => (
-            <ContextReference
-              key={context.type + context.id}
-              context={context}
-            />
-          ))}
-        </div>
-      )}
-      {discussion.repos.length > 0 && (
-        <div className="discussion-repos" aria-label="Repositories">
-          {discussion.repos.map((repo) => (
-            <span className="repo-tag" key={repo}>
-              {repo}
-            </span>
-          ))}
-        </div>
-      )}
+      <div className="discussion-list-tags">
+        {discussion.automatic && (
+          <span
+            className="discussion-archived-label"
+            title="Worklog posted this notice itself"
+          >
+            Automatic
+          </span>
+        )}
+        {discussion.archived && (
+          <span className="discussion-archived-label">Archived</span>
+        )}
+        {discussion.contexts.length > 0 && (
+          <div className="discussion-contexts" aria-label="Linked context">
+            {/* The first tag, and how many more; the thread names them all. */}
+            <ContextReference context={discussion.contexts[0]} />
+            {discussion.contexts.length > 1 && (
+              <span className="discussion-more-tags">
+                +{discussion.contexts.length - 1}
+                <span className="visually-hidden"> more</span>
+              </span>
+            )}
+          </div>
+        )}
+        {discussion.repos.length > 0 && (
+          <div className="discussion-repos" aria-label="Repositories">
+            {discussion.repos.map((repo) => (
+              <span className="repo-tag" key={repo}>
+                {repo}
+              </span>
+            ))}
+          </div>
+        )}
+        <small className="discussion-list-when">
+          {when(discussion.updatedAt || discussion.createdAt)}
+        </small>
+      </div>
     </li>
   );
 }

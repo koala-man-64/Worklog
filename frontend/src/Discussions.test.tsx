@@ -310,6 +310,7 @@ function renderPage(roadmap?: { id: string; title: string }) {
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
   sessionStorage.clear();
   setDataContext("discussion-test-" + crypto.randomUUID());
@@ -380,17 +381,29 @@ it("links each tag to its record by the title the discussion brings, whatever it
       ],
     }),
   });
+  const user = userEvent.setup();
   renderPage();
 
+  // The list names the first tag and counts the rest, keeping each thread to one line of tags.
   const list = await screen.findByRole("region", { name: "Discussion list" });
+  const tags = await within(list).findByLabelText("Linked context");
   expect(
-    await within(list).findByRole("link", { name: "Worklog" }),
+    within(tags).getByRole("link", { name: "Worklog" }),
+  ).toHaveAttribute("href", "#repositories/repo-1");
+  expect(tags).toHaveTextContent(/^Worklog\+2 more$/);
+  // The thread names them all.
+  await user.click(within(list).getByRole("link", { name: /Project notes/ }));
+  const thread = within(
+    await screen.findByRole("region", { name: "Discussion" }),
+  ).getByLabelText("Discussion context");
+  expect(
+    within(thread).getByRole("link", { name: "Worklog" }),
   ).toHaveAttribute("href", "#repositories/repo-1");
   expect(
-    within(list).getByRole("link", { name: "Flaky import" }),
+    within(thread).getByRole("link", { name: "Flaky import" }),
   ).toHaveAttribute("href", "#tickets/ticket-1");
   expect(
-    within(list).getByRole("link", { name: "Cut the branch" }),
+    within(thread).getByRole("link", { name: "Cut the branch" }),
   ).toHaveAttribute("href", "#roadmaps/roadmap-1/step-1");
 });
 
@@ -775,4 +788,115 @@ it("leaves a thread on its newest page when the named message is not in it", asy
   );
   expect(await screen.findByText("Only entry")).toBeInTheDocument();
   expect(document.querySelector(".is-revealed")).toBeNull();
+});
+
+/** Three threads, the pinned one oldest, and the waiting view holding `waiting`. */
+function serveThreads(waiting: string[], wide: boolean) {
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    media,
+    matches: wide,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+  const threads = [
+    summary({
+      id: "pinned",
+      title: "Pinned charter",
+      pinned: true,
+      pinnedAt: "2026-10-01T10:00:00Z",
+      updatedAt: "2026-10-01T10:00:00Z",
+    }),
+    summary({
+      id: "newest",
+      title: "Newest plan",
+      updatedAt: "2026-11-03T10:00:00Z",
+    }),
+    summary({
+      id: "older",
+      title: "Older note",
+      updatedAt: "2026-11-02T10:00:00Z",
+    }),
+  ];
+  const json = (value: unknown) =>
+    new Response(JSON.stringify(value), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = new URL(String(input), "http://worklog.test");
+    const path = url.pathname.replace("/api/v1", "");
+    if (path === "/discussions") {
+      const shown =
+        url.searchParams.get("view") === "waiting"
+          ? threads.filter((thread) => waiting.includes(thread.id))
+          : threads;
+      return json({ items: shown, total: shown.length, limit: 50, offset: 0 });
+    }
+    if (path === "/discussions/participants") return json(participants);
+    const thread = threads.find((t) => path === "/discussions/" + t.id);
+    if (thread)
+      return json({
+        discussion: thread,
+        messages: [],
+        total: 0,
+        limit: 50,
+        offset: 0,
+      });
+    return json({ items: [], total: 0, limit: 100, offset: 0 });
+  });
+}
+/** The read of the first thread waiting on the person, which choosing a thread to open makes. */
+const firstWaitingRead = (url: string) => {
+  const params = new URL(url, "http://worklog.test").searchParams;
+  return params.get("view") === "waiting" && params.get("limit") === "1";
+};
+const opened = async () =>
+  within(await screen.findByRole("region", { name: "Discussion" })).findByRole(
+    "heading",
+    { level: 2 },
+  );
+
+it("arrives with the first thread waiting on the person open, reading it as a click would", async () => {
+  const fetchSpy = serveThreads(["older"], true);
+  window.location.hash = "#discussions";
+  renderPage();
+  expect(await opened()).toHaveTextContent("Older note");
+  const asked = fetchSpy.mock.calls.map(([input, init]) => ({
+    url: String(input),
+    method: init?.method ?? "GET",
+  }));
+  expect(asked.some(({ url }) => firstWaitingRead(url))).toBe(true);
+  // Opening it reads the thread and writes nothing, and the address stays the page's.
+  expect(asked.every(({ method }) => method === "GET")).toBe(true);
+  expect(window.location.hash).toBe("#discussions");
+  expect(
+    screen.getByRole("link", { name: /Older note/ }),
+  ).toHaveAttribute("aria-current", "true");
+  window.location.hash = "";
+});
+
+it("arrives with the most recently active thread open when nothing waits, wherever pinning lists it", async () => {
+  serveThreads([], true);
+  renderPage();
+  expect(await opened()).toHaveTextContent("Newest plan");
+  // The reply box is labelled once.
+  expect(
+    await screen.findByRole("textbox", { name: "Reply message" }),
+  ).toBeInTheDocument();
+  expect(screen.getAllByText("Reply", { exact: true })).toHaveLength(1);
+  expect(screen.queryByRole("heading", { name: "Reply" })).toBeNull();
+});
+
+it("leaves a narrow window on the list, where an open thread would come first", async () => {
+  const fetchSpy = serveThreads(["older"], false);
+  renderPage();
+  expect(
+    await screen.findByRole("link", { name: /Newest plan/ }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/Select a discussion or start a new post/),
+  ).toBeInTheDocument();
+  expect(
+    fetchSpy.mock.calls.some(([input]) => firstWaitingRead(String(input))),
+  ).toBe(false);
 });
