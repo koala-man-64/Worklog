@@ -21,6 +21,7 @@
               "name": "worklog",
               "via": [
                 "participation",
+                "lease",
                 "update",
                 "message"
               ]

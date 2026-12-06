@@ -5040,6 +5040,8 @@ export interface components {
             ownerId: string;
             /** Stepids */
             stepIds?: string[];
+            /** Repositoryids */
+            repositoryIds?: string[];
             /** Title */
             title?: string | null;
             /**
@@ -7817,7 +7819,7 @@ export interface components {
             /** Repositoryid */
             repositoryId: string;
             /** Via */
-            via: ("participation" | "chat" | "update")[];
+            via: ("participation" | "lease" | "chat" | "update")[];
             /** Branch */
             branch: string;
             /** Worktreepath */
@@ -11026,7 +11028,7 @@ export interface components {
             /** Active */
             active: boolean;
             /** Via */
-            via: ("participation" | "role" | "update" | "message" | "run" | "chat")[];
+            via: ("participation" | "lease" | "role" | "update" | "message" | "run" | "chat")[];
             /** Current */
             current: boolean;
             /** Lastat */
@@ -11042,7 +11044,7 @@ export interface components {
             /** Stepid */
             stepId: string;
             /** Via */
-            via: ("participation" | "role" | "update" | "message" | "run" | "chat")[];
+            via: ("participation" | "lease" | "role" | "update" | "message" | "run" | "chat")[];
             /** Current */
             current: boolean;
             /** Lastat */
@@ -12333,7 +12335,7 @@ export interface components {
             /** Ownertitle */
             ownerTitle: string;
             /** Via */
-            via: ("participation" | "role" | "update" | "message" | "run" | "chat")[];
+            via: ("participation" | "lease" | "role" | "update" | "message" | "run" | "chat")[];
             /** Current */
             current: boolean;
             /** Lastat */
@@ -12362,7 +12364,7 @@ export interface components {
             /** Archived */
             archived: boolean;
             /** Via */
-            via: ("participation" | "role" | "update" | "message" | "run" | "chat")[];
+            via: ("participation" | "lease" | "role" | "update" | "message" | "run" | "chat")[];
             /** Current */
             current: boolean;
             /** Lastat */
@@ -12377,7 +12379,7 @@ export interface components {
             /** Archived */
             archived: boolean;
             /** Via */
-            via: ("participation" | "role" | "update" | "message" | "run" | "chat")[];
+            via: ("participation" | "lease" | "role" | "update" | "message" | "run" | "chat")[];
             /** Current */
             current: boolean;
             /** Lastat */
@@ -12405,7 +12407,7 @@ export interface components {
             archived: boolean;
             roadmap: components["schemas"]["RecordSummary"] | null;
             /** Via */
-            via: ("participation" | "role" | "update" | "message" | "run" | "chat")[];
+            via: ("participation" | "lease" | "role" | "update" | "message" | "run" | "chat")[];
             /** Current */
             current: boolean;
             /** Lastat */

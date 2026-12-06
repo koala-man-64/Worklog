@@ -1302,6 +1302,148 @@ def test_live_scopes_to_selected_step_and_nested_subtree(client, monkeypatch):
     assert wrong_road.status_code == 404 and wrong_road.json()["error"]["code"] == "not_found"
 
 
+def test_live_includes_checkout_leases_and_clears_stale_participation_edges(client):
+    at = stamp()
+    stale_at = days_ago(2)
+    recent_closed = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
+    lease_only = agent(client, "Lease Only Agent")
+    hybrid = agent(client, "Hybrid Agent")
+    part_only = agent(client, "Part Only Agent")
+    with client.app.state.db.transaction() as c:
+        c.execute("INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)", ("road-a", "Road A", "", 1, 0, at, at, None))
+        c.execute("INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)", ("road-b", "Road B", "", 1, 0, at, at, None))
+        c.execute("INSERT INTO steps VALUES(?,?,?,?,?,?,?,?,?,?,?)", ("step-a", "road-a", "Step A", "", None, 0, "doing", 1, 0, "", ""))
+        c.execute("INSERT INTO steps VALUES(?,?,?,?,?,?,?,?,?,?,?)", ("step-b", "road-b", "Step B", "", None, 0, "doing", 1, 0, "", ""))
+        c.execute(
+            "INSERT INTO work_items VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("item-a", "Item A", "", "doing", None, "step-a", 1, 0, 1, at, at, "road-a"),
+        )
+        c.execute(
+            "INSERT INTO work_items VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            ("item-b", "Item B", "", "doing", None, "step-b", 1, 0, 1, at, at, "road-b"),
+        )
+        for rid, name, wip_cap in (
+            ("repo-lease-only", "LeaseOnlyRepo", None),
+            ("repo-shared", "SharedRepo", 1),
+            ("repo-stale", "StaleRepo", None),
+            ("repo-other-road", "OtherRoadRepo", None),
+        ):
+            c.execute(
+                "INSERT INTO repositories(id,name,url,remote_identity,description,wip_cap,tier,archived,revision,created_at,updated_at,reviewed) "
+                "VALUES(?,?,?,?,?,?,?,0,1,?,?,1)",
+                (rid, name, f"https://example.com/{name}.git", f"example.com/{name.lower()}", "", wip_cap, 2, at, at),
+            )
+
+        # 1. Lease-only agent: no run and no participation, only an active checkout lease.
+        c.execute(
+            "INSERT INTO repository_leases(id,repository_id,agent_id,credential_id,run_id,provider,chat_id,holder_label,"
+            "slot_index,worktree_path,branch,mode,state,priority,queue_seq,reason,requested_at,offered_at,acquired_at,"
+            "last_heartbeat_at,expires_at,released_at,release_reason,rescue_ref,revision) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                "lease-1", "repo-lease-only", lease_only["agentId"], lease_only["id"], None, "antigravity", "",
+                "Lease Only Agent", 1, "C:/slots/lease-only/slot-1", "feat/lease-only", "shared", "active",
+                "normal", 1, "Working", at, at, at, at, at, None, None, "", 1,
+            ),
+        )
+        # Queued (never acquired) lease must not emit a repoEdge.
+        c.execute(
+            "INSERT INTO repository_leases(id,repository_id,agent_id,credential_id,run_id,provider,chat_id,holder_label,"
+            "slot_index,worktree_path,branch,mode,state,priority,queue_seq,reason,requested_at,offered_at,acquired_at,"
+            "last_heartbeat_at,expires_at,released_at,release_reason,rescue_ref,revision) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                "lease-queued", "repo-stale", lease_only["agentId"], lease_only["id"], None, "antigravity", "",
+                "Lease Only Agent", None, "", "feat/queued", "shared", "queued",
+                "normal", 2, "Waiting", at, None, None, at, None, None, None, "", 1,
+            ),
+        )
+
+        # 2. Hybrid agent: stale participation (empty branch) on repo-shared + fresh active lease (non-empty branch),
+        #    plus stale participation on repo-stale + recently released lease (must stay stale=True).
+        reports(c, hybrid, "hybrid-a", "item-a", stale_at, repository="repo-shared")
+        c.execute("UPDATE participation_contexts SET branch='' WHERE participation_id='hybrid-a-part'")
+        c.execute(
+            "INSERT INTO participations VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+            ("hybrid-stale-part", "hybrid-a-run", "item-a", "", 1, stale_at, stale_at, stale_at, None, None, None),
+        )
+        c.execute("INSERT INTO participation_contexts VALUES(?,?,?,?,?,?)", ("hybrid-stale-part", 0, "repo-stale", "", "", ""))
+        c.execute(
+            "INSERT INTO repository_leases(id,repository_id,agent_id,credential_id,run_id,provider,chat_id,holder_label,"
+            "slot_index,worktree_path,branch,mode,state,priority,queue_seq,reason,requested_at,offered_at,acquired_at,"
+            "last_heartbeat_at,expires_at,released_at,release_reason,rescue_ref,revision) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                "lease-hybrid-active", "repo-shared", hybrid["agentId"], hybrid["id"], "hybrid-a-run", "antigravity", "",
+                "Hybrid Agent", 1, "C:/slots/shared/slot-1", "feat/fresh-lease", "shared", "active",
+                "normal", 3, "Active slot", at, at, at, at, at, None, None, "", 1,
+            ),
+        )
+        c.execute(
+            "INSERT INTO repository_leases(id,repository_id,agent_id,credential_id,run_id,provider,chat_id,holder_label,"
+            "slot_index,worktree_path,branch,mode,state,priority,queue_seq,reason,requested_at,offered_at,acquired_at,"
+            "last_heartbeat_at,expires_at,released_at,release_reason,rescue_ref,revision) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                "lease-hybrid-closed", "repo-stale", hybrid["agentId"], hybrid["id"], "hybrid-a-run", "antigravity", "",
+                "Hybrid Agent", 1, "", "feat/closed", "shared", "released",
+                "normal", 4, "Done", recent_closed, recent_closed, recent_closed, recent_closed, at, recent_closed, "released", "", 2,
+            ),
+        )
+        # Separate run on Road B with an active lease on repo-other-road: must not leak into Road A scoped Live.
+        reports(c, hybrid, "hybrid-b", "item-b", at, repository="repo-other-road")
+        c.execute(
+            "INSERT INTO repository_leases(id,repository_id,agent_id,credential_id,run_id,provider,chat_id,holder_label,"
+            "slot_index,worktree_path,branch,mode,state,priority,queue_seq,reason,requested_at,offered_at,acquired_at,"
+            "last_heartbeat_at,expires_at,released_at,release_reason,rescue_ref,revision) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                "lease-hybrid-b", "repo-other-road", hybrid["agentId"], hybrid["id"], "hybrid-b-run", "antigravity", "",
+                "Hybrid Agent", 1, "", "feat/road-b", "shared", "active",
+                "normal", 5, "Road B", at, at, at, at, at, None, None, "", 1,
+            ),
+        )
+
+        # 3. Distinct agent with fresh participation on repo-shared (wipCap=1) -> overlapCount == 2 and overWipCap == True.
+        reports(c, part_only, "part-shared", "item-a", at, repository="repo-shared")
+        c.execute("UPDATE participation_contexts SET branch='feat/part-shared' WHERE participation_id='part-shared-part'")
+
+    snap = client.get("/api/v1/live").json()
+    agents_by_id = {a["id"]: a for a in snap["agents"]}
+    repos_by_id = {r["id"]: r for r in snap["repositories"]}
+    edges = {(e["agentId"], e["repositoryId"]): e for e in snap["repoEdges"]}
+
+    # Lease-only agent is active/reporting and brings its repository + edge into Live.
+    assert agents_by_id[lease_only["agentId"]]["state"] == "reporting"
+    assert agents_by_id[lease_only["agentId"]]["providers"] == ["antigravity"]
+    assert "repo-lease-only" in repos_by_id
+    assert repos_by_id["repo-lease-only"]["branches"] == ["feat/lease-only"]
+    lo_edge = edges[(lease_only["agentId"], "repo-lease-only")]
+    assert (lo_edge["via"], lo_edge["active"], lo_edge["stale"], lo_edge["branch"], lo_edge["worktreePath"]) == (
+        ["lease"], True, False, "feat/lease-only", "C:/slots/lease-only/slot-1"
+    )
+    assert (lease_only["agentId"], "repo-stale") not in edges
+
+    # Active lease clears staleness on stale participation and preserves lease branch/worktree.
+    hybrid_shared = edges[(hybrid["agentId"], "repo-shared")]
+    assert (hybrid_shared["via"], hybrid_shared["active"], hybrid_shared["stale"], hybrid_shared["branch"], hybrid_shared["worktreePath"]) == (
+        ["participation", "lease"], True, False, "feat/fresh-lease", "C:/slots/shared/slot-1"
+    )
+    # Closed lease does NOT clear staleness on an open stale participation.
+    hybrid_stale = edges[(hybrid["agentId"], "repo-stale")]
+    assert (hybrid_stale["via"], hybrid_stale["active"], hybrid_stale["stale"]) == (["participation", "lease"], True, True)
+
+    # Distinct lease holder + fresh participation holder combine for overlapCount and overWipCap.
+    assert repos_by_id["repo-shared"]["overlapCount"] == 2
+    assert repos_by_id["repo-shared"]["overWipCap"] is True
+    assert repos_by_id["repo-shared"]["branches"] == ["feat/fresh-lease", "feat/part-shared"]
+
+    # Roadmap-scoped Live for Road A excludes Road B's run lease.
+    scoped = client.get("/api/v1/live", params={"roadmapId": "road-a"}).json()
+    assert "repo-other-road" not in {r["id"] for r in scoped["repositories"]}
+    assert (hybrid["agentId"], "repo-shared") in {(e["agentId"], e["repositoryId"]) for e in scoped["repoEdges"]}
+
+
 def test_live_is_person_only(client):
     issued = agent(client, "No live access")
     response = client.get("/api/v1/live", headers={"Authorization": "Bearer " + issued["token"]})

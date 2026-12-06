@@ -467,4 +467,101 @@ describe("liveFilter", () => {
     expect(view.agents.map((a) => a.id)).toEqual(["agent-idle"]);
     expect(view.work).toEqual([]);
   });
+
+  it("hides stale-only repositories under edgeMode='active' until focused, searched, or switched to all", () => {
+    const withStaleRepo: LiveSnapshot = {
+      ...baseSnapshot,
+      repositories: [
+        ...baseSnapshot.repositories,
+        {
+          ...baseSnapshot.repositories[0],
+          id: "repo-stale-only",
+          name: "StaleOnly",
+          activeLeases: 0,
+          queuedLeases: 0,
+          dirtySlots: 0,
+          overWipCap: false,
+        },
+        {
+          ...baseSnapshot.repositories[0],
+          id: "repo-live-slot",
+          name: "LiveSlot",
+          activeLeases: 1,
+          queuedLeases: 0,
+          dirtySlots: 0,
+          overWipCap: false,
+        },
+      ],
+      repoEdges: [
+        ...baseSnapshot.repoEdges,
+        {
+          id: "re-stale-only",
+          agentId: "agent-active",
+          repositoryId: "repo-stale-only",
+          via: ["participation"],
+          branch: "",
+          worktreePath: "",
+          active: true,
+          stale: true,
+          lastAt: "2026-11-24T12:00:00Z",
+        },
+        {
+          id: "re-live-slot",
+          agentId: "agent-active",
+          repositoryId: "repo-live-slot",
+          via: ["participation"],
+          branch: "",
+          worktreePath: "",
+          active: true,
+          stale: true,
+          lastAt: "2026-11-24T12:00:00Z",
+        },
+      ],
+    };
+
+    const baseOpts = {
+      agentScope: "active" as const,
+      showRevoked: false,
+      hideUnconnectedWork: true,
+      hideDoneWork: true,
+      search: "",
+      kpiFilter: null,
+      isolateFocus: false,
+      focus: null,
+      pulse: null,
+    };
+
+    // Under edgeMode="active" unfocused: stale-only repo with no active/contended slot is pruned;
+    // fresh repo and repo with an active lease remain.
+    const activeView = filterLiveSnapshot(withStaleRepo, { ...baseOpts, edgeMode: "active" }).view;
+    expect(activeView.repositories.map((r) => r.id)).toEqual(["repo-active", "repo-live-slot"]);
+
+    // Switching to edgeMode="all" brings the stale-only repo and its edge back.
+    const allView = filterLiveSnapshot(withStaleRepo, { ...baseOpts, edgeMode: "all" }).view;
+    expect(allView.repositories.map((r) => r.id)).toEqual([
+      "repo-active",
+      "repo-stale-only",
+      "repo-live-slot",
+    ]);
+
+    // Focusing the agent also restores its stale-only repository under edgeMode="active".
+    const focusedView = filterLiveSnapshot(withStaleRepo, {
+      ...baseOpts,
+      edgeMode: "active",
+      focus: { kind: "agent", id: "agent-active" },
+    }).view;
+    expect(focusedView.repositories.map((r) => r.id)).toEqual([
+      "repo-active",
+      "repo-stale-only",
+      "repo-live-slot",
+    ]);
+
+    // Text search finds stale-only repositories even under edgeMode="active".
+    const searchedView = filterLiveSnapshot(withStaleRepo, {
+      ...baseOpts,
+      edgeMode: "active",
+      search: "StaleOnly",
+    }).view;
+    expect(searchedView.repositories.map((r) => r.id)).toEqual(["repo-stale-only"]);
+  });
 });

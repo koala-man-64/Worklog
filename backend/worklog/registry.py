@@ -20,7 +20,7 @@ from .common import LIVE_AGENT, AppError, rows_in, text
 from .coordination import CoordinationService, commit_sha, pull_request, repository_holder
 from .discussions import LISTED, DiscussionService, registered_by, registered_chats
 from .dispatch import dispatch_advisories
-from .leases import repository_slot_summaries
+from .leases import HOLDING_STATES, repository_slot_summaries
 from .tickets import TicketService
 
 STALE_AFTER = timedelta(hours=2)
@@ -42,7 +42,7 @@ SNIPPET = 1000
 OVERLAP_IDS = 20
 OVERLAP_LIMIT = 50
 # How an agent came to be tied to a record, in display order.
-VIA = ("participation", "role", "update", "message", "run", "chat")
+VIA = ("participation", "lease", "role", "update", "message", "run", "chat")
 
 
 def _latest(*values: str | None) -> str | None:
@@ -174,6 +174,27 @@ class AgentRegistry:
         providers: dict[str, list[str]] = {}
         for r in c.execute("SELECT DISTINCT agent_id,provider FROM agent_runs" + (where + " AND" if one else " WHERE") + " provider<>'' ORDER BY provider", args):
             providers.setdefault(r["agent_id"], []).append(r["provider"])
+        lease_where, lease_args = (" AND COALESCE(l.agent_id,cc.agent_id)=?", [one]) if one else ("", [])
+        lease_seen: dict[str, str] = {}
+        for r in c.execute(
+            "SELECT COALESCE(l.agent_id,cc.agent_id) AS aid,MAX(l.last_heartbeat_at) AS last "
+            "FROM repository_leases l LEFT JOIN communication_credentials cc ON cc.credential_id=l.credential_id "
+            "WHERE COALESCE(l.agent_id,cc.agent_id) IS NOT NULL AND (l.state IN ('active','offered') OR l.acquired_at IS NOT NULL)"
+            + lease_where + " GROUP BY aid",
+            lease_args,
+        ):
+            lease_seen[r["aid"]] = r["last"]
+        for r in c.execute(
+            "SELECT DISTINCT COALESCE(l.agent_id,cc.agent_id) AS aid,l.provider "
+            "FROM repository_leases l LEFT JOIN communication_credentials cc ON cc.credential_id=l.credential_id "
+            "WHERE COALESCE(l.agent_id,cc.agent_id) IS NOT NULL AND (l.state IN ('active','offered') OR l.acquired_at IS NOT NULL) "
+            "AND l.provider<>''" + lease_where + " ORDER BY l.provider",
+            lease_args,
+        ):
+            found = providers.setdefault(r["aid"], [])
+            if r["provider"] not in found:
+                found.append(r["provider"])
+                found.sort()
         seen = {r[0]: r[1] for r in c.execute("SELECT ar.agent_id,MAX(p.last_seen_at) FROM participations p JOIN agent_runs ar ON ar.id=p.run_id" + (" WHERE ar.agent_id=?" if one else "") + " GROUP BY ar.agent_id", args)}
         updates = {r[0]: r[1] for r in c.execute("SELECT agent_id,MAX(created_at) FROM coordination_updates" + where + " GROUP BY agent_id", args)}
         messages = {r["author_id"]: r for r in c.execute("SELECT author_id,COUNT(*) AS total,MAX(created_at) AS last FROM discussion_messages WHERE author_kind='agent'" + (" AND author_id=?" if one else "") + " GROUP BY author_id", args)}
@@ -183,7 +204,7 @@ class AgentRegistry:
             run, message = runs.get(a["id"]), messages.get(a["id"])
             result.append({
                 "id": a["id"], "label": a["label"], "active": bool(a["active"]), "createdAt": a["created_at"],
-                "lastActivityAt": _latest(run["last"] if run else None, seen.get(a["id"]), updates.get(a["id"]), message["last"] if message else None),
+                "lastActivityAt": _latest(run["last"] if run else None, seen.get(a["id"]), lease_seen.get(a["id"]), updates.get(a["id"]), message["last"] if message else None),
                 "providers": providers.get(a["id"], []),
                 "openRuns": run["open"] if run else 0, "runCount": run["total"] if run else 0,
                 "messageCount": message["total"] if message else 0,
@@ -230,6 +251,13 @@ class AgentRegistry:
             if r["step_id"]:
                 agent.steps.append((r["step_id"], "participation", r["last_seen_at"], current))
             agent.repositories.add(r["repository_id"], "participation", r["last_seen_at"], current)
+        for r in rows_in(c, "SELECT COALESCE(l.agent_id,cc.agent_id) AS aid,l.repository_id,l.state,"
+                            "l.released_at,l.last_heartbeat_at,l.acquired_at,l.offered_at,l.requested_at "
+                            "FROM repository_leases l LEFT JOIN communication_credentials cc ON cc.credential_id=l.credential_id "
+                            "WHERE (l.state IN ('active','offered') OR l.acquired_at IS NOT NULL) "
+                            "AND COALESCE(l.agent_id,cc.agent_id) IN ({})", tied):
+            at = _latest(r["released_at"], r["last_heartbeat_at"], r["acquired_at"], r["offered_at"], r["requested_at"])
+            tied[r["aid"]].repositories.add(r["repository_id"], "lease", at, r["state"] in HOLDING_STATES)
         for r in rows_in(c, "SELECT u.agent_id,u.item_id,u.created_at,ur.repository_id FROM coordination_updates u "
                             "LEFT JOIN coordination_update_repositories ur ON ur.update_id=u.id WHERE u.agent_id IN ({})", tied):
             agent = tied[r["agent_id"]]
@@ -756,7 +784,27 @@ class AgentRegistry:
                                     "matchedBy": "url" if url else "number" if kind == "pr" else "sha"})
             elif kind == "branch":
                 branch = self._branch_key(value)
-                if branch and participations("pc.branch=?", [branch], "branch"):
+                hits = participations("pc.branch=?", [branch], "branch") if branch else 0
+                if branch:
+                    lease_where = "l.branch=? AND (l.state IN ('active','offered') OR l.acquired_at IS NOT NULL)" + (
+                        " AND l.repository_id=?" if repository_id else ""
+                    )
+                    lease_rows = c.execute(
+                        "SELECT COALESCE(l.agent_id,cc.agent_id) AS aid,l.repository_id,r.name,l.branch,"
+                        "l.worktree_path,l.caller_worktree_path,l.state,l.released_at,l.last_heartbeat_at,"
+                        "l.acquired_at,l.offered_at,l.requested_at FROM repository_leases l "
+                        "LEFT JOIN communication_credentials cc ON cc.credential_id=l.credential_id "
+                        "JOIN repositories r ON r.id=l.repository_id WHERE " + lease_where +
+                        " ORDER BY COALESCE(l.last_heartbeat_at,l.acquired_at,l.requested_at) DESC,l.id DESC LIMIT ?",
+                        [branch, *([repository_id] if repository_id else []), TIE_LIMIT],
+                    ).fetchall()
+                    for r in lease_rows:
+                        at = _latest(r["released_at"], r["last_heartbeat_at"], r["acquired_at"], r["offered_at"], r["requested_at"])
+                        relate(r["aid"], "branch", repositoryId=r["repository_id"], repositoryName=r["name"],
+                               branch=r["branch"], checkoutPath="", worktreePath=r["caller_worktree_path"] or r["worktree_path"],
+                               at=at, current=r["state"] in HOLDING_STATES)
+                    hits += len(lease_rows)
+                if branch and hits:
                     matches.append({"kind": "branch", "id": branch, "label": branch, "matchedBy": "branch"})
             elif kind == "path":
                 key = self._path_key(value)
@@ -769,6 +817,26 @@ class AgentRegistry:
                         if held and (key == held or key.startswith(held + "/")):
                             hits += participations(f"pc.participation_id=? AND pc.{column}=?", [r["participation_id"], r[column]], "checkout")
                             break
+                lease_path_where = "(l.state IN ('active','offered') OR l.acquired_at IS NOT NULL) AND (l.worktree_path<>'' OR COALESCE(l.caller_worktree_path,'')<>'')" + (
+                    " AND l.repository_id=?" if repository_id else ""
+                )
+                for r in c.execute(
+                    "SELECT COALESCE(l.agent_id,cc.agent_id) AS aid,l.repository_id,r.name,l.branch,"
+                    "l.worktree_path,l.caller_worktree_path,l.state,l.released_at,l.last_heartbeat_at,"
+                    "l.acquired_at,l.offered_at,l.requested_at FROM repository_leases l "
+                    "LEFT JOIN communication_credentials cc ON cc.credential_id=l.credential_id "
+                    "JOIN repositories r ON r.id=l.repository_id WHERE " + lease_path_where +
+                    " ORDER BY COALESCE(l.last_heartbeat_at,l.acquired_at,l.requested_at) DESC,l.id DESC LIMIT ?",
+                    [*([repository_id] if repository_id else []), TIE_LIMIT],
+                ):
+                    worktree = r["caller_worktree_path"] or r["worktree_path"]
+                    held = self._path_key(worktree)
+                    if held and (key == held or key.startswith(held + "/")):
+                        at = _latest(r["released_at"], r["last_heartbeat_at"], r["acquired_at"], r["offered_at"], r["requested_at"])
+                        relate(r["aid"], "checkout", repositoryId=r["repository_id"], repositoryName=r["name"],
+                               branch=r["branch"], checkoutPath="", worktreePath=worktree,
+                               at=at, current=r["state"] in HOLDING_STATES)
+                        hits += 1
                 # A registration names no repository, so --repo leaves registrations out.
                 for r in [] if repository_id else c.execute(
                         "SELECT cc.agent_id,cc.directory,cr.created_at FROM communication_credentials cc "
@@ -900,11 +968,16 @@ class AgentRegistry:
                 "SELECT id,discussion_id,author_id,author_label,author_kind,created_at,substr(text,1,?) AS text "
                 "FROM discussion_messages WHERE discussion_id=? AND author_id<>? AND id<>? ORDER BY created_at DESC,id DESC LIMIT ?",
                 (SNIPPET + 1, discussion, caller, opening[0] if opening else "", limit))]
-            # Reporting there now: unreleased participation in the repository, and not stale.
+            # Reporting there now: unreleased participation not stale, or holding a checkout lease.
             reporting[repository] = {r["agent_id"] for r in c.execute(
                 "SELECT ar.agent_id,p.last_seen_at FROM participations p JOIN agent_runs ar ON ar.id=p.run_id "
                 "JOIN participation_contexts pc ON pc.participation_id=p.id "
-                "WHERE p.released_at IS NULL AND pc.repository_id=?", (repository,)) if not _stale(r["last_seen_at"])}
+                "WHERE p.released_at IS NULL AND pc.repository_id=?", (repository,)) if not _stale(r["last_seen_at"])} | {
+                r["aid"] for r in c.execute(
+                    "SELECT COALESCE(l.agent_id,cc.agent_id) AS aid FROM repository_leases l "
+                    "LEFT JOIN communication_credentials cc ON cc.credential_id=l.credential_id "
+                    "WHERE l.repository_id=? AND l.state IN ('active','offered') "
+                    "AND COALESCE(l.agent_id,cc.agent_id) IS NOT NULL", (repository,))}
         agent_ids |= {m["author_id"] for _, m in posted if m["author_kind"] == "agent"}
 
         # Other open threads tagged with any of the records, where someone besides the caller wrote.

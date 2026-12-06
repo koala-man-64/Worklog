@@ -286,3 +286,43 @@ def test_the_cli_tracks_the_registered_chat_on_a_roadmap_step(tmp_path, monkeypa
         # The credential issued in Settings tracks nothing, and says what to do instead.
         assert cli.main(["agent", "chats", "track", "--roadmap", roadmap["id"], "--request-id", "track-shared-1"]) == 1
         assert "HTTP 403 agent_scope" in capsys.readouterr().err
+
+
+def test_participation_propagates_repositories_to_tracked_chats_and_track_accepts_repos(client, agent_http):
+    _, _, token = enroll(client, agent_http)
+    roadmap, (parse, tokenize, _) = plan(client)
+    repo_a = ok(write(client, "POST", "/repositories", {"name": "Repo A"}))
+    repo_b = ok(write(client, "POST", "/repositories", {"name": "Repo B"}))
+    run = ok(write(agent_http, "POST", "/agent-runs", {"clientRunKey": "run-repos", "displayName": "Repo run"}, token))
+
+    # First participation creates the roadmap tracked chat with Repo A attached.
+    ok(write(
+        agent_http,
+        "POST",
+        "/participations",
+        {"runId": run["id"], "stepId": parse, "contexts": [{"repositoryId": repo_a["id"]}]},
+        token,
+    ))
+    [tracked] = chats_on(client, "roadmap", roadmap["id"])
+    assert tracked["stepIds"] == [parse]
+    assert tracked["repositoryIds"] == [repo_a["id"]]
+
+    # Second participation on another step of the same roadmap adds both the step and Repo B.
+    ok(write(
+        agent_http,
+        "POST",
+        "/participations",
+        {"runId": run["id"], "stepId": tokenize, "contexts": [{"repositoryId": repo_b["id"]}]},
+        token,
+    ))
+    [updated] = chats_on(client, "roadmap", roadmap["id"])
+    assert set(updated["stepIds"]) == {parse, tokenize}
+    assert set(updated["repositoryIds"]) == {repo_a["id"], repo_b["id"]}
+
+    # Explicit POST /chats/track on a work item also accepts and accumulates repositoryIds.
+    item = ok(write(client, "POST", "/work-items", {"title": "Item with repos"}))
+    first = ok(track(agent_http, token, ownerType="item", ownerId=item["id"], repositoryIds=[repo_a["id"]]))
+    assert (first["created"], first["repositoryIds"]) == (True, [repo_a["id"]])
+    second = ok(track(agent_http, token, ownerType="item", ownerId=item["id"], repositoryIds=[repo_b["id"], repo_a["id"]]))
+    assert second["created"] is False
+    assert set(second["repositoryIds"]) == {repo_a["id"], repo_b["id"]}

@@ -19,7 +19,7 @@ from . import antigravity_sessions, proposal_targets, support
 from .active_sessions import ORDER
 from .common import LIVE_AGENT, AppError, now
 from .discussions import DiscussionService, waiting_records, waiting_threads
-from .leases import repository_slot_summaries
+from .leases import HOLDING_STATES, repository_slot_summaries
 from .transcripts import TranscriptReader
 
 STALE_AFTER = timedelta(hours=2)
@@ -48,7 +48,7 @@ def brief(value: str | None) -> str:
 
 STATE_RANK = {"working": 0, "waiting": 1, "reporting": 2, "stale": 3, "idle": 4, "revoked": 5}
 WORK_VIA = ("participation", "role", "chat", "proposal", "discussion")
-REPO_VIA = ("participation", "chat", "update")
+REPO_VIA = ("participation", "lease", "chat", "update")
 COMM_RANK = {"role_offer": 0, "shared_thread": 1, "sponsorship": 2}
 PULSE_RANK = {
     "update": 0,
@@ -272,6 +272,28 @@ class LiveService:
             for r in c.execute("SELECT rowid AS _rowid,id FROM agent_chats")
         }
         session_ties = support.session_ties(c, found_sessions)
+
+        lease_sql = (
+            "SELECT l.rowid AS _rowid,l.id,l.repository_id,COALESCE(l.agent_id,cc.agent_id) AS agent_id,"
+            "l.run_id,l.provider,l.branch,l.worktree_path,l.caller_worktree_path,l.state,"
+            "l.requested_at,l.offered_at,l.acquired_at,l.last_heartbeat_at,l.released_at "
+            "FROM repository_leases l "
+            "LEFT JOIN communication_credentials cc ON cc.credential_id=l.credential_id "
+            "WHERE COALESCE(l.agent_id,cc.agent_id) IS NOT NULL "
+            "AND (l.state IN ('active','offered') OR l.acquired_at IS NOT NULL)"
+        )
+        if include_idle:
+            leases = [dict(r) for r in c.execute(lease_sql)]
+        else:
+            leases = [
+                dict(r)
+                for r in c.execute(
+                    lease_sql
+                    + " AND (l.state IN ('active','offered') OR "
+                    "COALESCE(l.released_at,l.last_heartbeat_at,l.acquired_at,l.offered_at,l.requested_at)>=?)",
+                    ((cutoff_dt - timedelta(days=1)).isoformat(),),
+                )
+            ]
 
         proposals: list[dict] = []
         proposal_ties: dict[str, set[tuple[str, str]]] = {}
@@ -767,6 +789,9 @@ class LiveService:
         for session in session_ties:
             for agent in session["agents"]:
                 sessions_by_agent[agent["id"]].append(session)
+        leases_by_agent: dict[str, list[dict]] = defaultdict(list)
+        for lease in leases:
+            leases_by_agent[lease["agent_id"]].append(lease)
 
         sponsors: dict[str, tuple[str, str]] = {}
         for row in c.execute(
@@ -823,9 +848,12 @@ class LiveService:
                 if _parse(r["created_at"]) is not None
                 and _parse(r["created_at"]) >= datetime.now(UTC) - STALE_AFTER
             ]
+            holding_leases = [
+                lease for lease in leases_by_agent[aid] if lease["state"] in HOLDING_STATES
+            ]
             if not bool(agent["active"]):
                 declared = "revoked"
-            elif fresh_parts or recent_runs:
+            elif fresh_parts or recent_runs or holding_leases:
                 declared = "reporting"
             elif open_parts:
                 declared = "stale"
@@ -859,7 +887,10 @@ class LiveService:
             else:
                 state = "idle"
             providers = sorted(
-                {str(r["provider"]) for r in runs_by_agent[aid] if r["provider"]},
+                {
+                    *(str(r["provider"]) for r in runs_by_agent[aid] if r["provider"]),
+                    *(str(lease["provider"]) for lease in leases_by_agent[aid] if lease["provider"]),
+                },
                 key=lambda provider: (provider.casefold(), provider),
             )
             model = next(
@@ -886,6 +917,16 @@ class LiveService:
                 *[m["created_at"] for m in messages_by_agent[aid]],
                 *[p["updated_at"] for p in proposals_by_agent[aid]],
                 *[ch["updatedAt"] for ch in visible_chats],
+                *[
+                    _latest(
+                        lease["released_at"],
+                        lease["last_heartbeat_at"],
+                        lease["acquired_at"],
+                        lease["offered_at"],
+                        lease["requested_at"],
+                    )
+                    for lease in leases_by_agent[aid]
+                ],
             )
             sponsor = sponsors.get(aid)
             live = bool(agent["active"])
@@ -1007,20 +1048,54 @@ class LiveService:
                     "via": set(),
                     "active": False,
                     "stale": True,
+                    "_activeFresh": False,
+                    "_anyFresh": False,
                     "lastAt": None,
                     "branch": "",
                     "worktree": "",
+                    "_ctxRank": -1,
                     "chats": set(),
                 },
             )
             edge["via"].add(via)
             edge["active"] = bool(edge["active"] or active)
-            edge["stale"] = bool(edge["stale"] and stale)
+            if active and not stale:
+                edge["_activeFresh"] = True
+            if not stale:
+                edge["_anyFresh"] = True
+            edge["stale"] = (
+                not edge["_activeFresh"] if edge["active"] else not edge["_anyFresh"]
+            )
             edge["lastAt"] = _latest(edge["lastAt"], at)
             if chat:
                 edge["chats"].add(chat)
-            if active or not edge["branch"]:
-                edge["branch"], edge["worktree"] = branch, worktree
+            # Prefer non-empty branch/worktree from a fresh active source over stale/inactive ones;
+            # never clobber a known branch or worktree with an empty string.
+            if branch or worktree:
+                rank = 2 if (active and not stale) else (1 if active else 0)
+                if rank >= edge["_ctxRank"]:
+                    if branch:
+                        edge["branch"] = branch
+                    if worktree:
+                        edge["worktree"] = worktree
+                    edge["_ctxRank"] = rank
+
+        run_parts: dict[str, list[dict]] = defaultdict(list)
+        for participation in participations:
+            run_parts[participation["run_id"]].append(participation)
+
+        def lease_in_scope(lease: dict) -> bool:
+            if scoped is None:
+                return True
+            if lease["agent_id"] not in scope_tied:
+                return False
+            linked_parts = run_parts.get(lease["run_id"]) if lease["run_id"] else None
+            if linked_parts:
+                return any(
+                    p["item_id"] in included_work_ids or p["step_id"] in included_work_ids
+                    for p in linked_parts
+                )
+            return True
 
         for participation in participations:
             if scoped is not None and participation["item_id"] not in included_work_ids and participation["step_id"] not in included_work_ids:
@@ -1041,6 +1116,33 @@ class LiveService:
                     context["branch"],
                     context["worktree_path"] or context["checkout_path"],
                 )
+        for lease in leases:
+            if not lease_in_scope(lease):
+                continue
+            holding = lease["state"] in HOLDING_STATES
+            at = _latest(
+                lease["released_at"],
+                lease["last_heartbeat_at"],
+                lease["acquired_at"],
+                lease["offered_at"],
+                lease["requested_at"],
+            )
+            parsed_at = _parse(at)
+            lease_stale = (
+                False
+                if holding
+                else (parsed_at is None or parsed_at < datetime.now(UTC) - STALE_AFTER)
+            )
+            add_repo(
+                lease["agent_id"],
+                lease["repository_id"],
+                "lease",
+                at,
+                active=holding,
+                stale=lease_stale,
+                branch=lease["branch"],
+                worktree=lease["caller_worktree_path"] or lease["worktree_path"],
+            )
         for chat in chats:
             if not chat_in_scope(chat):
                 continue
@@ -1133,6 +1235,14 @@ class LiveService:
                     open_branches[context["repository_id"]].add(context["branch"])
                 if parsed_seen is not None and parsed_seen >= datetime.now(UTC) - STALE_AFTER:
                     overlap_by_repo[context["repository_id"]].add(participation["agent_id"])
+        for lease in leases:
+            if lease["state"] not in HOLDING_STATES or not lease_in_scope(lease):
+                continue
+            if lease["repository_id"] not in include_repo_ids:
+                continue
+            if lease["branch"]:
+                open_branches[lease["repository_id"]].add(lease["branch"])
+            overlap_by_repo[lease["repository_id"]].add(lease["agent_id"])
         repo_nodes: list[dict] = []
         for rid in include_repo_ids:
             repository = repos[rid]
@@ -1794,7 +1904,9 @@ class LiveService:
         def tied(edge: dict) -> bool:
             """Whether an agent's tie still holds: it stands, the agent acted on it inside the
             window, or one of its chats runs. A chat's tie counts as active only while it runs."""
-            edge["active"] = bool(edge["active"] or any(chat in running for chat in edge["_chats"]))
+            if any(chat in running for chat in edge["_chats"]):
+                edge["active"] = True
+                edge["stale"] = False
             return bool(edge["active"] or recent(edge["lastAt"]))
 
         # The draft holds only candidates, already narrowed to a chosen roadmap's agents.
