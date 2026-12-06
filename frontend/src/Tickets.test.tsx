@@ -417,7 +417,8 @@ it("pages back to earlier ticket comments and persists comment drafts across rem
 
   // Unsaved comment text survives leaving and reopening the ticket.
   const box = screen.getByRole("textbox", { name: "Add a comment" });
-  await user.type(box, "Draft note kept on reload");
+  await user.click(box);
+  await user.paste("Draft note kept on reload");
   view.unmount();
 
   show(<Tickets selected={ID} />);
