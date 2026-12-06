@@ -194,7 +194,6 @@ export function DiscussionThread({
         )}
       </div>
       <div className="discussion-reply" ref={replyPanel}>
-        <h3>Reply</h3>
         {replyingTo && (
           <div className="toolbar compact">
             <span>Replying to {replyingTo.authorLabel}</span>
