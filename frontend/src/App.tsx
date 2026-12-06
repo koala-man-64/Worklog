@@ -311,7 +311,7 @@ export default function App() {
           ) : page === "agents" ? (
             <Agents key={id ?? "list"} selected={id} />
           ) : page === "live" ? (
-            <Live />
+            <Live openRoadmapId={id} />
           ) : page === "chats" ? (
             <Chats selected={id} />
           ) : page === "approvals" && id ? (

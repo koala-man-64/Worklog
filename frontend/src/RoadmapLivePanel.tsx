@@ -348,7 +348,7 @@ function LiveTabBody({
         >
           {paused ? "Resume live updates" : "Pause live updates"}
         </button>
-        <a href={`#roadmaps/${roadmapId}/live`}>Open full Live</a>
+        <a href={`#live/${roadmapId}`}>Open full Live</a>
       </div>
       {selectedStepId && (
         <div className="roadmap-live-scope">

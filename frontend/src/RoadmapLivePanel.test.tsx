@@ -468,7 +468,7 @@ it("links the full view and hides on request", async () => {
   expect(panel()).toHaveAttribute("id", "live-panel");
   expect(
     within(panel()).getByRole("link", { name: "Open full Live" }),
-  ).toHaveAttribute("href", `#roadmaps/${ROAD}/live`);
+  ).toHaveAttribute("href", `#live/${ROAD}`);
   await userEvent.click(
     within(panel()).getByRole("button", { name: "Hide Live panel" }),
   );

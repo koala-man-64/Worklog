@@ -345,18 +345,26 @@ test("live shows agents taking work, overlapping on repositories and communicati
   await expect(panel.getByText("Overlap: 2 agents")).toBeVisible();
   await expect(panel.getByRole("link", { name: quietTitle })).toHaveCount(0);
 
-  await page
-    .getByRole("navigation", { name: "Roadmap views" })
-    .getByRole("link", { name: "Live", exact: true })
-    .click();
-  await expect(page).toHaveURL(new RegExp(`#roadmaps/${roadmap.id}/live$`));
+  // The panel is the roadmap's one Live: no view of its own, and the old address shows the panel.
   await expect(
-    page.getByRole("button", { name: "Filter by roadmap trees" }),
+    page
+      .getByRole("navigation", { name: "Roadmap views" })
+      .getByRole("link", { name: "Live", exact: true }),
   ).toHaveCount(0);
-  await expect(page.getByText("Overlap: 2 agents")).toBeVisible();
-  // The Live tab is the whole of it, so the panel steps aside there.
+  await panel.getByRole("button", { name: "Hide Live panel" }).click();
   await expect(panel).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Live panel" })).toHaveCount(0);
+  await page.goto(`/#roadmaps/${roadmap.id}/live`);
+  await expect(page).toHaveURL(new RegExp(`#roadmaps/${roadmap.id}$`));
+  await expect(panel.getByText("Overlap: 2 agents")).toBeVisible();
+  // The full Live page is a click away, on this roadmap.
+  await panel
+    .getByRole("link", { name: "Open full Live", exact: true })
+    .click();
+  await expect(page).toHaveURL(/#live$/);
+  await expect(
+    page.getByTitle(`Remove roadmap tree: ${roadmapTitle}`),
+  ).toBeVisible();
+  await expect(page.getByText("Overlap: 2 agents")).toBeVisible();
 
   // On Outline, Step details sits in a tab of the Live panel beside the plan.
   await page.goto(`/#roadmaps/${roadmap.id}/outline`);

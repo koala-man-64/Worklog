@@ -620,6 +620,21 @@ describe("Live", () => {
     expect(screen.getByText("Visualize agent work", { selector: ".live-card h3" })).toBeInTheDocument();
   });
 
+  it("opens on the roadmap its address names, as picking it would, and leaves the address #live", () => {
+    location.hash = "#live/road-1";
+    render(<Live openRoadmapId="road-1" />);
+    expect(lastRead("/live?")?.[0]).toBe(
+      "/live?windowMinutes=60&includeIdle=false&includeRevoked=false&roadmapId=road-1",
+    );
+    // The tree shows as a chosen filter the person can remove, with the picker still there.
+    expect(screen.getByRole("button", { name: /Ship Worklog/ })).toHaveAttribute(
+      "title",
+      "Remove roadmap tree: Ship Worklog",
+    );
+    expect(screen.getByRole("button", { name: "Filter by roadmap trees" })).toBeInTheDocument();
+    expect(location.hash).toBe("#live");
+  });
+
   it("pins embedded mode to its roadmap without a selector", () => {
     render(<Live roadmapId="road-pinned" embedded />);
     expect(screen.queryByRole("button", { name: "Filter by roadmap trees" })).not.toBeInTheDocument();

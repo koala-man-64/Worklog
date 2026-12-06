@@ -59,7 +59,6 @@ import {
 } from "./RoadmapExecution";
 import { RepositoryBadges, RepositoryPicker } from "./RepositoryControls";
 import { Discussions } from "./Discussions";
-import { Live } from "./Live";
 import { RoadmapLivePanel, type RoadmapPanelTab } from "./RoadmapLivePanel";
 import { StepSessions } from "./StepSessions";
 import {
@@ -315,7 +314,6 @@ const VIEWS = [
   { id: "questions", label: "Questions and decisions" },
   { id: "chats", label: "Chats" },
   { id: "discussions", label: "Discussions" },
-  { id: "live", label: "Live" },
   { id: "material", label: "Material" },
   { id: "history", label: "History" },
 ] as const;
@@ -371,7 +369,10 @@ export function RoadmapDetail({
   chat?: string;
 }) {
   const named = VIEWS.find((v) => v.id === sub)?.id;
-  const step = named ? undefined : sub;
+  // The roadmap's Live view is gone; Live shows in its docked panel. Its old address opens the
+  // roadmap with the panel showing.
+  const oldLiveAddress = sub === "live";
+  const step = named || oldLiveAddress ? undefined : sub;
   const addressed: View = named ?? (step ? "outline" : "status");
   // Read again while open: agents make steps Active (and stop) without anyone touching the page. The
   // view is not remounted for another roadmap, so its answer must never stand in for this one.
@@ -471,6 +472,13 @@ export function RoadmapDetail({
       ?.scrollIntoView?.({ block: "nearest" });
     detailRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [step, loaded]);
+  // The old Live address shows the panel, as its toggle would, and gives way to the roadmap's own.
+  useEffect(() => {
+    if (!oldLiveAddress) return;
+    setLiveOpenState(true);
+    localStore.write(LIVE_PANEL_KEY, "open");
+    location.replace(viewAddress(id, "status"));
+  }, [oldLiveAddress, id]);
   // The structure editor and step details share a tab in the right panel on Outline. Another view
   // closes the editor (keeping its draft); opening a step opens that tab.
   const currentRouteKey = `${id}:${sub ?? ""}`;
@@ -1155,8 +1163,7 @@ export function RoadmapDetail({
     </>
   );
   const shown = VIEWS.find((v) => v.id === view)!;
-  const showLive =
-    view !== "live" && (liveOpen || (view === "outline" && outlinePanelOpen));
+  const showLive = liveOpen || (view === "outline" && outlinePanelOpen);
   const liveMainMin = view === "outline" ? OUTLINE_MIN : LIVE_MAIN_MIN;
   const outlineDetailTab =
     view === "outline"
@@ -1296,24 +1303,22 @@ export function RoadmapDetail({
             >
               {editing ? "Close editor" : "Edit structure"}
             </button>
-            {/* The Live tab shows all of it; elsewhere Live can sit beside the view. */}
-            {view !== "live" && (
-              <button
-                aria-pressed={showLive}
-                aria-controls={showLive ? livePanelId : undefined}
-                onClick={() => {
-                  if (showLive) {
-                    setLiveOpen(false);
-                    setOutlinePanelOpen(false);
-                  } else {
-                    setLiveOpen(true);
-                    if (view === "outline") setLiveTab("live");
-                  }
-                }}
-              >
-                Live panel
-              </button>
-            )}
+            {/* Live sits beside the view, the one place a roadmap shows it. */}
+            <button
+              aria-pressed={showLive}
+              aria-controls={showLive ? livePanelId : undefined}
+              onClick={() => {
+                if (showLive) {
+                  setLiveOpen(false);
+                  setOutlinePanelOpen(false);
+                } else {
+                  setLiveOpen(true);
+                  if (view === "outline") setLiveTab("live");
+                }
+              }}
+            >
+              Live panel
+            </button>
             <button
               onClick={() =>
                 action.mutate(() =>
@@ -1647,8 +1652,6 @@ export function RoadmapDetail({
                 roadmap={{ id: road.id, title: road.title }}
                 selected={chat}
               />
-            ) : view === "live" ? (
-              <Live roadmapId={id} embedded />
             ) : (
               <div
                 className="pane roadmap-view"
