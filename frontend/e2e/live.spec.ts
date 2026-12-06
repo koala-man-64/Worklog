@@ -325,6 +325,8 @@ test("live shows agents taking work, overlapping on repositories and communicati
     page.getByRole("heading", { name: "Active connections", exact: true }),
   ).toBeVisible();
 
+  // A window 900 px tall or more, where the panel starts open.
+  await page.setViewportSize({ width: 1280, height: 960 });
   await page.goto(`/#roadmaps/${roadmap.id}`);
   // Beside the roadmap's other views, its Live sits in a panel: each agent with its work and
   // repository, and nothing nobody works on.
@@ -408,6 +410,19 @@ test("live shows agents taking work, overlapping on repositories and communicati
     page.getByRole("region", { name: "Plan outline" }),
   ).toBeVisible();
   const toggle = page.getByRole("button", { name: "Live panel" });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(panel).toHaveCount(0);
+  await toggle.click();
+  await expect(
+    panel.getByRole("link", { name: builderLabel, exact: true }),
+  ).toBeVisible();
+
+  // In a shorter window it starts hidden, leaving the view the height, though it was left open.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.reload();
+  await expect(
+    page.getByRole("region", { name: "Plan outline" }),
+  ).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(panel).toHaveCount(0);
   await toggle.click();

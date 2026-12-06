@@ -78,6 +78,13 @@ const view = (step?: string) =>
       <RoadmapDetail id={ROADMAP} step={step} />
     </QueryClientProvider>,
   );
+/** The outline's filters, in the Filters menu above it, opened if it is not. */
+async function outlineFilters(scope: HTMLElement = document.body) {
+  const button = within(scope).getByRole("button", { name: /^Filters/ });
+  if (button.getAttribute("aria-expanded") !== "true")
+    await userEvent.click(button);
+  return within(scope).getByRole("dialog", { name: "Filter outline" });
+}
 
 it("collapses and expands a step's sub-steps, only for steps that have them", async () => {
   view("outline");
@@ -127,7 +134,9 @@ it("collapses the sections whose steps are all done, keeping the rest as they ar
   const first = view("outline");
   await screen.findByText("Child");
   await userEvent.click(
-    screen.getByRole("checkbox", { name: "Hide done steps" }),
+    within(await outlineFilters()).getByRole("checkbox", {
+      name: "Hide done steps",
+    }),
   );
   expect(await screen.findByText("Released")).toBeVisible();
   const collapseDone = screen.getByRole("button", { name: "Collapse done" });
@@ -287,7 +296,9 @@ it("shows retired steps at their places in the outline only when asked", async (
   await within(outline).findByText("Child");
   expect(within(outline).queryByText("Old idea")).toBeNull();
   await userEvent.click(
-    within(outline).getByRole("checkbox", { name: "Hide done steps" }),
+    within(await outlineFilters(outline)).getByRole("checkbox", {
+      name: "Hide done steps",
+    }),
   );
   await userEvent.click(
     within(outline).getByRole("checkbox", { name: "Show retired steps" }),
@@ -886,15 +897,19 @@ it("hides done and parked steps by default in the outline, remembers toggles, an
 
   const first = view("outline");
   const outline = await screen.findByRole("region", { name: "Plan outline" });
-  const hideDone = within(outline).getByRole("checkbox", {
-    name: "Hide done steps",
-  });
-  const hideParked = within(outline).getByRole("checkbox", {
-    name: "Hide parked steps",
-  });
-  // Both done and parked steps are hidden by default.
-  expect(hideDone).toBeChecked();
-  expect(hideParked).toBeChecked();
+  // Both done and parked steps are hidden by default, and Filters counts them.
+  expect(
+    within(outline).getByRole("button", { name: "Filters, 2 on" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  const filters = await outlineFilters(outline);
+  expect(
+    within(filters).getByRole("checkbox", { name: "Hide done steps" }),
+  ).toBeChecked();
+  expect(
+    within(filters).getByRole("checkbox", { name: "Hide parked steps" }),
+  ).toBeChecked();
+  await userEvent.keyboard("{Escape}");
+  expect(within(outline).queryByRole("dialog")).toBeNull();
   expect(within(outline).queryByText("Done child")).toBeNull();
   expect(within(outline).queryByText("Solo done")).toBeNull();
   expect(within(outline).queryByText("Shipped")).toBeNull();
@@ -922,8 +937,19 @@ it("hides done and parked steps by default in the outline, remembers toggles, an
   expect(within(outline).getByText("Child")).toBeVisible();
 
   // Toggling off Hide done and Hide parked reveals them and persists.
-  await userEvent.click(hideDone);
-  await userEvent.click(hideParked);
+  await userEvent.click(
+    within(await outlineFilters(outline)).getByRole("checkbox", {
+      name: "Hide done steps",
+    }),
+  );
+  await userEvent.click(
+    within(await outlineFilters(outline)).getByRole("checkbox", {
+      name: "Hide parked steps",
+    }),
+  );
+  expect(
+    within(outline).getByRole("button", { name: "Filters" }),
+  ).toBeInTheDocument();
   expect(within(outline).getByText("Done child")).toBeVisible();
   expect(within(outline).getByText("Solo done")).toBeVisible();
   expect(within(outline).getByText("Shipped")).toBeVisible();
@@ -934,25 +960,26 @@ it("hides done and parked steps by default in the outline, remembers toggles, an
   first.unmount();
   const second = view("outline");
   const reopened = await screen.findByRole("region", { name: "Plan outline" });
+  const refilter = await outlineFilters(reopened);
   expect(
-    within(reopened).getByRole("checkbox", { name: "Hide done steps" }),
+    within(refilter).getByRole("checkbox", { name: "Hide done steps" }),
   ).not.toBeChecked();
   expect(
-    within(reopened).getByRole("checkbox", { name: "Hide parked steps" }),
+    within(refilter).getByRole("checkbox", { name: "Hide parked steps" }),
   ).not.toBeChecked();
   expect(within(reopened).getByText("Solo done")).toBeVisible();
   expect(within(reopened).getByText("Parked leaf")).toBeVisible();
 
   // Re-hiding and clicking Clear filters shows everything again.
   await userEvent.click(
-    within(reopened).getByRole("checkbox", { name: "Hide done steps" }),
+    within(refilter).getByRole("checkbox", { name: "Hide done steps" }),
   );
   expect(within(reopened).queryByText("Solo done")).toBeNull();
   await userEvent.click(
-    within(reopened).getByRole("button", { name: "Clear filters" }),
+    within(refilter).getByRole("button", { name: "Clear filters" }),
   );
   expect(
-    within(reopened).getByRole("checkbox", { name: "Hide done steps" }),
+    within(refilter).getByRole("checkbox", { name: "Hide done steps" }),
   ).not.toBeChecked();
   expect(within(reopened).getByText("Solo done")).toBeVisible();
   second.unmount();
@@ -992,7 +1019,9 @@ it("shows an empty message when Hide done/parked hides every step, and handles r
 
   // Combined with another filter that matches nothing, shows the filter empty state.
   await userEvent.click(
-    within(outline).getByRole("checkbox", { name: "Multi-repo leaves only" }),
+    within(await outlineFilters(outline)).getByRole("checkbox", {
+      name: "Multi-repo leaves only",
+    }),
   );
   expect(
     within(outline).getByText("No steps match the current filters."),

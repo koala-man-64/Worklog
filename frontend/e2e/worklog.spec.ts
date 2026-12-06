@@ -115,9 +115,19 @@ test("roadmap immutable revisions and mobile navigation", async ({ page }) => {
     page.getByText("First safe step", { exact: true }),
   ).toBeVisible();
   const views = page.getByRole("navigation", { name: "Roadmap views" });
+  // On a phone the views past the tab row are under More.
+  const openView = async (name: string) => {
+    const tab = views.getByRole("link", { name, exact: true });
+    if (await tab.isVisible()) return tab.click();
+    await views.getByRole("button", { name: /^More views/ }).click();
+    await page
+      .getByRole("dialog", { name: "More views" })
+      .getByRole("link", { name, exact: true })
+      .click();
+  };
   const fits = () =>
     page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-  await views.getByRole("link", { name: "Status", exact: true }).click();
+  await openView("Status");
   await expect(
     page
       .getByRole("region", { name: "Status" })
@@ -125,7 +135,7 @@ test("roadmap immutable revisions and mobile navigation", async ({ page }) => {
   ).toBeVisible();
   expect(await fits()).toBeTruthy();
   // A chat tracked from the roadmap's Chats view opens there, beside the list.
-  await views.getByRole("link", { name: "Chats", exact: true }).click();
+  await openView("Chats");
   const chatList = page.getByRole("region", {
     name: "Agent chats",
     exact: true,
@@ -147,7 +157,7 @@ test("roadmap immutable revisions and mobile navigation", async ({ page }) => {
   ).toBeVisible();
   expect(await fits()).toBeTruthy();
   // A post from the roadmap's Discussions view is tagged with the roadmap, so it lists there.
-  await views.getByRole("link", { name: "Discussions", exact: true }).click();
+  await openView("Discussions");
   await page.getByRole("button", { name: "New post", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Post message", exact: true })
@@ -162,7 +172,7 @@ test("roadmap immutable revisions and mobile navigation", async ({ page }) => {
       .getByRole("link", { name: /Who reviews the plan\?/ }),
   ).toBeVisible();
   expect(await fits()).toBeTruthy();
-  await views.getByRole("link", { name: "History", exact: true }).click();
+  await openView("History");
   await expect(page.getByText("Version 2", { exact: true })).toBeVisible();
   expect(await fits()).toBeTruthy();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
@@ -954,7 +964,8 @@ test("the sidebar and plan outline resize by drag and keep their widths", async 
   baseURL,
 }) => {
   const origin = new URL(baseURL!).origin;
-  await page.setViewportSize({ width: 1280, height: 800 });
+  // Tall enough that the Live panel starts open.
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Today", exact: true }),
@@ -1141,6 +1152,124 @@ test("every page stays reachable from the sidebar on a short window", async ({
       page.getByRole("heading", { level: 1, name, exact: true }),
     ).toBeVisible();
   }
+});
+test("a roadmap with a dozen sub-roadmaps keeps its header short and every view a click away", async ({
+  page,
+  baseURL,
+}) => {
+  // UI roadmap step 6.5, at 1024x768 and then full size.
+  const origin = new URL(baseURL!).origin;
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Today", exact: true }),
+  ).toBeVisible();
+  const boot = await page.request.post("/api/v1/session/bootstrap", {
+    headers: { Origin: origin, "X-Worklog-Bootstrap": "1" },
+    data: {},
+  });
+  const { csrfToken } = await boot.json();
+  const write = async (path: string, data: object) => {
+    const response = await page.request.post(path, {
+      headers: {
+        Origin: origin,
+        "X-CSRF-Token": csrfToken,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      data,
+    });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return response.json();
+  };
+  const parent = await write("/api/v1/roadmaps", {
+    title: "Header " + Date.now(),
+    steps: Array.from({ length: 12 }, (_, n) => ({ title: `Step ${n + 1}` })),
+  });
+  for (let n = 1; n <= 12; n++) {
+    const child = await write("/api/v1/roadmaps", {
+      title: `Sub-roadmap ${n}`,
+      overview: "",
+      steps: [],
+      parentId: parent.id,
+    });
+    if (n > 10)
+      await write(`/api/v1/roadmaps/${child.id}/archive`, {
+        revision: child.revision,
+      });
+  }
+  await page.goto(`/#roadmaps/${parent.id}/outline`);
+  const outline = page.getByRole("region", { name: "Plan outline" });
+  await expect(
+    outline.getByRole("link", { name: "Step 12", exact: true }),
+  ).toBeAttached();
+  // The header takes at most a quarter of the window's height.
+  const head = (await page.locator(".roadmap-head").boundingBox())!;
+  expect(head.height).toBeLessThanOrEqual(768 / 4);
+  // Sub-roadmaps keep to one line, the rest under "+N"; archived ones are only under Nesting.
+  const chips = page.locator(".roadmap-children > a:not(.fit-hidden)");
+  const lines = await chips.evaluateAll(
+    (links) =>
+      new Set(links.map((a) => Math.round(a.getBoundingClientRect().top))).size,
+  );
+  expect(lines).toBe(1);
+  const shown = await chips.count();
+  expect(shown).toBeLessThan(10);
+  const more = page.getByRole("button", { name: /more sub-roadmaps$/ });
+  await expect(more).toHaveText("+" + (10 - shown));
+  await more.click();
+  await expect(
+    page.getByRole("dialog", { name: "More sub-roadmaps" }).getByRole("link"),
+  ).toHaveCount(10 - shown);
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("link", { name: "Sub-roadmap 11", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Nesting" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Nesting" }).getByRole("link"),
+  ).toHaveText(["Sub-roadmap 11", "Sub-roadmap 12"]);
+  await page.keyboard.press("Escape");
+  // With the Live panel hidden in this short window, Outline shows at least eight steps, and the
+  // view has the one scroll region.
+  await expect(
+    page.getByRole("button", { name: "Live panel" }),
+  ).toHaveAttribute("aria-pressed", "false");
+  const inView = await outline.locator(".step").evaluateAll(
+    (steps) =>
+      steps.filter((step) => {
+        const box = step.getBoundingClientRect();
+        return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight;
+      }).length,
+  );
+  expect(inView).toBeGreaterThanOrEqual(8);
+  const scrollers = await page.evaluate(
+    () =>
+      [...document.querySelectorAll("main *")].filter((element) => {
+        const style = getComputedStyle(element);
+        return (
+          /auto|scroll/.test(style.overflowY) &&
+          element.scrollHeight > element.clientHeight + 1
+        );
+      }).length + Number(document.documentElement.scrollHeight > innerHeight),
+  );
+  expect(scrollers).toBe(1);
+  // Every view is reachable: those past the row are under More, which names the view it holds.
+  const views = page.getByRole("navigation", { name: "Roadmap views" });
+  await views.getByRole("button", { name: "More views" }).click();
+  await page
+    .getByRole("dialog", { name: "More views" })
+    .getByRole("link", { name: "History", exact: true })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`#roadmaps/${parent.id}/history$`));
+  await expect(
+    views.getByRole("button", { name: "More views, History current" }),
+  ).toHaveText("More · History");
+  // A full-size window has every view and sub-roadmap on its row, as before.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(views.getByRole("link")).toHaveCount(11);
+  await expect(views.getByRole("button")).toHaveCount(0);
+  await expect(more).toHaveCount(0);
+  await expect(chips).toHaveCount(10);
 });
 test("every page link stays in view beside 30 roadmaps, with one scrollbar at most", async ({
   page,
@@ -1391,7 +1520,8 @@ test("a long step title takes one line in the outline and on the board, in full 
   baseURL,
 }) => {
   const origin = new URL(baseURL!).origin;
-  await page.setViewportSize({ width: 1280, height: 800 });
+  // Tall enough that the Live panel starts open beside the outline.
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Today", exact: true }),
@@ -1496,9 +1626,18 @@ test("the roadmap outline toggles done steps on and off and remembers the choice
   const { id } = await created.json();
   await page.goto(`/#roadmaps/${id}/outline`);
   const outline = page.getByRole("region", { name: "Plan outline" });
-  const hideDone = outline.getByRole("checkbox", { name: "Hide done steps" });
+  // The filters are in the Filters menu, opened when it is not.
+  const filter = async (scope: Locator, name: string) => {
+    const button = scope.getByRole("button", { name: /^Filters/ });
+    if ((await button.getAttribute("aria-expanded")) !== "true")
+      await button.click();
+    return scope
+      .getByRole("dialog", { name: "Filter outline" })
+      .getByRole("checkbox", { name });
+  };
   // Hide done steps defaults to checked so finished subtrees stay out of the way.
-  await expect(hideDone).toBeChecked();
+  await expect(await filter(outline, "Hide done steps")).toBeChecked();
+  await page.keyboard.press("Escape");
   await expect(outline.getByRole("link", { name: "Shipped task" })).toBeVisible();
   await outline
     .getByRole("combobox", { name: "Progress for Shipped task" })
@@ -1512,16 +1651,14 @@ test("the roadmap outline toggles done steps on and off and remembers the choice
   await expect(outline.getByRole("link", { name: "Active phase" })).toBeVisible();
   await expect(outline.getByRole("link", { name: "Remaining task" })).toBeVisible();
 
-  await hideDone.uncheck();
+  await (await filter(outline, "Hide done steps")).uncheck();
   await expect(
     outline.getByRole("combobox", { name: "Progress for Completed phase" }),
   ).toHaveValue("done");
 
   await page.reload();
   const reloadedOutline = page.getByRole("region", { name: "Plan outline" });
-  const reloadedToggle = reloadedOutline.getByRole("checkbox", {
-    name: "Hide done steps",
-  });
+  const reloadedToggle = await filter(reloadedOutline, "Hide done steps");
   await expect(reloadedToggle).not.toBeChecked();
   await expect(
     reloadedOutline.getByRole("link", { name: "Completed phase" }),

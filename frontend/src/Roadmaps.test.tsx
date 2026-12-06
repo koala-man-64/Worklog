@@ -870,17 +870,22 @@ it("shows where a roadmap sits, adds sub-roadmaps, and moves it", async () => {
   expect(
     within(crumbs).getByRole("link", { name: "Platform" }),
   ).toHaveAttribute("href", "#roadmaps/" + TOP);
-  // Its sub-roadmaps and its place sit in the header, whichever view shows.
+  // Its active sub-roadmaps sit in the header, whichever view shows; an archived one waits in the
+  // Nesting menu, with where the roadmap sits and adding another.
   expect(screen.getByRole("link", { name: "Storage" })).toHaveAttribute(
     "href",
     "#roadmaps/" + CHILD,
   );
+  expect(screen.queryByRole("link", { name: /Retired idea/ })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Nested under" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Nesting" }));
+  const nesting = screen.getByRole("dialog", { name: "Nesting" });
   expect(
-    screen.getByRole("link", { name: "Retired idea (archived)" }),
+    within(nesting).getByRole("link", { name: "Retired idea" }),
   ).toHaveAttribute("href", "#roadmaps/" + DEEP);
 
   // Neither the roadmap itself nor anything below it can become its parent.
-  const parent = screen.getByRole("combobox", { name: "Nested under" });
+  const parent = within(nesting).getByRole("combobox", { name: "Nested under" });
   await waitFor(() =>
     expect(
       within(parent)
@@ -899,11 +904,11 @@ it("shows where a roadmap sits, adds sub-roadmaps, and moves it", async () => {
   );
 
   await userEvent.type(
-    screen.getByRole("textbox", { name: "New sub-roadmap title" }),
+    within(nesting).getByRole("textbox", { name: "New sub-roadmap title" }),
     "Backups",
   );
   await userEvent.click(
-    screen.getByRole("button", { name: "Add sub-roadmap" }),
+    within(nesting).getByRole("button", { name: "Add sub-roadmap" }),
   );
   await waitFor(() =>
     expect(calls.at(-1)).toEqual({
@@ -926,7 +931,8 @@ it("keeps an archived parent selectable instead of showing the top level", async
     ],
   });
   render(withClient(<RoadmapDetail id={ROADMAP} />));
-  const parent = await screen.findByRole("combobox", { name: "Nested under" });
+  await userEvent.click(await screen.findByRole("button", { name: "Nesting" }));
+  const parent = screen.getByRole("combobox", { name: "Nested under" });
   expect(parent).toHaveValue("33333333-3333-4333-8333-999999999999");
   expect(
     within(parent).getByRole("option", { name: "Old program (archived)" }),
