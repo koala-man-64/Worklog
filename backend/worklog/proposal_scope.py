@@ -115,19 +115,21 @@ def _scope(plan: list[tuple[str, str | None, str | None]],
             roadmap_id = named[1]
         else:
             roadmap_id = landing
-        roadmap = ({"type": "roadmap", "id": roadmap_id, "title": titles[("roadmap", roadmap_id)][0]}
-                   if roadmap_id and ("roadmap", roadmap_id) in titles else None)
-        target = ({"type": kind, "id": ident, "title": named[0]} if named else roadmap)
-        if target is None:
-            outside = True
-            continue
-        if roadmap is not None:
-            roadmaps[roadmap["id"]] = roadmap["title"]
+        rid = roadmap_id if roadmap_id and ("roadmap", roadmap_id) in titles else None
+        key: tuple[str, str]
+        if named and ident:
+            key, title = (kind, ident), named[0]
+        elif rid:
+            key, title = ("roadmap", rid), titles[("roadmap", rid)][0]
         else:
             outside = True
-        key = (target["type"], target["id"])
+            continue
+        if rid:
+            roadmaps[rid] = titles[("roadmap", rid)][0]
+        else:
+            outside = True
         if key not in records:
-            records[key] = {**target, "roadmapId": roadmap["id"] if roadmap else None}
+            records[key] = {"type": key[0], "id": key[1], "title": title, "roadmapId": rid}
     if not records:
         return None
     first = next(iter(records.values()))

@@ -8,7 +8,8 @@ import json
 import sqlite3
 from contextlib import closing
 
-from test_proposal_notices import client, ok, plan, progress, submit, write  # noqa: F401  (client is a fixture)
+from test_proposal_notices import client as client  # a fixture
+from test_proposal_notices import ok, plan, progress, submit, write
 
 
 def notice_text(c, proposal_id):

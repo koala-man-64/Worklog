@@ -82,11 +82,19 @@ jobs:
   backend:
     name: Backend
     needs: [backend-shard, backend-checks]
+    # Branch protection requires this job, and a skipped required job counts as passed: run it
+    # always and fail it unless every shard and the static checks succeeded.
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: All Backend shards and checks passed
-        run: echo "Backend shards (1-4) and static checks passed."
+        env:
+          SHARDS: ${{ needs.backend-shard.result }}
+          CHECKS: ${{ needs.backend-checks.result }}
+        run: |
+          echo "Backend shards: $SHARDS; static checks: $CHECKS"
+          test "$SHARDS" = success && test "$CHECKS" = success
 
   frontend:
     name: Frontend
