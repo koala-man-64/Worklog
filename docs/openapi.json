@@ -33785,6 +33785,9 @@
           "openQuestions": {
             "type": "integer",
             "title": "Openquestions"
+          },
+          "stepCounts": {
+            "$ref": "#/components/schemas/StepCounts"
           }
         },
         "additionalProperties": false,
@@ -33799,7 +33802,8 @@
           "createdAt",
           "updatedAt",
           "people",
-          "openQuestions"
+          "openQuestions",
+          "stepCounts"
         ],
         "title": "RoadmapListed"
       },

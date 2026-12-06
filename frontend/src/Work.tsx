@@ -130,6 +130,10 @@ function WorkList() {
   const items = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
   const rankedCount = list.data?.rankedCount ?? 0;
+  // People shows only when someone on this page is linked. Archive is on each item's own page; in
+  // the archive, where nothing has a stack rank to move, Recover takes the Order column's place.
+  const showPeople = items.some((item) => item.people.length > 0);
+  const columns = showPeople ? 7 : 6;
   // Up and down move past the row shown beside this one, which a filter may leave a few ranks
   // away. At a page's edge that row is on the next or previous page, so it is read first; with
   // no row there at all, the item moves one rank.
@@ -263,10 +267,9 @@ function WorkList() {
               <col className="col-title" />
               <col className="col-status" />
               <col />
-              <col className="col-people" />
+              {showPeople && <col className="col-people" />}
               <col className="col-repositories" />
-              <col className="col-order" />
-              <col className="col-archive" />
+              <col className={archived ? "col-archive" : "col-order"} />
             </colgroup>
             <thead>
               <tr>
@@ -278,21 +281,24 @@ function WorkList() {
                 </th>
                 <th scope="col">Status</th>
                 <th scope="col">Description</th>
-                <th scope="col">People</th>
+                {showPeople && <th scope="col">People</th>}
                 <th scope="col">Repositories</th>
-                <th scope="col">Order</th>
-                {/* The column of Archive (or Recover) buttons is named for screen readers; its buttons say it. */}
-                <th scope="col" aria-label={archived ? "Recover" : "Archive"} />
+                {/* The column of Recover buttons is named for screen readers; its buttons say it. */}
+                {archived ? (
+                  <th scope="col" aria-label="Recover" />
+                ) : (
+                  <th scope="col">Order</th>
+                )}
               </tr>
             </thead>
             <tbody>
               {list.isPending ? (
                 <tr>
-                  <td colSpan={8}>Loading work…</td>
+                  <td colSpan={columns}>Loading work…</td>
                 </tr>
               ) : !items.length ? (
                 <tr>
-                  <td colSpan={8}>
+                  <td colSpan={columns}>
                     <Empty>No work items yet. Add your first one above.</Empty>
                   </td>
                 </tr>
@@ -344,51 +350,54 @@ function WorkList() {
                             "Ready for a next step"}
                         </span>
                       </td>
-                      <td>
-                        <PersonBadges people={item.people} />
-                      </td>
+                      {showPeople && (
+                        <td>
+                          <PersonBadges people={item.people} />
+                        </td>
+                      )}
                       <td className="cell-repositories">
                         <RepositoryBadges ids={item.repositoryIds} />
                       </td>
                       <td>
-                        <div className="reorder">
+                        {archived ? (
                           <button
-                            aria-label={"Move " + item.title + " up"}
-                            onClick={() => void move(index, -1)}
-                            disabled={!item.rank || item.rank === 1 || busy}
-                          >
-                            <Icon name="up" />
-                          </button>
-                          <button
-                            aria-label={"Move " + item.title + " down"}
-                            onClick={() => void move(index, 1)}
-                            disabled={
-                              !item.rank || item.rank >= rankedCount || busy
+                            className="quiet"
+                            onClick={() =>
+                              action.mutate(() =>
+                                commands.setItemArchived(item.id, false, {
+                                  revision: item.revision,
+                                }),
+                              )
                             }
                           >
-                            <Icon name="down" />
+                            Recover
                           </button>
-                        </div>
-                      </td>
-                      <td>
-                        <button
-                          className="quiet"
-                          onClick={() =>
-                            action.mutate(() =>
-                              commands.setItemArchived(item.id, !archived, {
-                                revision: item.revision,
-                              }),
-                            )
-                          }
-                        >
-                          {archived ? "Recover" : "Archive"}
-                        </button>
+                        ) : (
+                          <div className="reorder">
+                            <button
+                              aria-label={"Move " + item.title + " up"}
+                              onClick={() => void move(index, -1)}
+                              disabled={!item.rank || item.rank === 1 || busy}
+                            >
+                              <Icon name="up" />
+                            </button>
+                            <button
+                              aria-label={"Move " + item.title + " down"}
+                              onClick={() => void move(index, 1)}
+                              disabled={
+                                !item.rank || item.rank >= rankedCount || busy
+                              }
+                            >
+                              <Icon name="down" />
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                     {/* An open rank picker gets a row of its own under its item, so no column narrows it. */}
                     {ranking === item.id && item.rank && (
                       <tr className="rank-row">
-                        <td colSpan={8}>
+                        <td colSpan={columns}>
                           <RankPicker
                             item={item}
                             rankedCount={rankedCount}

@@ -10699,6 +10699,7 @@ export interface components {
             people: components["schemas"]["RecordPerson"][];
             /** Openquestions */
             openQuestions: number;
+            stepCounts: components["schemas"]["StepCounts"];
         };
         /** RoadmapMove */
         RoadmapMove: {

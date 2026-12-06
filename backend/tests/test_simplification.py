@@ -98,6 +98,12 @@ def test_parked_status_derivation_cascade_and_bounded_reads(client):
     assert etag
     data = res.json()
     assert data["stepCounts"] == {"open": 1, "doing": 0, "blocked": 0, "parked": 3, "done": 1, "total": 5}
+    # The list counts each roadmap's steps the same way, so its rows can show progress; a roadmap
+    # without steps counts zero.
+    empty = ok(write(client, "POST", "/roadmaps", {"title": "No steps yet", "overview": "", "steps": []}))
+    listed = {r["id"]: r["stepCounts"] for r in ok(read(client, "/roadmaps"))["items"]}
+    assert listed[rm["id"]] == data["stepCounts"]
+    assert listed[empty["id"]] == {"open": 0, "doing": 0, "blocked": 0, "parked": 0, "done": 0, "total": 0}
     assert {s["id"] for s in data["steps"]} == {p_mix, l_m_open}
     live_leaf = next(s for s in data["steps"] if s["id"] == l_m_open)
     assert live_leaf["description"] == "" and live_leaf["outcome"] == ""

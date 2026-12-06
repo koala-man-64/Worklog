@@ -21,6 +21,14 @@
           }
         ],
         "revision": 3,
+        "stepCounts": {
+          "blocked": 0,
+          "doing": 0,
+          "done": 0,
+          "open": 1,
+          "parked": 0,
+          "total": 1
+        },
         "title": "Plan 2",
         "updatedAt": "<time.ffffff+hh:mm>"
       },
@@ -33,6 +41,14 @@
         "parentId": "<id1>",
         "people": [],
         "revision": 1,
+        "stepCounts": {
+          "blocked": 0,
+          "doing": 0,
+          "done": 0,
+          "open": 0,
+          "parked": 0,
+          "total": 0
+        },
         "title": "Sub-plan",
         "updatedAt": "<time.ffffff+hh:mm>"
       }

@@ -71,7 +71,7 @@ The field shows "Conflict: draft kept. Reload to compare." beside the saved valu
 
 Nothing is deleted. Archived records leave the lists, and their pages show what happened to them:
 
-- Work items, tickets, roadmaps, people, repositories and resources have "Archive" and "Recover" on their page or row.
+- Work items, tickets, roadmaps, people, repositories and resources have "Archive" and "Recover" on their page or row. Work items and roadmaps are archived from their own page; in their list's archive, each row has "Recover".
 - Lists have "Show archive" to show only archived records.
 - On a work item, roadmap or repository, archived notes, links and files are under "Archived supporting records", each with "Recover".
 - An archived roadmap, ticket or resource is read-only until you recover it.
@@ -443,7 +443,7 @@ Capture work once and keep each item's next action current.
 - **The list:**
   - "New work item" and "Add work".
   - The filters: text, repository, "Work view", "Show archive", the status buttons and "Filter by person".
-  - Each row shows the item's stack rank, status, title, people, repositories and the start of its description as plain text, cut at a whole word (a link shows its text, not its address), with the up and down buttons and "Archive" or "Recover".
+  - Each row shows the item's stack rank, status, title, people, repositories and the start of its description as plain text, cut at a whole word (a link shows its text, not its address), with the up and down buttons. The People column shows only when someone on the page is linked. In the archive, each row ends with "Recover".
 - **An item's page:** see [Keep notes, links and files on a work item](#keep-notes-links-and-files-on-a-work-item). "All work" returns to the list.
 
 ### Tickets
@@ -464,8 +464,7 @@ Issues you and your agents file, work on and close, kept as history.
 Plans broken into steps, with every saved version kept.
 
 - **The list:**
-  - "Your roadmaps": the tree of roadmaps, each with the start of its overview as plain text, and "Show archive".
-  - "Start a roadmap": "Roadmap title" and "Create roadmap".
+  - "Your roadmaps": "Roadmap title" and "Create roadmap" in one row with "Show archive", then the tree of roadmaps. Each row shows the title, the start of its overview as plain text, and its progress, such as *3 of 10 done · 1 blocked* (parked steps aside). In the archive, each row has "Recover".
 - **A roadmap's page:**
   - **The header:**
     - Its parents ("All roadmaps" first) and the title.

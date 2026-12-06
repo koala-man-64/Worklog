@@ -134,13 +134,21 @@
 .work-grid-body :focus-visible {
   outline-offset: 0;
 }
-/* Narrower than 68rem, the sheet scrolls sideways under its frozen title column. */
+/* Narrower than its columns need, the sheet scrolls sideways under its frozen title column: 52rem
+   for the six it always has, more with People (when someone is linked), so the description keeps
+   at least the room it had when People and Archive were always there. */
 .work-grid table {
   width: 100%;
-  min-width: 68rem;
+  min-width: 52rem;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
+}
+/* A phone lays rows out as cards with no minimum, so this applies only above its 760px. */
+@media (min-width: 761px) {
+  .work-grid table:has(> colgroup > .col-people) {
+    min-width: 61.5rem;
+  }
 }
 /* Columns of text widen with the window, the description most; columns of controls hold their size.
    The title column stops at 26rem on a wide sheet, so the description takes the rest, and narrows to
@@ -419,7 +427,7 @@
   .work-grid .cell-repositories:has(> .repository-badges:empty) {
     display: none;
   }
-  /* The arrows and Archive close the row together, on a line of their own at its end. */
+  /* The arrows (Recover, in the archive) close the row, on a line of their own at its end. */
   .work-grid .work-row::after {
     content: "";
     flex-basis: 100%;

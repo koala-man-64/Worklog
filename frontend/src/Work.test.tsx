@@ -83,6 +83,7 @@ const row = (
   archived: false,
   adoUrl: null,
   stepId: null,
+  people: [],
 });
 const newClient = () =>
   new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -300,7 +301,6 @@ it("lays the work list out as a sheet, one row per item and one column per fact"
     "People",
     "Repositories",
     "Order",
-    "Archive",
   ]);
   const [first, second] = within(sheet).getAllByRole("row").slice(1);
   expect(
@@ -336,9 +336,8 @@ it("lays the work list out as a sheet, one row per item and one column per fact"
   expect(
     within(first).getByRole("button", { name: "Move Release checks up" }),
   ).toBeEnabled();
-  expect(
-    within(first).getByRole("button", { name: "Archive" }),
-  ).toBeInTheDocument();
+  // Archive is on the item's own page, not on its row.
+  expect(within(sheet).queryByRole("button", { name: "Archive" })).toBeNull();
   // Done work has no stack rank, so its rank cell is empty and it keeps its place.
   expect(
     within(second).queryByRole("button", { name: /Change stack rank/ }),
@@ -349,6 +348,34 @@ it("lays the work list out as a sheet, one row per item and one column per fact"
   expect(within(second).getByText("Ready for a next step")).toBeInTheDocument();
   expect(screen.getByText("2 work items")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Next work" })).toBeNull();
+});
+it("hides People when nobody on the page is linked, and keeps Recover in the archive", async () => {
+  state.list = { total: 1, rankedCount: 1, items: [item({ rank: 1 })] };
+  workList();
+  const heads = () =>
+    within(screen.getByRole("table", { name: "Work items" }))
+      .getAllByRole("columnheader")
+      .map((head) => head.getAttribute("aria-label") ?? head.textContent);
+  expect(heads()).toEqual([
+    "Rank",
+    "Title",
+    "Status",
+    "Description",
+    "Repositories",
+    "Order",
+  ]);
+  await userEvent.click(screen.getByRole("checkbox", { name: "Show archive" }));
+  // Nothing archived has a stack rank to move, so Recover takes the Order column's place.
+  expect(heads()).toEqual([
+    "Rank",
+    "Title",
+    "Status",
+    "Description",
+    "Repositories",
+    "Recover",
+  ]);
+  expect(screen.queryByRole("button", { name: /^Move / })).toBeNull();
+  expect(screen.getByRole("button", { name: "Recover" })).toBeInTheDocument();
 });
 it("shows a Markdown description as plain text, cut at a word with an ellipsis", () => {
   state.list = {

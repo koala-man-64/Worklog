@@ -113,12 +113,42 @@ const COUNTED_STATUSES: readonly ShownStatus<Status>[] = [
 ];
 /** Steps by status in one bar; the counts beside it say the same in numbers. */
 function StatusBar({ steps }: { steps: Step[] }) {
+  const counts: Partial<Record<string, number>> = {};
+  for (const s of steps)
+    counts[shownStatus(s)] = (counts[shownStatus(s)] ?? 0) + 1;
+  return <CountsBar counts={counts} total={steps.length} />;
+}
+/** A roadmaps row's progress: its bar and how many of its steps are done, parked ones aside. */
+function RowProgress({
+  counts,
+}: {
+  counts: Answer<"/api/v1/roadmaps">["items"][number]["stepCounts"];
+}) {
+  const total = counts.total - counts.parked;
+  if (!total)
+    return <span className="roadmap-row-progress muted">No steps yet</span>;
+  return (
+    <span className="roadmap-row-progress">
+      <CountsBar counts={counts} total={total} />
+      <span>
+        {counts.done} of {total} done
+        {counts.blocked > 0 && ` · ${counts.blocked} blocked`}
+      </span>
+    </span>
+  );
+}
+/** The same bar from counts alone, as the roadmaps list has them. */
+function CountsBar({
+  counts,
+  total,
+}: {
+  counts: Partial<Record<string, number>>;
+  total: number;
+}) {
   return (
     <span className="status-bar" aria-hidden="true">
       {BAR_STATUSES.map((status) => {
-        const share =
-          steps.filter((s) => shownStatus(s) === status).length /
-          (steps.length || 1);
+        const share = (counts[status] ?? 0) / (total || 1);
         return (
           share > 0 && (
             <span
@@ -175,7 +205,7 @@ export function Roadmaps({
               ) : (
                 nested && <span className="tree-spacer" />
               )}
-              <div>
+              <div className="roadmap-text">
                 <a className="item-title" href={"#roadmaps/" + r.id}>
                   {r.title}
                 </a>
@@ -188,17 +218,22 @@ export function Roadmaps({
                 )}
               </div>
             </div>
-            <button
-              onClick={() =>
-                action.mutate(() =>
-                  commands.setRoadmapArchived(r.id, !archive, {
-                    revision: r.revision,
-                  }),
-                )
-              }
-            >
-              {archive ? "Recover" : "Archive"}
-            </button>
+            <RowProgress counts={r.stepCounts} />
+            {/* Archive is on the roadmap's own page; the archive keeps Recover at hand. */}
+            {archive && (
+              <button
+                className="quiet"
+                onClick={() =>
+                  action.mutate(() =>
+                    commands.setRoadmapArchived(r.id, false, {
+                      revision: r.revision,
+                    }),
+                  )
+                }
+              >
+                Recover
+              </button>
+            )}
           </article>
           {kids > 0 && !closed && (
             <ul className="roadmap-tree">{rows(r.id)}</ul>
@@ -216,8 +251,35 @@ export function Roadmaps({
       </header>
       <ErrorMessage error={roads.error || old.error || action.error} />
       <div className="split roadmaps-split">
-        <div className="panel" role="region" aria-label="Your roadmaps">
-          <div className="panel-head toolbar">
+        <div
+          className="panel roadmaps-list"
+          role="region"
+          aria-label="Your roadmaps"
+        >
+          {/* Starting a roadmap is one row above the list, beside the archive switch. */}
+          <div className="panel-head">
+            <form
+              className="roadmap-create"
+              aria-label="Start a roadmap"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                await action
+                  .mutateAsync(() =>
+                    commands.createRoadmap({ title, overview: "", steps: [] }),
+                  )
+                  .then(() => setTitle(""))
+                  .catch(() => undefined);
+              }}
+            >
+              <input
+                aria-label="Roadmap title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Name a new roadmap"
+                required
+              />
+              <button className="primary">Create roadmap</button>
+            </form>
             <label>
               <input
                 type="checkbox"
@@ -234,29 +296,6 @@ export function Roadmaps({
               <ul className="roadmap-tree">{rows(null)}</ul>
             )}
           </div>
-        </div>
-        <div className="pane" role="region" aria-label="Start a roadmap">
-          <form
-            className="quick-add"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              await action
-                .mutateAsync(() =>
-                  commands.createRoadmap({ title, overview: "", steps: [] }),
-                )
-                .then(() => setTitle(""))
-                .catch(() => undefined);
-            }}
-          >
-            <input
-              aria-label="Roadmap title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Name a new roadmap"
-              required
-            />
-            <button className="primary">Create roadmap</button>
-          </form>
         </div>
       </div>
     </div>

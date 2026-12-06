@@ -66,8 +66,9 @@ test("the work list is a sheet whose rows scroll under a frozen header row and t
   await body.evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await expect(rows.last()).toBeInViewport();
   expect((await header.boundingBox())!.y).toBeCloseTo(top, 0);
-  // Narrower than the sheet, it scrolls sideways and each row keeps its title in view.
-  await page.setViewportSize({ width: 1000, height: 800 });
+  // Narrower than the sheet, it scrolls sideways and each row keeps its title in view. Its six
+  // columns fit a 1000px window; 800px, still above a phone's 760px, is narrower.
+  await page.setViewportSize({ width: 800, height: 800 });
   await body.evaluate((el) => el.scrollTo(0, 0));
   const title = sheet.getByRole("rowheader").first();
   const left = (await title.boundingBox())!.x;
