@@ -229,6 +229,9 @@ def test_the_v18_upgrade_leaves_earlier_registrations_unknown_and_changes_no_rec
         assert kept.pop(table) == []
     assert {row[-1] for row in upgraded["communication_credentials"]} == {None}
     upgraded["communication_credentials"] = [row[:-1] for row in upgraded["communication_credentials"]]
+    # v49 adds the reason a return or rejection gave, empty for every earlier proposal.
+    assert {row[-1] for row in upgraded["proposals"]} == {""}
+    upgraded["proposals"] = [row[:-1] for row in upgraded["proposals"]]
     assert upgraded == kept
     assert set(directories(path)) == {sponsor["id"], placed["id"], unplaced["id"]}
     snapshots = list((tmp_path / "backups").glob("worklog-pre-migration-*.sqlite3"))

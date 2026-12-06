@@ -31,8 +31,9 @@ ORDER = [
     "windows_file_time", "caller_cleanliness", "slot_worktrees", "worktree_claims", "claude_settings", "leases",
     # Agent runs and participations with the repository catalog, dispatch, then agent registration.
     "coordination", "dispatch", "registration", "registry",
-    # Schema history, proposals, then backup and restore, offline compaction and the read-only doctor.
-    "migrations", "proposals", "recovery", "compaction", "doctor",
+    # Schema history, what a waiting proposal changes, proposals, then backup and restore, offline
+    # compaction and the read-only doctor.
+    "migrations", "proposal_scope", "proposals", "recovery", "compaction", "doctor",
     # Work: the shapes the domains share, supporting records, items, people, and the proposal preview.
     "records", "support", "deliverables", "todos", "items", "boards", "people", "services", "proposal_current", "approvals",
     # Sessions and what reached each repository's default branch.

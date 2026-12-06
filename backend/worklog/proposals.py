@@ -6,7 +6,7 @@ import json
 import logging
 from contextlib import nullcontext
 
-from . import proposal_names, proposal_targets, scratchpad
+from . import proposal_names, proposal_scope, proposal_targets, scratchpad
 from .common import (
     NOTE_LIMIT,
     AppError,
@@ -215,6 +215,7 @@ def _record(row):
             "supersedesId": row["supersedes_id"], "createdAt": row["created_at"],
             "updatedAt": row["updated_at"],
             "submittedAt": None if row["status"] == "draft" else row["submitted_at"],
+            "decisionReason": row["decision_reason"],
             "attachments": []}
 
 
@@ -222,9 +223,13 @@ def summary(record: dict) -> dict:
     """What a proposal's history records of its status changes (audit finding B3, decision K6 as revised
     on 2026-11-24): not its operations, which proposal.create and each proposal.update keep, and which
     would otherwise be stored again with every transition."""
-    return {"id": record["id"], "title": record["title"], "status": record["status"], "revision": record["revision"],
+    kept = {"id": record["id"], "title": record["title"], "status": record["status"], "revision": record["revision"],
             "submittedAt": record["submittedAt"], "autoApproved": record["autoApproved"],
             "operationCount": len(record["operations"])}
+    # The reason a return or rejection gave stays in the history once the next transition clears it.
+    if record.get("decisionReason"):
+        kept["decisionReason"] = record["decisionReason"]
+    return kept
 
 
 def _row(conn, identifier):
@@ -373,6 +378,12 @@ def _listed(conn, ids):
             "submittedAt": None if row["status"] == "draft" else row["submitted_at"],
             "operationCount": row["operation_count"]}) for row in conn.execute(
             LISTED + f" WHERE p.id IN ({','.join('?' * len(chunk))})", chunk))
+        # A waiting proposal's row names what it changes (UI step 1.7); a decided one's needs no more.
+        waiting = conn.execute(f"SELECT id,operations FROM proposals WHERE status='submitted' AND id IN "
+                               f"({','.join('?' * len(chunk))})", chunk).fetchall()
+        named = proposal_scope.scopes(conn, [(row["id"], row["operations"]) for row in waiting])
+        for identifier in chunk:
+            found[identifier]["scope"] = named.get(identifier)
     return [found[identifier] for identifier in ids]
 
 
@@ -419,8 +430,9 @@ class ProposalService:
         return self._applying_id
 
     def list(self, actor, status=None, limit=None, offset=0):
-        """The proposals the caller may see, oldest first: a page of `limit` from `offset`, or with no
-        limit every one, each by its title, status, dates, author and number of changes. Visibility is
+        """The proposals the caller may see, oldest first, or for an approved, rejected or withdrawn
+        list newest decision first: a page of `limit` from `offset`, or with no limit every one, each
+        by its title, status, dates, author and number of changes. Visibility is
         decided on each row's status and owner alone, before the page's proposals are read. Both reads
         see one snapshot, so a proposal that turns back into a draft between them is never shown to
         another agent."""
@@ -428,8 +440,11 @@ class ProposalService:
             raise AppError(422, "validation", "Invalid proposal status")
 
         def read(conn):
+            # A decided proposal changes no more, so its last update is its decision.
+            order = (" ORDER BY p.updated_at DESC,p.id DESC" if status in {"approved", "rejected", "withdrawn"}
+                     else " ORDER BY p.created_at,p.id")
             rows = conn.execute("SELECT p.id,p.status,p.actor_id,p.submitted_at FROM proposals p"
-                                + (" WHERE p.status=?" if status else "") + " ORDER BY p.created_at,p.id",
+                                + (" WHERE p.status=?" if status else "") + order,
                                 (status,) if status else ()).fetchall()
             visible = [row["id"] for row in rows if can_see(conn, row, actor)]
             page = visible[offset:] if limit is None else visible[offset:offset + limit]
@@ -571,7 +586,8 @@ class ProposalService:
                 self._check_files(connection, row, checked)
             if verb == "approve":
                 self._apply(connection, row)
-            result = self._advance(connection, identifier, verb, actor, before)
+            reason = (payload.get("reason") or "").strip() if verb in {"reopen", "reject"} else ""
+            result = self._advance(connection, identifier, verb, actor, before, reason)
             if verb == "submit" and not approval_required(connection):
                 # The person turned approval off, so submitting applies the proposal. A failure
                 # rolls the submission back with it and leaves the draft for its agent to fix.
@@ -582,7 +598,8 @@ class ProposalService:
                                    f"applies the proposal, and that failed. {exc.message}", exc.fields) from exc
                 result = self._advance(connection, identifier, "approve", AUTOMATIC, result)
             if verb == "reopen" and actor["kind"] == "human":
-                self._notify_proposer(connection, row, conflicts=self._stale_operations(connection, row), reason="reopened")
+                self._notify_proposer(connection, row, conflicts=self._stale_operations(connection, row), reason="reopened",
+                                      said=reason)
             elif result["status"] == "approved":
                 self.notify_stale_proposals(connection)
             return result
@@ -663,7 +680,7 @@ class ProposalService:
             except AppError as exc:
                 raise _numbered(exc, number, len(operations), action) from exc
 
-    def _advance(self, connection, identifier, verb, actor, before):
+    def _advance(self, connection, identifier, verb, actor, before, reason=""):
         state = {
             "submit": "submitted",
             "withdraw": "withdrawn",
@@ -672,10 +689,11 @@ class ProposalService:
             "reject": "rejected",
         }[verb]
         stamp = now()
-        connection.execute("UPDATE proposals SET status=?,revision=revision+1,updated_at=?"
+        # Each transition replaces the reason: only a return or a rejection gives one.
+        connection.execute("UPDATE proposals SET status=?,revision=revision+1,updated_at=?,decision_reason=?"
                            ",submitted_at=CASE WHEN ? THEN ? ELSE submitted_at END"
                            ",auto_approved=CASE WHEN ? THEN 1 ELSE auto_approved END WHERE id=?",
-                           (state, stamp, verb == "submit", stamp,
+                           (state, stamp, reason, verb == "submit", stamp,
                             verb == "approve" and actor.get("id") == AUTOMATIC_APPROVAL_ID, identifier))
         result = _record(_row(connection, identifier))
         event(connection, actor, f"proposal.{verb}", identifier, summary(before), summary(result), at=stamp)
@@ -777,7 +795,7 @@ class ProposalService:
                                  "messageId": discussion["message"]["id"], "conflicts": conflicts})
         return notified
 
-    def _notify_proposer(self, conn, row, *, conflicts, reason):
+    def _notify_proposer(self, conn, row, *, conflicts, reason, said=""):
         agent = conn.execute(
             """SELECT a.id, a.label FROM communication_agents a
                LEFT JOIN communication_credentials cc ON cc.agent_id = a.id
@@ -820,6 +838,9 @@ class ProposalService:
                 + (f" Stale target(s): {summary}." if summary else "")
                 + " Reload the current plan, update the draft, and resubmit."
             )
+            if said:
+                # The person's own words, quoted so Markdown in them stays inside the quote.
+                body += "\n\nThe reason given:\n\n" + "\n".join("> " + line for line in said.splitlines())
         else:
             title = _cut(f"Plan changed — re-review proposal: {row['title']}", NOTICE_TITLE_BYTES)
             body = (

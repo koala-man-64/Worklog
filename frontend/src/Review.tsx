@@ -23,6 +23,7 @@ import { ContextReference, type ContextRef } from "./discussionContexts";
 import { proposalScope } from "./proposalScope";
 import { changeVerb, fieldLabel, namedReferences } from "./changeWords";
 import { statusLabel } from "./ProposalHistory";
+import { ago } from "./Chats";
 import type {
   DeliverableDetail,
 } from "./deliverableTypes";
@@ -48,10 +49,31 @@ const PAGE = 50;
 const LARGE_PROPOSAL_THRESHOLD = 10;
 // The most field changes a proposal may hold and still be approved by one click (roadmap 1.3).
 const ONE_CLICK_FIELDS = 3;
-export function Review({ selectedId }: { selectedId?: string }) {
-  const [status, setStatus] = useState("submitted");
-  const [offset, setOffset] = useState(0);
-  const selected = selectedId ?? "";
+// A list's address: #review is the waiting list, #review/approved/50 the approved list's second
+// page. Statuses are words and a proposal's ID a UUID, so neither is read as the other.
+const LISTS = new Set(["submitted", "draft", "approved", "rejected", "withdrawn", "all"]);
+function listHash(status: string, offset: number) {
+  const name = status || "all";
+  return name === "submitted" && offset === 0 ? "review" : `review/${name}${offset ? `/${offset}` : ""}`;
+}
+// The list a proposal was opened from, so "Proposal list" goes back to it where it was.
+const lastList = { status: "submitted", offset: 0, scroll: 0 };
+
+export function Review({ selectedId, page }: { selectedId?: string; page?: string }) {
+  const listed = selectedId !== undefined && LISTS.has(selectedId);
+  const selected = listed ? "" : (selectedId ?? "");
+  const [status, setStatus] = useState(() =>
+    listed ? (selectedId === "all" ? "" : selectedId) : selected ? lastList.status : "submitted",
+  );
+  const [offset, setOffset] = useState(() =>
+    listed ? Math.max(0, Math.floor(Number(page) || 0)) : selected ? lastList.offset : 0,
+  );
+  // The address follows the list in place, so Back and "Proposal list" return to it.
+  const showList = (nextStatus: string, nextOffset: number) => {
+    setStatus(nextStatus);
+    setOffset(nextOffset);
+    history.replaceState(history.state, "", "#" + listHash(nextStatus, nextOffset));
+  };
   const params = new URLSearchParams({
     ...(status ? { status } : {}),
     limit: String(PAGE),
@@ -66,8 +88,21 @@ export function Review({ selectedId }: { selectedId?: string }) {
   const emptied = !selected && empty && offset > 0;
   useEffect(() => {
     // Reviewing the last proposals of a later page leaves it empty: show the last page there is.
-    if (emptied) setOffset(Math.max(0, Math.floor((total - 1) / PAGE) * PAGE));
+    if (emptied) showList(status, Math.max(0, Math.floor((total - 1) / PAGE) * PAGE));
   }, [emptied, total]);
+  // Back on the list a proposal was opened from, it opens where it was left.
+  const restored = useRef(false);
+  const listReady = !selected && proposals.isSuccess;
+  useEffect(() => {
+    if (!listReady || restored.current) return;
+    restored.current = true;
+    if (lastList.scroll && lastList.status === status && lastList.offset === offset)
+      window.scrollTo(0, lastList.scroll);
+    lastList.scroll = 0;
+  }, [listReady, status, offset]);
+  const open = () => {
+    Object.assign(lastList, { status, offset, scroll: window.scrollY });
+  };
   const settings = useData<Settings>("/settings");
   return (
     <>
@@ -89,9 +124,8 @@ export function Review({ selectedId }: { selectedId?: string }) {
           <select
             value={status}
             onChange={(e) => {
-              setStatus(e.target.value);
-              setOffset(0);
-              location.hash = "review";
+              if (selected) location.hash = listHash(e.target.value, 0);
+              else showList(e.target.value, 0);
             }}
           >
             {[
@@ -115,7 +149,7 @@ export function Review({ selectedId }: { selectedId?: string }) {
           key={selected}
           id={selected}
           onBack={() => {
-            location.hash = "review";
+            location.hash = listHash(lastList.status, lastList.offset);
           }}
         />
       ) : proposals.isPending || emptied ? (
@@ -129,16 +163,43 @@ export function Review({ selectedId }: { selectedId?: string }) {
         proposals.data?.items.map((p) => (
           <article className="roadmap-row" key={p.id}>
             <div>
-              <a className="text-button item-title" href={"#review/" + p.id}>
+              <a className="text-button item-title" href={"#review/" + p.id} onClick={open}>
                 {p.title}
               </a>
-              <p>
-                {p.actorLabel}, {p.operationCount} proposed changes
-              </p>
+              {p.status === "submitted" ? (
+                // A waiting row says what it changes and how long it has waited; its status is the list's.
+                <p>
+                  {p.actorLabel}, {p.operationCount}{" "}
+                  {p.operationCount === 1 ? "change" : "changes"}
+                  {p.scope && (
+                    <>
+                      {" "}to{" "}
+                      <StaleTarget
+                        target={{ ...p.scope.record, roadmapId: p.scope.record.roadmapId ?? undefined }}
+                      />
+                      {p.scope.others > 0 &&
+                        ` and ${p.scope.others} other ${p.scope.others === 1 ? "record" : "records"}`}
+                    </>
+                  )}
+                  {p.submittedAt && (
+                    <>
+                      {" · "}
+                      <time dateTime={p.submittedAt} title={new Date(p.submittedAt).toLocaleString()}>
+                        submitted {ago(p.submittedAt)}
+                      </time>
+                    </>
+                  )}
+                </p>
+              ) : (
+                <p>
+                  {p.actorLabel}, {p.operationCount} proposed{" "}
+                  {p.operationCount === 1 ? "change" : "changes"}
+                </p>
+              )}
               <Directory proposal={p} />
-              <Dates proposal={p} />
+              {p.status !== "submitted" && <Dates proposal={p} />}
             </div>
-            <span className="badge">{statusLabel(p)}</span>
+            {p.status !== "submitted" && <span className="badge">{statusLabel(p)}</span>}
           </article>
         ))
       )}
@@ -146,7 +207,7 @@ export function Review({ selectedId }: { selectedId?: string }) {
         <Pager
           offset={offset}
           total={total}
-          onChange={setOffset}
+          onChange={(next) => showList(status, next)}
           label="proposals"
         />
       )}
@@ -177,13 +238,18 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
   useEffect(() => {
     if (decidedHere && p && p.status !== "submitted") result.current?.focus();
   }, [decidedHere, p]);
-  // A confirm takes focus as it opens, since the button that opened it is now off; kept
-  // reviewing, focus goes back to that button.
+  // A confirm takes focus as it opens, since the button that opened it is now off: approving
+  // focuses its question, returning or rejecting the reason it may give. Kept reviewing, focus goes
+  // back to that button.
   const confirmQuestion = useRef<HTMLElement>(null);
+  const reasonBox = useRef<HTMLTextAreaElement>(null);
+  const [reason, setReason] = useState("");
   const barActions = useRef<HTMLDivElement>(null);
   const keptReviewing = useRef<string | null>(null);
   useEffect(() => {
-    if (decision) confirmQuestion.current?.focus();
+    setReason("");
+    if (decision === "approve") confirmQuestion.current?.focus();
+    else if (decision) reasonBox.current?.focus();
     else if (keptReviewing.current) {
       barActions.current
         ?.querySelector<HTMLButtonElement>(`[data-decision="${keptReviewing.current}"]`)
@@ -328,7 +394,10 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
     setDecisionError(null);
     await action
       .mutateAsync(() =>
-        commands.transitionProposal(id, verb, { revision: p.revision }),
+        commands.transitionProposal(id, verb, {
+          revision: p.revision,
+          reason: verb === "approve" ? "" : reason.trim(),
+        }),
       )
       .then(() => {
         setDecision(null);
@@ -466,6 +535,20 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
                 "Reject this proposal? Nothing in it is applied."
               )}
             </strong>
+            {decision !== "approve" && (
+              <label className="decision-reason-field">
+                <span>
+                  Reason <span className="muted">(optional; {p.actorLabel} reads it)</span>
+                </span>
+                <textarea
+                  ref={reasonBox}
+                  rows={2}
+                  maxLength={4000}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </label>
+            )}
             <div className="toolbar">
               <button
                 className={decision === "reject" ? "danger" : "primary"}
@@ -761,8 +844,16 @@ function Directory({
 // Dated by its submission, or by its start until it is submitted; "updated"
 // shows only for a change after that: an edit, a withdrawal or a decision.
 /** What became of a decided proposal, said first so nobody reads its changes as still waiting. */
+// The reason the person gave for a return or a rejection, in their own words.
+function DecisionReason({ text }: { text: string }) {
+  return text ? <span className="decision-reason">Reason: {text}</span> : null;
+}
+
 function resultText(
-  p: Pick<Proposal, "status" | "autoApproved" | "updatedAt" | "operations" | "actorLabel">,
+  p: Pick<
+    Proposal,
+    "status" | "autoApproved" | "updatedAt" | "operations" | "actorLabel" | "decisionReason"
+  >,
   decidedHere: "approve" | "reopen" | "reject" | null,
 ) {
   const at = timestamp(p.updatedAt);
@@ -775,12 +866,25 @@ function resultText(
         </>
       );
     case "rejected":
-      return <>Rejected {at}; nothing was applied.</>;
+      return (
+        <>
+          Rejected {at}; nothing was applied.
+          <DecisionReason text={p.decisionReason} />
+        </>
+      );
     case "withdrawn":
       return <>Withdrawn by {p.actorLabel} {at}; nothing was applied.</>;
     case "draft":
       return decidedHere === "reopen" ? (
-        <>Returned to draft {at}; {p.actorLabel} was told to update it and submit it again.</>
+        <>
+          Returned to draft {at}; {p.actorLabel} was told to update it and submit it again.
+          <DecisionReason text={p.decisionReason} />
+        </>
+      ) : p.decisionReason ? (
+        <>
+          Returned to draft {at}; {p.actorLabel} has not submitted it again.
+          <DecisionReason text={p.decisionReason} />
+        </>
       ) : (
         <>A draft: {p.actorLabel} has not submitted it for review.</>
       );

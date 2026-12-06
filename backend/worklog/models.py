@@ -505,6 +505,12 @@ class ProposalCreate(Command):
     supersedesId: str | None = None
 
 
+class ProposalTransition(Expected):
+    """revision is the proposal's own. Returning a proposal to draft or rejecting it may say why: the
+    proposal keeps the reason until its next transition, and a return quotes it to its agent."""
+    reason: str = Field(default="", max_length=4000)
+
+
 class ProposalUpdate(Expected):
     title: str | None = None
     rationale: str | None = None

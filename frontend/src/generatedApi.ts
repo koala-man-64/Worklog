@@ -9270,6 +9270,8 @@ export interface components {
             updatedAt: string;
             /** Submittedat */
             submittedAt: string | null;
+            /** Decisionreason */
+            decisionReason: string;
             /** Attachments */
             attachments: components["schemas"]["Attachment"][];
             /** Notes */
@@ -9397,6 +9399,8 @@ export interface components {
             updatedAt: string;
             /** Submittedat */
             submittedAt: string | null;
+            /** Decisionreason */
+            decisionReason: string;
             /** Attachments */
             attachments: components["schemas"]["Attachment"][];
         };
@@ -9411,6 +9415,27 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * ProposalScope
+         * @description What a waiting proposal changes: the one record; else the one roadmap all its changes land
+         *     in; else its first record, and how many others.
+         */
+        ProposalScope: {
+            record: components["schemas"]["ProposalScopeRecord"];
+            /** Others */
+            others: number;
+        };
+        /** ProposalScopeRecord */
+        ProposalScopeRecord: {
+            /** Type */
+            type: string;
+            /** Id */
+            id: string;
+            /** Title */
+            title: string | null;
+            /** Roadmapid */
+            roadmapId: string | null;
         };
         /**
          * ProposalSummary
@@ -9444,6 +9469,21 @@ export interface components {
             updatedAt: string;
             /** Operationcount */
             operationCount: number;
+            scope: components["schemas"]["ProposalScope"] | null;
+        };
+        /**
+         * ProposalTransition
+         * @description revision is the proposal's own. Returning a proposal to draft or rejecting it may say why: the
+         *     proposal keeps the reason until its next transition, and a return quotes it to its agent.
+         */
+        ProposalTransition: {
+            /** Revision */
+            revision: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
         };
         /** ProposalUpdate */
         ProposalUpdate: {
@@ -17974,7 +18014,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Expected"];
+                "application/json": components["schemas"]["ProposalTransition"];
             };
         };
         responses: {

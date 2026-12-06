@@ -575,7 +575,7 @@ export const commands = {
   transitionProposal: (
     id: string,
     to: ProposalVerb,
-    body: Schema["Expected"],
+    body: Schema["ProposalTransition"],
   ) =>
     request<Answer<"/api/v1/proposals/{identity}/{verb}", "post">>(
       `/proposals/${id}/${to}`,

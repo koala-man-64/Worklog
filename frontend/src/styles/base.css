@@ -1601,6 +1601,22 @@ code {
   font-size: 13px;
   outline-offset: 2px;
 }
+.decision-reason-field {
+  display: grid;
+  gap: 4px;
+  flex-basis: 100%;
+  font-size: 13px;
+}
+.decision-reason-field textarea {
+  width: 100%;
+  resize: vertical;
+}
+/* A reason reads on its own line under the result it explains, kept as it was written. */
+.decision-reason {
+  display: block;
+  margin-top: 2px;
+  white-space: pre-wrap;
+}
 .decision-confirm .toolbar {
   margin: 0;
 }

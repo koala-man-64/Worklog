@@ -7701,7 +7701,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Expected"
+                "$ref": "#/components/schemas/ProposalTransition"
               }
             }
           }
@@ -29642,6 +29642,10 @@
             ],
             "title": "Submittedat"
           },
+          "decisionReason": {
+            "type": "string",
+            "title": "Decisionreason"
+          },
           "attachments": {
             "items": {
               "$ref": "#/components/schemas/Attachment"
@@ -29674,6 +29678,7 @@
           "createdAt",
           "updatedAt",
           "submittedAt",
+          "decisionReason",
           "attachments",
           "notes"
         ],
@@ -30067,6 +30072,10 @@
             ],
             "title": "Submittedat"
           },
+          "decisionReason": {
+            "type": "string",
+            "title": "Decisionreason"
+          },
           "attachments": {
             "items": {
               "$ref": "#/components/schemas/Attachment"
@@ -30092,6 +30101,7 @@
           "createdAt",
           "updatedAt",
           "submittedAt",
+          "decisionReason",
           "attachments"
         ],
         "title": "ProposalListed",
@@ -30117,6 +30127,68 @@
         ],
         "title": "ProposalOperation",
         "description": "One change a proposal makes, as its create or last update checked it."
+      },
+      "ProposalScope": {
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/ProposalScopeRecord"
+          },
+          "others": {
+            "type": "integer",
+            "title": "Others"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "record",
+          "others"
+        ],
+        "title": "ProposalScope",
+        "description": "What a waiting proposal changes: the one record; else the one roadmap all its changes land\nin; else its first record, and how many others."
+      },
+      "ProposalScopeRecord": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "roadmapId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roadmapid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "title",
+          "roadmapId"
+        ],
+        "title": "ProposalScopeRecord"
       },
       "ProposalSummary": {
         "properties": {
@@ -30192,6 +30264,16 @@
           "operationCount": {
             "type": "integer",
             "title": "Operationcount"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposalScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false,
@@ -30209,10 +30291,33 @@
           "createdAt",
           "submittedAt",
           "updatedAt",
-          "operationCount"
+          "operationCount",
+          "scope"
         ],
         "title": "ProposalSummary",
         "description": "A proposal as GET /proposals lists it: who made it, its state and dates, and the number of its\nchanges. Its rationale, changes and evidence come from its own read."
+      },
+      "ProposalTransition": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision"
+        ],
+        "title": "ProposalTransition",
+        "description": "revision is the proposal's own. Returning a proposal to draft or rejecting it may say why: the\nproposal keeps the reason until its next transition, and a return quotes it to its agent."
       },
       "ProposalUpdate": {
         "properties": {
