@@ -14,8 +14,8 @@ def install_registry_routes(app: FastAPI, db: Database, transcripts: TranscriptR
 
     @app.get("/api/v1/agents", response_model=out.Agents)
     def agents(limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
-               q: str = Query("", max_length=200)) -> dict:
-        return read(lambda c: registry.agents(c, limit, offset, q))
+               q: str = Query("", max_length=200), current: bool | None = None) -> dict:
+        return read(lambda c: registry.agents(c, limit, offset, q, current))
 
     @app.get("/api/v1/agents/{identity}", response_model=out.Agent)
     def agent(identity: str) -> dict:

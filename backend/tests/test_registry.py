@@ -63,12 +63,48 @@ def test_every_identity_is_listed_with_active_agents_first(client):
     none = {"items": [], "total": 0}
     assert quiet == {"id": idle["agentId"], "label": "Idle reviewer", "active": True, "createdAt": quiet["createdAt"],
                      "lastActivityAt": None, "providers": [], "openRuns": 0, "runCount": 0, "messageCount": 0,
-                     "working": [], "roles": [], "avatar": quiet["avatar"], "roadmaps": none, "repositories": none}
+                     "working": [], "roles": [], "leases": 0, "waitingProposals": 0, "current": False,
+                     "avatar": quiet["avatar"], "roadmaps": none, "repositories": none}
     assert quiet["avatar"]
     assert not gone["active"]
     page = ok(get(client, "/agents?limit=1&offset=1"))
     assert (page["total"], [a["label"] for a in page["items"]]) == (3, ["Idle reviewer"])
     assert get(client, "/agents?limit=201").status_code == 422
+
+
+def test_current_agents_are_recent_hold_a_lease_or_wait_on_a_review_and_the_rest_are_idle(client):
+    repository = ok(write(client, "/repositories", {"name": "Worklog"}))
+    builder, leaser, proposer = enroll(client, "Builder"), enroll(client, "Leaser"), enroll(client, "Proposer")
+    idle, retired = enroll(client, "Idle"), enroll(client, "Retired")
+    run(client, builder)
+    lease = ok(write(client, "/leases/acquire", {"repositoryId": repository["id"], "branch": "agent/lease",
+                                                 "provider": "claude", "reason": "Lease only"}, leaser))
+    draft = ok(write(client, "/proposals", {"title": "Rename", "rationale": "", "operations": []}, proposer))
+    ok(write(client, f"/credentials/{retired['id']}/revoke"))
+    long_ago = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
+    with client.app.state.db.transaction() as c:
+        # The leaser last did anything 3 hours ago, past the 2-hour window, and still holds its lease.
+        c.execute("UPDATE repository_leases SET requested_at=?,offered_at=?,acquired_at=?,last_heartbeat_at=? WHERE id=?",
+                  (long_ago, long_ago, long_ago, long_ago, lease["id"]))
+        c.execute("UPDATE agent_runs SET created_at=? WHERE agent_id=?", (long_ago, leaser["agentId"]))
+        c.execute("UPDATE proposals SET status='submitted' WHERE id=?", (draft["id"],))
+
+    current = ok(get(client, "/agents?current=true"))
+    by_label = {a["label"]: a for a in current["items"]}
+    assert set(by_label) == {"Builder", "Leaser", "Proposer"}
+    assert (by_label["Leaser"]["leases"], by_label["Proposer"]["waitingProposals"]) == (1, 1)
+    assert (current["total"], current["currentTotal"], current["idleTotal"]) == (3, 3, 2)
+    # Most recently active first; the proposer, which never did anything, by when it was created.
+    assert [a["label"] for a in current["items"]] == ["Builder", "Proposer", "Leaser"]
+    rest = ok(get(client, "/agents?current=false"))
+    assert {a["label"] for a in rest["items"]} == {"Idle", "Retired"}
+    assert not any(a["current"] for a in rest["items"])
+    assert (rest["total"], rest["currentTotal"], rest["idleTotal"]) == (2, 3, 2)
+    # Without `current` the list is as before: everyone, live credentials first, with both counts.
+    everyone = ok(get(client, "/agents"))
+    assert (everyone["total"], everyone["currentTotal"], everyone["idleTotal"]) == (5, 3, 2)
+    assert everyone["items"][-1]["label"] == "Retired"
+    assert idle["agentId"] in {a["id"] for a in rest["items"]}
 
 
 def test_reported_work_ties_the_item_its_roadmap_and_repositories(client):
@@ -183,7 +219,8 @@ def test_each_card_carries_the_roadmaps_and_repositories_its_own_page_lists(clie
     assert cards["Idle"]["roadmaps"] == cards["Idle"]["repositories"] == {"items": [], "total": 0}
     # A page of the list gathers its own agents' ties alone, and finds the same; past the end there are none.
     assert [ok(get(client, f"/agents?limit=1&offset={n}"))["items"][0] for n in range(3)] == listing["items"]
-    assert ok(get(client, "/agents?limit=1&offset=3")) == {"items": [], "total": 3, "limit": 1, "offset": 3}
+    assert ok(get(client, "/agents?limit=1&offset=3")) == {"items": [], "total": 3, "limit": 1, "offset": 3,
+                                                          "currentTotal": 2, "idleTotal": 1}
     # The profile any agent reads holds none of it: tracked chats, the person's to see, tie these too.
     profile = ok(get(client, f"/discussions/participants/{builder['agentId']}", reviewer))
     assert profile["label"] == "Builder" and not {"roadmaps", "repositories"} & set(profile)

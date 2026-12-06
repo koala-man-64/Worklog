@@ -4,11 +4,13 @@
     "avatar": "red-dots-antenna",
     "chatId": null,
     "createdAt": "<time.ffffff+hh:mm>",
+    "current": true,
     "directory": null,
     "id": "<id1>",
     "kind": "agent",
     "label": "Builder",
     "lastActivityAt": "<time.ffffff+hh:mm>",
+    "leases": 1,
     "messageCount": 2,
     "openRuns": 1,
     "outputs": [
@@ -62,6 +64,7 @@
       }
     ],
     "stale": false,
+    "waitingProposals": 0,
     "working": [
       {
         "contexts": [

@@ -195,6 +195,15 @@ class AgentRegistry:
             if r["provider"] not in found:
                 found.append(r["provider"])
                 found.sort()
+        # The leases it holds now, and its proposals waiting on the person's review.
+        held = {r[0]: r[1] for r in c.execute(
+            "SELECT COALESCE(l.agent_id,cc.agent_id) AS aid,COUNT(*) FROM repository_leases l "
+            "LEFT JOIN communication_credentials cc ON cc.credential_id=l.credential_id "
+            f"WHERE l.state IN ({','.join('?' * len(HOLDING_STATES))})" + lease_where + " GROUP BY aid",
+            [*HOLDING_STATES, *lease_args])}
+        waiting = {r[0]: r[1] for r in c.execute(
+            "SELECT actor_id,COUNT(*) FROM proposals WHERE status='submitted' AND actor_kind='agent'"
+            + (" AND actor_id=?" if one else "") + " GROUP BY actor_id", args)}
         seen = {r[0]: r[1] for r in c.execute("SELECT ar.agent_id,MAX(p.last_seen_at) FROM participations p JOIN agent_runs ar ON ar.id=p.run_id" + (" WHERE ar.agent_id=?" if one else "") + " GROUP BY ar.agent_id", args)}
         updates = {r[0]: r[1] for r in c.execute("SELECT agent_id,MAX(created_at) FROM coordination_updates" + where + " GROUP BY agent_id", args)}
         messages = {r["author_id"]: r for r in c.execute("SELECT author_id,COUNT(*) AS total,MAX(created_at) AS last FROM discussion_messages WHERE author_kind='agent'" + (" AND author_id=?" if one else "") + " GROUP BY author_id", args)}
@@ -202,31 +211,46 @@ class AgentRegistry:
         result = []
         for a in agents:
             run, message = runs.get(a["id"]), messages.get(a["id"])
+            last = _latest(run["last"] if run else None, seen.get(a["id"]), lease_seen.get(a["id"]), updates.get(a["id"]), message["last"] if message else None)
+            leases, proposals = held.get(a["id"], 0), waiting.get(a["id"], 0)
             result.append({
                 "id": a["id"], "label": a["label"], "active": bool(a["active"]), "createdAt": a["created_at"],
-                "lastActivityAt": _latest(run["last"] if run else None, seen.get(a["id"]), lease_seen.get(a["id"]), updates.get(a["id"]), message["last"] if message else None),
+                "lastActivityAt": last,
                 "providers": providers.get(a["id"], []),
                 "openRuns": run["open"] if run else 0, "runCount": run["total"] if run else 0,
                 "messageCount": message["total"] if message else 0,
-                "working": working.get(a["id"], []), "roles": roles.get(a["id"], [])})
+                "working": working.get(a["id"], []), "roles": roles.get(a["id"], []),
+                "leases": leases, "waitingProposals": proposals,
+                # Current: it did something within the window reports stay fresh, holds a lease, or
+                # waits on a review. Everything else is idle, revoked identities among them.
+                "current": bool(leases or proposals or (last and not _stale(last)))})
         return result
 
-    def agents(self, c: sqlite3.Connection, limit: int = 50, offset: int = 0, q: str = "") -> dict:
+    def agents(self, c: sqlite3.Connection, limit: int = 50, offset: int = 0, q: str = "",
+               current: bool | None = None) -> dict:
         """Agents with an active credential first, then the most recently active; `q` keeps those
-        whose label holds it, ignoring case. Each comes as its card on the Agents page shows it: with
+        whose label holds it, ignoring case. With `current`, only the current agents (True) or the
+        idle ones (False), most recently active first whatever their credential; `currentTotal` and
+        `idleTotal` count both either way. Each comes as its card on the Agents page shows it: with
         its avatar, and the roadmaps and repositories its work ties it to, as its own page lists them."""
         rows = c.execute(f"SELECT a.*,{LIVE_AGENT} AS active FROM communication_agents a").fetchall()
         if q.strip():
             rows = [r for r in rows if q.strip().casefold() in r["label"].casefold()]
         summaries = self._summaries(c, rows) if rows else []
         summaries.sort(key=lambda s: (s["lastActivityAt"] or s["createdAt"], s["id"]), reverse=True)
-        summaries.sort(key=lambda s: not s["active"])
+        current_total = sum(s["current"] for s in summaries)
+        idle_total = len(summaries) - current_total
+        if current is None:
+            summaries.sort(key=lambda s: not s["active"])
+        else:
+            summaries = [s for s in summaries if s["current"] is current]
         page = summaries[offset:offset + limit]
         avatars = {r["id"]: r["avatar"] for r in rows}
         ties, _ = self._ties(c, {s["id"]: s["roles"] for s in page})
         items = [{**s, "avatar": avatars[s["id"]], "roadmaps": ties[s["id"]]["roadmaps"],
                   "repositories": ties[s["id"]]["repositories"]} for s in page]
-        return {"items": items, "total": len(summaries), "limit": limit, "offset": offset}
+        return {"items": items, "total": len(summaries), "limit": limit, "offset": offset,
+                "currentTotal": current_total, "idleTotal": idle_total}
 
     @staticmethod
     def _chats(c: sqlite3.Connection, chat_ids: Iterable[str]) -> list[sqlite3.Row]:

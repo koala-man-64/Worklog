@@ -12614,6 +12614,22 @@
               "default": "",
               "title": "Q"
             }
+          },
+          {
+            "name": "current",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Current"
+            }
           }
         ],
         "responses": {
@@ -14238,6 +14254,18 @@
             "type": "array",
             "title": "Roles"
           },
+          "leases": {
+            "type": "integer",
+            "title": "Leases"
+          },
+          "waitingProposals": {
+            "type": "integer",
+            "title": "Waitingproposals"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          },
           "avatar": {
             "anyOf": [
               {
@@ -14286,6 +14314,9 @@
           "messageCount",
           "working",
           "roles",
+          "leases",
+          "waitingProposals",
+          "current",
           "avatar",
           "roadmaps",
           "repositories",
@@ -14398,6 +14429,18 @@
             "type": "array",
             "title": "Roles"
           },
+          "leases": {
+            "type": "integer",
+            "title": "Leases"
+          },
+          "waitingProposals": {
+            "type": "integer",
+            "title": "Waitingproposals"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          },
           "avatar": {
             "anyOf": [
               {
@@ -14430,6 +14473,9 @@
           "messageCount",
           "working",
           "roles",
+          "leases",
+          "waitingProposals",
+          "current",
           "avatar",
           "roadmaps",
           "repositories"
@@ -14723,6 +14769,18 @@
             "type": "array",
             "title": "Roles"
           },
+          "leases": {
+            "type": "integer",
+            "title": "Leases"
+          },
+          "waitingProposals": {
+            "type": "integer",
+            "title": "Waitingproposals"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          },
           "kind": {
             "type": "string",
             "const": "agent",
@@ -14809,6 +14867,9 @@
           "messageCount",
           "working",
           "roles",
+          "leases",
+          "waitingProposals",
+          "current",
           "kind",
           "avatar",
           "chatId",
@@ -15301,6 +15362,14 @@
           "offset": {
             "type": "integer",
             "title": "Offset"
+          },
+          "currentTotal": {
+            "type": "integer",
+            "title": "Currenttotal"
+          },
+          "idleTotal": {
+            "type": "integer",
+            "title": "Idletotal"
           }
         },
         "additionalProperties": false,
@@ -15309,7 +15378,9 @@
           "items",
           "total",
           "limit",
-          "offset"
+          "offset",
+          "currentTotal",
+          "idleTotal"
         ],
         "title": "Agents"
       },
@@ -27709,6 +27780,18 @@
             "type": "array",
             "title": "Roles"
           },
+          "leases": {
+            "type": "integer",
+            "title": "Leases"
+          },
+          "waitingProposals": {
+            "type": "integer",
+            "title": "Waitingproposals"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          },
           "kind": {
             "type": "string",
             "const": "agent",
@@ -27806,6 +27889,9 @@
           "messageCount",
           "working",
           "roles",
+          "leases",
+          "waitingProposals",
+          "current",
           "kind",
           "avatar",
           "chatId",

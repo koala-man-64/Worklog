@@ -1967,6 +1967,12 @@ class AgentListed(Answer):
     messageCount: int
     working: list[AgentWork]
     roles: list[AgentRole]
+    # The repository leases it holds now.
+    leases: int
+    # Its proposals submitted and waiting on the person's review.
+    waitingProposals: int
+    # Whether it is current: active within the last 2 hours, holding a lease, or waiting on a review.
+    current: bool
 
 
 class AgentCredential(Answer):
@@ -2079,6 +2085,9 @@ class Agents(Answer):
     total: int
     limit: int
     offset: int
+    # Every agent `q` keeps, current and idle, whichever `current` asked for.
+    currentTotal: int
+    idleTotal: int
 
 
 class Agent(AgentCard):
