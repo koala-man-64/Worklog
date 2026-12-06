@@ -645,14 +645,23 @@ export function ChatHistory({
             >
               Everyone
             </button>
-            {threads.map((t) => (
-              <ThreadButton
-                key={t.key}
-                thread={t}
-                pressed={thread === t.key}
-                onClick={() => setThread(t.key)}
-              />
-            ))}
+            {threadRuns(threads).map((run) =>
+              run.length === 1 ? (
+                <ThreadButton
+                  key={run[0].key}
+                  thread={run[0]}
+                  pressed={thread === run[0].key}
+                  onClick={() => setThread(run[0].key)}
+                />
+              ) : (
+                <ThreadRun
+                  key={run[0].key}
+                  threads={run}
+                  selected={thread}
+                  onSelect={setThread}
+                />
+              ),
+            )}
           </div>
         )}
       </div>
@@ -677,6 +686,73 @@ export function ChatHistory({
           loading={transcript.isPlaceholderData}
         />
       ) : null}
+    </>
+  );
+}
+
+/**
+ * The chat's agents with those of one name and task gathered at the first one's place: a Codex chat
+ * starts a guardian for its approvals, and dozens of identical "Guardian" chips told nothing apart.
+ */
+export function threadRuns(threads: ChatThread[]): ChatThread[][] {
+  const runs = new Map<string, ChatThread[]>();
+  for (const t of threads) {
+    const label = t.name + "\u0000" + t.task;
+    const run = runs.get(label);
+    if (run) run.push(t);
+    else runs.set(label, [t]);
+  }
+  return [...runs.values()];
+}
+
+/** One chip for agents that look alike, with their count; opening it lists each to pick one. */
+function ThreadRun({
+  threads,
+  selected,
+  onSelect,
+}: {
+  threads: ChatThread[];
+  selected: string | null;
+  onSelect: (key: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [first] = threads;
+  return (
+    <>
+      <button
+        type="button"
+        className="thread-run"
+        aria-expanded={open}
+        // Folded away, it still shows that the agent chosen is one of these.
+        data-chosen={threads.some((t) => t.key === selected) || undefined}
+        title={`${threads.length} agents named ${first.name}`}
+        onClick={() => setOpen(!open)}
+      >
+        <StateDot
+          state={
+            threads.some((t) => t.state === "working") ? "working" : "idle"
+          }
+        />
+        <span>
+          {first.name}
+          {first.task && (
+            <>
+              {" · "}
+              <small>{first.task}</small>
+            </>
+          )}{" "}
+          <span className="thread-run-count">×{threads.length}</span>
+        </span>
+      </button>
+      {open &&
+        threads.map((t) => (
+          <ThreadButton
+            key={t.key}
+            thread={t}
+            pressed={selected === t.key}
+            onClick={() => onSelect(t.key)}
+          />
+        ))}
     </>
   );
 }
@@ -782,6 +858,14 @@ function Messages({
   );
 }
 
+/** A guardian's decision in a word: "Allowed", "Denied", or "Asked" while it hasn't decided. */
+function outcomeWord(outcome: string | null) {
+  if (outcome === null) return "Asked";
+  if (outcome === "allow") return "Allowed";
+  if (outcome === "deny") return "Denied";
+  return outcome.charAt(0).toUpperCase() + outcome.slice(1);
+}
+
 function scroller(node: HTMLElement): HTMLElement | null {
   for (let parent = node.parentElement; parent; parent = parent.parentElement)
     if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY)) return parent;
@@ -795,6 +879,50 @@ const Message = memo(
         {clock(m.at)}
       </time>
     ) : null;
+    if (m.kind === "permission") {
+      const outcome = m.outcome ?? null;
+      return (
+        <li className="message permission">
+          <details>
+            <summary>
+              <span>
+                <strong
+                  className={"permission-outcome " + (outcome ?? "asked")}
+                >
+                  {outcomeWord(outcome)}
+                </strong>
+                {m.tool ? (
+                  <>
+                    : <code>{m.tool}</code> {m.target}
+                  </>
+                ) : (
+                  <span className="muted">
+                    {" "}
+                    · its request is no longer in the transcript
+                  </span>
+                )}
+              </span>
+              {time}
+            </summary>
+            <div className="permission-detail">
+              <p className="muted">
+                Reviewed by {m.author}
+                {m.risk && <> · risk {m.risk}</>}
+              </p>
+              {m.rationale && <p>{m.rationale}</p>}
+              <pre aria-label="Raw request and decision">
+                <code>{m.text}</code>
+              </pre>
+              {m.truncated && (
+                <small className="muted">
+                  Shortened here; the full record is in the transcript.
+                </small>
+              )}
+            </div>
+          </details>
+        </li>
+      );
+    }
     if (m.kind === "tools") {
       const names = Object.entries(
         (m.tools ?? []).reduce<Record<string, number>>(

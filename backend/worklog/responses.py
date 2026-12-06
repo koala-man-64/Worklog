@@ -2981,6 +2981,22 @@ class AgentMessage(TranscriptText):
     encrypted: bool | None = None
 
 
+class PermissionMessage(TranscriptText):
+    """A Codex guardian's review of one escalated tool call: what was asked and what it decided. The text
+    holds the request's and the decision's raw JSON."""
+
+    kind: Literal["permission"]
+    authorThread: str
+    # The tool call reviewed, such as exec_command, and what it acts on in one line; both empty when only
+    # the decision was kept.
+    tool: str
+    target: str
+    # The guardian's decision, such as allow or deny, why, and the risk it saw; null outcome while undecided.
+    outcome: str | None
+    rationale: str
+    risk: str | None
+
+
 class ToolsMessage(Answer):
     """A run of tool calls between messages, as one line of activity."""
 
@@ -3000,7 +3016,7 @@ class Transcript(TranscriptSummary):
     """A tracked chat's latest transcript messages, oldest first, with its agents."""
 
     chat: TrackedChat
-    messages: list[UserMessage | AssistantMessage | AgentMessage | ToolsMessage]
+    messages: list[UserMessage | AssistantMessage | AgentMessage | PermissionMessage | ToolsMessage]
     # Kept messages and those let go, of the threads read.
     total: int
     more: bool

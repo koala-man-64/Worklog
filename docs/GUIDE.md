@@ -383,7 +383,8 @@ To stop reviewing, clear "Require my approval for agent proposals" in Settings. 
    - Under an open chat's title, "Agents" names the agents tied to it under its chat ID: first those registered with it, then those whose open runs report it. Agents choose their own names, so two agents under one name also show their IDs.
 5. **Read the transcript.** Open a chat to read the transcript Claude Code or Codex keeps for it.
    - It holds your prompts, the agents' replies, runs of tool calls, and messages between agents.
-   - "Show messages involving" narrows it to one agent.
+   - A Codex chat's guardian reviews each tool call that asks for more access. Each review reads as one line, such as *Allowed: exec_command May I read the status?*; open it for the reason, the risk the guardian saw, and the raw request and decision.
+   - "Show messages involving" narrows it to one agent. Agents with the same name, such as a chat's many guardians, share one button with their count, such as *Guardian ×48*; open it to pick one.
    - "Show earlier messages" loads more, up to 2,000.
    - Worklog only reads these transcripts and never changes them.
 

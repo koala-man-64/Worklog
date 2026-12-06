@@ -28758,6 +28758,103 @@
         ],
         "title": "People"
       },
+      "PermissionMessage": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "thread": {
+            "type": "string",
+            "title": "Thread"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated"
+          },
+          "author": {
+            "type": "string",
+            "title": "Author"
+          },
+          "kind": {
+            "type": "string",
+            "const": "permission",
+            "title": "Kind"
+          },
+          "authorThread": {
+            "type": "string",
+            "title": "Authorthread"
+          },
+          "tool": {
+            "type": "string",
+            "title": "Tool"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "rationale": {
+            "type": "string",
+            "title": "Rationale"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "thread",
+          "at",
+          "text",
+          "truncated",
+          "author",
+          "kind",
+          "authorThread",
+          "tool",
+          "target",
+          "outcome",
+          "rationale",
+          "risk"
+        ],
+        "title": "PermissionMessage",
+        "description": "A Codex guardian's review of one escalated tool call: what was asked and what it decided. The text\nholds the request's and the decision's raw JSON."
+      },
       "Person": {
         "properties": {
           "id": {
@@ -39705,6 +39802,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/AgentMessage"
+                },
+                {
+                  "$ref": "#/components/schemas/PermissionMessage"
                 },
                 {
                   "$ref": "#/components/schemas/ToolsMessage"

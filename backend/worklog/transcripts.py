@@ -93,6 +93,8 @@ class Thread:
     parent: str | None = None
     # Codex agents address each other by path, such as /root/api_review.
     address: str = ""
+    # A Codex guardian: the subagent that reviews each escalated tool call and allows or denies it.
+    guardian: bool = False
 
 
 @dataclass
@@ -189,6 +191,29 @@ def modified(path: Path) -> float:
 def weight(message: dict) -> int:
     """Roughly the bytes a message holds, for the cache's budget."""
     return 200 + len(message.get("text", "")) + sum(100 + len(t["summary"]) for t in message.get("tools", ()))
+
+
+def is_guardian(meta: dict) -> bool:
+    """Whether a Codex rollout is a guardian's: its session_meta source is {"subagent": {"other": "guardian"}}."""
+    source = meta.get("source")
+    subagent = source.get("subagent") if isinstance(source, dict) else None
+    return isinstance(subagent, dict) and subagent.get("other") == "guardian"
+
+
+def permission_target(request: dict) -> str:
+    """What a guardian was asked to allow, in one line: the agent's own justification when it gave one,
+    otherwise the files a patch changes, the connector tool called, or the command run."""
+    if string(request.get("justification")).strip():
+        return one_line(request["justification"])
+    files = request.get("files")
+    if isinstance(files, list) and files:
+        return one_line(", ".join(re.split(r"[\\/]", string(f))[-1] for f in files if string(f)))
+    if string(request.get("tool_name")):
+        return one_line(f"{string(request.get('server'))} {request['tool_name']}".strip())
+    command = request.get("command")
+    if isinstance(command, list) and command:
+        return one_line(string(command[-1]))
+    return next((one_line(request[k]) for k in ("chars", "original_command", "command") if string(request.get(k)).strip()), "")
 
 
 def codex_id(path: Path) -> str | None:
@@ -393,6 +418,8 @@ class TranscriptReader:
                     written = True
                     if isinstance(record, dict) and record.get("type") == "session_meta" and isinstance(record.get("payload"), dict):
                         meta = {k: record["payload"].get(k) for k in ("session_id", "agent_nickname", "agent_path", "parent_thread_id", "cwd")}
+                        # Kept as a flag alone: a source can be any shape a later Codex writes.
+                        meta["guardian"] = is_guardian(record["payload"])
                     break
         except OSError:
             return {}
@@ -448,9 +475,12 @@ class TranscriptReader:
         def thread(file: Path, meta: dict) -> Thread:
             key = codex_id(file) or ""
             address = string(meta.get("agent_path"))
-            return Thread(key, file, "codex", one_line(meta.get("agent_nickname"), NAME_LIMIT) or "Codex", self._codex_title(home, key),
+            guardian = meta.get("guardian") is True
+            # A guardian has no nickname; named "Codex", each read as the chat's own agent again.
+            name = one_line(meta.get("agent_nickname"), NAME_LIMIT) or ("Guardian" if guardian else "Codex")
+            return Thread(key, file, "codex", name, self._codex_title(home, key),
                           one_line(address.rsplit("/", 1)[-1], NAME_LIMIT), None if key == ident else string(meta.get("parent_thread_id")) or None,
-                          address or ("/root" if key == ident else ""))
+                          address or ("/root" if key == ident else ""), guardian)
 
         meta = self._codex_session(path)
         threads = [thread(path, meta)]
@@ -646,7 +676,8 @@ class TranscriptReader:
         text = "\n\n".join(b["text"] for b in content if b.get("type") in {"input_text", "output_text", "text"}
                            and string(b.get("text")) and not SKIPPED_TEXT.match(b["text"]))
         if item == "message" and p.get("role") in {"user", "assistant"}:
-            self._add(state, thread, at, p["role"], text)
+            if not (thread.guardian and self._permission(state, thread, at, p["role"], text)):
+                self._add(state, thread, at, p["role"], text)
         elif item == "agent_message":
             envelope = ENVELOPE.match(text)
             body = text[envelope.end():] if envelope else text
@@ -669,6 +700,38 @@ class TranscriptReader:
                 if isinstance(args, dict):
                     summary = next((one_line(args[k]) for k in ("cmd", "command", "path", "query", "message", "task") if string(args.get(k))), summary)
             self._tool(state, thread, at, name, summary)
+
+    def _permission(self, state: Parsed, thread: Thread, at: str | None, role: str, text: str) -> bool:
+        """A guardian's request (its "user" message: the tool call to review, as JSON) and decision (its
+        "assistant" message: the outcome and why) read as one permission record, the raw JSON kept as its
+        text. Anything else a guardian writes stays an ordinary message."""
+        if not text.lstrip().startswith("{"):
+            return False
+        try:
+            record = json.loads(text)
+        except (ValueError, RecursionError):
+            return False
+        if not isinstance(record, dict):
+            return False
+        if role == "user" and string(record.get("tool")):
+            self._add(state, thread, at, "permission", text, tool=one_line(record["tool"], NAME_LIMIT),
+                      target=permission_target(record), outcome=None, rationale="", risk=None)
+            return True
+        if role != "assistant" or not string(record.get("outcome")):
+            return False
+        decision = {"outcome": one_line(record["outcome"], NAME_LIMIT), "rationale": string(record.get("rationale")).strip()[:TEXT_LIMIT],
+                    "risk": one_line(record.get("risk_level"), NAME_LIMIT) or None}
+        last = state.messages[-1] if state.messages else None
+        # A decision follows the request it answers; one whose request was let go stands alone.
+        if last and last["kind"] == "permission" and last["thread"] == thread.key and last["outcome"] is None:
+            state.size -= weight(last)
+            last["text"], cut = clip(last["text"] + "\n\n" + text)
+            last["truncated"] = last["truncated"] or cut
+            last.update(decision)
+            state.size += weight(last)
+        else:
+            self._add(state, thread, at, "permission", text, tool="", target="", **decision)
+        return True
 
     @staticmethod
     def _clean_antigravity_user_text(raw: str) -> str:
