@@ -15,9 +15,79 @@
   padding-top: 12px;
   font-size: 12px;
 }
+/* Values grow with the page rather than scroll in a box of their own. */
 .diff-row pre {
   margin-top: 4px;
-  max-height: 250px;
+  white-space: pre-wrap;
+}
+/* A long value takes the full width, its current text above what it becomes. */
+.diff-row.long {
+  grid-template-columns: 100px minmax(0, 1fr);
+}
+.diff-row.long .diff-before,
+.diff-row.long .diff-after {
+  grid-column: 2;
+}
+/* A short value, or a named record, reads on one line. */
+.diff-line {
+  margin: 0;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.diff-line > strong {
+  margin-right: 4px;
+}
+.diff-line .diff-old,
+.diff-line .diff-new {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.new-roadmap-steps {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  font-size: 13px;
+}
+/* Step titles carry their own numbers, so the list adds only the nesting. */
+.new-roadmap-steps ol {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  list-style: none;
+}
+.new-roadmap-steps > ol {
+  padding-left: 0;
+}
+.operation-details {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.operation-details summary {
+  cursor: pointer;
+}
+.operation-details dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 6px 0 0;
+}
+.operation-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+/* Inside a record's group a change is a section of it, not another box. */
+.review-group-body .operation {
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  border-radius: 0;
+}
+.review-group-body .operation + .operation {
+  border-top: 1px solid var(--line);
+}
+.review-group-body .operation h4 {
+  margin-bottom: 4px;
 }
 .diff-after pre {
   background: var(--teal-wash);
@@ -198,6 +268,10 @@
 .review-group-body {
   border-top: 1px solid var(--line);
   padding: 8px 12px 12px;
+}
+.review-group.alone .review-group-body {
+  border-top: 0;
+  padding: 2px 12px 8px;
 }
 /* A new record has no current column: its proposed values take the row. */
 .diff-row.new .diff-after {

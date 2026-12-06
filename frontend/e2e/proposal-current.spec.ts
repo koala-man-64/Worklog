@@ -84,10 +84,10 @@ test("a 349-operation Review opens cold in under 2s median and <=5 API requests"
       expect(domCount).toBeLessThan(2000);
       const beforeExpand = calls.length;
       await lastRow.click();
-      await expect(trialPage.getByRole("heading", { name: "Change 349: step.update", exact: true })).toBeVisible();
-      await trialPage.getByRole("button", { name: /Change 1 · repository\.create/ }).click();
+      await expect(trialPage.getByRole("heading", { name: /^Change 349: Edit step/ })).toBeVisible();
+      await trialPage.getByRole("button", { name: /Change 1 · Add repository/ }).click();
       await expect(trialPage.getByText(/^Already registered as/)).toContainText("Review budget repository");
-      await trialPage.getByRole("button", { name: /Change 2 · note\.create/ }).click();
+      await trialPage.getByRole("button", { name: /Change 2 · Add note/ }).click();
       await expect(trialPage.getByText(/^This work item has a scratchpad/)).toBeVisible();
       expect(calls.length).toBe(beforeExpand);
     }
@@ -138,14 +138,14 @@ test("500-op proposal expands without per-operation requests and supports keyboa
   // Keyboard-only expand of the first collapsed group — zero extra API requests.
   await firstRow.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("heading", { name: "Change 1: step.update", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Change 1: Edit step/ })).toBeVisible();
   expect(callsAfterOpen).toHaveLength(0);
 
-  // Keyboard-only approve flow: Approve proposal -> Confirm approve.
+  // Keyboard-only approve flow: Approve proposal -> Apply 500 changes.
   const approveButton = page.getByRole("button", { name: "Approve proposal" });
   await approveButton.focus();
   await page.keyboard.press("Enter");
-  const confirmButton = page.getByRole("button", { name: "Confirm approve" });
+  const confirmButton = page.getByRole("button", { name: "Apply 500 changes" });
   await expect(confirmButton).toBeVisible();
   await confirmButton.focus();
   await page.keyboard.press("Enter");

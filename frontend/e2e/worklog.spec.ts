@@ -256,12 +256,14 @@ test("agent proposal remains unapplied until explicit human approval", async ({
   ).toHaveCount(0);
   await page.goto("/#review");
   await page.getByRole("link", { name: title, exact: true }).click();
-  await expect(page.getByText("item.create", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /^Change 1: Add work item/ }),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: "Approve proposal", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Confirm approve", exact: true })
+    .getByRole("button", { name: "Apply 1 change", exact: true })
     .click();
   await expect(page.getByText(/approved, revision/)).toBeVisible();
   await page.goto("/#work");

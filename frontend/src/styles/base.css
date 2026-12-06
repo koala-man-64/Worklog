@@ -1586,6 +1586,24 @@ code {
 .decision-bar-error {
   flex-basis: 100%;
 }
+/* A confirm opens on its own row at the bar's left, away from the button that opened it. */
+.decision-confirm {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 12px;
+  background: var(--teal-wash);
+  border-radius: 5px;
+}
+.decision-confirm strong {
+  font-size: 13px;
+  outline-offset: 2px;
+}
+.decision-confirm .toolbar {
+  margin: 0;
+}
 .badge {
   border: 1px solid var(--line);
   padding: 4px 10px;

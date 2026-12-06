@@ -223,8 +223,10 @@ it("shows a record a name stands for as one an earlier change creates", async ()
     return { items: [], total: 0 };
   });
   renderWithClient(<Review selectedId={ID} />);
+  // Once the current values load, change 4 says change 1 creates its record.
+  await screen.findByText(CREATED_NOTE);
   expect(
-    await screen.findByText(
+    screen.getByText(
       "@jane names this new record for later changes in this proposal.",
     ),
   ).toBeInTheDocument();
@@ -236,9 +238,8 @@ it("shows a record a name stands for as one an earlier change creates", async ()
   expect(screen.getAllByText("@jane: created by change 1")).toHaveLength(2);
   expect(screen.getAllByText("@api: created by change 2")).toHaveLength(2);
   // Change 4 changes the person change 1 adds, so there is nothing to load.
-  await screen.findByText(CREATED_NOTE);
   const update = screen
-    .getByRole("heading", { name: "Change 4: person.update" })
+    .getByRole("heading", { name: /^Change 4: Edit person/ })
     .closest("article") as HTMLElement;
   expect(within(update).getByText(CREATED_NOTE)).toBeInTheDocument();
   expect(within(update).queryByText("Current")).toBeNull();
@@ -313,7 +314,7 @@ it("opens a 349-operation proposal within the five-request budget", async () => 
   const summaryRegion = screen.getByRole("region", { name: "Proposal summary" });
   expect(summaryRegion).toHaveTextContent("349 operations");
   expect(summaryRegion).toHaveTextContent("349 records");
-  expect(summaryRegion).toHaveTextContent("step.update × 347");
+  expect(summaryRegion).toHaveTextContent("Edit step × 347");
   // The pinned bar counts the changes and holds the actions above them.
   const bar = screen.getByRole("region", { name: "Decision" });
   expect(bar).toHaveTextContent("349 changes");
@@ -321,12 +322,12 @@ it("opens a 349-operation proposal within the five-request budget", async () => 
   // Expanding individual groups mounts their diffs on demand with zero extra API calls.
   await userEvent.click(lastRow);
   expect(lastRow).toHaveAttribute("aria-expanded", "true");
-  const lastHeading = screen.getByRole("heading", { name: "Change 349: step.update" });
+  const lastHeading = screen.getByRole("heading", { name: /^Change 349: Edit step/ });
   expect(lastHeading).toBeVisible();
   expect(lastHeading.closest("article")).toHaveTextContent("Current title 347");
-  await userEvent.click(screen.getByRole("button", { name: /Change 1 · repository\.create/ }));
+  await userEvent.click(screen.getByRole("button", { name: /Change 1 · Add repository/ }));
   expect(screen.getByText(/^Already registered as/)).toHaveTextContent("Service");
-  await userEvent.click(screen.getByRole("button", { name: /Change 2 · note\.create/ }));
+  await userEvent.click(screen.getByRole("button", { name: /Change 2 · Add note/ }));
   expect(screen.getByText(/^This work item has a scratchpad/)).toBeVisible();
   expect(requestMock.mock.calls.map(([path]) => path).sort()).toEqual([
     detail,
@@ -844,21 +845,25 @@ it("says what approving a repository registration would do", async () => {
   // The new one says so once and shows only what it proposes; the registered ones compare.
   expect(screen.getAllByText("New record")).toHaveLength(1);
   const fresh = screen
-    .getByRole("heading", { name: "Change 3: repository.create" })
+    .getByRole("heading", { name: /^Change 3: Add repository/ })
     .closest("article") as HTMLElement;
   expect(within(fresh).queryByText("Current")).toBeNull();
-  expect(within(fresh).getAllByText("Proposed")).toHaveLength(2);
+  // Its two short values read one line each.
+  expect([...fresh.querySelectorAll(".diff-line")].map((line) => line.textContent)).toEqual([
+    "Name New",
+    "Url https://github.com/a/new",
+  ]);
   const linked = screen
-    .getByRole("heading", { name: "Change 1: repository.create" })
+    .getByRole("heading", { name: /^Change 1: Add repository/ })
     .closest("article") as HTMLElement;
-  expect(linked.querySelector(".diff-before pre")).toHaveTextContent(
+  expect(linked.querySelector(".diff-line .diff-old")).toHaveTextContent(
     "https://github.com/a/service",
   );
   // Only the differing url field is rendered; unchanged name is hidden.
-  expect(within(linked).getAllByText("Current")).toHaveLength(1);
+  expect(linked.querySelectorAll(".diff-line")).toHaveLength(1);
   // Each change carries the number a failed approval names it by.
   expect(
-    screen.getByRole("heading", { name: "Change 3: repository.create" }),
+    screen.getByRole("heading", { name: /^Change 3: Add repository/ }),
   ).toBeVisible();
   expect(requestMock).not.toHaveBeenCalled();
   expect(screen.getAllByText(/registered as/i)).toHaveLength(2);
@@ -926,7 +931,7 @@ it("warns at the decision bar when a target changed and can return the proposal 
   );
   await userEvent.click(reopen);
   expect(
-    screen.getByText("Return this proposal to draft and notify its agent?"),
+    screen.getByText("Return this proposal to draft and tell Watchdog Architect?"),
   ).toBeInTheDocument();
   await userEvent.click(
     screen.getByRole("button", { name: "Confirm return to draft" }),
@@ -976,11 +981,11 @@ it("reads a decided proposal as applied, without comparing it with the records i
     `Approved ${local(CHANGED)}; 1 change applied.`,
   );
   expect(
-    await screen.findByRole("button", { name: /Renamed since/ }),
+    await screen.findByRole("heading", { name: /^Change 1: Edit step.*Renamed since/ }),
   ).toBeVisible();
   expect(screen.getByRole("heading", { name: "Applied changes" })).toBeVisible();
   // What was set, with no "current" side and no stale-target warning.
-  expect(screen.getByText("Set to")).toBeVisible();
+  expect(document.querySelector(".diff-line")).toHaveTextContent("Title New title");
   expect(screen.queryByText("Current")).toBeNull();
   expect(screen.queryByText(/changed after this proposal was written/)).toBeNull();
   expect(screen.queryByText(/^Counts incomplete/)).toBeNull();
@@ -1017,8 +1022,8 @@ it("explains a decision the server refused because a record changed, and shows t
     return { items: [], total: 0 };
   });
   renderWithClient(<Review selectedId={ID} />);
+  // One field change on a record that exists: the Approve click alone decides.
   await userEvent.click(await screen.findByRole("button", { name: "Approve proposal" }));
-  await userEvent.click(screen.getByRole("button", { name: "Confirm approve" }));
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Nothing was applied: this proposal, or a record it changes, was edited after this page loaded. The page now shows what changed.",
   );
@@ -1090,7 +1095,6 @@ it("leads from a decision to the next waiting proposal, or says nothing else is 
   const { unmount } = renderWithClient(<Review selectedId={ID} />);
   const bar = await screen.findByRole("region", { name: "Decision" });
   await userEvent.click(within(bar).getByRole("button", { name: "Approve proposal" }));
-  await userEvent.click(within(bar).getByRole("button", { name: "Confirm approve" }));
   const result = await within(bar).findByText(/^Approved/);
   expect(result).toHaveFocus();
   expect(await within(bar).findByRole("link", { name: "Next waiting proposal" })).toHaveAttribute(
@@ -1102,6 +1106,151 @@ it("leads from a decision to the next waiting proposal, or says nothing else is 
   renderWithClient(<Review selectedId={ID} />);
   expect(await screen.findByText("Nothing else is waiting.")).toBeVisible();
   expect(screen.queryByRole("link", { name: "Next waiting proposal" })).toBeNull();
+});
+function retitles(count: number, status?: { cascade: boolean }) {
+  const ids = Array.from({ length: count }, (_, index) => `6f1c0a52-3c4e-4b7a-9d1e-2a5b8c7d9f${String(index).padStart(2, "0")}`);
+  return {
+    operations: ids.map((id, index) =>
+      status
+        ? { action: "progress.set", payload: { id, revision: 1, status: "doing", cascade: status.cascade } }
+        : { action: "step.update", payload: { id, revision: 1, title: `New ${index + 1}` } },
+    ),
+    previews: ids.map((id, index) => ({
+      current: { id, revision: 1, title: `Old ${index + 1}`, status: "open" },
+      currentRevision: 1,
+      target: { type: "step", id, title: `Old ${index + 1}` },
+      related: [{ type: "roadmap", id: OTHER_ID, title: "UI fixes" }],
+    })),
+  };
+}
+function mockWaiting(count: number, status?: { cascade: boolean }) {
+  const { operations, previews } = retitles(count, status);
+  requestMock.mockImplementation(async (path: string, method?: string) => {
+    if (path === `/proposals/${ID}` && !method)
+      return { ...dated("Retitles", "submitted", SUBMITTED, CHANGED), id: ID, operations };
+    if (path === `/proposals/${ID}/current`) return snapshot(2, previews);
+    if (path === `/proposals/${ID}/approve` && method === "POST")
+      return { ...dated("Retitles", "approved", SUBMITTED, CHANGED), id: ID, operations };
+    if (path === "/settings") return { requireProposalApproval: true };
+    return { items: [], total: 0 };
+  });
+}
+const approvals = () =>
+  requestMock.mock.calls.filter(([path]) => path === `/proposals/${ID}/approve`);
+it("approves three field changes on existing records with the one click", async () => {
+  mockWaiting(3);
+  renderWithClient(<Review selectedId={ID} />);
+  const bar = await screen.findByRole("region", { name: "Decision" });
+  await within(bar).findByRole("link", { name: "UI fixes" });
+  await userEvent.click(within(bar).getByRole("button", { name: "Approve proposal" }));
+  await waitFor(() => expect(approvals()).toHaveLength(1));
+  expect(screen.queryByRole("button", { name: /^Apply/ })).toBeNull();
+});
+it("approves three status changes with the one click, each change standing alone", async () => {
+  mockWaiting(3, { cascade: false });
+  renderWithClient(<Review selectedId={ID} />);
+  const bar = await screen.findByRole("region", { name: "Decision" });
+  await within(bar).findByRole("link", { name: "UI fixes" });
+  // A small proposal's one-change records need no group to fold: no toggles, no expand-all.
+  expect(screen.getAllByRole("heading", { name: /^Change \d: Set progress/ })).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: /Change 1 · / })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Expand all" })).toBeNull();
+  expect(screen.getByRole("region", { name: "Proposal summary" })).toHaveTextContent("Set progress × 3");
+  await userEvent.click(within(bar).getByRole("button", { name: "Approve proposal" }));
+  await waitFor(() => expect(approvals()).toHaveLength(1));
+});
+it("asks before a status change that cascades to the steps under it", async () => {
+  mockWaiting(1, { cascade: true });
+  renderWithClient(<Review selectedId={ID} />);
+  const bar = await screen.findByRole("region", { name: "Decision" });
+  await within(bar).findByRole("link", { name: "Old 1" });
+  await userEvent.click(within(bar).getByRole("button", { name: "Approve proposal" }));
+  expect(within(bar).getByRole("button", { name: "Apply 1 change" })).toBeVisible();
+  expect(approvals()).toHaveLength(0);
+});
+it("asks before applying a larger proposal, away from Approve, so a double-click applies nothing", async () => {
+  mockWaiting(4);
+  renderWithClient(<Review selectedId={ID} />);
+  const bar = await screen.findByRole("region", { name: "Decision" });
+  await within(bar).findByRole("link", { name: "UI fixes" });
+  const approve = within(bar).getByRole("button", { name: "Approve proposal" });
+  await userEvent.click(approve);
+  // Approve stays where it was, off; the confirm restates what applies and takes focus.
+  expect(approve).toBeDisabled();
+  expect(approve).toHaveAttribute("aria-pressed", "true");
+  const question = within(bar).getByText(/^Apply 4 changes to/);
+  expect(question).toHaveTextContent("Apply 4 changes to UI fixes?");
+  expect(question).toHaveFocus();
+  // A double-click's second click lands on the same spot: Approve, now off, so nothing applies.
+  await userEvent.click(approve);
+  expect(approvals()).toHaveLength(0);
+  // Kept reviewing, focus goes back to Approve; asked again, the confirm opens again.
+  await userEvent.click(within(bar).getByRole("button", { name: "Keep reviewing" }));
+  expect(approve).toBeEnabled();
+  expect(approve).toHaveFocus();
+  await userEvent.click(approve);
+  const apply = within(bar).getByRole("button", { name: "Apply 4 changes" });
+  expect(apply).not.toBe(approve);
+  await userEvent.click(apply);
+  await waitFor(() => expect(approvals()).toHaveLength(1));
+});
+it("names where a new note lands, keeps ids and the action in its details, and lists a new roadmap's steps", () => {
+  renderWithClient(
+    <>
+      <OperationDiff
+        number={1}
+        action="note.create"
+        payload={{ ownerType: "roadmap", ownerId: OTHER_ID, text: "Decided in the review" }}
+        preview={current({
+          state: "new",
+          related: [{ type: "roadmap", id: OTHER_ID, title: "UI fixes" }],
+        })}
+      />
+      <OperationDiff
+        number={2}
+        action="roadmap.create"
+        payload={{
+          title: "Plan",
+          steps: [
+            { id: "@phase", title: "Phase 1" },
+            { id: "@leaf", parentId: "@phase", title: "1.1 First" },
+            { id: "@next", title: "Phase 2" },
+          ],
+        }}
+        preview={current({ state: "new" })}
+      />
+    </>,
+  );
+  const note = screen.getByRole("heading", { name: /^Change 1: Add note/ }).closest("article") as HTMLElement;
+  expect(within(note).getByRole("link", { name: "UI fixes" })).toHaveAttribute(
+    "href",
+    `#roadmaps/${OTHER_ID}`,
+  );
+  expect(within(note).getByText("On").closest("p")).toHaveTextContent("On UI fixes");
+  // The owner's type and id are not fields; they wait in the details with the action.
+  expect(within(note).queryByText("Owner type")).toBeNull();
+  const details = within(note).getByText("Details").closest("details") as HTMLElement;
+  expect(details).not.toHaveAttribute("open");
+  expect(details).toHaveTextContent("note.create");
+  expect(details).toHaveTextContent(OTHER_ID);
+  const roadmap = screen.getByRole("heading", { name: /^Change 2: Add roadmap/ }).closest("article") as HTMLElement;
+  const steps = roadmap.querySelector(".new-roadmap-steps") as HTMLElement;
+  expect(steps).toHaveTextContent("3 steps");
+  const top = [...steps.querySelectorAll(":scope > ol > li")];
+  expect(top.map((item) => item.firstChild?.textContent)).toEqual(["Phase 1", "Phase 2"]);
+  expect(within(top[0] as HTMLElement).getByText("1.1 First")).toBeVisible();
+  expect(roadmap).not.toHaveTextContent('"parentId"');
+});
+it("gives a long value the full width instead of a small box", () => {
+  const long = "A description that runs on. ".repeat(12);
+  show(
+    "step.update",
+    { id: ID, revision: 1, description: long + "And then some." },
+    { currentRevision: 1, current: { id: ID, revision: 1, description: long } },
+  );
+  const row = document.querySelector(".diff-row") as HTMLElement;
+  expect(row).toHaveClass("long");
+  expect(row.querySelector("strong")).toHaveTextContent("Description");
 });
 it("counts each listed proposal's changes from the list's operationCount", async () => {
   // Audit 3.4 (P2): the list answered every proposal whole, 12.6 MB a page, for this count.
@@ -1161,18 +1310,16 @@ it("marks added and removed words with non-colour cues and hides unchanged field
   const article = screen.getByRole("article");
   expect(within(article).queryByText("Unchanged outcome")).toBeNull();
   expect(within(article).queryByText("outcome")).toBeNull();
-  expect(within(article).getByLabelText("Removed")).toHaveTextContent("−");
-  expect(within(article).getByLabelText("Added")).toHaveTextContent("+");
-  const del = article.querySelector("del.diff-del");
-  const ins = article.querySelector("ins.diff-ins");
-  expect(del).toHaveTextContent("slow legacy");
-  expect(ins).toHaveTextContent("fast reliable");
-  expect(article.querySelector(".diff-before pre")).toHaveTextContent(
-    "Ship slow legacy cache",
+  // A short change reads on one line; struck and underlined words carry it without colour,
+  // and a screen reader hears "changes from … to …".
+  const line = article.querySelector(".diff-line");
+  expect(line).toHaveTextContent(
+    "Title changes from Ship slow legacy cache → to Ship fast reliable cache",
   );
-  expect(article.querySelector(".diff-after pre")).toHaveTextContent(
-    "Ship fast reliable cache",
-  );
+  expect(article.querySelector("del.diff-del")).toHaveTextContent("slow legacy");
+  expect(article.querySelector("ins.diff-ins")).toHaveTextContent("fast reliable");
+  expect(article.querySelector(".diff-old")).toHaveTextContent("Ship slow legacy cache");
+  expect(article.querySelector(".diff-new")).toHaveTextContent("Ship fast reliable cache");
 });
 
 it("stages multi-step edits (A -> B -> C), @ref updates, and keeps warnings on no-op ops", async () => {
@@ -1210,17 +1357,17 @@ it("stages multi-step edits (A -> B -> C), @ref updates, and keeps warnings on n
     return { items: [], total: 0 };
   });
   renderWithClient(<Review selectedId={ID} />);
-  const op1 = (await screen.findByRole("heading", { name: "Change 1: step.update" })).closest("article") as HTMLElement;
-  const op2 = screen.getByRole("heading", { name: "Change 2: step.update" }).closest("article") as HTMLElement;
-  const op3 = screen.getByRole("heading", { name: "Change 3: step.update" }).closest("article") as HTMLElement;
-  const op5 = screen.getByRole("heading", { name: "Change 5: person.update" }).closest("article") as HTMLElement;
-  const op6 = screen.getByRole("heading", { name: "Change 6: step.update" }).closest("article") as HTMLElement;
+  const op1 = (await screen.findByRole("heading", { name: /^Change 1: Edit step/ })).closest("article") as HTMLElement;
+  const op2 = screen.getByRole("heading", { name: /^Change 2: Edit step/ }).closest("article") as HTMLElement;
+  const op3 = screen.getByRole("heading", { name: /^Change 3: Edit step/ }).closest("article") as HTMLElement;
+  const op5 = screen.getByRole("heading", { name: /^Change 5: Edit person/ }).closest("article") as HTMLElement;
+  const op6 = screen.getByRole("heading", { name: /^Change 6: Edit step/ }).closest("article") as HTMLElement;
 
   // A -> B on Change 1, then B -> C on Change 2 (not A -> C).
-  expect(op1.querySelector(".diff-before pre")).toHaveTextContent("Initial alpha");
-  expect(op1.querySelector(".diff-after pre")).toHaveTextContent("Draft beta");
-  expect(op2.querySelector(".diff-before pre")).toHaveTextContent("Draft beta");
-  expect(op2.querySelector(".diff-after pre")).toHaveTextContent("Final gamma");
+  expect(op1.querySelector(".diff-old")).toHaveTextContent("Initial alpha");
+  expect(op1.querySelector(".diff-new")).toHaveTextContent("Draft beta");
+  expect(op2.querySelector(".diff-old")).toHaveTextContent("Draft beta");
+  expect(op2.querySelector(".diff-new")).toHaveTextContent("Final gamma");
   // Change 3 matches Change 2's staged state -> no field rows, keeps Change 3 heading.
   expect(within(op3).getByText(/No field changes/)).toBeVisible();
   // Change 5 compares against @alex created in Change 4, hiding unchanged team.
@@ -1311,9 +1458,9 @@ it("integrates blocker, deliverable, step.split, and step.move previews cleanly"
   );
   expect(screen.getByText("Resolves a roadmap blocker: CI timeout")).toBeVisible();
   expect(screen.getByText("Fix merged in #277")).toBeVisible();
-  const moveOp = screen.getByRole("heading", { name: "Change 2: step.move" }).closest("article") as HTMLElement;
-  expect(within(moveOp).getByText("parentId")).toBeVisible();
-  expect(within(moveOp).getByText("position")).toBeVisible();
+  const moveOp = screen.getByRole("heading", { name: /^Change 2: Move step/ }).closest("article") as HTMLElement;
+  expect(within(moveOp).getByText("Parent")).toBeVisible();
+  expect(within(moveOp).getByText("Position")).toBeVisible();
   expect(within(moveOp).queryByText("revision")).toBeNull();
 });
 
@@ -1399,7 +1546,7 @@ it("summarizes mixed changes, counts canonical record/fields once, and keeps col
   stepAButton.focus();
   await userEvent.keyboard("{Enter}");
   expect(stepAButton).toHaveAttribute("aria-expanded", "true");
-  expect(screen.getByRole("heading", { name: "Change 1: step.update" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Change 2: step.update" })).toBeVisible();
-  expect(screen.getByRole("heading", { name: "Change 5: progress.set" })).toBeVisible();
+  expect(screen.getByRole("heading", { name: /^Change 1: Edit step/ })).toBeVisible();
+  expect(screen.getByRole("heading", { name: /^Change 2: Edit step/ })).toBeVisible();
+  expect(screen.getByRole("heading", { name: /^Change 5: Set progress/ })).toBeVisible();
 });
