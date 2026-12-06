@@ -36,6 +36,8 @@ async function addWork(page: Page, title: string) {
   return row;
 }
 async function record(row: Locator, outcome: string, worked: boolean) {
+  // The entry is one row until opened.
+  await row.getByRole("button", { name: /^Expand / }).click();
   if (worked) {
     await row.getByLabel("Worked on", { exact: true }).click();
     await expect(row.getByLabel("Worked on", { exact: true })).toBeChecked();

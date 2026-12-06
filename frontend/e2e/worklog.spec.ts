@@ -44,6 +44,10 @@ test("daily capture, outcome persistence and keyboard planning controls", async 
     .filter({ has: page.getByRole("link", { name: title, exact: true }) });
   await row.getByLabel("Worked on", { exact: true }).click();
   await expect(row.getByLabel("Worked on", { exact: true })).toBeChecked();
+  // The entry is one row until opened; it stays open after the reload below.
+  await row
+    .getByRole("button", { name: "Expand " + title, exact: true })
+    .click();
   await row
     .getByRole("textbox", { name: "Outcome / next action" })
     .fill("Verified through the browser");
@@ -377,6 +381,9 @@ test("native day drag reorders actual entries without losing an outcome", async 
     .locator(".day-entry")
     .filter({ has: page.getByRole("link", { name: second, exact: true }) });
   await source
+    .getByRole("button", { name: "Expand " + second, exact: true })
+    .click();
+  await source
     .getByRole("textbox", { name: "Outcome / next action" })
     .fill("Keep this outcome");
   await source.getByRole("button", { name: "Save now" }).click();
@@ -419,6 +426,9 @@ test("an entry's scratchpad on Today is its work item's own", async ({
   const entry = page
     .locator(".day-entry")
     .filter({ has: page.getByRole("link", { name: title, exact: true }) });
+  await entry
+    .getByRole("button", { name: "Expand " + title, exact: true })
+    .click();
   await entry.getByRole("tab", { name: "Scratchpad", exact: true }).click();
   await entry
     .getByRole("textbox", { name: "Scratchpad (Markdown)", exact: true })
@@ -431,7 +441,7 @@ test("an entry's scratchpad on Today is its work item's own", async ({
     page.getByRole("textbox", { name: "Scratchpad (Markdown)", exact: true }),
   ).toHaveValue("Written on Today");
 });
-test("a Today entry collapses to its heading row and stays collapsed after a reload", async ({
+test("a Today entry is one row until opened, and stays open after a reload", async ({
   page,
 }) => {
   await page.goto("/");
@@ -445,25 +455,29 @@ test("a Today entry collapses to its heading row and stays collapsed after a rel
     name: "Outcome / next action",
     includeHidden: true,
   });
-  await expect(outcome).toBeVisible();
-  await entry
-    .getByRole("button", { name: "Collapse " + title, exact: true })
-    .click();
-  // Hidden, not removed: the field is still there for its draft to save.
+  // Hidden, not removed: the field is there for its draft to save.
   await expect(outcome).toBeAttached();
   await expect(outcome).toBeHidden();
-  await expect(
-    entry.getByRole("button", { name: "Reschedule " + title, exact: true }),
-  ).toBeVisible();
-  await page.reload();
+  await expect(entry.getByLabel("Worked on", { exact: true })).toBeVisible();
   const expand = entry.getByRole("button", {
     name: "Expand " + title,
     exact: true,
   });
   await expect(expand).toHaveAttribute("aria-expanded", "false");
-  await expect(outcome).toBeHidden();
   await expand.click();
   await expect(outcome).toBeVisible();
+  await expect(
+    entry.getByRole("button", { name: "Reschedule " + title, exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  const collapse = entry.getByRole("button", {
+    name: "Collapse " + title,
+    exact: true,
+  });
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
+  await expect(outcome).toBeVisible();
+  await collapse.click();
+  await expect(outcome).toBeHidden();
 });
 test("stack rank moves work from its row, its picker and its page", async ({
   page,
@@ -589,6 +603,9 @@ test("open work is planned for the day and rescheduled from beside its title", a
     .toISOString()
     .slice(0, 10);
   await entry
+    .getByRole("button", { name: "Expand " + title, exact: true })
+    .click();
+  await entry
     .getByRole("button", { name: "Reschedule " + title, exact: true })
     .click();
   await entry.getByLabel("New date for " + title).fill(next);
@@ -641,7 +658,11 @@ test("work not reached comes off the day and waits in Open work again", async ({
     name: `Remove ${title} from today`,
     exact: true,
   });
-  // Only planned, it comes off at once and waits in Open work again.
+  // Only planned, it comes off at once and waits in Open work again. The entry opens to show
+  // Remove, and opens so again when the work comes back.
+  await entry
+    .getByRole("button", { name: "Expand " + title, exact: true })
+    .click();
   await remove.click();
   await expect(entry).toHaveCount(0);
   await expect(plan).toBeVisible();
