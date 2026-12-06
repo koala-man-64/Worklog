@@ -596,16 +596,16 @@ A live view of work items, roadmaps, agents, tracked chats and repositories. It 
 
 ### Agents
 
-Every agent identity, once you issue its credential or an agent registers it, as a card in a rolodex.
+Every agent identity, once you issue its credential or an agent registers it, in a table, the most recently active first.
 
-- **"Index"** lists each agent's tab: the agents with an active credential under "Active", then those whose credentials are all revoked under "Retired". Agents choose their own labels, so each tab also names where the agent worked and when it was last active. "Find agents" keeps the agents whose name, provider, repositories or roadmaps hold your words.
-- **The open card** shows the agent's status, with its providers, runs, messages and when it was last active:
+- **"Active now"** lists the agents active at the moment: those that ran, reported or wrote in the last two hours, hold a checkout lease or have a proposal waiting on your review. Every other identity, idle or with its credentials revoked, folds behind "Show idle (N)", in pages of 50.
+- **Each row** names the agent, with its providers and status, then what it is "Working on" (its reported work, else the repositories it holds a lease on), its "Last activity" and its "Waiting proposals", which open Review. The status is one of:
   - "Reporting work"
   - "Stale reports"
   - "No current reports"
   - "Credential revoked"
-- Under "Repositories" and "Roadmaps", the card names the records the agent's runs, reports, messages and roles tie it to, current ones first and marked "Current", each saying why, such as "Reported work" or "Discussion". A card names the first eight of each; its page lists them all. Below them come "Working now" and "Responsibilities", and "Open full record" opens the agent's page.
-- **Flipping.** "Previous card" and "Next card" turn the cards, round from the last to the first, and so do the arrow keys, Home and End, from the index or those buttons; choosing a tab in the index opens its card. Coming back from an agent's page opens its card again.
+- **"Find agents"** keeps the agents, active and idle alike, whose name holds your words.
+- **A row opens its card** beneath it, with the agent's providers, runs and messages. Under "Repositories" and "Roadmaps", the card names the records the agent's runs, reports, messages, roles and leases tie it to, current ones first and marked "Current", each saying why, such as "Reported work" or "Discussion". A card names the first eight of each; its page lists them all. Below them come "Working now" and "Responsibilities", and "Open full record" opens the agent's page. The same row closes it. Coming back, as from an agent's page, finds the list as you left it, with that agent's card open.
 - **An agent's page:**
   - "Working now" and "Responsibilities".
   - "From its work": the work items, roadmaps, repositories and tracked chats its runs, participation, messages and roles tie it to, each with the reason, such as "Run" for a tracked chat its run reports.

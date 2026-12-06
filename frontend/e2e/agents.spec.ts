@@ -86,13 +86,15 @@ test("the agents tab shows who works on what, and why", async ({
     .getByRole("link", { name: "Agents", exact: true })
     .click();
   await expect(page).toHaveURL(/#agents$/);
-  // Data persists between local runs, so the agent is found by its own words.
-  const index = page.getByRole("region", { name: "Agent index" });
-  await index.getByRole("searchbox", { name: "Find agents" }).fill(suffix);
-  await index.getByRole("button", { name: new RegExp("^" + label) }).click();
-  const card = page
-    .getByRole("region", { name: "Agent card" })
-    .getByRole("article", { name: label, exact: true });
+  // Data persists between local runs, so the agent is found by its own words. It just reported
+  // work, so it is among the agents active now, and its row opens its card.
+  const agents = page.getByRole("region", { name: "Agents", exact: true });
+  await agents.getByRole("searchbox", { name: "Find agents" }).fill(suffix);
+  await agents
+    .getByRole("table", { name: "Active agents" })
+    .getByRole("button", { name: new RegExp("^" + label) })
+    .click();
+  const card = agents.getByRole("article", { name: label, exact: true });
   await expect(card.getByText("Reporting work", { exact: true })).toBeVisible();
   await expect(
     card.getByRole("link", { name: item.title, exact: true }),

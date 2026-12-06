@@ -1,15 +1,7 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
 import { getDataContext } from "./api";
 import { DependenciesPanel } from "./Dependencies";
 import { Avatar } from "./Avatar";
-import { Icon } from "./icons";
 import { useData } from "./hooks";
 import { Empty, ErrorMessage } from "./ui/Messages";
 import { Pager } from "./ui/Pager";
@@ -30,7 +22,7 @@ import type {
 } from "./apiTypes";
 
 const PAGE = 50;
-// The rolodex holds as many cards as one read of the agents gives.
+// The current agents come in one read; there are seldom more than a handful.
 const CARDS = 200;
 // A card names this many repositories and roadmaps; the agent's page lists them all.
 const SHOWN = 8;
@@ -53,136 +45,78 @@ function tone(agent: AgentSummary): keyof typeof STATES {
 }
 const state = (agent: AgentSummary) => STATES[tone(agent)];
 export function Agents({ selected }: { selected?: string }) {
-  return selected ? <AgentView key={selected} id={selected} /> : <Rolodex />;
+  return selected ? <AgentView key={selected} id={selected} /> : <AgentList />;
 }
 
-// The card open when the rolodex was last left, so coming back, as from an agent's page, opens it again.
-let lastCard: { context: string; id: string } | null = null;
-function remember(id: string) {
-  lastCard = { context: getDataContext(), id };
+// How the list was last left: its search, idle list, page and open row. Coming back, as from an
+// agent's page, finds it as it was, with that agent's card open.
+type ListView = {
+  words: string;
+  idleShown: boolean;
+  offset: number;
+  open: string | null;
+};
+let lastView: { context: string; view: ListView } | null = null;
+function remembered(): ListView {
+  return lastView?.context === getDataContext()
+    ? lastView.view
+    : { words: "", idleShown: false, offset: 0, open: null };
 }
-function remembered() {
-  return lastCard?.context === getDataContext() ? lastCard.id : null;
+function remember(change: Partial<ListView>) {
+  lastView = {
+    context: getDataContext(),
+    view: { ...remembered(), ...change },
+  };
 }
-/** Whether an agent's label, providers, repositories or roadmaps hold the words, ignoring case. */
-function matches(agent: AgentSummary, words: string) {
-  const q = words.trim().toLocaleLowerCase();
-  return (
-    !q ||
-    [
-      agent.label,
-      ...agent.providers,
-      ...agent.repositories.items.map((r) => r.name),
-      ...agent.roadmaps.items.map((r) => r.title),
-    ].some((text) => text.toLocaleLowerCase().includes(q))
-  );
-}
-/** Agents choose their own labels, so an index entry also says where it worked and when it last did anything. */
-function hint(agent: AgentSummary) {
-  return [
-    agent.repositories.items[0]?.name,
-    agent.roadmaps.items[0]?.title,
-    agent.lastActivityAt
-      ? formatDiscussionDate(agent.lastActivityAt)
-      : "No activity yet",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-/** Scrolls an index entry into its own list's view, leaving the page where it is. */
-function reveal(entry: HTMLElement) {
-  const list = entry.closest(".panel-body");
-  if (!list) return;
-  // The first tab of a group brings the group's heading with it.
-  const first = !entry.closest("li")?.previousElementSibling;
-  const { top } = (
-    (first && entry.closest("section")) ||
-    entry
-  ).getBoundingClientRect();
-  const { bottom } = entry.getBoundingClientRect();
-  const shown = list.getBoundingClientRect();
-  if (top < shown.top) list.scrollTop -= shown.top - top;
-  else if (bottom > shown.bottom) list.scrollTop += bottom - shown.bottom;
-}
-type Flip = "next" | "back" | null;
 /**
- * Every agent as a card in a rolodex: an index of their tabs, active agents first, beside the open
- * card, which names the repositories and roadmaps the agent's work ties it to. Previous card, Next
- * card and the arrow keys flip through them, round from the last to the first.
+ * Every agent in a table, most recently active first. It opens on the current ones: active in the
+ * last two hours, holding a lease or waiting on a review. The rest, idle and revoked identities
+ * among them, fold behind "Show idle (N)". A row opens the agent's card beneath it.
  */
-function Rolodex() {
-  const [offset, setOffset] = useState(0);
-  const [words, setWords] = useState("");
-  const [open, setOpen] = useState(remembered);
-  const [flip, setFlip] = useState<Flip>(null);
-  const entries = useRef(new Map<string, HTMLButtonElement>());
-  // Set when the keys flipped from the index, whose focus follows the card.
-  const follow = useRef(false);
-  const list = useData<Answer<"/api/v1/agents">>(
-    `/agents?limit=${CARDS}&offset=${offset}`,
+function AgentList() {
+  const [start] = useState(remembered);
+  const [words, setWords] = useState(start.words);
+  const [idleShown, setIdleShown] = useState(start.idleShown);
+  const [offset, setOffset] = useState(start.offset);
+  const [open, setOpen] = useState(start.open);
+  useEffect(
+    () => remember({ words, idleShown, offset, open }),
+    [words, idleShown, offset, open],
+  );
+  const q = encodeURIComponent(words.trim());
+  const current = useData<Answer<"/api/v1/agents">>(
+    `/agents?current=true&limit=${CARDS}&q=${q}`,
     REFRESH,
+  );
+  const idle = useData<Answer<"/api/v1/agents">>(
+    `/agents?current=false&limit=${PAGE}&offset=${offset}&q=${q}`,
+    REFRESH,
+    { enabled: idleShown },
   );
   const inactive = useData<Answer<"/api/v1/credentials/inactive">>(
     "/credentials/inactive",
     REFRESH,
   );
-  const all = list.data?.items ?? [];
-  const cards = all.filter((agent) => matches(agent, words));
-  const found = cards.findIndex((agent) => agent.id === open);
-  const at = found < 0 ? 0 : found;
-  const card = cards[at];
-  const cardId = card?.id;
-  useEffect(() => {
-    if (!cardId) return;
-    remember(cardId);
-    const entry = entries.current.get(cardId);
-    if (!entry) return;
-    reveal(entry);
-    if (follow.current) entry.focus();
-    follow.current = false;
-  }, [cardId]);
-  /** Opens the card at `index`, round from either end; `focus` moves focus to its index entry. */
-  function show(index: number, focus = false) {
-    const next = cards[(index + cards.length) % cards.length];
-    if (!next || next.id === cardId) return;
-    follow.current = focus;
-    setFlip(index < at ? "back" : "next");
-    setOpen(next.id);
+  const idleTotal = current.data?.idleTotal ?? 0;
+  const nothingYet =
+    !words.trim() && current.data?.currentTotal === 0 && idleTotal === 0;
+  function toggle(id: string) {
+    setOpen(open === id ? null : id);
   }
-  function keys(fromIndex: boolean) {
-    return (event: KeyboardEvent) => {
-      if (event.altKey || event.ctrlKey || event.metaKey || !cards.length)
-        return;
-      const to = {
-        ArrowDown: at + 1,
-        ArrowRight: at + 1,
-        ArrowUp: at - 1,
-        ArrowLeft: at - 1,
-        Home: 0,
-        End: cards.length - 1,
-      }[event.key];
-      if (to === undefined) return;
-      event.preventDefault();
-      show(to, fromIndex);
-    };
-  }
-  const groups = [
-    { title: "Active", cards: cards.filter((agent) => agent.active) },
-    { title: "Retired", cards: cards.filter((agent) => !agent.active) },
-  ].filter((group) => group.cards.length);
-  const nothingYet = list.data?.total === 0;
   return (
     <div className="bounded-screen">
       <header>
         <h1>Agents</h1>
         <p className="lede">
-          A card for every agent, with the repositories and roadmaps its runs,
-          reports, messages and responsibilities tie it to.
+          Who is working now, most recently active first. Open a row for the
+          repositories and roadmaps its runs, reports, messages and
+          responsibilities tie it to.
         </p>
       </header>
-      <ErrorMessage error={list.error} />
+      <ErrorMessage error={current.error} />
+      <ErrorMessage error={idle.error} />
       <ErrorMessage error={inactive.error} />
-      {inactive.data && (
+      {inactive.data && inactive.data.items.length > 0 && (
         <p>
           {count(inactive.data.items.length, "inactive credential")} eligible for
           cleanup in <a href="#settings">Settings</a>.
@@ -191,169 +125,212 @@ function Rolodex() {
       {nothingYet ? (
         <Empty>
           No agents yet. Create an agent credential in Settings; each agent gets
-          a card here with the repositories and roadmaps it works on.
+          a row here with what it is working on.
         </Empty>
       ) : (
         <div className="split agents-split">
-          <div className="panel" role="region" aria-label="Agent index">
+          <div className="panel" role="region" aria-label="Agents">
             <div className="panel-head">
               <h2>
-                Index <span className="count">{list.data?.total ?? 0}</span>
+                Active now{" "}
+                <span className="count">{current.data?.total ?? 0}</span>
               </h2>
-            </div>
-            <div className="rolodex-find">
               <input
                 type="search"
+                className="agents-find"
                 aria-label="Find agents"
-                placeholder="Name, repository or roadmap…"
+                placeholder="Find agents by name…"
                 value={words}
                 onChange={(e) => {
                   setWords(e.target.value);
-                  // Words that hide the open card open the first card they find instead.
-                  const found = all.filter((agent) =>
-                    matches(agent, e.target.value),
-                  );
-                  if (found[0] && !found.some((agent) => agent.id === cardId)) {
-                    setFlip(null);
-                    setOpen(found[0].id);
-                  }
+                  setOffset(0);
                 }}
               />
             </div>
             <div className="panel-body">
-              {list.isPending ? (
+              {current.isPending ? (
                 <p>Loading agents…</p>
-              ) : !cards.length && words.trim() ? (
-                <p className="muted">No agent matches those words.</p>
-              ) : null}
-              {groups.map((group) => (
-                <section key={group.title} aria-label={group.title + " agents"}>
-                  <h3 className="rolodex-group">
-                    {group.title}{" "}
-                    <span className="count">{group.cards.length}</span>
-                  </h3>
-                  <ul className="rolodex-index" onKeyDown={keys(true)}>
-                    {group.cards.map((agent) => (
-                      <li key={agent.id}>
-                        <button
-                          type="button"
-                          ref={(node) => {
-                            if (node) entries.current.set(agent.id, node);
-                            else entries.current.delete(agent.id);
-                          }}
-                          aria-current={
-                            agent.id === cardId ? "true" : undefined
-                          }
-                          // One tab stop for the index: the arrow keys move within it.
-                          tabIndex={agent.id === cardId ? 0 : -1}
-                          onClick={() => show(cards.indexOf(agent))}
-                        >
-                          <Avatar name={agent.avatar} />
-                          <span className="rolodex-entry">
-                            <span
-                              className="rolodex-entry-name"
-                              title={agent.label}
-                            >
-                              {agent.label}
-                            </span>
-                            <small>{hint(agent)}</small>
-                          </span>
-                          <span
-                            className={"rolodex-dot " + tone(agent)}
-                            title={state(agent)}
-                          />
-                          <span className="visually-hidden">
-                            {state(agent)}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+              ) : current.data?.items.length ? (
+                <AgentTable
+                  label="Active agents"
+                  agents={current.data.items}
+                  open={open}
+                  onToggle={toggle}
+                />
+              ) : (
+                <p className="muted agents-none">
+                  {words.trim()
+                    ? "No active agent matches that name."
+                    : "No agent is active now: none reported in the last two hours, holds a lease or waits on a review."}
+                </p>
+              )}
+              {idleTotal > 0 && (
+                <button
+                  type="button"
+                  className="agents-idle-toggle"
+                  aria-expanded={idleShown}
+                  onClick={() => setIdleShown(!idleShown)}
+                >
+                  {idleShown ? "Hide idle" : "Show idle"} ({idleTotal})
+                </button>
+              )}
+              {idleShown && idleTotal > 0 && (
+                <section aria-label="Idle agents">
+                  {idle.isPending ? (
+                    <p>Loading idle agents…</p>
+                  ) : (
+                    idle.data && (
+                      <AgentTable
+                        label="Idle agents"
+                        agents={idle.data.items}
+                        open={open}
+                        onToggle={toggle}
+                      />
+                    )
+                  )}
+                  <Pager
+                    offset={offset}
+                    total={idle.data?.total ?? 0}
+                    onChange={setOffset}
+                    label="idle agents"
+                    limit={PAGE}
+                  />
                 </section>
-              ))}
-              <Pager
-                offset={offset}
-                total={list.data?.total ?? 0}
-                onChange={setOffset}
-                label="agents"
-                limit={CARDS}
-              />
+              )}
             </div>
           </div>
-          <section
-            className="pane rolodex-stage"
-            role="region"
-            aria-label="Agent card"
-          >
-            {card && (
-              <div className="rolodex-deck">
-                {[2, 1].map(
-                  (depth) =>
-                    cards.length > depth && (
-                      <div
-                        key={depth}
-                        className={"rolodex-peek depth-" + depth}
-                        aria-hidden="true"
-                      >
-                        <span className="rolodex-tab">
-                          {cards[(at + depth) % cards.length].label}
-                        </span>
-                      </div>
-                    ),
-                )}
-                {/* A card that opens in place of one gone from the list arrives without a flip. */}
-                <AgentCard
-                  key={card.id}
-                  agent={card}
-                  flip={found < 0 ? null : flip}
-                />
-              </div>
-            )}
-            {card && (
-              <div
-                className="rolodex-controls"
-                role="group"
-                aria-label="Flip through the cards"
-                onKeyDown={keys(false)}
-              >
-                <button
-                  type="button"
-                  disabled={cards.length < 2}
-                  onClick={() => show(at - 1)}
-                >
-                  <Icon name="back" /> Previous card
-                </button>
-                <span aria-live="polite" aria-atomic="true">
-                  Card {at + 1} of {cards.length}
-                  <span className="visually-hidden">: {card.label}</span>
-                </span>
-                <button
-                  type="button"
-                  disabled={cards.length < 2}
-                  onClick={() => show(at + 1)}
-                >
-                  Next card <Icon name="expand" />
-                </button>
-              </div>
-            )}
-          </section>
         </div>
       )}
     </div>
   );
 }
+/** What an agent's row says it is working on: its reported work, else the leases it holds. */
+function Doing({ agent }: { agent: AgentSummary }) {
+  const work = agent.working.find((w) => !w.stale) ?? agent.working[0];
+  if (work) {
+    const more = agent.working.length - 1;
+    const place = work.roadmap?.title ?? work.contexts[0]?.repositoryName;
+    return (
+      <>
+        {work.item ? (
+          <a href={"#work/" + work.item.id}>{work.item.title}</a>
+        ) : (
+          <span>Working{place ? " in " + place : ""}</span>
+        )}
+        {work.item && place && <small> · {place}</small>}
+        {work.stale && <small> · stale report</small>}
+        {more > 0 && <small> · {more} more</small>}
+      </>
+    );
+  }
+  if (agent.leases) {
+    const held = agent.repositories.items.filter(
+      (r) => r.current && r.via.includes("lease"),
+    );
+    return (
+      <span>
+        Holds {held.length ? held.map((r) => r.name).join(", ") : ""}
+        {held.length ? "" : count(agent.leases, "lease")}
+      </span>
+    );
+  }
+  return <span className="muted">Nothing reported</span>;
+}
+/** A table of agents, one row each; a row's button opens its card in a row beneath it. */
+function AgentTable({
+  label,
+  agents,
+  open,
+  onToggle,
+}: {
+  label: string;
+  agents: AgentSummary[];
+  open: string | null;
+  onToggle: (id: string) => void;
+}) {
+  const id = useId();
+  return (
+    <table className="agents-table" aria-label={label}>
+      <thead>
+        <tr>
+          <th scope="col">Agent</th>
+          <th scope="col">Working on</th>
+          <th scope="col">Last activity</th>
+          <th scope="col">Waiting proposals</th>
+        </tr>
+      </thead>
+      <tbody>
+        {agents.map((agent) => {
+          const opened = agent.id === open;
+          const card = id + agent.id;
+          return (
+            <Fragment key={agent.id}>
+              <tr className="agents-row" data-open={opened || undefined}>
+                <th scope="row">
+                  <button
+                    type="button"
+                    className="agents-row-toggle"
+                    aria-expanded={opened}
+                    aria-controls={opened ? card : undefined}
+                    onClick={() => onToggle(agent.id)}
+                  >
+                    <Avatar name={agent.avatar} />
+                    <span className="agents-row-name">
+                      <span title={agent.label}>{agent.label}</span>
+                      <small>
+                        {agent.providers.join(", ") || "Provider unspecified"}
+                      </small>
+                    </span>
+                    <span
+                      className={"rolodex-dot " + tone(agent)}
+                      title={state(agent)}
+                    />
+                    <span className="visually-hidden">{state(agent)}</span>
+                  </button>
+                </th>
+                <td className="agents-doing">
+                  <Doing agent={agent} />
+                </td>
+                <td className="agents-when">
+                  {agent.lastActivityAt ? (
+                    <time
+                      dateTime={agent.lastActivityAt}
+                      title={exactDiscussionDate(agent.lastActivityAt)}
+                    >
+                      {formatDiscussionDate(agent.lastActivityAt)}
+                    </time>
+                  ) : (
+                    <span className="muted">No activity yet</span>
+                  )}
+                </td>
+                <td className="agents-waiting">
+                  {agent.waitingProposals ? (
+                    <a href="#review">{agent.waitingProposals}</a>
+                  ) : (
+                    <span className="muted">0</span>
+                  )}
+                </td>
+              </tr>
+              {opened && (
+                <tr className="agents-card-row">
+                  <td colSpan={4} id={card}>
+                    <AgentCard agent={agent} />
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
 /** The open card: who the agent is and what state it is in, then where its work took it. */
-function AgentCard({ agent, flip }: { agent: AgentSummary; flip: Flip }) {
+function AgentCard({ agent }: { agent: AgentSummary }) {
   const title = useId();
   const page = "#agents/" + agent.id;
   return (
-    <article
-      className={"rolodex-card" + (flip ? " flip-" + flip : "")}
-      aria-labelledby={title}
-    >
-      <span className="rolodex-tab">
-        <span className={"rolodex-dot " + tone(agent)} /> {state(agent)}
-      </span>
+    <article className="rolodex-card" aria-labelledby={title}>
       <header className="rolodex-card-head">
         <Avatar name={agent.avatar} size={56} />
         <div>
@@ -361,6 +338,9 @@ function AgentCard({ agent, flip }: { agent: AgentSummary; flip: Flip }) {
             <a href={page}>{agent.label}</a>
           </h2>
           <AgentFacts agent={agent} />
+          <p className="rolodex-card-state">
+            <span className={"rolodex-dot " + tone(agent)} /> {state(agent)}
+          </p>
         </div>
       </header>
       <div className="rolodex-card-ties">
@@ -589,7 +569,7 @@ function AgentView({ id }: { id: string }) {
     REFRESH,
   );
   // Back on the rolodex, this agent's card is the one open.
-  useEffect(() => remember(id), [id]);
+  useEffect(() => remember({ open: id }), [id]);
   const agent = query.data;
   if (!agent)
     return (

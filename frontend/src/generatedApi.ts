@@ -4095,6 +4095,12 @@ export interface components {
             working: components["schemas"]["AgentWork"][];
             /** Roles */
             roles: components["schemas"]["AgentRole"][];
+            /** Leases */
+            leases: number;
+            /** Waitingproposals */
+            waitingProposals: number;
+            /** Current */
+            current: boolean;
             /** Avatar */
             avatar: string | null;
             roadmaps: components["schemas"]["TiedRoadmaps"];
@@ -4145,6 +4151,12 @@ export interface components {
             working: components["schemas"]["AgentWork"][];
             /** Roles */
             roles: components["schemas"]["AgentRole"][];
+            /** Leases */
+            leases: number;
+            /** Waitingproposals */
+            waitingProposals: number;
+            /** Current */
+            current: boolean;
             /** Avatar */
             avatar: string | null;
             roadmaps: components["schemas"]["TiedRoadmaps"];
@@ -4251,6 +4263,12 @@ export interface components {
             working: components["schemas"]["AgentWork"][];
             /** Roles */
             roles: components["schemas"]["AgentRole"][];
+            /** Leases */
+            leases: number;
+            /** Waitingproposals */
+            waitingProposals: number;
+            /** Current */
+            current: boolean;
             /**
              * Kind
              * @constant
@@ -4429,6 +4447,10 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+            /** Currenttotal */
+            currentTotal: number;
+            /** Idletotal */
+            idleTotal: number;
         };
         /**
          * Announcement
@@ -8594,6 +8616,12 @@ export interface components {
             working: components["schemas"]["AgentWork"][];
             /** Roles */
             roles: components["schemas"]["AgentRole"][];
+            /** Leases */
+            leases: number;
+            /** Waitingproposals */
+            waitingProposals: number;
+            /** Current */
+            current: boolean;
             /**
              * Kind
              * @constant
@@ -21225,6 +21253,7 @@ export interface operations {
                 limit?: number;
                 offset?: number;
                 q?: string;
+                current?: boolean | null;
             };
             header?: never;
             path?: never;

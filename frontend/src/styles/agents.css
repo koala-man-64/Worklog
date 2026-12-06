@@ -1,81 +1,186 @@
 /* Agents: the rules only its page uses. */
-/* The rolodex: every agent's tab in an index beside the open card, the next cards' tabs behind it. */
-@media (min-width: 900px) and (min-height: 560px) {
-  .agents-split {
-    grid-template-columns: minmax(280px, 1fr) minmax(0, 2.4fr);
-  }
+/* Every agent in a table, most recently active first; a row's button opens its card beneath it. */
+.agents-split {
+  grid-template-columns: minmax(0, 1fr);
 }
-@media not all and (min-width: 900px) and (min-height: 560px) {
-  .agents-split .panel-body {
-    max-height: 40dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
+.agents-find {
+  width: min(22rem, 100%);
+  margin: 0;
 }
-.rolodex-find {
-  padding: 12px 16px 4px;
-}
-.rolodex-find input {
+.agents-table {
   width: 100%;
-  margin: 0;
+  border-collapse: collapse;
 }
-.agents-split .rolodex-group {
-  margin: 14px 8px 6px;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.agents-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
   color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
-.rolodex-index {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.agents-table thead th:first-child {
+  width: 34%;
 }
-.rolodex-index button {
+.agents-table thead th:nth-child(3) {
+  width: 9rem;
+}
+.agents-table thead th:last-child {
+  width: 7rem;
+  text-align: right;
+}
+.agents-row > th,
+.agents-row > td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  text-align: left;
+}
+.agents-row > th {
+  padding-left: 4px;
+  font-weight: 400;
+}
+.agents-row:hover > th,
+.agents-row:hover > td {
+  background: var(--bg);
+}
+.agents-row[data-open] > th,
+.agents-row[data-open] > td {
+  border-bottom-color: transparent;
+  background: var(--teal-wash);
+}
+.agents-row-toggle {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
   min-height: 46px;
-  padding: 6px 10px 6px 8px;
+  padding: 4px 8px;
   border: 0;
   border-left: 3px solid transparent;
   border-radius: 6px;
   background: none;
   color: var(--ink);
+  line-height: 1.4;
   text-align: left;
+  white-space: normal;
 }
-.rolodex-index button:hover {
-  background: var(--bg);
+.agents-row-toggle:hover {
+  border-color: transparent;
+  background: none;
 }
-.rolodex-index button[aria-current="true"] {
+.agents-row[data-open] .agents-row-toggle {
   border-left-color: var(--teal);
-  background: var(--teal-wash);
 }
-.rolodex-entry {
+.agents-row-toggle .avatar {
+  flex-shrink: 0;
+}
+.agents-row-name {
   display: grid;
   flex: 1;
   min-width: 0;
-  line-height: 1.4;
 }
 /* Labels run long and often differ only at the end, so a name takes two lines before it is cut. */
-.rolodex-entry-name {
+.agents-row-name > span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
-  white-space: normal;
   font-weight: 600;
 }
-.rolodex-entry small {
+.agents-row-name small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
+  color: var(--muted);
+}
+.agents-doing {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agents-doing small,
+.agents-when {
+  color: var(--muted);
+  font-size: 13px;
+}
+.agents-when {
+  white-space: nowrap;
+}
+.agents-row > .agents-waiting {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.agents-card-row > td {
+  padding: 4px 4px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--teal-wash);
+}
+.agents-none {
+  margin: 16px 8px;
+}
+.agents-idle-toggle {
+  margin: 14px 4px 10px;
+}
+@media (max-width: 760px) {
+  /* A phone stacks each row: who, then what it is on, then when and its waiting proposals. */
+  .agents-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .agents-table,
+  .agents-table tbody,
+  .agents-row,
+  .agents-card-row,
+  .agents-card-row > td {
+    display: block;
+  }
+  .agents-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 2px 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .agents-row[data-open] {
+    background: var(--teal-wash);
+  }
+  .agents-table .agents-row > th,
+  .agents-table .agents-row > td {
+    padding: 0 8px;
+    border: 0;
+    background: none;
+  }
+  .agents-table .agents-row > th {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+  .agents-table .agents-row > .agents-doing {
+    grid-column: 1 / -1;
+    padding-left: 14px;
+  }
+  .agents-table .agents-row > .agents-when {
+    padding-left: 14px;
+  }
+  /* With the headings hidden, the count says what it counts. */
+  .agents-waiting::before {
+    content: "Waiting ";
+    color: var(--muted);
+    font-size: 13px;
+  }
 }
 /* The agent's state as a colour; the words beside it, or read out, say it too. */
 .rolodex-dot {
@@ -98,89 +203,15 @@
   border-color: var(--line);
   background: var(--line);
 }
-/* Room above the card for the tabs of the two cards behind it. */
-.rolodex-stage {
-  padding: 60px clamp(4px, 2vw, 24px) 16px;
-}
-.rolodex-deck {
-  position: relative;
-  perspective: 1400px;
-}
-.rolodex-card,
-.rolodex-peek {
+/* The open card, beneath its row. */
+.rolodex-card {
+  padding: 22px clamp(16px, 3vw, 36px) 20px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--paper);
-}
-.rolodex-peek {
-  position: absolute;
-  inset: 0;
-  transform-origin: 50% 0;
-  pointer-events: none;
-}
-.rolodex-peek.depth-1 {
-  z-index: 1;
-  transform: translateY(-14px) scale(0.97);
-}
-.rolodex-peek.depth-2 {
-  z-index: 0;
-  transform: translateY(-28px) scale(0.94);
-}
-.rolodex-card {
-  position: relative;
-  z-index: 2;
-  padding: 26px clamp(18px, 3vw, 36px) 44px;
   box-shadow:
     0 1px 2px rgba(0, 0, 0, 0.06),
     0 12px 28px -14px rgba(0, 0, 0, 0.3);
-}
-/* The slots a card sits on the rails by. */
-.rolodex-card::before,
-.rolodex-card::after {
-  content: "";
-  position: absolute;
-  bottom: 14px;
-  width: 28px;
-  height: 12px;
-  border-radius: 6px;
-  background: var(--bg);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
-}
-.rolodex-card::before {
-  left: calc(50% - 48px);
-}
-.rolodex-card::after {
-  left: calc(50% + 20px);
-}
-.rolodex-tab {
-  position: absolute;
-  bottom: 100%;
-  left: 28px;
-  max-width: 40%;
-  margin-bottom: -1px;
-  padding: 2px 14px 1px;
-  border: 1px solid var(--line);
-  border-bottom: 0;
-  border-radius: 8px 8px 0 0;
-  background: var(--paper);
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rolodex-tab .rolodex-dot {
-  margin-right: 4px;
-  vertical-align: -1px;
-}
-.rolodex-peek .rolodex-tab {
-  max-width: 26%;
-  color: var(--muted);
-}
-.rolodex-peek.depth-1 .rolodex-tab {
-  left: 38%;
-}
-.rolodex-peek.depth-2 .rolodex-tab {
-  left: 66%;
 }
 /* The head is ruled off from the rest, as on an index card. */
 .rolodex-card-head {
@@ -211,6 +242,14 @@
 }
 .rolodex-card-head p {
   margin: 0;
+}
+.rolodex-card-head .rolodex-card-state {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.rolodex-card-state .rolodex-dot {
+  margin-right: 2px;
+  vertical-align: -1px;
 }
 .rolodex-card-ties {
   display: grid;
@@ -280,87 +319,12 @@
   margin-top: 22px;
   font-size: 13px;
 }
-.rolodex-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px 16px;
-  margin-top: 18px;
-}
-.rolodex-controls button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.rolodex-controls span {
-  min-width: 10ch;
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
-}
-@media (min-width: 900px) and (min-height: 560px) {
-  /* A card taller than the window scrolls under the buttons, which stay in reach. */
-  .rolodex-controls {
-    position: sticky;
-    bottom: 0;
-    z-index: 3;
-    margin-top: 0;
-    padding: 18px 0 4px;
-    background: var(--bg);
-  }
-}
 @media (max-width: 760px) {
-  .rolodex-stage {
-    padding-inline: 0;
-  }
   .rolodex-card {
-    padding: 24px 16px 44px;
+    padding: 20px 14px 16px;
   }
   .rolodex-card-head {
     align-items: flex-start;
-  }
-  .rolodex-tab {
-    max-width: 50%;
-  }
-  .rolodex-peek.depth-1 .rolodex-tab {
-    right: 20px;
-    left: auto;
-    max-width: 34%;
-  }
-  .rolodex-peek.depth-2 .rolodex-tab {
-    display: none;
-  }
-}
-/* A flip turns the next card up from behind the drum, or the previous one back down onto it. */
-@media (prefers-reduced-motion: no-preference) {
-  .rolodex-card.flip-next,
-  .rolodex-card.flip-back {
-    transform-origin: 50% 100%;
-    animation: rolodex-next 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-  .rolodex-card.flip-back {
-    animation-name: rolodex-back;
-  }
-  @keyframes rolodex-next {
-    from {
-      opacity: 0.3;
-      transform: rotateX(55deg);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  @keyframes rolodex-back {
-    from {
-      opacity: 0.3;
-      transform: rotateX(-55deg);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
   }
 }
 /* An agent's page: its avatar beside its name. */

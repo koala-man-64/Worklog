@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { act, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { setDataContext } from "./api";
@@ -99,6 +99,9 @@ const summary: AgentSummary = {
     ],
     total: 2,
   },
+  leases: 0,
+  waitingProposals: 2,
+  current: true,
 };
 const idle: AgentSummary = {
   ...summary,
@@ -115,6 +118,8 @@ const idle: AgentSummary = {
   roles: [],
   repositories: none,
   roadmaps: none,
+  waitingProposals: 0,
+  current: false,
 };
 const quiet: AgentSummary = {
   ...idle,
@@ -271,264 +276,216 @@ const inactive = {
   activeLimit: 200,
   items: [{ id: "eligible", agentId: "agent-1", label: "Builder" }],
 };
-/** The registry, as the page reads it: the list, an agent's page and its activity. */
-function serve(agents: AgentSummary[]) {
+/**
+ * The registry, as the page reads it: the current agents, the idle ones, an agent's page and its
+ * activity. A name in `q` keeps the agents whose label holds it, as the server does.
+ */
+function serve(current: AgentSummary[], rest: AgentSummary[] = []) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const path = String(input);
     if (path.endsWith("/credentials/inactive")) return json(inactive);
     if (path.includes("/activity")) return json(page(activity));
     if (path.includes("/proposals")) return json(page([]));
-    return json(path.includes("/agents?") ? page(agents) : detail);
+    if (!path.includes("/agents?")) return json(detail);
+    const q = new URL(path, "http://x").searchParams.get("q") ?? "";
+    const named = (agents: AgentSummary[]) =>
+      agents.filter((a) => a.label.toLowerCase().includes(q.toLowerCase()));
+    const [now, idle] = [named(current), named(rest)];
+    return json({
+      ...page(path.includes("current=false") ? idle : now),
+      currentTotal: now.length,
+      idleTotal: idle.length,
+    });
   });
 }
-const index = () => screen.getByRole("region", { name: "Agent index" });
-const stage = () => screen.getByRole("region", { name: "Agent card" });
-// Read out on each flip: where the card is, and whose it is.
-const position = () => within(stage()).getByText(/^Card \d+ of \d+/);
-const entry = (name: string) =>
-  within(index()).getByRole("button", { name: new RegExp("^" + name) });
+const requested = () =>
+  vi.mocked(fetch).mock.calls.map(([input]) => String(input));
+const row = (name: string) =>
+  screen.getByRole("button", { name: new RegExp("^" + name) });
+const card = (name: string) => screen.findByRole("article", { name });
 beforeEach(() => {
   vi.restoreAllMocks();
   setDataContext("agents-test-" + crypto.randomUUID());
 });
 
-it("shows each agent as a card with the repositories and roadmaps its work ties it to", async () => {
-  serve([summary, idle]);
+it("opens on the active agents in a table: who, what they are on, when last active, waiting proposals", async () => {
+  const user = userEvent.setup();
+  serve([summary, { ...quiet, current: true, leases: 1 }], [idle]);
   show(<Agents />);
-  const card = await within(stage()).findByRole("article", {
-    name: "Builder",
-  });
-  expect(fetch).toHaveBeenCalledWith(
-    "/api/v1/agents?limit=200&offset=0",
-    expect.anything(),
-  );
+  const active = await screen.findByRole("table", { name: "Active agents" });
+  expect(requested()).toContain("/api/v1/agents?current=true&limit=200&q=");
+  // Idle agents are folded away and not read until asked for.
+  expect(requested().some((path) => path.includes("current=false"))).toBe(false);
   expect(await screen.findByText(/1 inactive credential eligible/)).toBeInTheDocument();
-  expect(card).toHaveTextContent("Reporting work");
-  expect(card).toHaveTextContent("claude · 1 open of 2 runs · 1 message");
-  expect(within(card).getByRole("link", { name: "Builder" })).toHaveAttribute(
+  expect(
+    within(active)
+      .getAllByRole("columnheader")
+      .map((head) => head.textContent),
+  ).toEqual(["Agent", "Working on", "Last activity", "Waiting proposals"]);
+  const [builder, reviewer] = within(active).getAllByRole("row").slice(1);
+  expect(within(builder).getByRole("rowheader")).toHaveTextContent(
+    /^BuilderclaudeReporting work$/,
+  );
+  expect(
+    within(builder).getByRole("link", { name: "Build the API" }),
+  ).toHaveAttribute("href", "#work/item-1");
+  expect(builder).toHaveTextContent("Build the API · Platform");
+  expect(within(builder).getByRole("time")).toHaveAttribute(
+    "dateTime",
+    "2026-11-01T10:00:00Z",
+  );
+  expect(within(builder).getByRole("link", { name: "2" })).toHaveAttribute(
+    "href",
+    "#review",
+  );
+  // A lease holder with nothing reported says how many leases it holds.
+  expect(reviewer).toHaveTextContent("Holds 1 lease");
+  expect(reviewer).toHaveTextContent("No activity yet");
+  expect(screen.getByRole("heading", { name: /^Active now/ })).toHaveTextContent(
+    "Active now 2",
+  );
+  // No card is open, and no pager or card count stands in for the table.
+  expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Card \d+ of/)).not.toBeInTheDocument();
+
+  const more = screen.getByRole("button", { name: "Show idle (1)" });
+  expect(more).toHaveAttribute("aria-expanded", "false");
+  await user.click(more);
+  const rest = await screen.findByRole("table", { name: "Idle agents" });
+  expect(requested()).toContain(
+    "/api/v1/agents?current=false&limit=50&offset=0&q=",
+  );
+  expect(within(rest).getByRole("rowheader")).toHaveTextContent(
+    /^RetiredProvider unspecifiedCredential revoked$/,
+  );
+  expect(within(rest).getAllByRole("row")[1]).toHaveTextContent(
+    "Nothing reported",
+  );
+  await user.click(screen.getByRole("button", { name: "Hide idle (1)" }));
+  expect(
+    screen.queryByRole("table", { name: "Idle agents" }),
+  ).not.toBeInTheDocument();
+});
+
+it("opens an agent's card beneath its row, with the repositories and roadmaps its work ties it to", async () => {
+  const user = userEvent.setup();
+  serve([summary]);
+  show(<Agents />);
+  await screen.findByRole("table", { name: "Active agents" });
+  expect(row("Builder")).toHaveAttribute("aria-expanded", "false");
+  await user.click(row("Builder"));
+  expect(row("Builder")).toHaveAttribute("aria-expanded", "true");
+  const opened = await card("Builder");
+  expect(opened.closest("td")).toHaveAttribute(
+    "id",
+    row("Builder").getAttribute("aria-controls"),
+  );
+  expect(opened).toHaveTextContent("claude · 1 open of 2 runs · 1 message");
+  expect(
+    within(opened).getByText("Reporting work", { exact: true }),
+  ).toBeVisible();
+  expect(within(opened).getByRole("link", { name: "Builder" })).toHaveAttribute(
     "href",
     "#agents/agent-1",
   );
   expect(
-    within(card).getByRole("link", { name: "Open full record" }),
+    within(opened).getByRole("link", { name: "Open full record" }),
   ).toHaveAttribute("href", "#agents/agent-1");
-
-  const repositories = within(card).getByRole("region", {
+  const repositories = within(opened).getByRole("region", {
     name: "Repositories",
   });
-  expect(
-    within(repositories).getByRole("link", { name: "Worklog" }),
-  ).toHaveAttribute("href", "#repositories/repo-1");
   const [now, before] = within(repositories).getAllByRole("listitem");
   expect(now).toHaveTextContent(/^WorklogCurrentReported work$/);
   expect(before).toHaveTextContent("Parser (archived)");
   expect(before).toHaveTextContent("Status update · Discussion");
-  expect(within(before).getByRole("time")).toHaveAttribute(
-    "dateTime",
-    "2026-10-20T09:00:00Z",
-  );
-  const roadmaps = within(card).getByRole("region", { name: "Roadmaps" });
-  expect(
-    within(roadmaps).getByRole("link", { name: "Platform" }),
-  ).toHaveAttribute("href", "#roadmaps/road-1");
-  expect(within(roadmaps).getByRole("link", { name: "Docs" })).toHaveAttribute(
-    "href",
-    "#roadmaps/road-2",
-  );
+  const roadmaps = within(opened).getByRole("region", { name: "Roadmaps" });
   expect(roadmaps).toHaveTextContent("Reported work · Responsibility");
-
-  const work = within(card).getByRole("list", { name: "Reported work" });
-  expect(
-    within(work).getByRole("link", { name: "Build the API" }),
-  ).toHaveAttribute("href", "#work/item-1");
+  const work = within(opened).getByRole("list", { name: "Reported work" });
   expect(
     within(work).getByRole("link", { name: "Worklog · claude/api" }),
   ).toHaveAttribute("href", "#repositories/repo-1");
-  const roles = within(card).getByRole("list", { name: "Responsibilities" });
+  const roles = within(opened).getByRole("list", { name: "Responsibilities" });
   expect(within(roles).getByRole("link", { name: "Web" })).toHaveAttribute(
     "href",
     "#roadmaps/road-1/step-1",
   );
-  expect(position()).toHaveTextContent("Card 1 of 2: Builder");
-  expect(position()).toHaveAttribute("aria-live", "polite");
-
-  // The index files active agents apart from retired ones, each saying where it worked.
-  const active = within(index()).getByRole("region", { name: "Active agents" });
-  expect(within(active).getByRole("heading")).toHaveTextContent("Active 1");
-  expect(
-    within(active).getByRole("button", { name: /^Builder/ }),
-  ).toHaveAttribute("aria-current", "true");
-  expect(entry("Builder")).toHaveTextContent(/Worklog · Platform · /);
-  expect(entry("Builder")).toHaveTextContent(/Reporting work$/);
-  const retired = within(index()).getByRole("region", {
-    name: "Retired agents",
-  });
-  expect(within(retired).getByRole("heading")).toHaveTextContent("Retired 1");
-  expect(within(retired).getByRole("button")).toHaveTextContent(
-    /^RetiredNo activity yetCredential revoked$/,
-  );
+  // The same button closes it.
+  await user.click(row("Builder"));
+  expect(screen.queryByRole("article")).not.toBeInTheDocument();
 });
 
-it("flips through the cards with its buttons and the arrow keys, round from either end", async () => {
+it("finds agents by name among the active and the idle alike", async () => {
   const user = userEvent.setup();
-  serve([summary, quiet, idle]);
+  serve([summary], [idle, quiet]);
   show(<Agents />);
-  await within(stage()).findByRole("article", { name: "Builder" });
-  const open = (name: string) => within(stage()).getByRole("article", { name });
-  // The two cards behind show their tabs, the furthest first.
+  await screen.findByRole("table", { name: "Active agents" });
+  const find = screen.getByRole("searchbox", { name: "Find agents" });
+  await user.type(find, "re");
+  // Neither active agent's name holds it; two idle names do.
   expect(
-    [...stage().querySelectorAll(".rolodex-peek .rolodex-tab")].map(
-      (tab) => tab.textContent,
-    ),
-  ).toEqual(["Retired", "Reviewer"]);
-
-  // Previous from the first card goes round to the last.
-  await user.click(
-    within(stage()).getByRole("button", { name: "Previous card" }),
-  );
-  const card = open("Retired");
-  expect(card).toHaveClass("flip-back");
-  expect(
-    within(stage()).queryByRole("article", { name: "Builder" }),
-  ).not.toBeInTheDocument();
-  expect(card).toHaveTextContent("Credential revoked");
-  expect(card).toHaveTextContent(
-    "Provider unspecified · 0 open of 0 runs · 0 messages · No activity yet",
-  );
-  expect(card).toHaveTextContent("No repositories yet.");
-  expect(card).toHaveTextContent("No roadmaps yet.");
-  expect(position()).toHaveTextContent("Card 3 of 3: Retired");
-  expect(entry("Retired")).toHaveAttribute("aria-current", "true");
-  expect(entry("Builder")).not.toHaveAttribute("aria-current");
-
-  // Next from the last card goes round to the first.
-  await user.click(within(stage()).getByRole("button", { name: "Next card" }));
-  expect(open("Builder")).toHaveClass("flip-next");
-  expect(position()).toHaveTextContent("Card 1 of 3: Builder");
-  // Keys on the buttons flip the card and leave focus on the button.
-  await user.keyboard("{ArrowRight}");
-  expect(open("Reviewer")).toBeInTheDocument();
-  expect(
-    within(stage()).getByRole("button", { name: "Next card" }),
-  ).toHaveFocus();
-  // The index is one tab stop, the open card's tab; the arrow keys move within it.
-  expect(entry("Reviewer")).toHaveAttribute("tabindex", "0");
-  expect(entry("Builder")).toHaveAttribute("tabindex", "-1");
-  expect(entry("Retired")).toHaveAttribute("tabindex", "-1");
-
-  // In the index, focus follows the open card, across groups and round from the last.
-  await user.click(entry("Builder"));
-  expect(open("Builder")).toHaveClass("flip-back");
-  await user.keyboard("{ArrowDown}");
-  expect(open("Reviewer")).toBeInTheDocument();
-  expect(entry("Reviewer")).toHaveFocus();
-  await user.keyboard("{ArrowDown}");
-  expect(open("Retired")).toBeInTheDocument();
-  expect(entry("Retired")).toHaveFocus();
-  await user.keyboard("{ArrowDown}");
-  expect(entry("Builder")).toHaveFocus();
-  await user.keyboard("{End}");
-  expect(entry("Retired")).toHaveFocus();
-  await user.keyboard("{Home}");
-  expect(open("Builder")).toBeInTheDocument();
-  expect(entry("Builder")).toHaveFocus();
-});
-
-it("finds agents by name, repository or roadmap", async () => {
-  const user = userEvent.setup();
-  serve([summary, idle]);
-  show(<Agents />);
-  await within(stage()).findByRole("article", { name: "Builder" });
-  const find = within(index()).getByRole("searchbox", { name: "Find agents" });
-
-  await user.type(find, "docs");
-  expect(entry("Builder")).toBeInTheDocument();
-  expect(
-    within(index()).queryByRole("button", { name: /^Retired/ }),
-  ).not.toBeInTheDocument();
-  expect(position()).toHaveTextContent("Card 1 of 1: Builder");
-  expect(
-    within(stage()).getByRole("button", { name: "Next card" }),
-  ).toBeDisabled();
-  // A key with no card to flip to moves nothing, focus included, now or at the next change.
-  await user.click(entry("Builder"));
-  await user.keyboard("{ArrowDown}");
-  expect(entry("Builder")).toHaveFocus();
-
-  // Words that hide the open card open the first card they find, which stays open once cleared.
-  await user.clear(find);
-  await user.type(find, "RETIRED");
-  expect(
-    within(stage()).getByRole("article", { name: "Retired" }),
+    await screen.findByText("No active agent matches that name."),
   ).toBeInTheDocument();
-  expect(find).toHaveValue("RETIRED");
-  expect(find).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: "Show idle (2)" }));
+  const rest = await screen.findByRole("table", { name: "Idle agents" });
+  expect(within(rest).getAllByRole("row")).toHaveLength(3);
+  expect(requested()).toContain(
+    "/api/v1/agents?current=false&limit=50&offset=0&q=re",
+  );
   await user.clear(find);
-  expect(
-    within(stage()).getByRole("article", { name: "Retired" }),
-  ).toBeInTheDocument();
-  expect(position()).toHaveTextContent("Card 2 of 2: Retired");
-
   await user.type(find, "nowhere");
   expect(
-    within(index()).getByText("No agent matches those words."),
+    await screen.findByText("No active agent matches that name."),
   ).toBeInTheDocument();
-  expect(within(stage()).queryByRole("article")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /^Show idle|^Hide idle/ }),
+  ).not.toBeInTheDocument();
 });
 
-it("opens again the card left open, or the agent whose page was open", async () => {
+it("says so when no agent is active now, with the idle ones a click away", async () => {
+  serve([], [idle, quiet]);
+  show(<Agents />);
+  expect(
+    await screen.findByText(/^No agent is active now/),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Show idle (2)" }),
+  ).toBeInTheDocument();
+});
+
+it("comes back to the list as it was left, or with the card of the agent whose page was open", async () => {
   const user = userEvent.setup();
-  serve([summary, idle]);
+  serve([summary, { ...quiet, current: true }], [idle]);
   const first = show(<Agents />);
-  await within(stage()).findByRole("article", { name: "Builder" });
-  await user.click(within(stage()).getByRole("button", { name: "Next card" }));
+  await screen.findByRole("table", { name: "Active agents" });
+  await user.click(row("Reviewer"));
   first.unmount();
 
   const again = show(<Agents />);
-  expect(
-    await within(stage()).findByRole("article", { name: "Retired" }),
-  ).toBeInTheDocument();
+  expect(await card("Reviewer")).toBeInTheDocument();
+  // An idle agent's card comes back with the search and the idle list it was found in.
+  await user.type(screen.getByRole("searchbox", { name: "Find agents" }), "ret");
+  await user.click(await screen.findByRole("button", { name: "Show idle (1)" }));
+  await screen.findByRole("table", { name: "Idle agents" });
+  await user.click(row("Retired"));
   again.unmount();
+
+  const back = show(<Agents />);
+  expect(await card("Retired")).toBeInTheDocument();
+  expect(screen.getByRole("searchbox", { name: "Find agents" })).toHaveValue(
+    "ret",
+  );
+  await user.clear(screen.getByRole("searchbox", { name: "Find agents" }));
+  back.unmount();
 
   const agentPage = show(<Agents selected="agent-1" />);
   await screen.findByRole("heading", { name: "Builder", level: 1 });
   agentPage.unmount();
   show(<Agents />);
-  expect(
-    await within(stage()).findByRole("article", { name: "Builder" }),
-  ).toBeInTheDocument();
-});
-
-it("opens the first card, without a flip, when the open agent leaves the list", async () => {
-  const user = userEvent.setup();
-  let agents = [summary, idle];
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
-    json(String(input).endsWith("/credentials/inactive") ? inactive : page(agents)),
-  );
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  render(
-    <QueryClientProvider client={client}>
-      <Agents />
-    </QueryClientProvider>,
-  );
-  await within(stage()).findByRole("article", { name: "Builder" });
-  await user.click(within(stage()).getByRole("button", { name: "Next card" }));
-  expect(within(stage()).getByRole("article", { name: "Retired" })).toHaveClass(
-    "flip-next",
-  );
-
-  agents = [summary];
-  await act(() => client.invalidateQueries());
-  const card = await within(stage()).findByRole("article", {
-    name: "Builder",
-  });
-  expect(card).not.toHaveClass("flip-next");
-  expect(card).not.toHaveClass("flip-back");
+  expect(await card("Builder")).toBeInTheDocument();
 });
 
 it("names the first repositories and roadmaps on a card and leaves the rest to the agent's page", async () => {
+  const user = userEvent.setup();
   const many = Array.from({ length: 10 }, (_, n) => ({
     id: "repo-" + n,
     name: "Repository " + n,
@@ -539,10 +496,9 @@ it("names the first repositories and roadmaps on a card and leaves the rest to t
   }));
   serve([{ ...summary, repositories: { items: many, total: 12 } }]);
   show(<Agents />);
-  const card = await within(stage()).findByRole("article", {
-    name: "Builder",
-  });
-  const repositories = within(card).getByRole("region", {
+  await screen.findByRole("table", { name: "Active agents" });
+  await user.click(row("Builder"));
+  const repositories = within(await card("Builder")).getByRole("region", {
     name: "Repositories",
   });
   expect(repositories).toHaveTextContent(/^Repositories 12/);
@@ -550,19 +506,13 @@ it("names the first repositories and roadmaps on a card and leaves the rest to t
   expect(
     within(repositories).getByRole("link", { name: "4 more on its page" }),
   ).toHaveAttribute("href", "#agents/agent-1");
-  // A lone card has nothing to flip to.
-  expect(
-    within(stage()).getByRole("button", { name: "Previous card" }),
-  ).toBeDisabled();
 });
 
 it("explains an empty registry", async () => {
   serve([]);
   show(<Agents />);
   expect(await screen.findByText(/No agents yet/)).toBeInTheDocument();
-  expect(
-    screen.queryByRole("region", { name: "Agent index" }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("table")).not.toBeInTheDocument();
 });
 
 it("shows an agent's ties with their reasons, runs, messages and updates", async () => {
@@ -612,11 +562,14 @@ it("shows an agent's ties with their reasons, runs, messages and updates", async
   );
 });
 
-it("renders Checkout lease as the tie reason on agent cards", async () => {
+it("says which repositories a lease holder holds, and why on its card", async () => {
+  const user = userEvent.setup();
   const leased: AgentSummary = {
     ...summary,
     id: "agent-lease",
     label: "Lease Runner",
+    working: [],
+    leases: 1,
     repositories: {
       items: [
         {
@@ -633,12 +586,14 @@ it("renders Checkout lease as the tie reason on agent cards", async () => {
   };
   serve([leased]);
   show(<Agents />);
-  const card = await within(stage()).findByRole("article", {
-    name: "Lease Runner",
-  });
-  expect(within(card).getByRole("link", { name: "RuntimeCommon" })).toHaveAttribute(
-    "href",
-    "#repositories/repo-lease",
+  const active = await screen.findByRole("table", { name: "Active agents" });
+  expect(within(active).getAllByRole("row")[1]).toHaveTextContent(
+    "Holds RuntimeCommon",
   );
-  expect(card).toHaveTextContent("Checkout lease");
+  await user.click(row("Lease Runner"));
+  const opened = await card("Lease Runner");
+  expect(
+    within(opened).getByRole("link", { name: "RuntimeCommon" }),
+  ).toHaveAttribute("href", "#repositories/repo-lease");
+  expect(opened).toHaveTextContent("Checkout lease");
 });

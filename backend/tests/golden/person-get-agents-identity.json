@@ -35,9 +35,11 @@
         "revoked": false
       }
     ],
+    "current": true,
     "id": "<id1>",
     "label": "Builder",
     "lastActivityAt": "<time.ffffff+hh:mm>",
+    "leases": 1,
     "messageCount": 2,
     "openRuns": 1,
     "providers": [],
@@ -126,6 +128,7 @@
       ],
       "total": 1
     },
+    "waitingProposals": 0,
     "workItems": {
       "items": [
         {

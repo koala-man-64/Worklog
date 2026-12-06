@@ -1,13 +1,17 @@
 {
   "body": {
+    "currentTotal": 1,
+    "idleTotal": 0,
     "items": [
       {
         "active": true,
         "avatar": "red-dots-antenna",
         "createdAt": "<time.ffffff+hh:mm>",
+        "current": true,
         "id": "<id1>",
         "label": "Builder",
         "lastActivityAt": "<time.ffffff+hh:mm>",
+        "leases": 1,
         "messageCount": 2,
         "openRuns": 1,
         "providers": [],
@@ -64,6 +68,7 @@
           }
         ],
         "runCount": 1,
+        "waitingProposals": 0,
         "working": [
           {
             "contexts": [

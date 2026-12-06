@@ -12,7 +12,7 @@ from test_discussion_tags import credential, error, ok, person, read, write
 from test_repository_discussions import repository
 
 SUMMARY = {"id", "label", "kind", "avatar", "active", "createdAt", "lastActivityAt", "providers", "openRuns",
-           "runCount", "messageCount", "working", "roles"}
+           "runCount", "messageCount", "working", "roles", "leases", "waitingProposals", "current"}
 # Where to reach it (v33).
 REACH = {"chatId", "directory", "registeredAt", "provider", "stale", "runs", "outputs"}
 
