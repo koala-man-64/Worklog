@@ -442,7 +442,7 @@ Capture work once and keep each item's next action current.
 - **The list:**
   - "New work item" and "Add work".
   - The filters: text, repository, "Work view", "Show archive", the status buttons and "Filter by person".
-  - Each row shows the item's stack rank, status, title, people, repositories and the start of its description, with the up and down buttons and "Archive" or "Recover".
+  - Each row shows the item's stack rank, status, title, people, repositories and the start of its description as plain text, cut at a whole word (a link shows its text, not its address), with the up and down buttons and "Archive" or "Recover".
 - **An item's page:** see [Keep notes, links and files on a work item](#keep-notes-links-and-files-on-a-work-item). "All work" returns to the list.
 
 ### Tickets
@@ -463,7 +463,7 @@ Issues you and your agents file, work on and close, kept as history.
 Plans broken into steps, with every saved version kept.
 
 - **The list:**
-  - "Your roadmaps": the tree of roadmaps, with "Show archive".
+  - "Your roadmaps": the tree of roadmaps, each with the start of its overview as plain text, and "Show archive".
   - "Start a roadmap": "Roadmap title" and "Create roadmap".
 - **A roadmap's page:**
   - **The header:**

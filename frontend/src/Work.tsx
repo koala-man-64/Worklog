@@ -37,6 +37,7 @@ import { Icon } from "./icons";
 import { RankButton, RankPicker, useRank } from "./StackRank";
 import { StartSession } from "./StartSession";
 import { ago } from "./Chats";
+import { excerpt } from "./ui/excerpt";
 export function CreateItem({ day }: { day?: string }) {
   const [title, setTitle] = useState("");
   const [repositoryIds, setRepositoryIds] = useState<string[]>([]);
@@ -339,7 +340,7 @@ function WorkList() {
                         <span
                           className={item.description ? undefined : "muted"}
                         >
-                          {item.description?.slice(0, 1000) ||
+                          {excerpt(item.description, 200) ||
                             "Ready for a next step"}
                         </span>
                       </td>

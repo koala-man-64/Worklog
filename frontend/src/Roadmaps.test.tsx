@@ -781,6 +781,29 @@ it("lists sub-roadmaps nested under their parent roadmap", async () => {
     screen.getByRole("link", { name: "Other" }),
   );
 });
+it("shows a Markdown overview in the list as plain text, cut at a word with an ellipsis", async () => {
+  const overview =
+    "# Source\n\n**Scope:** the [review notes](https://example.com/reviews/2026-12-05) cover " +
+    "every page, measured at two window sizes in light and dark, with findings ranked by how " +
+    "often they get in the way of real work.";
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+    new Response(
+      JSON.stringify(
+        String(input).includes("/roadmaps?archived=false")
+          ? { items: [{ id: TOP, title: "Platform", parentId: null, revision: 1, overview }], total: 1 }
+          : { items: [], total: 0 },
+      ),
+      { status: 200 },
+    ),
+  );
+  render(withClient(<Roadmaps />));
+  const title = await screen.findByRole("link", { name: "Platform" });
+  const text = title.closest("article")!.querySelector("p")!.textContent!;
+  expect(text).toMatch(/^Source Scope: the review notes cover every page/);
+  expect(text).not.toMatch(/[#*[\]]|https:/);
+  expect(text).toMatch(/ [a-z]+…$/);
+  expect(text.length).toBeLessThanOrEqual(161);
+});
 it("shows where a roadmap sits, adds sub-roadmaps, and moves it", async () => {
   const calls = mockNested({
     ...roadmap(4, []),

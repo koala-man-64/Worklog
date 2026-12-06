@@ -87,6 +87,7 @@ import type {
 } from "./apiTypes";
 import { Icon } from "./icons";
 import { StaleProposals } from "./staleProposals";
+import { excerpt } from "./ui/excerpt";
 // Matches the Live panel's clamp in styles/roadmaps.css: the panel keeps 300px, the outline keeps
 // 300px beside the 24px handle, and other views keep 624px when the panel sits beside them.
 const OUTLINE_MIN = 300;
@@ -179,7 +180,7 @@ export function Roadmaps({
                   {r.title}
                 </a>
                 <PersonBadges people={r.people} />
-                <p>{r.overview?.slice(0, 160)}</p>
+                <p>{excerpt(r.overview, 160)}</p>
                 {closed && (
                   <small>
                     ({kids} sub-roadmap{kids === 1 ? "" : "s"} hidden)
