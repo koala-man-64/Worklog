@@ -842,8 +842,15 @@ export function analyzeProposal(
     previewPending?: boolean;
     previewError?: unknown;
     files?: Attachment[];
+    /**
+     * The proposal is no longer waiting (approved, rejected, withdrawn or back in draft): there is
+     * nothing to compare with, since after approval the current record holds its own values. Each
+     * change shows the values it set, without the id and revision that only addressed the record.
+     */
+    decided?: boolean;
   },
 ): AnalyzedProposal {
+  const decided = options?.decided ?? false;
   const previewPending = options?.previewPending ?? false;
   const previewError = options?.previewError;
   const files = options?.files ?? [];
@@ -976,6 +983,28 @@ export function analyzeProposal(
           hiddenNames.push({ key, names, declares: creating && key === "id" });
         }
       };
+
+      // Case 0: a decided proposal shows what it set; id and revision only addressed the record.
+      if (decided) {
+        if (key === "revision" || (key === "id" && !creating)) {
+          hiddenFieldCount += 1;
+          if (key === "id") recordHiddenName();
+          continue;
+        }
+        visibleFields.push({
+          key,
+          beforeValue: undefined,
+          afterValue: value,
+          hasBefore: false,
+          beforeMissing: false,
+          isNewField: true,
+        });
+        if (!EXCLUDED_COUNT_FIELDS.has(key)) {
+          changedFieldNames.push(key);
+          distinctFieldPairs.add(`${recordKey}:${key}`);
+        }
+        continue;
+      }
 
       // Case 1: brand-new record (not linked to an existing registered repo).
       if (preview?.state === "new") {
@@ -1230,7 +1259,9 @@ export function analyzeProposal(
 
   let incomplete = false;
   let incompleteReason: string | null = null;
-  if (previewPending) {
+  if (decided) {
+    // A decided proposal is counted from what it set, which needs no current values.
+  } else if (previewPending) {
     incomplete = true;
     incompleteReason = "Counts incomplete while current values load.";
   } else if (previewError) {
