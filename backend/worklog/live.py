@@ -18,7 +18,7 @@ from typing import Any
 from . import antigravity_sessions, proposal_targets, support
 from .active_sessions import ORDER
 from .common import LIVE_AGENT, AppError, now
-from .discussions import DiscussionService
+from .discussions import DiscussionService, waiting_threads
 from .leases import repository_slot_summaries
 from .transcripts import TranscriptReader
 
@@ -88,6 +88,26 @@ def _href(kind: str, identity: str | None, roadmap_id: str | None = None) -> str
 def _work_roadmap(item: dict, steps: dict[str, dict]) -> str | None:
     step = steps.get(item["step_id"])
     return step["roadmap_id"] if step else item["roadmap_id"]
+
+
+def needs_you(c: sqlite3.Connection) -> dict:
+    """What waits on the person everywhere, counted as Live's summary counts it with no roadmap
+    chosen, without reading transcripts: Today and the sidebar ask often."""
+    proposals = c.execute("SELECT count(*) FROM proposals WHERE status='submitted'").fetchone()[0]
+    questions = c.execute(
+        "SELECT count(*) FROM roadmap_questions q JOIN roadmaps r ON r.id=q.roadmap_id "
+        "WHERE q.status='open' AND q.archived=0 AND r.archived=0"
+    ).fetchone()[0]
+    threads = waiting_threads(c).values()
+    approvals = sum(pending for pending, _ in threads)
+    agents = sum(waiting for _, waiting in threads)
+    return {
+        "waitingProposals": int(proposals),
+        "openQuestions": int(questions),
+        "pendingApprovals": int(approvals),
+        "agentsAwaitingAnswer": int(agents),
+        "needsYou": int(proposals + questions + approvals + agents),
+    }
 
 
 class LiveService:
@@ -508,6 +528,9 @@ class LiveService:
             )
         }
 
+        threads_waiting = [
+            counts for did, counts in waiting_threads(c).items() if did in included_discussions
+        ]
         pending_offers = [offer for offer in offers if offer["state"] == "pending"]
         pending_for = {offer["to_id"] for offer in pending_offers}
         waiting_on_agents = sum(
@@ -1652,6 +1675,8 @@ class LiveService:
             "_workIndex": work_index,
             "_waitingOnAgents": int(waiting_on_agents),
             "_waitingProposals": int(len(waiting_proposals)),
+            "_pendingApprovals": int(sum(approvals for approvals, _ in threads_waiting)),
+            "_agentsAwaitingAnswer": int(sum(agents for _, agents in threads_waiting)),
         }
 
     def enrich(self, draft: dict) -> dict:
@@ -1928,7 +1953,14 @@ class LiveService:
             "waitingOnAgents": int(draft["_waitingOnAgents"]),
             "waitingProposals": int(waiting_proposals),
             "openQuestions": int(open_questions),
-            "needsYou": int(waiting_proposals + open_questions),
+            "pendingApprovals": int(draft["_pendingApprovals"]),
+            "agentsAwaitingAnswer": int(draft["_agentsAwaitingAnswer"]),
+            "needsYou": int(
+                waiting_proposals
+                + open_questions
+                + draft["_pendingApprovals"]
+                + draft["_agentsAwaitingAnswer"]
+            ),
         }
 
         def clean(record: dict) -> dict:

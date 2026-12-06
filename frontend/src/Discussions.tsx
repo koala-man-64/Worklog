@@ -31,6 +31,7 @@ const REFRESH_MS = 30_000;
 const VIEWS = [
   ["all", "All"],
   ["for_you", "For you"],
+  ["waiting", "Waiting on you"],
   ["archived", "Archived"],
 ] as const;
 
@@ -38,6 +39,8 @@ type View = (typeof VIEWS)[number][0];
 
 const EMPTY_BY_VIEW: Partial<Record<View, string>> = {
   for_you: "No active discussions with messages for you.",
+  waiting:
+    "Nothing here waits on you: no approval to decide, and no agent waiting on your answer.",
   archived: "No archived discussions.",
 };
 
@@ -68,6 +71,12 @@ function viewPath(
   return "/discussions?" + params.toString();
 }
 
+/**
+ * The Discussions page's address for its "Waiting on you" view, which Today and the sidebar link
+ * to. It sits where a thread's ID would, which is never this word.
+ */
+export const WAITING_ADDRESS = "#discussions/waiting";
+
 /** The roadmap a Discussions view sits in, when it is a roadmap's view rather than its own page. */
 export type DiscussionsRoadmap = { id: string; title: string };
 
@@ -90,7 +99,10 @@ export function Discussions({
   message?: string;
   roadmap?: DiscussionsRoadmap;
 }) {
-  const [view, setView] = useState<View>("all");
+  // On the page, the address can name the waiting view; a roadmap's view keeps its view to itself.
+  const addressed = !roadmap && "#discussions/" + selected === WAITING_ADDRESS;
+  const thread = addressed ? undefined : selected;
+  const [view, setView] = useState<View>(addressed ? "waiting" : "all");
   const [query, setQuery] = useState("");
   const [stableQuery, setStableQuery] = useState("");
   const [contextFilter, setContextFilter] = useState<ContextChoice | null>(
@@ -99,7 +111,7 @@ export function Discussions({
   const [repoFilter, setRepoFilter] = useState("");
   const [offset, setOffset] = useState(0);
   const [roleOffset, setRoleOffset] = useState(0);
-  const [selectedId, setSelectedId] = useState(selected ?? "");
+  const [selectedId, setSelectedId] = useState(thread ?? "");
   const [newPostOpen, setNewPostOpen] = useState(false);
   const action = useWrites();
   const queryClient = useQueryClient();
@@ -129,8 +141,16 @@ export function Discussions({
   }, [query]);
 
   useEffect(() => {
-    setSelectedId(selected ?? "");
-  }, [selected]);
+    setSelectedId(thread ?? "");
+  }, [thread]);
+
+  // Following a link to the waiting view shows it, even when another view was chosen here.
+  useEffect(() => {
+    if (addressed) {
+      setView("waiting");
+      setOffset(0);
+    }
+  }, [addressed]);
 
   const repoOptions = useMemo(
     () => [...new Set(items.flatMap((item) => item.repos))].sort(),
@@ -221,6 +241,13 @@ export function Discussions({
                   onClick={() => {
                     setView(value);
                     setOffset(0);
+                    // The page's address follows the waiting view in and out, so Back works.
+                    if (roadmap) return;
+                    if (value === "waiting") {
+                      window.location.hash = WAITING_ADDRESS;
+                    } else if (window.location.hash === WAITING_ADDRESS) {
+                      window.location.hash = "#discussions";
+                    }
                   }}
                 >
                   {label}
@@ -370,7 +397,7 @@ export function Discussions({
               participants={participants.data}
               roles={roles.data?.items ?? []}
               chats={chats.data?.items ?? []}
-              message={selectedId === selected ? message : undefined}
+              message={selectedId === thread ? message : undefined}
             />
           ) : (
             <Empty>

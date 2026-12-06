@@ -122,6 +122,8 @@ function snapshot(fields: Partial<LiveSnapshot> = {}): LiveSnapshot {
       waitingOnAgents: 0,
       waitingProposals: 1,
       openQuestions: 3,
+      pendingApprovals: 0,
+      agentsAwaitingAnswer: 0,
       needsYou: 4,
     },
     roadmaps: [],

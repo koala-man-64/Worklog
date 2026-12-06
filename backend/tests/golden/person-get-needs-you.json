@@ -1,0 +1,10 @@
+{
+  "body": {
+    "agentsAwaitingAnswer": 0,
+    "needsYou": 2,
+    "openQuestions": 2,
+    "pendingApprovals": 0,
+    "waitingProposals": 0
+  },
+  "status": 200
+}

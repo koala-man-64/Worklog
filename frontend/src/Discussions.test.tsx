@@ -497,6 +497,57 @@ it("marks Worklog's own notices as automatic and keeps their links to its pages"
   expect(agents.querySelector(".discussion-message-head")).toHaveTextContent("Agent Alphaagent");
 });
 
+it("opens on the threads that wait on the person at their own address, which follows the view", async () => {
+  const user = userEvent.setup();
+  const api = serve({
+    initialSummary: summary({ title: "Approve the release" }),
+  });
+  window.location.hash = "#discussions/waiting";
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <Discussions selected="waiting" />
+    </QueryClientProvider>,
+  );
+  expect(
+    await screen.findByRole("link", { name: /Approve the release/ }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Waiting on you" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const asked = api.fetchSpy.mock.calls.map(([input]) => String(input));
+  expect(asked.some((url) => url.includes("view=waiting"))).toBe(true);
+  // "waiting" names the view, not a thread to open.
+  expect(asked.some((url) => url.includes("/discussions/waiting"))).toBe(false);
+  expect(screen.queryByRole("textbox", { name: "Reply message" })).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "All" }));
+  expect(window.location.hash).toBe("#discussions");
+  await user.click(screen.getByRole("button", { name: "Waiting on you" }));
+  expect(window.location.hash).toBe("#discussions/waiting");
+  window.location.hash = "";
+});
+
+it("keeps a roadmap's waiting view to itself, leaving the address alone", async () => {
+  const user = userEvent.setup();
+  const api = serve({ initialSummary: summary() });
+  window.location.hash = "#roadmaps/road/discussions";
+  renderPage({ id: "road", title: "Delivery" });
+  await user.click(screen.getByRole("button", { name: "Waiting on you" }));
+  expect(window.location.hash).toBe("#roadmaps/road/discussions");
+  await waitFor(() =>
+    expect(
+      api.fetchSpy.mock.calls.some(([input]) =>
+        /view=waiting.*roadmapId=road/.test(String(input)),
+      ),
+    ).toBe(true),
+  );
+  window.location.hash = "";
+});
+
 it("keeps archived threads visible in Archived and replyable", async () => {
   const user = userEvent.setup();
   const archived = summary({ archived: true, title: "Archived notes" });

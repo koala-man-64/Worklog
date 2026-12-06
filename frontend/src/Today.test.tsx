@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   day: null as unknown,
   work: null as unknown,
   detail: null as unknown,
+  needs: null as unknown,
   paths: [] as string[],
 }));
 vi.mock("./hooks", async (importOriginal) => ({
@@ -24,13 +25,15 @@ vi.mock("./hooks", async (importOriginal) => ({
     return {
       data: path.startsWith("/days/")
         ? state.day
-        : path.startsWith("/work-items?")
-          ? state.work
-          : path.startsWith("/work-items/")
-            ? state.detail
-            : path.startsWith("/repositories/")
-              ? { id: path.split("/")[2], name: "Platform", archived: false }
-              : { items: [], total: 0 },
+        : path === "/needs-you"
+          ? state.needs
+          : path.startsWith("/work-items?")
+            ? state.work
+            : path.startsWith("/work-items/")
+              ? state.detail
+              : path.startsWith("/repositories/")
+                ? { id: path.split("/")[2], name: "Platform", archived: false }
+                : { items: [], total: 0 },
     };
   },
 }));
@@ -88,6 +91,60 @@ beforeEach(() => {
   setDataContext("today-test-" + crypto.randomUUID());
   state.paths = [];
   state.work = { items: [], total: 0 };
+  state.needs = null;
+});
+
+const needs = (counts: Record<string, number>) => ({
+  waitingProposals: 0,
+  openQuestions: 0,
+  pendingApprovals: 0,
+  agentsAwaitingAnswer: 0,
+  needsYou: Object.values(counts).reduce((sum, n) => sum + n, 0),
+  ...counts,
+});
+
+it("opens with what waits on the person, each kind a link to where it is answered", () => {
+  state.day = day("2026-10-28", []);
+  state.needs = needs({
+    waitingProposals: 2,
+    openQuestions: 1,
+    pendingApprovals: 1,
+    agentsAwaitingAnswer: 3,
+  });
+  render(view("2026-10-28", "2026-10-28"));
+  const line = document.querySelector(".waiting-line")!;
+  expect(line).toHaveTextContent(
+    "Waiting on you: 2 proposals to review, 1 open question, 1 approval to decide, 3 agents waiting on your answer",
+  );
+  expect(
+    within(line as HTMLElement)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href")]),
+  ).toEqual([
+    ["2 proposals to review", "#review"],
+    ["1 open question", "#roadmaps"],
+    ["1 approval to decide", "#discussions/waiting"],
+    ["3 agents waiting on your answer", "#discussions/waiting"],
+  ]);
+  // It comes before the day's quick add.
+  const capture = screen.getAllByRole("textbox")[0];
+  expect(
+    line.compareDocumentPosition(capture) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it("names only the kinds that wait, and has no line when nothing does", () => {
+  state.day = day("2026-10-28", []);
+  state.needs = needs({ agentsAwaitingAnswer: 1 });
+  const { unmount } = render(view("2026-10-28", "2026-10-28"));
+  expect(document.querySelector(".waiting-line")).toHaveTextContent(
+    "Waiting on you: 1 agent waiting on your answer",
+  );
+  unmount();
+  state.needs = needs({});
+  render(view("2026-10-28", "2026-10-28"));
+  expect(screen.getByRole("heading", { name: "Today" })).toBeInTheDocument();
+  expect(document.querySelector(".waiting-line")).toBeNull();
 });
 
 it("uses historical API summary and makes archived actuals read only", () => {

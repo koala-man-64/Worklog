@@ -7,7 +7,7 @@ from fastapi import FastAPI, Query
 from . import responses as out
 from .active_sessions import running_sessions
 from .db import Database
-from .live import LiveService
+from .live import LiveService, needs_you
 from .live_plans import add_step_plans, shown_step_plans
 from .transcripts import TranscriptReader
 
@@ -56,3 +56,7 @@ def install_live_routes(
             )
         )
         return shown_step_plans(service.enrich(draft))
+
+    @app.get("/api/v1/needs-you", response_model=out.NeedsYou)
+    def needs_you_counts() -> dict:
+        return db.snapshot(needs_you)

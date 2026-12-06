@@ -3608,6 +3608,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/needs-you": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Needs You Counts */
+        get: operations["needs_you_counts_api_v1_needs_you_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/push/enroll": {
         parameters: {
             query?: never;
@@ -7902,6 +7919,10 @@ export interface components {
             waitingProposals: number;
             /** Openquestions */
             openQuestions: number;
+            /** Pendingapprovals */
+            pendingApprovals: number;
+            /** Agentsawaitinganswer */
+            agentsAwaitingAnswer: number;
             /** Needsyou */
             needsYou: number;
         };
@@ -8151,6 +8172,22 @@ export interface components {
             title: string;
             /** Status */
             status: string;
+        };
+        /**
+         * NeedsYou
+         * @description What waits on the person: the four counts Live's summary adds into needsYou.
+         */
+        NeedsYou: {
+            /** Waitingproposals */
+            waitingProposals: number;
+            /** Openquestions */
+            openQuestions: number;
+            /** Pendingapprovals */
+            pendingApprovals: number;
+            /** Agentsawaitinganswer */
+            agentsAwaitingAnswer: number;
+            /** Needsyou */
+            needsYou: number;
         };
         /** Note */
         Note: {
@@ -20597,7 +20634,7 @@ export interface operations {
     list_discussions_api_v1_discussions_get: {
         parameters: {
             query?: {
-                view?: "all" | "for_you" | "awaiting" | "awaiting_you" | "archived";
+                view?: "all" | "for_you" | "waiting" | "awaiting" | "awaiting_you" | "archived";
                 q?: string;
                 contextType?: ("item" | "roadmap" | "step" | "repository" | "ticket" | "person" | "resource" | "question" | "decision") | null;
                 contextId?: string | null;
@@ -21277,6 +21314,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    needs_you_counts_api_v1_needs_you_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NeedsYou"];
                 };
             };
         };

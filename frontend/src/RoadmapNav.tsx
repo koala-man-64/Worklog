@@ -60,6 +60,51 @@ export function ReviewLink({
   );
 }
 
+/** How often what waits on the person is read again: agents ask and request from outside. */
+export const NEEDS_YOU_REFRESH_MS = 30_000;
+
+/** What waits on the person, as Live's summary counts it; Today and the sidebar share the read. */
+export function useNeedsYou() {
+  return useData<Answer<"/api/v1/needs-you">>(
+    "/needs-you",
+    NEEDS_YOU_REFRESH_MS,
+  );
+}
+
+/** The sidebar's Discussions link, with how many approvals and agents' questions wait on the person. */
+export function DiscussionsLink({
+  current,
+  icon,
+  label,
+}: {
+  current?: "page" | "true";
+  icon: IconName;
+  label: string;
+}) {
+  const needs = useNeedsYou();
+  const approvals = needs.data?.pendingApprovals ?? 0;
+  const agents = needs.data?.agentsAwaitingAnswer ?? 0;
+  return (
+    <CountedLink
+      route="discussions"
+      current={current}
+      icon={icon}
+      label={label}
+      count={approvals + agents}
+      description={[
+        approvals && plural(approvals, "approval") + " to decide",
+        agents && plural(agents, "agent") + " waiting on your answer",
+      ]
+        .filter(Boolean)
+        .join(", ")}
+    />
+  );
+}
+
+/** "1 approval", "2 approvals". */
+export const plural = (count: number, noun: string) =>
+  `${count} ${noun}${count === 1 ? "" : "s"}`;
+
 /** A sidebar link with a count badge at its end, described in words; nothing shows at zero. */
 function CountedLink({
   route,
@@ -68,13 +113,17 @@ function CountedLink({
   label,
   count,
   noun,
+  description: said,
 }: {
   route: string;
   current?: "page" | "true";
   icon: IconName;
   label: string;
   count: number;
-  noun: string;
+  /** What is counted, made plural as the count needs. */
+  noun?: string;
+  /** The count in words, when one noun can't say it. */
+  description?: string;
 }) {
   const description = useId();
   return (
@@ -91,8 +140,7 @@ function CountedLink({
             {count}
           </span>
           <span id={description} hidden>
-            {count} {noun}
-            {count === 1 ? "" : "s"}
+            {said ?? plural(count, noun ?? "")}
           </span>
         </>
       )}

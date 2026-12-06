@@ -11757,6 +11757,7 @@
               "enum": [
                 "all",
                 "for_you",
+                "waiting",
                 "awaiting",
                 "awaiting_you",
                 "archived"
@@ -12893,6 +12894,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/needs-you": {
+      "get": {
+        "summary": "Needs You Counts",
+        "operationId": "needs_you_counts_api_v1_needs_you_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeedsYou"
                 }
               }
             }
@@ -25626,6 +25645,14 @@
             "type": "integer",
             "title": "Openquestions"
           },
+          "pendingApprovals": {
+            "type": "integer",
+            "title": "Pendingapprovals"
+          },
+          "agentsAwaitingAnswer": {
+            "type": "integer",
+            "title": "Agentsawaitinganswer"
+          },
           "needsYou": {
             "type": "integer",
             "title": "Needsyou"
@@ -25645,6 +25672,8 @@
           "waitingOnAgents",
           "waitingProposals",
           "openQuestions",
+          "pendingApprovals",
+          "agentsAwaitingAnswer",
           "needsYou"
         ],
         "title": "LiveSummary"
@@ -26439,6 +26468,41 @@
         ],
         "title": "NearbyStep",
         "description": "A step above or beside another, by its title and status."
+      },
+      "NeedsYou": {
+        "properties": {
+          "waitingProposals": {
+            "type": "integer",
+            "title": "Waitingproposals"
+          },
+          "openQuestions": {
+            "type": "integer",
+            "title": "Openquestions"
+          },
+          "pendingApprovals": {
+            "type": "integer",
+            "title": "Pendingapprovals"
+          },
+          "agentsAwaitingAnswer": {
+            "type": "integer",
+            "title": "Agentsawaitinganswer"
+          },
+          "needsYou": {
+            "type": "integer",
+            "title": "Needsyou"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "waitingProposals",
+          "openQuestions",
+          "pendingApprovals",
+          "agentsAwaitingAnswer",
+          "needsYou"
+        ],
+        "title": "NeedsYou",
+        "description": "What waits on the person: the four counts Live's summary adds into needsYou."
       },
       "Note": {
         "properties": {

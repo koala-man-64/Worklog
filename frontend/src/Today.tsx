@@ -17,6 +17,8 @@ import {
 import { Tabs } from "./ui/Tabs";
 import { CreateItem } from "./Work";
 import { DaySummary } from "./DaySummary";
+import { WAITING_ADDRESS } from "./Discussions";
+import { plural, useNeedsYou } from "./RoadmapNav";
 import type { Answer, Day, Detail, Entry, ItemStatus } from "./apiTypes";
 import { Icon } from "./icons";
 import { RankBadge } from "./StackRank";
@@ -190,6 +192,43 @@ function EntryTabs({ entry, date }: { entry: Entry; date: string }) {
     />
   );
 }
+/**
+ * One line of what waits on the person, each kind a link to where it is answered: proposals in
+ * Review, open questions on Roadmaps, approvals and agents' questions in Discussions' waiting view.
+ * With nothing waiting there is no line.
+ */
+function WaitingLine() {
+  const needs = useNeedsYou().data;
+  if (!needs) return null;
+  const parts = [
+    [needs.waitingProposals, "proposal", " to review", "#review"],
+    [needs.openQuestions, "open question", "", "#roadmaps"],
+    [needs.pendingApprovals, "approval", " to decide", WAITING_ADDRESS],
+    [
+      needs.agentsAwaitingAnswer,
+      "agent",
+      " waiting on your answer",
+      WAITING_ADDRESS,
+    ],
+  ] as const;
+  const shown = parts.filter(([count]) => count > 0);
+  if (!shown.length) return null;
+  return (
+    <p className="waiting-line">
+      <strong>Waiting on you:</strong>{" "}
+      {shown.map(([count, noun, rest, href], index) => (
+        <span key={noun}>
+          {index > 0 && ", "}
+          <a href={href}>
+            {plural(count, noun)}
+            {rest}
+          </a>
+        </span>
+      ))}
+    </p>
+  );
+}
+
 export function Today({
   today,
   initialDate,
@@ -304,6 +343,7 @@ export function Today({
           />
         </label>
       </header>
+      <WaitingLine />
       <CreateItem day={date} />
       <ErrorMessage error={day.error || action.error || rescheduleError} />
       {data && (

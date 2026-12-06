@@ -25,11 +25,12 @@
     grid-column: 1 / -1;
   }
 }
+/* Even columns: the four views sit in one row where they fit, else two rows of two, never one
+   button stretched alone across a row. */
 .discussion-filters .thread-filter {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
   gap: 4px;
-}
-.discussion-filters .thread-filter button {
-  flex: 1;
 }
 .discussion-filters label,
 .discussion-context-picker > label,
