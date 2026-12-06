@@ -23,7 +23,7 @@ Worklog runs at `http://127.0.0.1:8877`. Start it from PowerShell in your Worklo
 
 1. On **Today**, type what you will work on into "New work item" and press "Add work". The item is planned for today.
 2. As you work, tick "Worked on" for the item.
-3. Write what happened, and what comes next, in "Outcome / next action".
+3. Open the entry with the arrow before its number, and write what happened, and what comes next, in "Outcome / next action".
 4. Set its status (Open, Doing, Waiting, Blocked or Done) with the status menu. Waiting is for work that waits on someone else, such as a review or a reply.
    - **Active** shows beside the menu while an agent is working on Open or Doing work: one of its runs reports work on the item, and the report is less than 2 hours old. Worklog works it out, so the menu never offers it and keeps the status you set. Waiting, Blocked and Done show as you set them. Archived work never shows Active.
    - A page works Active out when it reads the work: when you open the page or come back to it, and after your own changes. A page left open in front of you keeps what it last read until then.
@@ -119,26 +119,26 @@ Structural and scope changes — revising roadmap structure, adding/splitting/mo
 2. Add work to the day:
    - To add new work, type it into "New work item" and press "Add work". To record work you already did without planning it, choose "Log work already performed" in "Capture mode" before you add it.
    - To plan existing work, find it under "Open work" and press "Work on today". On another day the button names that day. "Find open work…" narrows the list.
-3. For each entry:
-   - tick "Planned" and "Worked on" as they become true
-   - set its status
-   - write an "Outcome / next action"
-4. Put the entries in order by dragging the grip, or with the up and down buttons.
-5. The counts beside the day's work show how many you worked on, completed and blocked; waiting work doesn't count as blocked. "Continue your next open item" jumps to the next planned item that is open or doing, so it passes over waiting and blocked work.
-6. For your standup update, read "The day’s summary" below the day's work. It lists each entry ticked "Worked on" with its "Outcome / next action", under the status its item ended the day with: "Done", "Doing", "Open", "Waiting", then "Blocked". Press "Copy summary" and paste it into a chat, an email or a Markdown box; it keeps its headings and bullets.
+   - Either way, the new entry scrolls into view on the day's list and is lit for a moment.
+3. Each entry is one row: its title, "Planned", "Worked on" and its status menu. Tick "Planned" and "Worked on" as they become true and set the status there.
+4. Open an entry with the arrow before its number to write its "Outcome / next action" and reach the rest of it. It opens in place, and stays open on any day the item is planned until you close it.
+5. Put the entries in order by dragging the grip, or with the up and down buttons in an open entry.
+6. The counts beside the day's work show how many you worked on, completed and blocked; waiting work doesn't count as blocked. "Continue your next open item" jumps to the next planned item that is open or doing, so it passes over waiting and blocked work.
+7. For your standup update, read "The day’s summary" below the day's work. It lists each entry ticked "Worked on" with its "Outcome / next action", under the status its item ended the day with: "Done", "Doing", "Open", "Waiting", then "Blocked". Press "Copy summary" and paste it into a chat, an email or a Markdown box; it keeps its headings and bullets.
 
 The summary keeps up as each outcome saves. A past day's summary keeps the status each item had that day, even after you change it later.
 
-Each entry has tabs. "Outcome / next action" holds the day's note. "Scratchpad", "Links", "Files" and "Repositories" hold the work item's own records, so you can work on them without leaving the day.
+An open entry has tabs. "Outcome / next action" holds the day's note. "Scratchpad", "Links", "Files" and "Repositories" hold the work item's own records, so you can work on them without leaving the day.
 
 - Before you open the tabs, they show what they hold: how many links, files and repositories, and a dot when the scratchpad has text.
 - The arrow keys move between tabs.
 - The badge beside an entry's title is the item's stack rank.
-- Each entry's title row collapses and expands; "Collapse all" and "Expand all" do every entry at once.
+- A title runs to two lines at most; hover over it to read it whole.
+- "Expand all" and "Collapse all" open or close every entry at once.
 
 ### Move work to another day
 
-1. On **Today**, press "Reschedule" beside the entry's title.
+1. On **Today**, open the entry and press "Reschedule".
 2. Pick the new date and press "Move". "Cancel" or Escape closes the picker.
 
 The item is planned on the new day instead. If you recorded nothing on it today, it leaves today. If you ticked "Worked on" or wrote an "Outcome / next action", today keeps its entry with what you recorded, no longer planned; to take that off today as well, see [Take work off a day](#take-work-off-a-day).
@@ -147,7 +147,7 @@ The item is planned on the new day instead. If you recorded nothing on it today,
 
 When you planned work and didn't get to it, take it off the day, so the day doesn't list it among its work. To plan it for another day instead, [move it](#move-work-to-another-day).
 
-1. On **Today**, press "Remove from today" beside the entry's title. On another day the button names that day.
+1. On **Today**, open the entry and press "Remove from today". On another day the button names that day.
 2. An entry that only plans the work comes off at once. If you ticked "Worked on" or wrote an "Outcome / next action" on it, Worklog asks first: "Confirm remove" discards them with the entry, and "Cancel" or Escape keeps it.
 
 The work item itself doesn't change. While it isn't done it is back under "Open work", ready for "Work on today" again. Its "Daily record" no longer lists the day, and its "Activity history" keeps the entry as it was. An archived item's entry can't be removed.
@@ -428,9 +428,8 @@ Plan the day and record what you worked on.
 - **"Waiting on you:"** one line under the header with what waits on you, as Live counts it. Each kind links to where you answer it: proposals to review go to Review, open questions to Roadmaps, and approvals to decide and agents waiting on your answer to Discussions' "Waiting on you" view. With nothing waiting there is no line.
 - **Adding work:** "New work item", "Capture mode" ("Plan work" or "Log work already performed") and "Add work".
 - **"The day’s work":**
-  - Each entry is numbered, shows its item's stack rank, and collapses to its title row.
-  - Each has a drag grip, "Reschedule", "Remove from today", "Planned", "Worked on" and a status menu.
-  - Its tabs hold "Outcome / next action" and the work item's own "Scratchpad", "Links", "Files" and "Repositories".
+  - Each entry is one numbered row: a drag grip, its title and stack rank, "Planned", "Worked on" and a status menu.
+  - Opened in place, it adds the up and down buttons, "Reschedule", "Remove from today" and tabs holding "Outcome / next action" and the work item's own "Scratchpad", "Links", "Files" and "Repositories".
   - An archived item's entry stays readable but can't be changed.
 - **The day's counts and "Continue your next open item".**
 - **"The day’s summary":** each entry ticked "Worked on" with its outcome, under the status its item ended the day with, and "Copy summary".

@@ -38,7 +38,15 @@ import { RankButton, RankPicker, useRank } from "./StackRank";
 import { StartSession } from "./StartSession";
 import { ago } from "./Chats";
 import { excerpt } from "./ui/excerpt";
-export function CreateItem({ day }: { day?: string }) {
+/** The quick-add form; given a day, what it adds is planned or logged on that day. `onAdded` hears of
+ * each item it adds. */
+export function CreateItem({
+  day,
+  onAdded,
+}: {
+  day?: string;
+  onAdded?: (item: { id: string }) => void;
+}) {
   const [title, setTitle] = useState("");
   const [repositoryIds, setRepositoryIds] = useState<string[]>([]);
   const [mode, setMode] = useState("plan");
@@ -63,6 +71,7 @@ export function CreateItem({ day }: { day?: string }) {
           .then((item) => {
             setTitle("");
             setAdded({ title: item.title, href: "#work/" + item.id });
+            onAdded?.(item);
           })
           .catch(() => undefined);
       }}

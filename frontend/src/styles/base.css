@@ -871,14 +871,6 @@ button.rank:hover {
   letter-spacing: 0;
   margin-left: 9px;
 }
-/* Today's, kept here: an entry's head is a .section-heading too, and that rule, further down,
-   must still win where the two set the same thing. */
-/* An entry's title, and beside it what marks, orders and sets the state of its work; a long title or a narrow window drops those controls under it. */
-.entry-head {
-  flex-wrap: wrap;
-  row-gap: 8px;
-  margin-bottom: 6px;
-}
 /* Expand all and Collapse all follow the day's work heading; its counts stay on the right. */
 .day-heading > .toolbar {
   margin: 0 auto 0 0;

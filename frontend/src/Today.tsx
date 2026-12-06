@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { contextStorageKey, request, getDataContext } from "./api";
 import { commands } from "./commands";
 import { unsavedDraft, useCollapsed, useData, useWrites } from "./hooks";
@@ -254,12 +254,28 @@ export function Today({
     recorded: string;
   } | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
-  // Entries folded to their heading row, remembered per work item in this browser,
-  // so an item stays folded on any day it is planned.
-  const { collapsed, toggle, setClosed } = useCollapsed(
-    contextStorageKey("today-collapsed", "items"),
-  );
+  // An entry is one row until opened. The entries opened are remembered per work item in this
+  // browser, so an item stays open on any day it is planned; the set useCollapsed keeps here is
+  // the open ones.
+  const {
+    collapsed: opened,
+    toggle,
+    setClosed: setOpened,
+  } = useCollapsed(contextStorageKey("today-open", "items"));
+  // The work item just added to the day from this page, until its row is shown and scrolled into
+  // view; then the row it was given, which marks it briefly.
+  const [revealing, setRevealing] = useState<string | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
   const data = day.data;
+  useEffect(() => {
+    if (!revealing || !data?.entries.some((e) => e.itemId === revealing))
+      return;
+    document
+      .getElementById("day-entry-" + revealing)
+      ?.scrollIntoView?.({ block: "nearest" });
+    setAdded(revealing);
+    setRevealing(null);
+  }, [revealing, data]);
   const itemIds = data?.entries.map((e) => e.itemId) ?? [];
   const weekday = new Date(date + "T12:00:00").toLocaleDateString(undefined, {
     weekday: "long",
@@ -344,7 +360,7 @@ export function Today({
         </label>
       </header>
       <WaitingLine />
-      <CreateItem day={date} />
+      <CreateItem day={date} onAdded={(item) => setRevealing(item.id)} />
       <ErrorMessage error={day.error || action.error || rescheduleError} />
       {data && (
         <>
@@ -358,16 +374,16 @@ export function Today({
                 <button
                   type="button"
                   className="quiet"
-                  disabled={!itemIds.some((id) => collapsed.has(id))}
-                  onClick={() => setClosed(itemIds, false)}
+                  disabled={itemIds.every((id) => opened.has(id))}
+                  onClick={() => setOpened(itemIds, true)}
                 >
                   Expand all
                 </button>
                 <button
                   type="button"
                   className="quiet"
-                  disabled={itemIds.every((id) => collapsed.has(id))}
-                  onClick={() => setClosed(itemIds, true)}
+                  disabled={!itemIds.some((id) => opened.has(id))}
+                  onClick={() => setOpened(itemIds, false)}
                 >
                   Collapse all
                 </button>
@@ -408,9 +424,11 @@ export function Today({
               className={
                 "day-entry" +
                 (dragged === entry.id ? " dragging" : "") +
-                (collapsed.has(entry.itemId) ? " collapsed" : "")
+                (opened.has(entry.itemId) ? " open" : "") +
+                (added === entry.itemId ? " added" : "")
               }
               key={entry.id}
+              id={"day-entry-" + entry.itemId}
               onDragOver={(e) => {
                 if (
                   e.dataTransfer.types.includes(
@@ -454,25 +472,22 @@ export function Today({
                 }
               }}
             >
-              <div className="section-heading entry-head">
+              <div className="entry-head">
                 <div className="entry-title">
                   <span className="entry-mark">
                     <button
                       type="button"
                       className="tree-toggle"
-                      aria-expanded={!collapsed.has(entry.itemId)}
+                      aria-expanded={opened.has(entry.itemId)}
                       aria-controls={"entry-body-" + entry.id}
                       aria-label={
-                        (collapsed.has(entry.itemId)
-                          ? "Expand "
-                          : "Collapse ") + entry.item.title
+                        (opened.has(entry.itemId) ? "Collapse " : "Expand ") +
+                        entry.item.title
                       }
                       onClick={() => toggle(entry.itemId)}
                     >
                       <Icon
-                        name={
-                          collapsed.has(entry.itemId) ? "expand" : "collapse"
-                        }
+                        name={opened.has(entry.itemId) ? "collapse" : "expand"}
                         size={14}
                       />
                     </button>
@@ -509,7 +524,11 @@ export function Today({
                     />
                   </span>
                   <span className="entry-name">
-                    <a className="item-title" href={"#work/" + entry.itemId}>
+                    <a
+                      className="item-title"
+                      href={"#work/" + entry.itemId}
+                      title={entry.item.title}
+                    >
                       {entry.item.title}
                     </a>
                     <RankBadge rank={entry.item.rank} />
@@ -520,43 +539,10 @@ export function Today({
                         Archived, recover in work details
                       </span>
                     )}
-                    <button
-                      className="quiet reschedule"
-                      aria-label={"Reschedule " + entry.item.title}
-                      aria-expanded={rescheduling === entry.id}
-                      disabled={entry.item.archived}
-                      onClick={() => {
-                        if (rescheduling === entry.id) {
-                          closeReschedule();
-                        } else {
-                          setRescheduleError(null);
-                          setTarget("");
-                          setRemoving(null);
-                          setRescheduling(entry.id);
-                        }
-                      }}
-                    >
-                      Reschedule
-                    </button>
-                    <button
-                      id={"remove-" + entry.id}
-                      className="quiet remove-entry"
-                      aria-label={removeFrom(entry.item.title)}
-                      disabled={entry.item.archived || action.isPending}
-                      onClick={() => {
-                        const recorded = recordedWork(entry);
-                        if (!recorded) {
-                          remove(entry);
-                        } else {
-                          closeReschedule();
-                          setRemoving({ id: entry.id, recorded });
-                        }
-                      }}
-                    >
-                      {removeLabel}
-                    </button>
                   </span>
                 </div>
+                {/* What the day records for the work and the state it is in stay on the row, to
+                    mark without opening the entry. */}
                 <div className="entry-controls">
                   <label>
                     <input
@@ -590,6 +576,29 @@ export function Today({
                     />{" "}
                     Worked on
                   </label>
+                  <StatusSelect
+                    disabled={entry.item.archived}
+                    value={entry.item.status}
+                    options={ITEM_STATUSES}
+                    onChange={(status) =>
+                      action.mutate(() =>
+                        commands.updateItem(entry.itemId, {
+                          revision: entry.item.revision,
+                          status,
+                        }),
+                      )
+                    }
+                  />
+                </div>
+              </div>
+              {/* Hidden rather than unmounted while closed, so a draft keeps saving and opened
+                  tabs keep their place. */}
+              <div
+                className="entry-body"
+                id={"entry-body-" + entry.id}
+                hidden={!opened.has(entry.itemId)}
+              >
+                <div className="entry-actions">
                   <div className="reorder">
                     <button
                       aria-label={"Move " + entry.item.title + " up"}
@@ -608,90 +617,104 @@ export function Today({
                       <Icon name="down" />
                     </button>
                   </div>
-                  <StatusSelect
+                  <button
+                    className="quiet reschedule"
+                    aria-label={"Reschedule " + entry.item.title}
+                    aria-expanded={rescheduling === entry.id}
                     disabled={entry.item.archived}
-                    value={entry.item.status}
-                    options={ITEM_STATUSES}
-                    onChange={(status) =>
-                      action.mutate(() =>
-                        commands.updateItem(entry.itemId, {
-                          revision: entry.item.revision,
-                          status,
-                        }),
-                      )
-                    }
-                  />
-                </div>
-              </div>
-              {rescheduling === entry.id && (
-                <form
-                  className="inline reschedule-picker"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void reschedule(entry);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") closeReschedule();
-                  }}
-                >
-                  <input
-                    aria-label={"New date for " + entry.item.title}
-                    type="date"
-                    value={target}
-                    onChange={(e) => setTarget(e.target.value)}
-                    autoFocus
-                    required
-                  />
-                  <button
-                    disabled={!target || target === date || action.isPending}
+                    onClick={() => {
+                      if (rescheduling === entry.id) {
+                        closeReschedule();
+                      } else {
+                        setRescheduleError(null);
+                        setTarget("");
+                        setRemoving(null);
+                        setRescheduling(entry.id);
+                      }
+                    }}
                   >
-                    Move
+                    Reschedule
                   </button>
                   <button
-                    type="button"
-                    className="quiet"
-                    onClick={closeReschedule}
+                    id={"remove-" + entry.id}
+                    className="quiet remove-entry"
+                    aria-label={removeFrom(entry.item.title)}
+                    disabled={entry.item.archived || action.isPending}
+                    onClick={() => {
+                      const recorded = recordedWork(entry);
+                      if (!recorded) {
+                        remove(entry);
+                      } else {
+                        closeReschedule();
+                        setRemoving({ id: entry.id, recorded });
+                      }
+                    }}
                   >
-                    Cancel
-                  </button>
-                </form>
-              )}
-              {removing?.id === entry.id && (
-                <div
-                  className="inline remove-confirm"
-                  role="group"
-                  aria-labelledby={"remove-question-" + entry.id}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") keep(entry);
-                  }}
-                >
-                  <span id={"remove-question-" + entry.id}>
-                    {removing.recorded} Remove it from {dayName} anyway?
-                  </span>
-                  <button
-                    disabled={action.isPending}
-                    onClick={() => remove(entry)}
-                  >
-                    Confirm remove
-                  </button>
-                  {/* Focus lands on the choice that keeps the record. */}
-                  <button
-                    type="button"
-                    className="quiet"
-                    onClick={() => keep(entry)}
-                    autoFocus
-                  >
-                    Cancel
+                    {removeLabel}
                   </button>
                 </div>
-              )}
-              {/* Hidden rather than unmounted when collapsed, so a draft keeps
-                  saving and opened tabs keep their place. */}
-              <div
-                className="entry-body"
-                id={"entry-body-" + entry.id}
-                hidden={collapsed.has(entry.itemId)}
-              >
+                {rescheduling === entry.id && (
+                  <form
+                    className="inline reschedule-picker"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void reschedule(entry);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") closeReschedule();
+                    }}
+                  >
+                    <input
+                      aria-label={"New date for " + entry.item.title}
+                      type="date"
+                      value={target}
+                      onChange={(e) => setTarget(e.target.value)}
+                      autoFocus
+                      required
+                    />
+                    <button
+                      disabled={!target || target === date || action.isPending}
+                    >
+                      Move
+                    </button>
+                    <button
+                      type="button"
+                      className="quiet"
+                      onClick={closeReschedule}
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                )}
+                {removing?.id === entry.id && (
+                  <div
+                    className="inline remove-confirm"
+                    role="group"
+                    aria-labelledby={"remove-question-" + entry.id}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") keep(entry);
+                    }}
+                  >
+                    <span id={"remove-question-" + entry.id}>
+                      {removing.recorded} Remove it from {dayName} anyway?
+                    </span>
+                    <button
+                      disabled={action.isPending}
+                      onClick={() => remove(entry)}
+                    >
+                      Confirm remove
+                    </button>
+                    {/* Focus lands on the choice that keeps the record. */}
+                    <button
+                      type="button"
+                      className="quiet"
+                      onClick={() => keep(entry)}
+                      autoFocus
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
                 {entry.item.archived ? (
                   <section className="draft">
                     <label>Outcome / next action</label>
@@ -741,11 +764,13 @@ export function Today({
                       aria-label={planFor(item.title)}
                       disabled={action.isPending}
                       onClick={() =>
-                        action.mutate(() =>
-                          commands.upsertEntry(date, item.id, {
-                            revision: 0,
-                            planned: true,
-                          }),
+                        action.mutate(
+                          () =>
+                            commands.upsertEntry(date, item.id, {
+                              revision: 0,
+                              planned: true,
+                            }),
+                          { onSuccess: () => setRevealing(item.id) },
                         )
                       }
                     >
