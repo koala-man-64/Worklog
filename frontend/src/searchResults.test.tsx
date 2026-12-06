@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import { markMatches, RESULT_KINDS, resultHref } from "./searchResults";
+import {
+  markMatches,
+  parseSearchRoute,
+  RESULT_KINDS,
+  resultHref,
+  searchHash,
+} from "./searchResults";
 
 const base = { title: "T", snippet: "", ownerId: "owner" };
 
@@ -47,5 +53,27 @@ describe("markMatches", () => {
   it("leaves text without a match unmarked", () => {
     expect(marks("Nothing here", "absent")).toEqual([]);
     expect(marks("Nothing here", "  ")).toEqual([]);
+  });
+});
+
+describe("search addresses", () => {
+  it("holds the query, then the offset and archive choice only when they differ from the first page", () => {
+    expect(searchHash({ query: "vendor contract", offset: 0, archived: false })).toBe("#search/vendor%20contract");
+    expect(searchHash({ query: "a/b", offset: 50, archived: false })).toBe("#search/a%2Fb/50");
+    expect(searchHash({ query: "x", offset: 0, archived: true })).toBe("#search/x/0/archived");
+    expect(searchHash({ query: "x", offset: 100, archived: true })).toBe("#search/x/100/archived");
+  });
+  it("reads back what it writes", () => {
+    for (const route of [
+      { query: "vendor contract", offset: 0, archived: false },
+      { query: "50% / done #4", offset: 50, archived: true },
+    ]) {
+      const [, query, offset, archived] = searchHash(route).slice(1).split("/");
+      expect(parseSearchRoute(query, offset, archived)).toEqual(route);
+    }
+  });
+  it("reads a malformed query or offset as none", () => {
+    expect(parseSearchRoute("100%", "-5", "yes")).toEqual({ query: "", offset: 0, archived: false });
+    expect(parseSearchRoute(undefined, "2.5")).toEqual({ query: "", offset: 0, archived: false });
   });
 });

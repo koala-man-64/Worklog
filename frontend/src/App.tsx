@@ -39,13 +39,27 @@ import { Icon, type IconName } from "./icons";
 import { sections } from "./navigation";
 import type { Answer } from "./apiTypes";
 import { countPageView } from "./usage";
-import { markMatches, RESULT_KINDS, resultHref } from "./searchResults";
+import {
+  markMatches,
+  parseSearchRoute,
+  RESULT_KINDS,
+  resultHref,
+  searchHash,
+  type SearchRoute,
+} from "./searchResults";
 // The narrowest sidebar still fits the brand; the widest leaves the workspace room.
 const SIDEBAR_MIN = 190;
 const SIDEBAR_MAX = 420;
+// What the search box holds on a page: the query on a search's address, and nothing elsewhere.
+function boxText(route: string) {
+  const [page, query] = route.split("/");
+  return page === "search" ? parseSearchRoute(query).query : "";
+}
 export default function App() {
   const [route, setRoute] = useState(location.hash.slice(1) || "today");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => boxText(route));
+  // Whether this visit's search was entered from another page, which Back then returns to.
+  const searchEntered = useRef(false);
   const [roadmapsOpen, setRoadmapsOpen] = useState(
     () => localStore.read("nav-roadmaps").value !== "closed",
   );
@@ -59,17 +73,41 @@ export default function App() {
   });
   useEffect(() => {
     const change = () => {
-      setRoute(location.hash.slice(1) || "today");
-      setSearch("");
+      const next = location.hash.slice(1) || "today";
+      setRoute(next);
+      setSearch(boxText(next));
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
-  // A result for the page already open changes no hash, so choosing it clears search here.
-  const chooseResult = () => {
-    setSearch("");
-    window.scrollTo(0, 0);
+  // Refining a search replaces its address and shows it at once: a hashchange would come a task
+  // later, after the box or checkbox had already drawn its old value.
+  const replaceRoute = (hash: string) => {
+    history.replaceState(history.state, "", hash);
+    const next = hash.slice(1);
+    setRoute(next);
+    setSearch(boxText(next));
+  };
+  // Typing opens a search as a new page, so Back returns to the page it started from; refining it
+  // replaces that address. Clearing the box goes back to that page. The current address is read,
+  // not the route, because the next key can come before the first key's hashchange.
+  const typeSearch = (text: string) => {
+    setSearch(text);
+    const [page, query, offset, archived] = location.hash.slice(1).split("/");
+    const open = page === "search" ? parseSearchRoute(query, offset, archived) : null;
+    if (!open) {
+      if (!text) return;
+      searchEntered.current = true;
+      location.hash = searchHash({ query: text, offset: 0, archived: false });
+    } else if (text) {
+      replaceRoute(searchHash({ query: text, offset: 0, archived: open.archived }));
+    } else if (searchEntered.current) {
+      searchEntered.current = false;
+      history.back();
+    } else {
+      replaceRoute("#today");
+    }
   };
   const [page, id, sub, part] = route.split("/");
   // The agent guide is the Guide page's other view, so the sidebar marks Guide for it too.
@@ -235,7 +273,7 @@ export default function App() {
               aria-label="Search all work"
               placeholder="Search your work…"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => typeSearch(e.target.value)}
               type="search"
             />
           </label>
@@ -248,8 +286,8 @@ export default function App() {
               <ErrorMessage error={session.error} />
               <button onClick={() => session.refetch()}>Reconnect</button>
             </div>
-          ) : search ? (
-            <Search query={search} onChoose={chooseResult} />
+          ) : page === "search" ? (
+            <Search {...parseSearchRoute(id, sub, part)} onReplace={replaceRoute} />
           ) : page === "today" ? (
             <Today
               key={id ?? "today"}
@@ -301,23 +339,23 @@ export default function App() {
 }
 function Search({
   query,
-  onChoose,
-}: {
-  query: string;
-  onChoose: () => void;
-}) {
+  offset,
+  archived,
+  onReplace,
+}: SearchRoute & { onReplace: (hash: string) => void }) {
+  // The address follows each key; the results follow once typing pauses.
   const [stable, setStable] = useState(query);
-  const [archived, setArchived] = useState(false);
-  const [offset, setOffset] = useState(0);
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setStable(query);
-      setOffset(0);
-    }, 250);
+    const timer = setTimeout(() => setStable(query), 250);
     return () => clearTimeout(timer);
   }, [query]);
+  // Paging and the archive choice replace the address, so Back from a result returns to this page.
+  const go = (next: Partial<SearchRoute>) =>
+    onReplace(searchHash({ query, offset, archived, ...next }));
   const results = useData<Answer<"/api/v1/search">>(
     `/search?q=${encodeURIComponent(stable)}&archived=${archived}&limit=50&offset=${offset}`,
+    undefined,
+    { enabled: stable !== "" },
   );
   // Step results name their roadmap. The sidebar already reads the active list; a step of an
   // archived roadmap shows only when archived records are searched.
@@ -341,10 +379,7 @@ function Search({
         <input
           type="checkbox"
           checked={archived}
-          onChange={(e) => {
-            setArchived(e.target.checked);
-            setOffset(0);
-          }}
+          onChange={(e) => go({ archived: e.target.checked, offset: 0 })}
         />{" "}
         Search archived records
       </label>
@@ -361,7 +396,7 @@ function Search({
               {RESULT_KINDS[r.type] ?? r.type}
               {roadmap !== undefined && <> · in {roadmap || "Untitled roadmap"}</>}
             </small>
-            <a className="item-title" onClick={onChoose} href={resultHref(r)}>
+            <a className="item-title" href={resultHref(r)}>
               {r.title ? markMatches(r.title, stable) : "Untitled"}
             </a>
             <p>{markMatches(r.snippet, stable)}</p>
@@ -371,7 +406,7 @@ function Search({
       <Pager
         offset={offset}
         total={results.data?.total ?? 0}
-        onChange={setOffset}
+        onChange={(next) => go({ offset: next })}
         label="results"
       />
     </>
