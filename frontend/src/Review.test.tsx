@@ -314,7 +314,10 @@ it("opens a 349-operation proposal within the five-request budget", async () => 
   expect(summaryRegion).toHaveTextContent("349 operations");
   expect(summaryRegion).toHaveTextContent("349 records");
   expect(summaryRegion).toHaveTextContent("step.update × 347");
-  expect(screen.getByText(/Approval applies all 349 operations together \(349 records/)).toBeVisible();
+  // The pinned bar counts the changes and holds the actions above them.
+  const bar = screen.getByRole("region", { name: "Decision" });
+  expect(bar).toHaveTextContent("349 changes");
+  expect(within(bar).getByRole("button", { name: "Approve proposal" })).toBeEnabled();
   // Expanding individual groups mounts their diffs on demand with zero extra API calls.
   await userEvent.click(lastRow);
   expect(lastRow).toHaveAttribute("aria-expanded", "true");
@@ -1022,6 +1025,83 @@ it("explains a decision the server refused because a record changed, and shows t
   expect(screen.queryByText("Reload and review your draft")).toBeNull();
   expect(await screen.findByText(/^Since this proposal was written/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Approve proposal" })).toBeDisabled();
+});
+it("pins the title, target and actions above the changes, and names the step it changes", async () => {
+  const roadmap = "6f1c0a52-3c4e-4b7a-9d1e-2a5b8c7d9e03";
+  const step = "6f1c0a52-3c4e-4b7a-9d1e-2a5b8c7d9e04";
+  requestMock.mockImplementation(async (path: string) => {
+    if (path === `/proposals/${ID}`)
+      return {
+        ...dated("Retitle 4.2", "submitted", SUBMITTED, CHANGED),
+        id: ID,
+        operations: [
+          { action: "step.update", payload: { id: step, revision: 1, title: "New" } },
+        ],
+      };
+    if (path === `/proposals/${ID}/current`)
+      return snapshot(2, [
+        {
+          current: { id: step, revision: 1, title: "Old" },
+          currentRevision: 1,
+          target: { type: "step", id: step, title: "4.2 Search" },
+          related: [{ type: "roadmap", id: roadmap, title: "UI fixes" }],
+        },
+      ]);
+    if (path === "/settings") return { requireProposalApproval: true };
+    return { items: [], total: 0 };
+  });
+  renderWithClient(<Review selectedId={ID} />);
+  const bar = await screen.findByRole("region", { name: "Decision" });
+  expect(within(bar).getByRole("heading", { name: "Retitle 4.2" })).toBeVisible();
+  expect(await within(bar).findByRole("link", { name: "4.2 Search" })).toHaveAttribute(
+    "href",
+    `#roadmaps/${roadmap}/${step}`,
+  );
+  expect(bar).toHaveTextContent("1 change to 4.2 Search");
+  // The actions sit in the bar, ahead of the changes, and nowhere else.
+  const approve = within(bar).getByRole("button", { name: "Approve proposal" });
+  expect(screen.getAllByRole("button", { name: "Approve proposal" })).toHaveLength(1);
+  expect(
+    approve.compareDocumentPosition(screen.getByRole("heading", { name: "Proposed changes" })) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  // The keyboard reaches Approve within five Tab presses of the page's start.
+  (document.getElementById("main") ?? document.body).focus();
+  for (let press = 0; press < 5 && document.activeElement !== approve; press += 1)
+    await userEvent.tab();
+  expect(approve).toHaveFocus();
+});
+it("leads from a decision to the next waiting proposal, or says nothing else is waiting", async () => {
+  const nextId = "6f1c0a52-3c4e-4b7a-9d1e-2a5b8c7d9e05";
+  let status = "submitted";
+  let others: { id: string; title: string }[] = [{ id: nextId, title: "Next one" }];
+  requestMock.mockImplementation(async (path: string, method?: string) => {
+    if (path === `/proposals/${ID}` && !method)
+      return { ...dated("First", status, SUBMITTED, CHANGED), id: ID };
+    if (path === `/proposals/${ID}/approve` && method === "POST") {
+      status = "approved";
+      return { ...dated("First", status, SUBMITTED, CHANGED), id: ID };
+    }
+    if (path === "/proposals?status=submitted&limit=2")
+      return { items: others, total: others.length };
+    if (path === "/settings") return { requireProposalApproval: true };
+    return { items: [], total: 0, revision: 2, operations: [] };
+  });
+  const { unmount } = renderWithClient(<Review selectedId={ID} />);
+  const bar = await screen.findByRole("region", { name: "Decision" });
+  await userEvent.click(within(bar).getByRole("button", { name: "Approve proposal" }));
+  await userEvent.click(within(bar).getByRole("button", { name: "Confirm approve" }));
+  const result = await within(bar).findByText(/^Approved/);
+  expect(result).toHaveFocus();
+  expect(await within(bar).findByRole("link", { name: "Next waiting proposal" })).toHaveAttribute(
+    "href",
+    `#review/${nextId}`,
+  );
+  unmount();
+  others = [];
+  renderWithClient(<Review selectedId={ID} />);
+  expect(await screen.findByText("Nothing else is waiting.")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Next waiting proposal" })).toBeNull();
 });
 it("counts each listed proposal's changes from the list's operationCount", async () => {
   // Audit 3.4 (P2): the list answered every proposal whole, 12.6 MB a page, for this count.

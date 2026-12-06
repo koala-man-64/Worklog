@@ -460,6 +460,11 @@ def test_proposal_current_reads_each_existing_target_family(tmp_path):
             assert operation["state"] == "ready" and operation["conflict"], (action, operation)
             assert operation["target"]["id"] == world.ids[key], (action, operation)
             assert operation["target"]["type"] == kind, (action, operation)
+        # A step change carries its roadmap, which Review names as the change's target.
+        step_change = existing[list(cases).index("step.update")]
+        assert {"type": "roadmap", "id": world.ids["roadmap"]}.items() <= next(
+            target for target in step_change["related"] if target["type"] == "roadmap"
+        ).items()
         assert person_link["state"] == "ready" and person_link["target"]["type"] == "personLink"
         assert {target["id"] for target in person_link["related"]} == {world.ids["person"], world.ids["item"]}
         assert missing_link["state"] == "unavailable" and missing_link["issue"] == "Person link not found"

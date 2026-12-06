@@ -20,6 +20,7 @@ import type {
 } from "./apiTypes";
 import { Icon } from "./icons";
 import { ContextReference, type ContextRef } from "./discussionContexts";
+import { proposalScope } from "./proposalScope";
 import { statusLabel } from "./ProposalHistory";
 import type {
   DeliverableDetail,
@@ -234,6 +235,14 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
     [p, previews, previewBusy, previewError, waiting],
   );
 
+  // Once decided, the bar leads to the next proposal still waiting, so review carries on from here.
+  const nextWaiting = useData<Answer<"/api/v1/proposals">>(
+    "/proposals?status=submitted&limit=2",
+    undefined,
+    { enabled: p !== undefined && !waiting },
+  );
+  const next = nextWaiting.data?.items.find((proposal) => proposal.id !== id);
+  const scope = useMemo(() => proposalScope(snapshot?.operations), [snapshot]);
   if (!p || !analyzed)
     return (
       <>
@@ -302,15 +311,133 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
         {/* Its own element, so the icon is not the button's only child and stays inline. */}
         <span>Proposal list</span>
       </button>
-      <h2>{p.title}</h2>
-      {!waiting && (
-        <p
-          className={`proposal-result is-${p.status}`}
-          role="status"
-          tabIndex={-1}
-          ref={result}
-        >
-          {resultText(p, decidedHere)}
+      {/* Pinned above the changes: what the proposal is, what it changes, and the decision, so
+          the actions stay in reach at every scroll position. */}
+      <div className="decision-bar" role="region" aria-label="Decision">
+        <div className="decision-bar-head">
+          <h2 title={p.title}>{p.title}</h2>
+          <p className="decision-scope">
+            {p.operations.length} {p.operations.length === 1 ? "change" : "changes"}
+            {scope && (
+              <>
+                {" "}to <StaleTarget target={scope.record} />
+                {scope.others > 0 &&
+                  ` and ${scope.others} other ${scope.others === 1 ? "record" : "records"}`}
+              </>
+            )}
+          </p>
+          {!waiting && (
+            <p
+              className={`proposal-result is-${p.status}`}
+              role="status"
+              tabIndex={-1}
+              ref={result}
+            >
+              {resultText(p, decidedHere)}
+            </p>
+          )}
+        </div>
+        <div className="decision-bar-actions">
+          {waiting ? (
+            decision ? (
+              <>
+                <strong>
+                  {decision === "approve"
+                    ? "Apply all of these changes?"
+                    : decision === "reopen"
+                      ? "Return this proposal to draft and notify its agent?"
+                      : "Reject this proposal?"}
+                </strong>
+                <div className="toolbar">
+                  <button
+                    className={decision === "reject" ? "danger" : "primary"}
+                    disabled={
+                      action.isPending ||
+                      (decision === "approve" && (previewBusy || stale))
+                    }
+                    onClick={() => void decide(decision)}
+                  >
+                    {decision === "reopen"
+                      ? "Confirm return to draft"
+                      : `Confirm ${decision}`}
+                  </button>
+                  <button onClick={() => setDecision(null)}>
+                    Keep reviewing
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="toolbar">
+                  {stale && (
+                    <button
+                      className="primary"
+                      onClick={() => setDecision("reopen")}
+                    >
+                      Return to draft
+                    </button>
+                  )}
+                  <button
+                    className={stale ? "" : "primary"}
+                    disabled={previewBusy || stale}
+                    aria-describedby={stale ? `approve-off-${id}` : undefined}
+                    onClick={() => setDecision("approve")}
+                  >
+                    Approve proposal
+                  </button>
+                  {!stale && (
+                    <button onClick={() => setDecision("reopen")}>
+                      Return to draft
+                    </button>
+                  )}
+                  <button onClick={() => setDecision("reject")}>
+                    Reject proposal
+                  </button>
+                </div>
+                {stale && (
+                  <p className="muted" id={`approve-off-${id}`}>
+                    Approve is off until the proposal matches the current records.
+                  </p>
+                )}
+              </>
+            )
+          ) : next ? (
+            <a className="button primary" href={"#review/" + next.id}>
+              Next waiting proposal
+            </a>
+          ) : (
+            nextWaiting.isSuccess && (
+              <p className="muted">Nothing else is waiting.</p>
+            )
+          )}
+        </div>
+        {decisionError ? (
+          <p className="error decision-bar-error" role="alert">
+            {decisionError}
+          </p>
+        ) : (
+          action.error && (
+            <div className="decision-bar-error">
+              <ErrorMessage error={action.error} />
+            </div>
+          )
+        )}
+      </div>
+      {waiting && guardrails.data && <ProposalGuardrails data={guardrails.data} />}
+      {stale && (
+        <p className="warning" role="status">
+          Since this proposal was written,{" "}
+          {staleTargets.length === 0 && "a record it changes"}
+          {staleTargets.map((target, index) => (
+            <Fragment key={`${target.type}:${target.id}`}>
+              {index > 0 && (index === staleTargets.length - 1 ? " and " : ", ")}
+              <StaleTarget target={target} />
+            </Fragment>
+          ))}{" "}
+          {staleTargets.length > 1 ? "have" : "has"} changed, so approving
+          would act on an out-of-date copy. Return it to draft:{" "}
+          {p.actorLabel} is told to update it and submit it again. Or reject
+          it.
         </p>
       )}
       <p className="muted">
@@ -400,115 +527,6 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
           files={p.attachments ?? []}
           readOnly
         />
-      )}
-      {decisionError ? (
-        <p className="error" role="alert">
-          {decisionError}
-        </p>
-      ) : (
-        <ErrorMessage error={action.error} />
-      )}
-      {p.status === "submitted" && (
-        <div className="decision">
-          {guardrails.data && <ProposalGuardrails data={guardrails.data} />}
-          {stale && (
-            <p className="warning" role="status">
-              Since this proposal was written,{" "}
-              {staleTargets.length === 0 && "a record it changes"}
-              {staleTargets.map((target, index) => (
-                <Fragment key={`${target.type}:${target.id}`}>
-                  {index > 0 && (index === staleTargets.length - 1 ? " and " : ", ")}
-                  <StaleTarget target={target} />
-                </Fragment>
-              ))}{" "}
-              {staleTargets.length > 1 ? "have" : "has"} changed, so approving
-              would act on an out-of-date copy. Return it to draft:{" "}
-              {p.actorLabel} is told to update it and submit it again. Or reject
-              it.
-            </p>
-          )}
-          <p>
-            Approval applies all {summary.totalOperations}{" "}
-            {summary.totalOperations === 1 ? "operation" : "operations"}{" "}
-            together ({summary.distinctRecords}{" "}
-            {summary.distinctRecords === 1 ? "record" : "records"},{" "}
-            {summary.distinctFieldChanges} changed{" "}
-            {summary.distinctFieldChanges === 1 ? "field" : "fields"}
-            {summary.structuralChanges > 0
-              ? `, ${summary.structuralChanges} structural/lifecycle ${summary.structuralChanges === 1 ? "change" : "changes"}`
-              : ""}
-            {summary.incomplete ? "; counts incomplete" : ""}). If any target
-            has changed, the server keeps the proposal pending.
-          </p>
-          {decision ? (
-            <>
-              <strong>
-                {decision === "approve"
-                  ? "Apply all of these changes?"
-                  : decision === "reopen"
-                    ? "Return this proposal to draft and notify its agent?"
-                    : "Reject this proposal?"}
-              </strong>
-              <div className="toolbar">
-                <button
-                  className={
-                    decision === "reject"
-                      ? "danger"
-                      : decision === "approve" || decision === "reopen"
-                        ? "primary"
-                        : ""
-                  }
-                  disabled={
-                    action.isPending ||
-                    (decision === "approve" && (previewBusy || stale))
-                  }
-                  onClick={() => void decide(decision)}
-                >
-                  {decision === "reopen"
-                    ? "Confirm return to draft"
-                    : `Confirm ${decision}`}
-                </button>
-                <button onClick={() => setDecision(null)}>
-                  Keep reviewing
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="toolbar">
-                {stale && (
-                  <button
-                    className="primary"
-                    onClick={() => setDecision("reopen")}
-                  >
-                    Return to draft
-                  </button>
-                )}
-                <button
-                  className={stale ? "" : "primary"}
-                  disabled={previewBusy || stale}
-                  aria-describedby={stale ? `approve-off-${id}` : undefined}
-                  onClick={() => setDecision("approve")}
-                >
-                  Approve proposal
-                </button>
-                {!stale && (
-                  <button onClick={() => setDecision("reopen")}>
-                    Return to draft
-                  </button>
-                )}
-                <button onClick={() => setDecision("reject")}>
-                  Reject proposal
-                </button>
-              </div>
-              {stale && (
-                <p className="muted" id={`approve-off-${id}`}>
-                  Approve is off until the proposal matches the current records.
-                </p>
-              )}
-            </>
-          )}
-        </div>
       )}
     </section>
   );
@@ -686,10 +704,16 @@ function resultText(
 const LINKED_TYPES = new Set<string>([
   "item", "roadmap", "step", "repository", "ticket", "person", "resource", "question", "decision",
 ]);
-function StaleTarget({ target }: { target: { type: string; id: string; title: string | null } }) {
+function StaleTarget({
+  target,
+}: {
+  target: { type: string; id: string; title: string | null; roadmapId?: string };
+}) {
   const title = target.title ?? undefined;
   return LINKED_TYPES.has(target.type) ? (
-    <ContextReference context={{ type: target.type as ContextRef["type"], id: target.id, title }} />
+    <ContextReference
+      context={{ type: target.type as ContextRef["type"], id: target.id, title, roadmapId: target.roadmapId }}
+    />
   ) : (
     <span title={target.id}>{title ?? `${target.type} ${target.id.slice(0, 8)}`}</span>
   );
