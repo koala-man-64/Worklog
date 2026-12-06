@@ -1114,6 +1114,12 @@ export function analyzeProposal(
         continue;
       }
 
+      if (action === "progress.set" && key === "cascade" && value !== true) {
+        // How far a status set reaches, not a field of the step; left off, it reaches only the step.
+        hiddenFieldCount += 1;
+        continue;
+      }
+
       if (key === "id") {
         // On ready existing records, id identifies the target rather than changing it.
         hiddenFieldCount += 1;

@@ -119,7 +119,7 @@ test("an agent's file reaches a work item only once the person approves it", asy
     .getByRole("button", { name: "Approve proposal", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Confirm approve", exact: true })
+    .getByRole("button", { name: "Apply 1 change", exact: true })
     .click();
   await expect(page.getByText(/approved, revision/)).toBeVisible();
 

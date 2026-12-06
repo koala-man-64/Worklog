@@ -96,7 +96,7 @@ test("one agent proposal brings in a person, a repository, work, a ticket and a 
     .getByRole("button", { name: "Approve proposal", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Confirm approve", exact: true })
+    .getByRole("button", { name: "Apply 6 changes", exact: true })
     .click();
   await expect(page.getByText(/approved, revision/)).toBeVisible();
 

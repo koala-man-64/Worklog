@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError, download, request, getDataContext } from "./api";
 import { dataQuery, useData, useWrites } from "./hooks";
@@ -21,6 +21,7 @@ import type {
 import { Icon } from "./icons";
 import { ContextReference, type ContextRef } from "./discussionContexts";
 import { proposalScope } from "./proposalScope";
+import { changeVerb, fieldLabel, namedReferences } from "./changeWords";
 import { statusLabel } from "./ProposalHistory";
 import type {
   DeliverableDetail,
@@ -45,6 +46,8 @@ const PAGE = 50;
 // Proposals above this size open grouped and collapsed so large structural
 // reviews stay fast and compact until expanded on demand.
 const LARGE_PROPOSAL_THRESHOLD = 10;
+// The most field changes a proposal may hold and still be approved by one click (roadmap 1.3).
+const ONE_CLICK_FIELDS = 3;
 export function Review({ selectedId }: { selectedId?: string }) {
   const [status, setStatus] = useState("submitted");
   const [offset, setOffset] = useState(0);
@@ -174,6 +177,22 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
   useEffect(() => {
     if (decidedHere && p && p.status !== "submitted") result.current?.focus();
   }, [decidedHere, p]);
+  // A confirm takes focus as it opens, since the button that opened it is now off; kept
+  // reviewing, focus goes back to that button.
+  const confirmQuestion = useRef<HTMLElement>(null);
+  const barActions = useRef<HTMLDivElement>(null);
+  const keptReviewing = useRef<string | null>(null);
+  useEffect(() => {
+    if (decision) confirmQuestion.current?.focus();
+    else if (keptReviewing.current) {
+      barActions.current
+        ?.querySelector<HTMLButtonElement>(`[data-decision="${keptReviewing.current}"]`)
+        ?.focus();
+      keptReviewing.current = null;
+    }
+  }, [decision]);
+  // One decision at a time: a second click before the first answers is not a second request.
+  const deciding = useRef(false);
   const guardrails = useQuery({
     queryKey: [getDataContext(), "proposal-guardrails", id, revision],
     enabled: p?.status === "submitted",
@@ -268,8 +287,13 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
     setGroupOpenOverrides(
       Object.fromEntries(groups.map((group) => [group.key, false])),
     );
-  const expandedCount = groups.filter((group) =>
-    isGroupExpanded(group.key),
+  // In a small proposal a record's one change needs no group to fold it into: its heading already
+  // names the record, so it stands alone and the page fits more changes on a screen.
+  const foldable = (group: (typeof groups)[number]) =>
+    !defaultExpanded || group.items.length > 1;
+  const foldableCount = groups.filter(foldable).length;
+  const expandedCount = groups.filter(
+    (group) => foldable(group) && isGroupExpanded(group.key),
   ).length;
   // The records that changed after the proposal was written, each named once: the record whose
   // revision the change checks (a step's roadmap, for a structural change), else its own target.
@@ -283,7 +307,24 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
     ).values(),
   ];
   const stale = waiting && (previews ?? []).some((preview) => preview.conflict);
+  // Approval is one click when the whole proposal is at most three field changes on records that
+  // exist, with nothing structural; anything larger asks first (decided 2026-12-05, roadmap 1.3).
+  // A status set without cascade changes one field of one step, so it counts as a field change.
+  const oneClick =
+    !stale &&
+    !summary.incomplete &&
+    summary.distinctFieldChanges <= ONE_CLICK_FIELDS &&
+    analyzed.operations.every(
+      (item) =>
+        !item.isNewRecord &&
+        !item.isStagedRecord &&
+        (item.structuralChangeCount === 0 ||
+          (item.operation.action === "progress.set" && item.operation.payload?.cascade !== true)),
+    );
+  const changeCount = `${p.operations.length} ${p.operations.length === 1 ? "change" : "changes"}`;
   const decide = async (verb: "approve" | "reopen" | "reject") => {
+    if (deciding.current) return;
+    deciding.current = true;
     setDecisionError(null);
     await action
       .mutateAsync(() =>
@@ -302,6 +343,9 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
           );
           void reloadDetail().then(() => reloadPreview());
         }
+      })
+      .finally(() => {
+        deciding.current = false;
       });
   };
   return (
@@ -337,70 +381,60 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
             </p>
           )}
         </div>
-        <div className="decision-bar-actions">
+        <div className="decision-bar-actions" ref={barActions}>
           {waiting ? (
-            decision ? (
-              <>
-                <strong>
-                  {decision === "approve"
-                    ? "Apply all of these changes?"
-                    : decision === "reopen"
-                      ? "Return this proposal to draft and notify its agent?"
-                      : "Reject this proposal?"}
-                </strong>
-                <div className="toolbar">
-                  <button
-                    className={decision === "reject" ? "danger" : "primary"}
-                    disabled={
-                      action.isPending ||
-                      (decision === "approve" && (previewBusy || stale))
-                    }
-                    onClick={() => void decide(decision)}
-                  >
-                    {decision === "reopen"
-                      ? "Confirm return to draft"
-                      : `Confirm ${decision}`}
-                  </button>
-                  <button onClick={() => setDecision(null)}>
-                    Keep reviewing
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="toolbar">
-                  {stale && (
-                    <button
-                      className="primary"
-                      onClick={() => setDecision("reopen")}
-                    >
-                      Return to draft
-                    </button>
-                  )}
-                  <button
-                    className={stale ? "" : "primary"}
-                    disabled={previewBusy || stale}
-                    aria-describedby={stale ? `approve-off-${id}` : undefined}
-                    onClick={() => setDecision("approve")}
-                  >
-                    Approve proposal
-                  </button>
-                  {!stale && (
-                    <button onClick={() => setDecision("reopen")}>
-                      Return to draft
-                    </button>
-                  )}
-                  <button onClick={() => setDecision("reject")}>
-                    Reject proposal
-                  </button>
-                </div>
+            <>
+              <div className="toolbar">
                 {stale && (
-                  <p className="muted" id={`approve-off-${id}`}>
-                    Approve is off until the proposal matches the current records.
-                  </p>
+                  <button
+                    className="primary"
+                    data-decision="reopen"
+                    disabled={decision !== null}
+                    aria-pressed={decision === "reopen"}
+                    onClick={() => setDecision("reopen")}
+                  >
+                    Return to draft
+                  </button>
                 )}
-              </>
-            )
+                {/* While a confirm is open this stays where it was, but off, so a second click of
+                    a double-click lands on nothing. */}
+                <button
+                  className={stale ? "" : "primary"}
+                  data-decision="approve"
+                  disabled={previewBusy || stale || decision !== null || action.isPending}
+                  aria-pressed={decision === "approve"}
+                  aria-describedby={stale ? `approve-off-${id}` : undefined}
+                  onClick={() =>
+                    oneClick ? void decide("approve") : setDecision("approve")
+                  }
+                >
+                  Approve proposal
+                </button>
+                {!stale && (
+                  <button
+                    data-decision="reopen"
+                    disabled={decision !== null}
+                    aria-pressed={decision === "reopen"}
+                    onClick={() => setDecision("reopen")}
+                  >
+                    Return to draft
+                  </button>
+                )}
+                <button
+                  data-decision="reject"
+                  disabled={decision !== null}
+                  aria-pressed={decision === "reject"}
+                  onClick={() => setDecision("reject")}
+                >
+                  Reject proposal
+                </button>
+              </div>
+              {stale && (
+                <p className="muted" id={`approve-off-${id}`}>
+                  Approve is off until the proposal matches the current records.
+                </p>
+              )}
+            </>
           ) : next ? (
             <a className="button primary" href={"#review/" + next.id}>
               Next waiting proposal
@@ -411,6 +445,53 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
             )
           )}
         </div>
+        {waiting && decision && (
+          <div className="decision-confirm">
+            <strong tabIndex={-1} ref={confirmQuestion}>
+              {decision === "approve" ? (
+                <>
+                  Apply {changeCount}
+                  {scope && (
+                    <>
+                      {" "}to <StaleTarget target={scope.record} />
+                      {scope.others > 0 &&
+                        ` and ${scope.others} other ${scope.others === 1 ? "record" : "records"}`}
+                    </>
+                  )}
+                  ?
+                </>
+              ) : decision === "reopen" ? (
+                `Return this proposal to draft and tell ${p.actorLabel}?`
+              ) : (
+                "Reject this proposal? Nothing in it is applied."
+              )}
+            </strong>
+            <div className="toolbar">
+              <button
+                className={decision === "reject" ? "danger" : "primary"}
+                disabled={
+                  action.isPending ||
+                  (decision === "approve" && (previewBusy || stale))
+                }
+                onClick={() => void decide(decision)}
+              >
+                {decision === "approve"
+                  ? `Apply ${changeCount}`
+                  : decision === "reopen"
+                    ? "Confirm return to draft"
+                    : "Confirm reject"}
+              </button>
+              <button
+                onClick={() => {
+                  keptReviewing.current = decision;
+                  setDecision(null);
+                }}
+              >
+                Keep reviewing
+              </button>
+            </div>
+          </div>
+        )}
         {decisionError ? (
           <p className="error decision-bar-error" role="alert">
             {decisionError}
@@ -461,33 +542,38 @@ function ProposalDetail({ id, onBack }: { id: string; onBack: () => void }) {
       {p.operations.length > 0 && (
         <ProposalSummaryBar
           summary={summary}
-          groupCount={groups.length}
+          groupCount={foldableCount}
           expandedCount={expandedCount}
           onExpandAll={expandAllGroups}
           onCollapseAll={collapseAllGroups}
         />
       )}
       {groups.map((group) => {
-        const expanded = isGroupExpanded(group.key);
+        const alone = !foldable(group);
+        const expanded = alone || isGroupExpanded(group.key);
         const warningText = collapsedGroupWarning(group);
         return (
           <div
-            className={expanded ? "review-group expanded" : "review-group"}
+            className={
+              alone ? "review-group alone" : expanded ? "review-group expanded" : "review-group"
+            }
             key={group.key}
           >
-            <button
-              type="button"
-              className="review-group-toggle"
-              aria-expanded={expanded}
-              onClick={() => toggleGroup(group.key)}
-            >
-              <span className="review-group-title">
-                {expanded ? "▾" : "▸"} {group.title}
-              </span>
-              <span className="review-group-meta">
-                {groupSummaryText(group)}
-              </span>
-            </button>
+            {!alone && (
+              <button
+                type="button"
+                className="review-group-toggle"
+                aria-expanded={expanded}
+                onClick={() => toggleGroup(group.key)}
+              >
+                <span className="review-group-title">
+                  {expanded ? "▾" : "▸"} {group.title}
+                </span>
+                <span className="review-group-meta">
+                  {groupSummaryText(group)}
+                </span>
+              </button>
+            )}
             {!expanded && warningText && (
               <p className="warning review-group-warning">{warningText}</p>
             )}
@@ -536,11 +622,11 @@ function groupSummaryText(group: OperationGroup): string {
   const changeLabel =
     nums.length === 1 ? `Change ${nums[0]}` : `Changes ${nums.join(", ")}`;
   const actions = Array.from(
-    new Set(group.items.map((item) => item.operation.action)),
+    new Set(group.items.map((item) => changeVerb(item.operation.action))),
   ).join(", ");
   const fields =
     group.changedFields.length > 0
-      ? group.changedFields.slice(0, 4).join(", ") +
+      ? group.changedFields.slice(0, 4).map(fieldLabel).join(", ") +
         (group.changedFields.length > 4
           ? ` (+${group.changedFields.length - 4} more)`
           : "")
@@ -618,7 +704,7 @@ function ProposalSummaryBar({
       <div className="proposal-summary-actions">
         {summary.actionCounts.map(({ action, count }) => (
           <span className="badge" key={action}>
-            {action} × {count}
+            {changeVerb(action)} × {count}
           </span>
         ))}
       </div>
@@ -627,28 +713,30 @@ function ProposalSummaryBar({
           {summary.incompleteReason}
         </p>
       )}
-      <div className="toolbar proposal-summary-controls">
-        <button
-          type="button"
-          className="quiet"
-          disabled={allExpanded}
-          onClick={onExpandAll}
-        >
-          Expand all
-        </button>
-        <button
-          type="button"
-          className="quiet"
-          disabled={allCollapsed}
-          onClick={onCollapseAll}
-        >
-          Collapse all
-        </button>
-        <span className="muted">
-          {expandedCount} of {groupCount}{" "}
-          {groupCount === 1 ? "group" : "groups"} expanded
-        </span>
-      </div>
+      {groupCount > 0 && (
+        <div className="toolbar proposal-summary-controls">
+          <button
+            type="button"
+            className="quiet"
+            disabled={allExpanded}
+            onClick={onExpandAll}
+          >
+            Expand all
+          </button>
+          <button
+            type="button"
+            className="quiet"
+            disabled={allCollapsed}
+            onClick={onCollapseAll}
+          >
+            Collapse all
+          </button>
+          <span className="muted">
+            {expandedCount} of {groupCount}{" "}
+            {groupCount === 1 ? "group" : "groups"} expanded
+          </span>
+        </div>
+      )}
     </section>
   );
 }
@@ -810,17 +898,42 @@ export function OperationDiff({
     action === "attachment.create"
       ? preview?.related?.find((record) => record.type === "resource")
       : undefined;
-  const { visibleFields, hiddenFieldCount, hiddenNames, reviseDiff } = computed;
+  const { hiddenFieldCount, hiddenNames, reviseDiff } = computed;
+  // Reference ids read as the records they name, and a new roadmap's steps as a list; both
+  // leave the field rows, and the raw values stay in the change's details.
+  const named = namedReferences(payload, preview?.related);
+  const detailKeys = named.detailKeys;
+  const references = named.references.filter(
+    ({ record }) => !(action === "attachment.create" && record.type === "resource"),
+  );
+  const newSteps =
+    action === "roadmap.create" && Array.isArray(payload.steps) ? payload.steps : undefined;
+  const visibleFields = computed.visibleFields.filter(
+    (field) => !detailKeys.has(field.key) && !(newSteps && field.key === "steps"),
+  );
   const showNoFieldChanges =
     visibleFields.length === 0 &&
+    references.length === 0 &&
     hiddenFieldCount > 0 &&
     !reviseDiff;
+  // The record's own name heads the change, unless all there is to show is an id.
+  const recordTitle =
+    computed.recordTitle !== action && !UUID.test(computed.recordTitle)
+      ? computed.recordTitle
+      : undefined;
   return (
     <article className="operation">
       <h4>
         {number ? `Change ${number}: ` : ""}
-        <span>{action}</span>
+        {changeVerb(action)}
+        {recordTitle && <span className="operation-record"> · {recordTitle}</span>}
       </h4>
+      {isNew && !created && <p className="muted">New record</p>}
+      {references.map(({ key, label, record }) => (
+        <p className="diff-line" key={`ref-${key}`}>
+          <strong>{label}</strong> <StaleTarget target={record} />
+        </p>
+      ))}
       {holder && (
         <Registered holder={holder} name={namesIn("id", payload.id)[0] ?? ""} />
       )}
@@ -871,7 +984,6 @@ export function OperationDiff({
           {String(payload.revision)} then, {String(comparableRevision)} now).
         </p>
       )}
-      {isNew && !created && <p className="muted">New record</p>}
       {blocker && (
         <p>
           {action === "blocker.resolve" ? "Resolves a roadmap blocker" :
@@ -911,13 +1023,72 @@ export function OperationDiff({
           valueLabel={valueLabel}
         />
       ))}
+      {newSteps && <NewRoadmapSteps steps={newSteps} />}
       {showNoFieldChanges && (
         <p className="muted">
           No field changes ({hiddenFieldCount} unchanged{" "}
           {hiddenFieldCount === 1 ? "field" : "fields"} hidden).
         </p>
       )}
+      <details className="operation-details">
+        <summary>Details</summary>
+        <dl>
+          <dt>Action</dt>
+          <dd>
+            <code>{action}</code>
+          </dd>
+          {target && (
+            <>
+              <dt>Record id</dt>
+              <dd>
+                <code>{target}</code>
+              </dd>
+            </>
+          )}
+          {[...detailKeys].map((key) => (
+            <Fragment key={key}>
+              <dt>{key}</dt>
+              <dd>
+                <code>{displayValue(payload[key])}</code>
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      </details>
     </article>
+  );
+}
+
+/** A new roadmap's steps by title, each under its parent, in place of the raw step list. */
+function NewRoadmapSteps({ steps }: { steps: unknown[] }) {
+  const entries = steps.filter(
+    (step): step is Record<string, unknown> => typeof step === "object" && step !== null,
+  );
+  const children = (parent: unknown) =>
+    entries.filter((step) => (step.parentId ?? null) === parent);
+  const known = new Set(entries.map((step) => step.id));
+  // A step whose parent is not in the list (or names none) starts a branch at the top.
+  const roots = entries.filter(
+    (step) => step.parentId == null || !known.has(step.parentId),
+  );
+  const branch = (list: Record<string, unknown>[], depth: number): ReactNode =>
+    list.length > 0 && depth < 20 ? (
+      <ol>
+        {list.map((step, index) => (
+          <li key={typeof step.id === "string" ? step.id : index}>
+            {typeof step.title === "string" && step.title ? step.title : "Untitled step"}
+            {step.id !== undefined && branch(children(step.id), depth + 1)}
+          </li>
+        ))}
+      </ol>
+    ) : null;
+  return (
+    <div className="new-roadmap-steps">
+      <strong>
+        {entries.length} {entries.length === 1 ? "step" : "steps"}
+      </strong>
+      {branch(roots, 0)}
+    </div>
   );
 }
 
@@ -942,10 +1113,55 @@ function FieldDiffRow({
       : null;
   const hasRemoved = parts?.some((part) => part.kind === "removed") ?? false;
   const hasAdded = parts?.some((part) => part.kind === "added") ?? false;
+  const beforeText = parts ? displayValue(beforeValue) : "";
+  const label = fieldLabel(key);
+  const names = namesIn(key, afterValue);
+  const fits = (text: string) => text.length <= LONG_VALUE && !text.includes("\n");
+  // A short value reads on one line: "Status: open → doing", or just the value when it is new.
+  if (fits(afterText) && (isNewField || (parts && fits(beforeText)))) {
+    return (
+      <div className="diff-line">
+        <strong>{label}</strong>{" "}
+        {parts ? (
+          <>
+            <span className="visually-hidden">changes from </span>
+            <span className="diff-old">
+              {beforeText
+                ? parts.map((part, idx) =>
+                    part.kind === "added" ? null : part.kind === "removed" ? (
+                      <del className="diff-del" key={idx}>{part.text}</del>
+                    ) : (
+                      <span key={idx}>{part.text}</span>
+                    ),
+                  )
+                : "nothing"}
+            </span>
+            <span aria-hidden="true"> → </span>
+            <span className="visually-hidden"> to </span>
+            <span className="diff-new">
+              {afterText
+                ? parts.map((part, idx) =>
+                    part.kind === "removed" ? null : part.kind === "added" ? (
+                      <ins className="diff-ins" key={idx}>{part.text}</ins>
+                    ) : (
+                      <span key={idx}>{part.text}</span>
+                    ),
+                  )
+                : "nothing"}
+            </span>
+          </>
+        ) : (
+          <span>{afterText}</span>
+        )}
+        <NameNotes names={names} declares={creating && key === "id"} createdBy={createdBy} />
+      </div>
+    );
+  }
+  const long = afterText.length > LONG_VALUE || afterText.includes("\n") || beforeText.length > LONG_VALUE;
 
   return (
-    <div className={isNewField ? "diff-row new" : "diff-row"}>
-      <strong>{key}</strong>
+    <div className={["diff-row", isNewField && "new", long && "long"].filter(Boolean).join(" ")}>
+      <strong>{label}</strong>
       {/* A new record or unset staged field has nothing to compare with, so its values take the row. */}
       {!isNewField && (
         <div className="diff-before">
@@ -1005,7 +1221,7 @@ function FieldDiffRow({
             : afterText}
         </pre>
         <NameNotes
-          names={namesIn(key, afterValue)}
+          names={names}
           declares={creating && key === "id"}
           createdBy={createdBy}
         />
@@ -1013,6 +1229,8 @@ function FieldDiffRow({
     </div>
   );
 }
+// A value up to this long, without a line break, reads inline; a longer one takes the full width.
+const LONG_VALUE = 160;
 
 const STEP_BADGE_LABELS: Record<StepReviseChange["kind"], string> = {
   added: "+ Added",
