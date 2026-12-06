@@ -206,6 +206,7 @@ function TicketList() {
   const [sort, setSort] = useState("priority");
   const [archived, setArchived] = useState(false);
   const [offset, setOffset] = useState(0);
+  const [more, setMore] = useState(false);
   const params = new URLSearchParams({
     status: view,
     sort,
@@ -237,6 +238,16 @@ function TicketList() {
       setOffset(0);
     };
   const filtered = view !== "active" || Object.values(filters).some(Boolean);
+  // The choices folded behind "Filters" that differ from their defaults, which the toggle counts.
+  const folded = [
+    kind,
+    priority,
+    label.trim(),
+    assigneeId,
+    sort !== "priority",
+    archived,
+    repositoryId,
+  ].filter(Boolean).length;
   return (
     <>
       <header>
@@ -264,73 +275,91 @@ function TicketList() {
             </option>
           ))}
         </select>
-        <select
-          aria-label="Filter tickets by kind"
-          value={kind}
-          onChange={(e) => filter(setKind)(e.target.value)}
+        <button
+          type="button"
+          className={"ticket-more" + (folded ? " active" : "")}
+          aria-expanded={more}
+          aria-controls="ticket-more-filters"
+          onClick={() => setMore(!more)}
         >
-          <option value="">All kinds</option>
-          {KINDS.map((k) => (
-            <option key={k} value={k}>
-              {capital(k)}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter tickets by priority"
-          value={priority}
-          onChange={(e) => filter(setPriority)(e.target.value)}
+          Filters{folded ? ` (${folded})` : ""}
+        </button>
+      </div>
+      {more && (
+        <div
+          className="toolbar ticket-filters ticket-more-filters"
+          id="ticket-more-filters"
+          role="group"
+          aria-label="More ticket filters"
         >
-          <option value="">Any priority</option>
-          {PRIORITIES.map((p) => (
-            <option key={p} value={p}>
-              {capital(p)}
-            </option>
-          ))}
-        </select>
-        <input
-          aria-label="Filter tickets by label"
-          placeholder="Label…"
-          value={label}
-          onChange={(e) => filter(setLabel)(e.target.value)}
-        />
-        <select
-          aria-label="Filter tickets by assignee"
-          value={assigneeId}
-          onChange={(e) => filter(setAssigneeId)(e.target.value)}
-        >
-          <option value="">Anyone</option>
-          <option value="none">Unassigned</option>
-          {(participants.data?.items ?? [])
-            .filter((p) => p.active)
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.kind === "human" ? "Assigned to you" : p.label}
+          <select
+            aria-label="Filter tickets by kind"
+            value={kind}
+            onChange={(e) => filter(setKind)(e.target.value)}
+          >
+            <option value="">All kinds</option>
+            {KINDS.map((k) => (
+              <option key={k} value={k}>
+                {capital(k)}
               </option>
             ))}
-        </select>
-        <select
-          aria-label="Sort tickets"
-          value={sort}
-          onChange={(e) => filter(setSort)(e.target.value)}
-        >
-          <option value="priority">Priority first</option>
-          <option value="recent">Recent activity first</option>
-        </select>
-        <label>
+          </select>
+          <select
+            aria-label="Filter tickets by priority"
+            value={priority}
+            onChange={(e) => filter(setPriority)(e.target.value)}
+          >
+            <option value="">Any priority</option>
+            {PRIORITIES.map((p) => (
+              <option key={p} value={p}>
+                {capital(p)}
+              </option>
+            ))}
+          </select>
           <input
-            type="checkbox"
-            checked={archived}
-            onChange={(e) => filter(setArchived)(e.target.checked)}
-          />{" "}
-          Show archive
-        </label>
-      </div>
-      <RepositoryFilter
-        value={repositoryId}
-        onChange={filter(setRepositoryId)}
-        label="Filter tickets by repository"
-      />
+            aria-label="Filter tickets by label"
+            placeholder="Label…"
+            value={label}
+            onChange={(e) => filter(setLabel)(e.target.value)}
+          />
+          <select
+            aria-label="Filter tickets by assignee"
+            value={assigneeId}
+            onChange={(e) => filter(setAssigneeId)(e.target.value)}
+          >
+            <option value="">Anyone</option>
+            <option value="none">Unassigned</option>
+            {(participants.data?.items ?? [])
+              .filter((p) => p.active)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.kind === "human" ? "Assigned to you" : p.label}
+                </option>
+              ))}
+          </select>
+          <select
+            aria-label="Sort tickets"
+            value={sort}
+            onChange={(e) => filter(setSort)(e.target.value)}
+          >
+            <option value="priority">Priority first</option>
+            <option value="recent">Recent activity first</option>
+          </select>
+          <RepositoryFilter
+            value={repositoryId}
+            onChange={filter(setRepositoryId)}
+            label="Filter tickets by repository"
+          />
+          <label>
+            <input
+              type="checkbox"
+              checked={archived}
+              onChange={(e) => filter(setArchived)(e.target.checked)}
+            />{" "}
+            Show archive
+          </label>
+        </div>
+      )}
       <ErrorMessage error={list.error} />
       {list.isPending ? (
         <p>Loading tickets…</p>

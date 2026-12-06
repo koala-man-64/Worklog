@@ -153,10 +153,33 @@ it("lists active tickets by priority, narrows them by filters and files a new on
     screen.getByRole("combobox", { name: "Filter tickets by status" }),
     "done",
   );
+  // Search and status stay in view; the rest wait behind "Filters", which counts those set.
+  expect(
+    screen.queryByRole("combobox", { name: "Filter tickets by assignee" }),
+  ).toBeNull();
+  const more = screen.getByRole("button", { name: "Filters" });
+  expect(more).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(more);
+  expect(more).toHaveAttribute("aria-expanded", "true");
+  const folded = screen.getByRole("group", { name: "More ticket filters" });
   await userEvent.selectOptions(
-    screen.getByRole("combobox", { name: "Filter tickets by assignee" }),
+    within(folded).getByRole("combobox", { name: "Filter tickets by assignee" }),
     "agent-1",
   );
+  expect(more).toHaveTextContent("Filters (1)");
+  await userEvent.selectOptions(
+    within(folded).getByRole("combobox", { name: "Sort tickets" }),
+    "recent",
+  );
+  expect(more).toHaveTextContent("Filters (2)");
+  await userEvent.selectOptions(
+    within(folded).getByRole("combobox", { name: "Sort tickets" }),
+    "priority",
+  );
+  // Closed, the panel keeps its choices and the count still shows them.
+  await userEvent.click(more);
+  expect(screen.queryByRole("group", { name: "More ticket filters" })).toBeNull();
+  expect(more).toHaveTextContent("Filters (1)");
   await userEvent.type(
     screen.getByRole("textbox", { name: "Find tickets" }),
     "lock",

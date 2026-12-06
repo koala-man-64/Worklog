@@ -451,7 +451,7 @@ Issues you and your agents file, work on and close, kept as history.
 
 - **The list:**
   - "New ticket title", "New ticket kind", "New ticket priority" and "File ticket".
-  - Filters for text, status ("Open, doing or blocked" by default, or "All states"), kind, priority, label, assignee, sort order, repository and "Show archive".
+  - "Find tickets" and status ("Open, doing or blocked" by default, or "All states") in one row. "Filters" opens kind, priority, label, assignee, sort order, repository and "Show archive", and counts those you have set beside its name.
   - The list shows 50 tickets a page.
 - **A ticket's page:**
   - The key and title, the status, "Archive ticket" or "Recover ticket", and who filed it.
