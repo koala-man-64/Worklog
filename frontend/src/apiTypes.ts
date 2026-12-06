@@ -244,6 +244,7 @@ export type LiveAgentChat = Schema["LiveAgentChat"];
 export type LiveAgentNode = Schema["LiveAgentNode"];
 export type LiveCommEdge = Schema["LiveCommEdge"];
 export type LivePulse = Schema["LivePulse"];
+export type LiveNeedsYouItem = Schema["LiveNeedsYouItem"];
 export type LiveRepoEdge = Schema["LiveRepoEdge"];
 export type LiveRepoNode = Schema["LiveRepoNode"];
 export type LiveRoadmapOption = Schema["LiveRoadmapOption"];

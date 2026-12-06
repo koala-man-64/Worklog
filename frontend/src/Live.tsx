@@ -31,6 +31,7 @@ import { localStore } from "./storage";
 import { Empty, ErrorMessage } from "./ui/Messages";
 import type {
   LiveAgentNode,
+  LiveNeedsYouItem,
   LivePulse,
   LiveRoadmapOption,
   LiveSnapshot,
@@ -527,8 +528,21 @@ function RoadmapTreePicker({
   );
 }
 
-function DisplayMenu({
+/**
+ * The controls set once and left: the activity window, which agents show, how the map draws, and
+ * pausing. The row keeps what changes from visit to visit; the button names the window, since the
+ * counts and the map depend on it.
+ */
+function OptionsMenu({
   mode,
+  windowMinutes,
+  onWindowMinutes,
+  agentScope,
+  onAgentScope,
+  showRevoked,
+  onShowRevoked,
+  compact,
+  onCompact,
   hideUnconnectedWork,
   onHideUnconnectedWork,
   hideDoneWork,
@@ -539,9 +553,19 @@ function DisplayMenu({
   onShowPulses,
   showUntracked,
   onShowUntracked,
+  paused,
+  onPaused,
   onResetDefaults,
 }: {
   mode: Mode;
+  windowMinutes: WindowMinutes;
+  onWindowMinutes: (value: WindowMinutes) => void;
+  agentScope: AgentScope;
+  onAgentScope: (value: AgentScope) => void;
+  showRevoked: boolean;
+  onShowRevoked: (value: boolean) => void;
+  compact: boolean;
+  onCompact: (value: boolean) => void;
   hideUnconnectedWork: boolean;
   onHideUnconnectedWork: (value: boolean) => void;
   hideDoneWork: boolean;
@@ -552,6 +576,8 @@ function DisplayMenu({
   onShowPulses: (value: boolean) => void;
   showUntracked: boolean;
   onShowUntracked: (value: boolean) => void;
+  paused: boolean;
+  onPaused: (value: boolean) => void;
   onResetDefaults: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -575,48 +601,111 @@ function DisplayMenu({
     };
   }, [open]);
 
+  const windowLabel = WINDOWS.find((option) => option.value === windowMinutes)?.label;
   return (
     <div className="live-popover-wrap" ref={containerRef}>
       <button
         type="button"
-        aria-label="Display cleanup options"
+        className="live-options-trigger"
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((value) => !value)}
       >
-        Display
+        Options <span className="live-options-window">{windowLabel}</span>
       </button>
       {open && (
-        <div
-          className="live-popover live-display-popover"
-          role="dialog"
-          aria-label="Display cleanup options"
-        >
+        <div className="live-popover live-options-popover" role="dialog" aria-label="Live options">
           <div className="live-popover-head">
-            <strong>Clean up view</strong>
+            <strong>Options</strong>
             <button type="button" className="quiet" onClick={onResetDefaults}>
               Reset
             </button>
           </div>
-          <label className="live-menu-check">
-            <input
-              type="checkbox"
-              checked={hideUnconnectedWork}
-              onChange={(event) => onHideUnconnectedWork(event.target.checked)}
-            />
-            Hide unconnected work
-          </label>
-          <label className="live-menu-check">
-            <input
-              type="checkbox"
-              checked={hideDoneWork}
-              onChange={(event) => onHideDoneWork(event.target.checked)}
-            />
-            Hide done steps &amp; items
-          </label>
-          {mode === "flow" && (
-            <div className="live-menu-section">
-              <span>Connection lines</span>
+          <div className="live-menu-section">
+            <span>Activity window</span>
+            <div className="live-control-group" role="group" aria-label="Activity window">
+              {WINDOWS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={windowMinutes === option.value}
+                  onClick={() => onWindowMinutes(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="live-menu-section">
+            <span>Agents</span>
+            <div className="live-control-group" role="group" aria-label="Agent visibility">
+              {AGENT_SCOPES.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  title={option.title}
+                  aria-pressed={agentScope === option.value}
+                  onClick={() => onAgentScope(option.value)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <label className="live-menu-check">
+              <input
+                type="checkbox"
+                checked={showRevoked}
+                onChange={(event) => onShowRevoked(event.target.checked)}
+              />
+              Show revoked
+            </label>
+          </div>
+          <div className="live-menu-section">
+            <span>Display</span>
+            <label className="live-menu-check">
+              <input
+                type="checkbox"
+                checked={compact}
+                onChange={(event) => onCompact(event.target.checked)}
+              />
+              Compact
+            </label>
+            <label className="live-menu-check">
+              <input
+                type="checkbox"
+                checked={hideUnconnectedWork}
+                onChange={(event) => onHideUnconnectedWork(event.target.checked)}
+              />
+              Hide unconnected work
+            </label>
+            <label className="live-menu-check">
+              <input
+                type="checkbox"
+                checked={hideDoneWork}
+                onChange={(event) => onHideDoneWork(event.target.checked)}
+              />
+              Hide done steps &amp; items
+            </label>
+            <label className="live-menu-check">
+              <input
+                type="checkbox"
+                checked={showPulses}
+                onChange={(event) => onShowPulses(event.target.checked)}
+              />
+              Show recent pulses
+            </label>
+            <label className="live-menu-check">
+              <input
+                type="checkbox"
+                checked={showUntracked}
+                onChange={(event) => onShowUntracked(event.target.checked)}
+              />
+              Show untracked local sessions
+            </label>
+            {mode === "flow" && (
+              <span className="live-options-caption">Connection lines</span>
+            )}
+            {mode === "flow" && (
               <div className="live-control-group" role="group" aria-label="Connection lines">
                 {EDGE_MODES.map((option) => (
                   <button
@@ -629,27 +718,64 @@ function DisplayMenu({
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-          <label className="live-menu-check">
-            <input
-              type="checkbox"
-              checked={showPulses}
-              onChange={(event) => onShowPulses(event.target.checked)}
-            />
-            Show recent pulses
-          </label>
-          <label className="live-menu-check">
-            <input
-              type="checkbox"
-              checked={showUntracked}
-              onChange={(event) => onShowUntracked(event.target.checked)}
-            />
-            Show untracked local sessions
-          </label>
+            )}
+          </div>
+          <button type="button" className="live-options-pause" onClick={() => onPaused(!paused)}>
+            {paused ? "Resume live updates" : "Pause live updates"}
+          </button>
         </div>
       )}
     </div>
+  );
+}
+
+const NEEDS_KIND: Record<LiveNeedsYouItem["kind"], string> = {
+  proposal: "Proposal to review",
+  question: "Open question",
+  approval: "Approval to decide",
+  answer: "Agent's question",
+};
+/** How many records the list shows before it offers the rest. */
+const NEEDS_SHOWN = 6;
+
+function needsDetail(item: LiveNeedsYouItem) {
+  if (item.kind === "proposal") return item.who ? `from ${item.who}` : "";
+  if (item.kind === "question") return item.where ? `on ${item.where}` : "";
+  if (item.kind === "approval")
+    return [item.who && `${item.who} asks`, item.where && `in ${item.where}`]
+      .filter(Boolean)
+      .join(" ");
+  return item.who ? `${item.who} asked` : "";
+}
+
+/**
+ * What needs the person, first on Live and one line each: the records its summary counts, each a
+ * link to where it is answered. Nothing shows when nothing waits.
+ */
+function NeedsYou({ items }: { items: LiveNeedsYouItem[] }) {
+  const [all, setAll] = useState(false);
+  if (!items.length) return null;
+  const shown = all ? items : items.slice(0, NEEDS_SHOWN);
+  return (
+    <section className="live-needs" aria-labelledby="live-needs-heading">
+      <h2 id="live-needs-heading">
+        Needs you <span className="count">{items.length}</span>
+      </h2>
+      <ul>
+        {shown.map((item) => (
+          <li key={item.kind + ":" + item.id}>
+            <span className="live-needs-kind">{NEEDS_KIND[item.kind]}</span>
+            <a href={item.href}>{item.title || "Untitled"}</a>
+            {needsDetail(item) && <span className="live-muted">{needsDetail(item)}</span>}
+          </li>
+        ))}
+      </ul>
+      {items.length > NEEDS_SHOWN && (
+        <button type="button" className="quiet" onClick={() => setAll((value) => !value)}>
+          {all ? "Show fewer" : `Show all ${items.length}`}
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -872,6 +998,7 @@ export function Live({
           </span>
         </header>
       )}
+      {snapshot && <NeedsYou items={snapshot.needsYou} />}
       <div className="live-toolbar" aria-label="Live workflow controls">
         {!pinnedRoadmapId && (
           <RoadmapTreePicker
@@ -888,39 +1015,6 @@ export function Live({
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <div className="live-control-group" role="group" aria-label="Activity window">
-          {WINDOWS.map((window) => (
-            <button
-              key={window.value}
-              type="button"
-              aria-pressed={windowMinutes === window.value}
-              onClick={() => setWindowMinutes(window.value)}
-            >
-              {window.label}
-            </button>
-          ))}
-        </div>
-        <div className="live-control-group" role="group" aria-label="Agent visibility">
-          {AGENT_SCOPES.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              title={option.title}
-              aria-pressed={agentScope === option.value}
-              onClick={() => setAgentScope(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-        <label className="live-check">
-          <input
-            type="checkbox"
-            checked={showRevoked}
-            onChange={(event) => setShowRevoked(event.target.checked)}
-          />
-          Show revoked
-        </label>
         <div className="live-control-group" role="group" aria-label="Visualization mode">
           <button type="button" aria-pressed={mode === "flow"} onClick={() => setMode("flow")}>
             Flow map
@@ -932,16 +1026,16 @@ export function Live({
             Grid
           </button>
         </div>
-        <button
-          type="button"
-          className={compact ? "is-pressed" : undefined}
-          aria-pressed={compact}
-          onClick={() => setCompact((value) => !value)}
-        >
-          Compact
-        </button>
-        <DisplayMenu
+        <OptionsMenu
           mode={mode}
+          windowMinutes={windowMinutes}
+          onWindowMinutes={setWindowMinutes}
+          agentScope={agentScope}
+          onAgentScope={setAgentScope}
+          showRevoked={showRevoked}
+          onShowRevoked={setShowRevoked}
+          compact={compact}
+          onCompact={setCompact}
           hideUnconnectedWork={hideUnconnectedWork}
           onHideUnconnectedWork={setHideUnconnectedWork}
           hideDoneWork={hideDoneWork}
@@ -952,11 +1046,16 @@ export function Live({
           onShowPulses={setShowPulses}
           showUntracked={showUntracked}
           onShowUntracked={setShowUntracked}
+          paused={paused}
+          onPaused={setPaused}
           onResetDefaults={resetDefaults}
         />
-        <button type="button" aria-pressed={paused} onClick={() => setPaused((value) => !value)}>
-          {paused ? "Resume live updates" : "Pause live updates"}
-        </button>
+        {/* Paused is the exception, so the way back stays in the row. */}
+        {paused && (
+          <button type="button" aria-pressed onClick={() => setPaused(false)}>
+            Resume live updates
+          </button>
+        )}
       </div>
 
       {snapshot && (
@@ -1004,7 +1103,7 @@ export function Live({
               <strong>Nothing is active in this window.</strong>
               <span>
                 {" "}
-                Widen the Activity window, switch Agents to All, or tick Show revoked.
+                In Options, widen the activity window, switch Agents to All, or tick Show revoked.
               </span>
             </Empty>
           ) : viewEmpty ? (
@@ -1275,7 +1374,11 @@ function Summary({
           <div
             key={metric.label}
             className={
-              [metric.filter ? "is-interactive" : "", active ? "is-filtered" : ""]
+              [
+                metric.filter ? "is-interactive" : "",
+                active ? "is-filtered" : "",
+                metric.value === 0 && !active ? "is-zero" : "",
+              ]
                 .filter(Boolean)
                 .join(" ") || undefined
             }

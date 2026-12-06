@@ -25046,6 +25046,78 @@
         ],
         "title": "LiveCommEdge"
       },
+      "LiveNeedsYouItem": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "proposal",
+              "question",
+              "approval",
+              "answer"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "who": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Who"
+          },
+          "where": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Where"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "href": {
+            "type": "string",
+            "title": "Href"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "who",
+          "where",
+          "at",
+          "href"
+        ],
+        "title": "LiveNeedsYouItem",
+        "description": "One record the summary counts as needing the person, and where it is answered: a waiting\nproposal (who wrote it), an open question (its roadmap), a pending approval (who asked, in\nwhich thread), or a thread whose agent waits on an answer (`id` is that agent's message)."
+      },
       "LivePulse": {
         "properties": {
           "id": {
@@ -25506,6 +25578,13 @@
           "summary": {
             "$ref": "#/components/schemas/LiveSummary"
           },
+          "needsYou": {
+            "items": {
+              "$ref": "#/components/schemas/LiveNeedsYouItem"
+            },
+            "type": "array",
+            "title": "Needsyou"
+          },
           "roadmaps": {
             "items": {
               "$ref": "#/components/schemas/LiveRoadmapOption"
@@ -25585,6 +25664,7 @@
           "roadmapId",
           "roadmapTitle",
           "summary",
+          "needsYou",
           "roadmaps",
           "work",
           "agents",

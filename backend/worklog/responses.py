@@ -3860,6 +3860,20 @@ class LivePulse(Answer):
     href: str
 
 
+class LiveNeedsYouItem(Answer):
+    """One record the summary counts as needing the person, and where it is answered: a waiting
+    proposal (who wrote it), an open question (its roadmap), a pending approval (who asked, in
+    which thread), or a thread whose agent waits on an answer (`id` is that agent's message)."""
+
+    kind: Literal["proposal", "question", "approval", "answer"]
+    id: str
+    title: str
+    who: str | None
+    where: str | None
+    at: str | None
+    href: str
+
+
 class LiveSnapshot(Answer):
     """Everything in motion now across plans, agents, chats, discussions and repositories."""
 
@@ -3868,6 +3882,7 @@ class LiveSnapshot(Answer):
     roadmapId: str | None
     roadmapTitle: str | None
     summary: LiveSummary
+    needsYou: list[LiveNeedsYouItem]
     roadmaps: list[LiveRoadmapOption]
     work: list[LiveWorkNode]
     agents: list[LiveAgentNode]

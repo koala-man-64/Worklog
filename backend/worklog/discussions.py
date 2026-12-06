@@ -42,14 +42,21 @@ LISTED = "d.pinned_at IS NULL,d.pinned_at DESC,d.updated_at DESC,d.id"
 # whose message notified the person with no reply from the person since. An automatic notice is
 # signed by the person but is not a reply.
 PENDING_APPROVALS = "(SELECT count(*) FROM discussion_approvals a WHERE a.discussion_id=d.id AND a.status='pending')"
-AGENTS_AWAITING_ANSWER = (
-    "(SELECT count(DISTINCT m.author_id) FROM discussion_messages m "
+# An agent's message `m` that notified the person, with no reply from the person after it: the
+# joins to its event, and the condition.
+_AWAITING_JOINS = (
     "JOIN discussion_changes ch ON ch.message_id=m.id AND ch.kind IN('discussion.create','discussion.message') "
-    "JOIN events e ON e.id=ch.event_id "
-    "WHERE m.discussion_id=d.id AND m.author_kind='agent' "
+    "JOIN events e ON e.id=ch.event_id"
+)
+_AWAITING_ANSWER = (
+    "m.author_kind='agent' "
     f"AND EXISTS(SELECT 1 FROM json_each(e.after_json,'$.notifiedActorIds') WHERE value='{PERSON['id']}') "
-    "AND NOT EXISTS(SELECT 1 FROM discussion_messages r WHERE r.discussion_id=d.id AND r.author_kind='human' "
-    "AND r.automatic=0 AND r.rowid>m.rowid))"
+    "AND NOT EXISTS(SELECT 1 FROM discussion_messages r WHERE r.discussion_id=m.discussion_id "
+    "AND r.author_kind='human' AND r.automatic=0 AND r.rowid>m.rowid)"
+)
+AGENTS_AWAITING_ANSWER = (
+    f"(SELECT count(DISTINCT m.author_id) FROM discussion_messages m {_AWAITING_JOINS} "
+    f"WHERE m.discussion_id=d.id AND {_AWAITING_ANSWER})"
 )
 WAITING = f"({PENDING_APPROVALS}>0 OR {AGENTS_AWAITING_ANSWER}>0)"
 
@@ -62,6 +69,28 @@ def waiting_threads(c: sqlite3.Connection) -> dict[str, tuple[int, int]]:
         f"FROM discussions d WHERE d.archived=0 AND {WAITING}"
     )
     return {row["id"]: (int(row["approvals"]), int(row["agents"])) for row in rows}
+
+
+def waiting_records(c: sqlite3.Connection) -> tuple[list[dict], list[dict]]:
+    """What `waiting_threads` counts, one record each, oldest first: the pending approval requests,
+    and per thread and agent the agent's latest message the person has not answered."""
+    approvals = [
+        dict(row)
+        for row in c.execute(
+            "SELECT a.id,a.title,a.discussion_id,d.title AS discussion_title,a.requested_by_label AS label,"
+            "a.requested_at AS at FROM discussion_approvals a JOIN discussions d ON d.id=a.discussion_id "
+            "WHERE a.status='pending' AND d.archived=0 ORDER BY a.requested_at,a.id"
+        )
+    ]
+    latest: dict[tuple[str, str], dict] = {}
+    for row in c.execute(
+        "SELECT m.id,m.discussion_id,d.title AS discussion_title,m.author_id,m.author_label AS label,"
+        f"m.created_at AS at FROM discussion_messages m JOIN discussions d ON d.id=m.discussion_id {_AWAITING_JOINS} "
+        f"WHERE d.archived=0 AND {_AWAITING_ANSWER} ORDER BY m.rowid"
+    ):
+        latest[(row["discussion_id"], row["author_id"])] = dict(row)
+    answers = sorted(latest.values(), key=lambda row: (row["at"], row["id"]))
+    return approvals, answers
 
 
 # A repository's own discussion, which Worklog opens as the person when the repository is registered.

@@ -18,7 +18,7 @@ from typing import Any
 from . import antigravity_sessions, proposal_targets, support
 from .active_sessions import ORDER
 from .common import LIVE_AGENT, AppError, now
-from .discussions import DiscussionService, waiting_threads
+from .discussions import DiscussionService, waiting_records, waiting_threads
 from .leases import repository_slot_summaries
 from .transcripts import TranscriptReader
 
@@ -545,6 +545,71 @@ class LiveService:
                 scoped is None
                 or any(in_scope(kind, identity) for kind, identity in proposal_ties[proposal["id"]])
             )
+        ]
+
+        # Each record the summary counts as needing the person, oldest first within its kind, with
+        # where it is answered. Questions follow the summary: a chosen step has none of its own.
+        submitted = {proposal["id"]: proposal for proposal in proposals}
+        needs_you: list[dict] = [
+            {
+                "kind": "proposal",
+                "id": pid,
+                "title": submitted[pid]["title"],
+                "who": submitted[pid]["actor_label"],
+                "where": None,
+                "at": submitted[pid]["submitted_at"],
+                "href": f"#review/{pid}",
+            }
+            for pid in sorted(
+                waiting_proposals,
+                key=lambda pid: (submitted[pid]["submitted_at"] or "", pid),
+            )
+        ]
+        if scoped_steps is None:
+            needs_you += [
+                {
+                    "kind": "question",
+                    "id": row["id"],
+                    "title": row["title"],
+                    "who": None,
+                    "where": roadmaps[row["roadmap_id"]]["title"],
+                    "at": row["created_at"],
+                    "href": f"#roadmaps/{row['roadmap_id']}/questions",
+                }
+                for row in c.execute(
+                    "SELECT id,roadmap_id,title,created_at FROM roadmap_questions "
+                    "WHERE status='open' AND archived=0 ORDER BY created_at,id"
+                )
+                if row["roadmap_id"] in roadmaps
+                and not roadmaps[row["roadmap_id"]]["archived"]
+                and (scoped is None or row["roadmap_id"] in scoped)
+            ]
+        approvals, answers = waiting_records(c)
+        needs_you += [
+            {
+                "kind": "approval",
+                "id": row["id"],
+                "title": row["title"],
+                "who": row["label"],
+                "where": row["discussion_title"],
+                "at": row["at"],
+                "href": f"#approvals/{row['id']}",
+            }
+            for row in approvals
+            if row["discussion_id"] in included_discussions
+        ]
+        needs_you += [
+            {
+                "kind": "answer",
+                "id": row["id"],
+                "title": row["discussion_title"],
+                "who": row["label"],
+                "where": None,
+                "at": row["at"],
+                "href": f"#discussions/{row['discussion_id']}/{row['id']}",
+            }
+            for row in answers
+            if row["discussion_id"] in included_discussions
         ]
 
         agent_rows = [
@@ -1675,6 +1740,7 @@ class LiveService:
             "_workIndex": work_index,
             "_waitingOnAgents": int(waiting_on_agents),
             "_waitingProposals": int(len(waiting_proposals)),
+            "needsYou": needs_you,
             "_pendingApprovals": int(sum(approvals for approvals, _ in threads_waiting)),
             "_agentsAwaitingAnswer": int(sum(agents for _, agents in threads_waiting)),
         }
@@ -1972,6 +2038,7 @@ class LiveService:
             "roadmapId": draft["roadmapId"],
             "roadmapTitle": draft["roadmapTitle"],
             "summary": dict(draft["summary"]),
+            "needsYou": list(draft["needsYou"]),
             "roadmaps": list(draft["roadmaps"]),
             "work": [clean(work) for work in draft["work"]],
             "agents": [clean(agent) for agent in chosen],
