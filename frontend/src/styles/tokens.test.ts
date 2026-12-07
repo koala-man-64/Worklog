@@ -4,7 +4,7 @@ const sheets: Record<string, string> = import.meta.glob("./*.css", { query: "?ra
 const base = sheets["./base.css"];
 
 // Set from script as inline styles, so no sheet defines them.
-const RUNTIME = new Set(["--sidebar-width", "--live-panel-width", "--columns"]);
+const RUNTIME = new Set(["--sidebar-width", "--live-panel-width", "--columns", "--depth"]);
 
 function block(selector: string): Record<string, string> {
   const start = base.indexOf(selector + " {");

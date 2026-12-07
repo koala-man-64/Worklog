@@ -6,6 +6,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import { flushSync } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { localStore, readIdSet } from "./storage";
 import { roadmapChildren } from "./RoadmapNav";
@@ -504,8 +505,8 @@ export function RoadmapDetail({
     176,
     `${loaded}:${(road?.questions ?? []).length}`,
   );
-  // The structure editor and step details share a tab in the right panel on Outline. Another view
-  // closes the editor (keeping its draft); opening a step opens that tab.
+  // Another view closes the structure editor, keeping its draft. On Outline, opening a step opens
+  // its details in the right panel.
   const currentRouteKey = `${id}:${sub ?? ""}`;
   if (currentRouteKey !== routeKey) {
     const sameRoadmap = routeKey.startsWith(id + ":");
@@ -1200,40 +1201,23 @@ export function RoadmapDetail({
     </>
   );
   const shown = VIEWS.find((v) => v.id === view)!;
-  const showLive = liveOpen || (view === "outline" && outlinePanelOpen);
+  // The structure editor takes the width of the page, so Live and step details wait for it.
+  const showLive =
+    !editor && (liveOpen || (view === "outline" && outlinePanelOpen));
   const liveMainMin = view === "outline" ? OUTLINE_MIN : LIVE_MAIN_MIN;
   const outlineDetailTab =
     view === "outline"
       ? {
-          label: editor ? "Structure editor" : "Step details",
+          label: "Step details",
           render: () => (
             <div
               className="panel-body detail roadmap-live-detail-body"
               role="region"
-              aria-label={editor ? "Structure editor" : "Step details"}
+              aria-label="Step details"
               ref={detailRef}
-              key={(editor ? "editor:" : "") + (selected?.id ?? "roadmap")}
+              key={selected?.id ?? "roadmap"}
             >
-              {editor ? (
-                editorQuery.data ? (
-                  <StructureEditor
-                    key={editorQuery.data.revision}
-                    roadmap={editorQuery.data}
-                    onDone={() => {
-                      setEditing(false);
-                      if (!selected) {
-                        setLiveTab("live");
-                        setOutlinePanelOpen(false);
-                      }
-                    }}
-                  />
-                ) : (
-                  <>
-                    <ErrorMessage error={editorQuery.error} />
-                    <p>Loading structure editor…</p>
-                  </>
-                )
-              ) : selected ? (
+              {selected ? (
                 stepDetail
               ) : (
                 <>
@@ -1329,13 +1313,6 @@ export function RoadmapDetail({
                 if (next && addressed !== "outline")
                   location.hash = viewAddress(id, "outline");
                 setEditing(next);
-                if (next) {
-                  setLiveTab("details");
-                  setOutlinePanelOpen(true);
-                } else if (!selected) {
-                  setLiveTab("live");
-                  setOutlinePanelOpen(false);
-                }
               }}
             >
               {editing ? "Close editor" : "Edit structure"}
@@ -1343,6 +1320,8 @@ export function RoadmapDetail({
             {/* Live sits beside the view, the one place a roadmap shows it. */}
             <button
               aria-pressed={showLive}
+              // The structure editor takes the page's width while it is open.
+              disabled={editor}
               aria-controls={showLive ? livePanelId : undefined}
               onClick={() => {
                 if (showLive) {
@@ -1568,7 +1547,28 @@ export function RoadmapDetail({
           }
         >
           <div className="roadmap-main">
-            {view === "outline" ? (
+            {editor ? (
+              <div
+                className="panel roadmap-outline-panel roadmap-structure-panel"
+                role="region"
+                aria-label="Structure editor"
+              >
+                <div className="panel-body">
+                  {editorQuery.data ? (
+                    <StructureEditor
+                      key={editorQuery.data.revision}
+                      roadmap={editorQuery.data}
+                      onDone={() => setEditing(false)}
+                    />
+                  ) : (
+                    <>
+                      <ErrorMessage error={editorQuery.error} />
+                      <p>Loading structure editor…</p>
+                    </>
+                  )}
+                </div>
+              </div>
+            ) : view === "outline" ? (
               <div
                 className="panel roadmap-outline-panel"
                 role="region"
@@ -2724,6 +2724,21 @@ export function StructureEditor({
   const action = useWrites();
   const client = useQueryClient();
   const stale = revision !== roadmap.revision;
+  // Steps the roadmap has saved, retired ones too; any other step was added in this draft.
+  const saved = new Set(roadmap.steps.map((s) => s.id));
+  const textChanged = title !== roadmap.title || overview !== roadmap.overview;
+  /** How deep a step sits under its parents, for its row's indent. */
+  const depth = (step: PlanStep) => {
+    let count = 0;
+    const seen = new Set([step.id]);
+    let parent = steps.find((p) => p.id === step.parentId);
+    while (parent && !seen.has(parent.id)) {
+      seen.add(parent.id);
+      count += 1;
+      parent = steps.find((p) => p.id === parent?.parentId);
+    }
+    return count;
+  };
   function persist(
     nextTitle: string,
     nextOverview: string,
@@ -2871,16 +2886,17 @@ export function StructureEditor({
           });
       }}
     >
-      <h2>Edit roadmap structure</h2>
+      <div className="structure-head">
+        <h2>Edit roadmap structure</h2>
+        <p className="muted">
+          Saving creates an immutable version. Retired steps keep their history.
+        </p>
+      </div>
       {storageWarning && (
         <p className="warning">
           Browser draft storage unavailable; keep this tab open until saved.
         </p>
       )}
-      <p className="muted">
-        Saving creates an immutable version. Removed steps retire and keep their
-        history.
-      </p>
       {stale ? (
         <div className="warning" role="alert">
           <p>
@@ -2928,109 +2944,130 @@ export function StructureEditor({
           </p>
         )
       )}
-      <label>
-        Title
-        <input
-          value={title}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            persist(e.target.value, overview, steps);
-          }}
-          required
-        />
-      </label>
-      <label>
-        Overview (Markdown)
-        <textarea
-          value={overview}
-          onChange={(e) => {
-            setOverview(e.target.value);
-            persist(title, e.target.value, steps);
-          }}
-        />
-      </label>
-      {steps.map((s, i) => (
-        <fieldset key={s.id}>
-          <legend>Step {i + 1}</legend>
+      <details className="structure-text" open={textChanged || undefined}>
+        <summary>Title and overview</summary>
+        <label>
+          Title
           <input
-            aria-label={"Step " + (i + 1) + " title"}
-            value={s.title}
-            onChange={(e) => update(s.id, { title: e.target.value })}
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              persist(e.target.value, overview, steps);
+            }}
             required
           />
+        </label>
+        <label>
+          Overview (Markdown)
           <textarea
-            className="step-outcome-input"
-            aria-label={"Step " + (i + 1) + " outcome"}
-            placeholder="Outcome: what this step produces"
-            rows={2}
-            value={s.outcome ?? ""}
-            onChange={(e) => update(s.id, { outcome: e.target.value })}
+            value={overview}
+            onChange={(e) => {
+              setOverview(e.target.value);
+              persist(title, e.target.value, steps);
+            }}
           />
-          <textarea
-            aria-label={"Step " + (i + 1) + " description"}
-            value={s.description}
-            onChange={(e) => update(s.id, { description: e.target.value })}
-          />
-          <select
-            aria-label={"Step " + (i + 1) + " parent"}
-            value={s.parentId ?? ""}
-            onChange={(e) => update(s.id, { parentId: e.target.value || null })}
-          >
-            <option value="">Top level</option>
-            {steps
-              .filter((p) => {
-                let ancestor: PlanStep | undefined = p;
-                const visited = new Set<string>();
-                while (ancestor && !visited.has(ancestor.id)) {
-                  if (ancestor.id === s.id) return false;
-                  visited.add(ancestor.id);
-                  ancestor = steps.find((a) => a.id === ancestor?.parentId);
+        </label>
+      </details>
+      {/* One row a step: where it sits, its place in the order, and retiring it. A step's own text
+          is changed with "Edit step" on its page; a step added here is named here. */}
+      <ol className="structure-rows" aria-label="Steps">
+        {steps.map((s, i) => {
+          const n = i + 1;
+          const added = !saved.has(s.id);
+          return (
+            <li
+              key={s.id}
+              className="structure-row"
+              style={{ "--depth": depth(s) } as CSSProperties}
+            >
+              <span className="structure-number" aria-hidden="true">
+                {n}
+              </span>
+              {added ? (
+                <input
+                  className="structure-title"
+                  aria-label={"Step " + n + " title"}
+                  value={s.title}
+                  onChange={(e) => update(s.id, { title: e.target.value })}
+                  required
+                />
+              ) : (
+                <span className="structure-title" title={s.title}>
+                  <span className="visually-hidden">Step {n}: </span>
+                  {s.title}
+                </span>
+              )}
+              <select
+                aria-label={"Step " + n + " parent"}
+                value={s.parentId ?? ""}
+                onChange={(e) =>
+                  update(s.id, { parentId: e.target.value || null })
                 }
-                return true;
-              })
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-          </select>
-          <div className="toolbar">
-            <button
-              type="button"
-              aria-label={"Move step " + (i + 1) + " up"}
-              disabled={i === 0}
-              onClick={() => move(i, -1)}
-            >
-              <Icon name="up" />
-            </button>
-            <button
-              type="button"
-              aria-label={"Move step " + (i + 1) + " down"}
-              disabled={i === steps.length - 1}
-              onClick={() => move(i, 1)}
-            >
-              <Icon name="down" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const next = steps
-                  .filter((p) => p.id !== s.id)
-                  .map((p) =>
-                    p.parentId === s.id ? { ...p, parentId: s.parentId } : p,
-                  );
-                setSteps(next);
-                persist(title, overview, next);
-              }}
-            >
-              Retire step
-            </button>
-          </div>
-        </fieldset>
-      ))}
+              >
+                <option value="">Top level</option>
+                {steps
+                  .filter((p) => {
+                    let ancestor: PlanStep | undefined = p;
+                    const visited = new Set<string>();
+                    while (ancestor && !visited.has(ancestor.id)) {
+                      if (ancestor.id === s.id) return false;
+                      visited.add(ancestor.id);
+                      ancestor = steps.find((a) => a.id === ancestor?.parentId);
+                    }
+                    return true;
+                  })
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+              </select>
+              <span className="structure-actions">
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={"Move step " + n + " up"}
+                  disabled={i === 0}
+                  onClick={() => move(i, -1)}
+                >
+                  <Icon name="up" />
+                </button>
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={"Move step " + n + " down"}
+                  disabled={i === steps.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  <Icon name="down" />
+                </button>
+                <button
+                  type="button"
+                  className="quiet"
+                  aria-label={"Retire step " + n}
+                  onClick={() => {
+                    const next = steps
+                      .filter((p) => p.id !== s.id)
+                      .map((p) =>
+                        p.parentId === s.id
+                          ? { ...p, parentId: s.parentId }
+                          : p,
+                      );
+                    setSteps(next);
+                    persist(title, overview, next);
+                  }}
+                >
+                  Retire
+                </button>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
       <button
         type="button"
-        onClick={() => {
+        className="structure-add"
+        onClick={(e) => {
           const next = [
             ...steps,
             {
@@ -3047,8 +3084,16 @@ export function StructureEditor({
               repositoryIds: [],
             },
           ];
-          setSteps(next);
+          flushSync(() => setSteps(next));
           persist(title, overview, next);
+          // The new step is named in its row, which opens ready to type over.
+          const named =
+            e.currentTarget.form?.querySelectorAll<HTMLInputElement>(
+              "input.structure-title",
+            );
+          const field = named?.[named.length - 1];
+          field?.focus();
+          field?.select();
         }}
       >
         Add step

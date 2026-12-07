@@ -18,28 +18,128 @@
   display: block;
   margin-top: 7px;
 }
+/* The structure editor takes the page's width under the header: one row a step, then the version
+   note and save at its foot. */
 .structure-editor {
-  padding: 25px;
-  border: 1px solid var(--teal);
-  background: var(--paper);
-  margin-bottom: 30px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
 }
-.structure-editor label {
-  margin: 20px 0;
-}
+.structure-editor .warning,
 .structure-editor fieldset {
-  border: 1px solid var(--line);
-  padding: 15px;
-  margin: 20px 0;
-  min-width: 0;
+  margin: 0;
 }
-.structure-editor fieldset > input {
-  width: 100%;
-  margin-bottom: 10px;
+.structure-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
 }
-.structure-editor legend {
+.structure-head > h2,
+.structure-head > p {
+  margin: 0;
+}
+.structure-head > p {
+  font-size: 12.5px;
+}
+.structure-text > summary {
+  width: fit-content;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.structure-text > label {
+  margin: 10px 0 0;
+}
+.structure-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.structure-row {
+  /* Holds its visually hidden "Step N:" inside the scroller, where it cannot stretch the page. */
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.5em minmax(0, 1fr) minmax(9rem, 16rem) auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.structure-number {
   color: var(--muted);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* A step's title, indented under its parents. */
+.structure-title {
+  min-width: 0;
+  margin-left: calc(var(--depth, 0) * 18px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.structure-row input.structure-title:not([type="checkbox"]):not([type="file"]),
+.structure-row select {
+  height: 30px;
+  min-height: 30px;
+  margin-top: 0;
+  margin-bottom: 0;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+.structure-row select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.structure-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.structure-actions > button.quiet {
+  min-height: 30px;
+  padding: 3px 7px;
+}
+.structure-actions > button.quiet:hover:not(:disabled) {
+  color: var(--ink);
+}
+.structure-add {
+  justify-self: start;
+}
+/* The foot stays in view at the scroller's bottom edge, with nothing showing under it. */
+.roadmap-structure-panel > .panel-body {
+  padding-bottom: 0;
+}
+.structure-editor .editor-actions {
+  align-items: center;
+  padding-bottom: 12px;
+}
+.structure-editor .editor-actions label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.structure-editor .editor-actions label > input {
+  flex: 1 1 auto;
+  width: auto;
+  margin: 0;
+}
+@media (max-width: 640px) {
+  /* On a phone the parent select takes a line of its own under the title. */
+  .structure-row {
+    grid-template-columns: 2em minmax(0, 1fr) auto;
+    row-gap: 4px;
+    padding-block: 6px;
+  }
+  .structure-row > select {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
 }
 .roadmap-head {
   margin-bottom: 10px;
@@ -682,8 +782,8 @@ button.agent-chip.more {
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
-  margin-top: 20px;
-  padding: 12px 0 4px;
+  margin-top: 4px;
+  padding: 10px 0 4px;
   background: var(--paper);
   border-top: 1px solid var(--line);
 }
@@ -759,9 +859,6 @@ button.agent-chip.more {
   .outline ul {
     padding-left: 8px;
   }
-  .structure-editor {
-    padding: 15px;
-  }
 }
 @media (min-width: 900px) and (min-height: 560px) {
   /* Every view but the outline fills the screen under the header and scrolls on its own. */
@@ -803,8 +900,7 @@ section.step-outcome > h3 {
   color: var(--muted);
   font-size: 18px;
 }
-.step-outcome-field textarea,
-.structure-editor textarea.step-outcome-input {
+.step-outcome-field textarea {
   border: 1px solid var(--teal);
   border-left-width: 4px;
   background: var(--teal-wash);
@@ -815,10 +911,6 @@ section.step-outcome > h3 {
 .step-outcome-field {
   color: var(--teal);
   font-weight: 650;
-}
-.structure-editor textarea.step-outcome-input {
-  width: 100%;
-  margin-bottom: 10px;
 }
 
 /* Repo + Wave Execution view, Outline filters, and native Split modal dialog. */
@@ -1468,10 +1560,6 @@ section.step-outcome > h3 {
 }
 .roadmap-live-panel .roadmap-live-detail-body {
   padding: 16px;
-}
-.roadmap-live-detail-body .structure-editor {
-  padding: 16px;
-  margin-bottom: 12px;
 }
 /* Each tile rules its right and lower edge; the frame clips those on its own edge, and a short last
    row leaves plain paper, not an empty tile. */
