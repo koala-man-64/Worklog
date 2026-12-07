@@ -421,6 +421,10 @@ export function RoadmapDetail({
   );
   // The step whose own text is being edited, alone, apart from the structure editor.
   const [editingStep, setEditingStep] = useState<string | null>(null);
+  // Which field the step editor opens on: its title, or its outcome when the empty Outcome was pressed.
+  const [editingField, setEditingField] = useState<"title" | "outcome">(
+    "title",
+  );
   const [addingChildStep, setAddingChildStep] = useState<string | null>(null);
   const [splittingStep, setSplittingStep] = useState<Step | null>(null);
   const [outlineRepoFilter, setOutlineRepoFilter] = useState("");
@@ -897,16 +901,37 @@ export function RoadmapDetail({
       {editingStep === selected.id && !road.archived ? (
         <StepTextForm
           step={selectedStepWithText}
+          focus={editingField}
           onDone={() => setEditingStep(null)}
         />
       ) : (
-        <div className="section-heading step-title">
-          <h2>{selected.title}</h2>
-          <div className="toolbar">
+        <>
+          {/* A step's progress sits by its name; a parent's follows its children, as in the outline. */}
+          <div className="step-title">
+            <h2>{selected.title}</h2>
+            <StatusSelect
+              disabled={road.archived || tree.has(selected.id)}
+              label="Step progress"
+              value={selected.status}
+              options={STEP_STATUSES}
+              onChange={(status) =>
+                action.mutate(() =>
+                  commands.setStepProgress(selected.id, {
+                    revision: selected.revision,
+                    status,
+                  }),
+                )
+              }
+            />
+          </div>
+          <div className="toolbar step-actions">
             <button
-              className="quiet"
+              type="button"
               disabled={road.archived}
-              onClick={() => setEditingStep(selected.id)}
+              onClick={() => {
+                setEditingField("title");
+                setEditingStep(selected.id);
+              }}
             >
               Edit step
             </button>
@@ -916,7 +941,6 @@ export function RoadmapDetail({
             {!road.archived && tree.has(selected.id) && (
               <button
                 type="button"
-                className="quiet"
                 disabled={action.isPending}
                 onClick={() =>
                   action.mutate(() =>
@@ -932,18 +956,13 @@ export function RoadmapDetail({
               </button>
             )}
             {!road.archived && !tree.has(selected.id) && (
-              <button
-                type="button"
-                className="quiet"
-                onClick={() => setSplittingStep(selected)}
-              >
+              <button type="button" onClick={() => setSplittingStep(selected)}>
                 Split by repo
               </button>
             )}
             {!road.archived && (
               <button
                 type="button"
-                className="quiet"
                 onClick={() =>
                   setAddingChildStep((cur) =>
                     cur === selected.id ? null : selected.id,
@@ -956,7 +975,7 @@ export function RoadmapDetail({
               </button>
             )}
           </div>
-        </div>
+        </>
       )}
       <StaleProposals records={[selected.id]} beside />
       {parentStep && (
@@ -984,7 +1003,17 @@ export function RoadmapDetail({
         />
       )}
       {editingStep === selected.id && !road.archived ? null : (
-        <StepOutcome outcome={selectedStepWithText.outcome} />
+        <StepOutcome
+          outcome={selectedStepWithText.outcome}
+          onAdd={
+            road.archived
+              ? undefined
+              : () => {
+                  setEditingField("outcome");
+                  setEditingStep(selected.id);
+                }
+          }
+        />
       )}
       {editingStep === selected.id &&
       !road.archived ? null : selectedStepWithText.description ? (
@@ -2307,9 +2336,16 @@ function StepWorkForms({
 }
 /**
  * What a step's work produces, the goal it is done for: shown first on the step's page, and larger
- * than anything else under its title. A step without one says so just as prominently.
+ * than anything else under its title. A step without one says so just as prominently, and where it
+ * can be edited, pressing that opens the step's editor on its Outcome.
  */
-export function StepOutcome({ outcome }: { outcome: string }) {
+export function StepOutcome({
+  outcome,
+  onAdd,
+}: {
+  outcome: string;
+  onAdd?: () => void;
+}) {
   return (
     <section
       className={"step-outcome" + (outcome ? "" : " missing")}
@@ -2318,10 +2354,16 @@ export function StepOutcome({ outcome }: { outcome: string }) {
       <h3 id="step-outcome-heading">Outcome</h3>
       {outcome ? (
         <p className="step-outcome-text">{outcome}</p>
+      ) : onAdd ? (
+        <button
+          type="button"
+          className="step-outcome-text step-outcome-add"
+          onClick={onAdd}
+        >
+          No outcome yet. What does this step produce? Add an outcome.
+        </button>
       ) : (
-        <p className="step-outcome-text">
-          No outcome yet. What does this step produce? Add it with Edit step.
-        </p>
+        <p className="step-outcome-text">No outcome yet.</p>
       )}
     </section>
   );
@@ -2388,7 +2430,15 @@ function hasStepEditDraft(stepId: string): boolean {
  * One step's title, outcome and description, saved alone with the step's own revision
  * (PATCH /steps/ID), so the rest of the plan, and other agents' changes to it, stay as they are.
  */
-function StepTextForm({ step, onDone }: { step: Step; onDone: () => void }) {
+function StepTextForm({
+  step,
+  focus = "title",
+  onDone,
+}: {
+  step: Step;
+  focus?: "title" | "outcome";
+  onDone: () => void;
+}) {
   const action = useWrites();
   const client = useQueryClient();
   const draftKey = stepEditDraftKey(step.id);
@@ -2481,7 +2531,7 @@ function StepTextForm({ step, onDone }: { step: Step; onDone: () => void }) {
           onChange={(e) => setTitle(e.target.value)}
           maxLength={1000}
           required
-          autoFocus
+          autoFocus={focus === "title"}
         />
       </label>
       <label className="step-outcome-field">
@@ -2491,6 +2541,7 @@ function StepTextForm({ step, onDone }: { step: Step; onDone: () => void }) {
           onChange={(e) => setOutcome(e.target.value)}
           placeholder="The result that says this step is done"
           rows={2}
+          autoFocus={focus === "outcome"}
         />
       </label>
       <label>
@@ -2533,7 +2584,8 @@ function StepTextForm({ step, onDone }: { step: Step; onDone: () => void }) {
       <p className="muted">
         Saves this step alone: the rest of the roadmap stays as it is.
       </p>
-      <div className="toolbar">
+      {/* Held to the pane's lower edge, so a long description never hides Save. */}
+      <div className="toolbar editor-actions step-edit-actions">
         <button
           type="submit"
           className="primary"
@@ -2541,11 +2593,11 @@ function StepTextForm({ step, onDone }: { step: Step; onDone: () => void }) {
         >
           Save step
         </button>
-        <button type="button" className="quiet" onClick={clearAndClose}>
+        <button type="button" onClick={clearAndClose}>
           Cancel
         </button>
+        <ErrorMessage error={action.error} />
       </div>
-      <ErrorMessage error={action.error} />
     </form>
   );
 }

@@ -224,6 +224,63 @@ it("asks for an outcome on a step that has none", async () => {
   expect(within(outcome).getByText(/No outcome yet/)).toBeVisible();
 });
 
+it("opens the step's editor on its Outcome when the empty outcome is pressed", async () => {
+  view(SOLO);
+  const details = await screen.findByRole("region", { name: "Step details" });
+  await userEvent.click(
+    within(details).getByRole("button", { name: /Add an outcome/ }),
+  );
+  const form = within(details).getByRole("form", { name: "Edit step Solo" });
+  expect(
+    within(form).getByRole("textbox", {
+      name: "Outcome: what this step produces",
+    }),
+  ).toHaveFocus();
+  // Save and Cancel sit together in the bar held to the pane's lower edge.
+  const save = within(form).getByRole("button", { name: "Save step" });
+  expect(save.closest(".step-edit-actions")).toContainElement(
+    within(form).getByRole("button", { name: "Cancel" }),
+  );
+});
+
+it("shows an empty outcome as text, not a control, on an archived roadmap", async () => {
+  served = aRoadmap({ ...road, archived: true });
+  view(SOLO);
+  const details = await screen.findByRole("region", { name: "Step details" });
+  const outcome = within(details).getByRole("region", { name: "Outcome" });
+  expect(within(outcome).getByText("No outcome yet.")).toBeVisible();
+  expect(within(outcome).queryByRole("button")).toBeNull();
+});
+
+it("sets a step's progress beside its title, and leaves a parent's to its children", async () => {
+  view(SOLO);
+  const details = await screen.findByRole("region", { name: "Step details" });
+  const progress = within(details).getByRole("combobox", {
+    name: "Step progress",
+  });
+  expect(progress.closest(".step-title")).toContainElement(
+    within(details).getByRole("heading", { name: "Solo" }),
+  );
+  await userEvent.selectOptions(progress, "doing");
+  await waitFor(() =>
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(
+          ([input, init]) =>
+            String(input).includes(`/steps/${SOLO}/progress`) &&
+            JSON.parse(String(init?.body)).status === "doing",
+        ),
+    ).toBe(true),
+  );
+  cleanup();
+  view(PARENT);
+  const parent = await screen.findByRole("region", { name: "Step details" });
+  expect(
+    within(parent).getByRole("combobox", { name: "Step progress" }),
+  ).toBeDisabled();
+});
+
 it("says beside the outline when a step is not in the plan", async () => {
   view("bbbbbbbb-0000-4000-8000-000000000009");
   const details = await screen.findByRole("region", { name: "Step details" });

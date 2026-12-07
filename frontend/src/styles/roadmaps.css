@@ -769,11 +769,32 @@ button.agent-chip.more {
   min-width: 88px;
   padding: 4px 12px;
 }
+/* A step's name with its progress beside it, then its actions as buttons on a row of their own. */
 .step-title {
+  display: flex;
   align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 .step-title h2 {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
+}
+.step-title select.status-select {
+  flex-shrink: 0;
+}
+.toolbar.step-actions {
+  gap: 8px;
+  margin: 0 0 14px;
+}
+/* The step pane pads its scroller, so its editor's Save and Cancel reach past the padding to sit
+   on the pane's lower edge, with nothing showing beneath them. */
+.roadmap-live-detail-body .step-edit-actions {
+  z-index: 1;
+  bottom: -16px;
+  align-items: center;
+  padding-bottom: 16px;
 }
 .editor-actions {
   position: sticky;
@@ -899,6 +920,22 @@ section.step-outcome > h3 {
 .step-outcome.missing .step-outcome-text {
   color: var(--muted);
   font-size: 18px;
+}
+button.step-outcome-add {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: normal;
+}
+button.step-outcome-add:hover {
+  border: 0;
+  background: none;
+  color: var(--teal);
+  text-decoration: underline;
 }
 .step-outcome-field textarea {
   border: 1px solid var(--teal);
