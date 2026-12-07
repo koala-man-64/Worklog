@@ -488,7 +488,8 @@ Plans broken into steps, with every saved version kept.
     - "Step details" and "Sessions" sit as tabs beside "Live" in the panel on the right; drag the panel's edge to resize it.
     - "Edit structure" opens the structure editor across the page in place of the outline and the panel.
     - Choosing a step in the outline opens its "Step details" tab (or keeps "Sessions" open if you are already working in it):
-      - Its "Outcome" first, in a panel larger than anything else under its title, or "No outcome yet" when it has none. Then its description, with "Edit step" for its title, outcome, description, work class and linked repositories, "Split by repo" to split a leaf into single-repo child steps, "Park subtree" / "Unpark subtree" on parent steps, and "Add child step" to add a child step without rewriting the full tree.
+      - Its title with "Step progress" beside it (a parent step's follows its children), then its actions as buttons: "Edit step" for its title, outcome, description, work class and linked repositories, "Split by repo" to split a leaf into single-repo child steps, "Park subtree" / "Unpark subtree" on parent steps, and "Add child step" to add a child step without rewriting the full tree. While you edit, "Save step" and "Cancel" stay on the panel's lower edge however long the description.
+      - Its "Outcome", in a panel larger than anything else under its title, or "No outcome yet" when it has none; press that to open the editor on the outcome. Then its description.
       - Its "Blockers", including ones inherited from a parent phase.
       - Its work items, each with its status and "Unlink". "Add work item" creates one on this step, and "Attach work item" puts existing work, found with "Find existing work", on it, moving it from another step.
       - Its agent chats, with "Assign chat", "Add chat to step" and "Unassign". "Messages" opens a chat on the roadmap's "Chats".
