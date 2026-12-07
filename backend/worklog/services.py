@@ -56,6 +56,8 @@ class WorkService:
             return support.apply(c, actor, action, p)
         if action.startswith(("roadmap.", "progress.", "step.")):
             result = self.plans.apply(c, actor, action, p)
+            if action == "roadmap.reorder":
+                return result
             if action in {"step.update", "step.create"}:
                 # One step's text: index that step alone. Only an active step of an active roadmap changes.
                 search.put(c, result["id"], "step", result["title"], search.step_body(result["description"], result["outcome"]),

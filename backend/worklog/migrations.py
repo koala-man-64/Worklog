@@ -15,11 +15,11 @@ import sqlite3
 from .common import now, setting, today, uid
 from .schema import APPROVALS_SCHEMA
 
-SCHEMA_VERSION = 50
+SCHEMA_VERSION = 51
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
                                  24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-                                 48, 49})
+                                 48, 49, 50})
 
 # v46: the Azure Boards state last read for a linked work item. The table starts empty.
 BOARDS_STATES_SCHEMA = """
@@ -1224,6 +1224,16 @@ def upgrade(conn: sqlite3.Connection) -> None:
                                       WHERE d.title LIKE 'Plan changed — re-review proposal: %'
                                          OR d.title LIKE 'Proposal returned to draft: %'
                                       GROUP BY m.discussion_id)""")
+    if version < 51:
+        # Sibling order for top-level roadmaps and sub-roadmaps under each parent.
+        # Existing rows keep their prior (created_at, id) order within each parent.
+        conn.execute("ALTER TABLE roadmaps ADD COLUMN position INTEGER NOT NULL DEFAULT 0 CHECK(position>=0)")
+        positions: dict[str | None, int] = {}
+        for row in conn.execute("SELECT id,parent_id FROM roadmaps ORDER BY created_at,id").fetchall():
+            parent_id = row[1]
+            pos = positions.get(parent_id, 0)
+            conn.execute("UPDATE roadmaps SET position=? WHERE id=?", (pos, row[0]))
+            positions[parent_id] = pos + 1
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 

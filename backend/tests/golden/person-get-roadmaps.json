@@ -20,6 +20,7 @@
             "relationship": "Reviewer"
           }
         ],
+        "position": 0,
         "revision": 3,
         "stepCounts": {
           "blocked": 0,
@@ -40,6 +41,7 @@
         "overview": "",
         "parentId": "<id1>",
         "people": [],
+        "position": 0,
         "revision": 1,
         "stepCounts": {
           "blocked": 0,

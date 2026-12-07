@@ -1012,14 +1012,22 @@ export function OperationDiff({
   );
   const newSteps =
     action === "roadmap.create" && Array.isArray(payload.steps) ? payload.steps : undefined;
+  const reorderedRoadmaps =
+    action === "roadmap.reorder" && Array.isArray(payload.roadmapIds)
+      ? payload.roadmapIds.filter((value): value is string => typeof value === "string")
+      : undefined;
   const visibleFields = computed.visibleFields.filter(
-    (field) => !detailKeys.has(field.key) && !(newSteps && field.key === "steps"),
+    (field) =>
+      !detailKeys.has(field.key) &&
+      !(newSteps && field.key === "steps") &&
+      !(reorderedRoadmaps && field.key === "roadmapIds"),
   );
   const showNoFieldChanges =
     visibleFields.length === 0 &&
     references.length === 0 &&
     hiddenFieldCount > 0 &&
-    !reviseDiff;
+    !reviseDiff &&
+    !reorderedRoadmaps;
   // The record's own name heads the change, unless all there is to show is an id.
   const recordTitle =
     computed.recordTitle !== action && !UUID.test(computed.recordTitle)
@@ -1128,6 +1136,17 @@ export function OperationDiff({
         />
       ))}
       {newSteps && <NewRoadmapSteps steps={newSteps} />}
+      {reorderedRoadmaps && (
+        <RoadmapReorderList
+          ids={reorderedRoadmaps}
+          beforeIds={
+            Array.isArray(before?.roadmapIds)
+              ? before.roadmapIds.filter((value): value is string => typeof value === "string")
+              : undefined
+          }
+          related={preview?.related}
+        />
+      )}
       {showNoFieldChanges && (
         <p className="muted">
           No field changes ({hiddenFieldCount} unchanged{" "}
@@ -1192,6 +1211,49 @@ function NewRoadmapSteps({ steps }: { steps: unknown[] }) {
         {entries.length} {entries.length === 1 ? "step" : "steps"}
       </strong>
       {branch(roots, 0)}
+    </div>
+  );
+}
+
+/** A roadmap.reorder operation's proposed order by title, with each moved item's prior rank. */
+function RoadmapReorderList({
+  ids,
+  beforeIds,
+  related,
+}: {
+  ids: string[];
+  beforeIds?: string[];
+  related?: CurrentOperation["related"];
+}) {
+  const titles = new Map(
+    (related ?? [])
+      .filter((record) => record.type === "roadmap")
+      .map((record) => [record.id, record.title || record.id]),
+  );
+  const beforeRank = new Map((beforeIds ?? []).map((id, index) => [id, index + 1]));
+  return (
+    <div className="new-roadmap-steps">
+      <strong>
+        Proposed order ({ids.length} {ids.length === 1 ? "roadmap" : "roadmaps"})
+      </strong>
+      <ol>
+        {ids.map((roadmapId, index) => {
+          const prev = beforeRank.get(roadmapId);
+          const label = titles.get(roadmapId) ?? roadmapId;
+          return (
+            <li key={roadmapId}>
+              {NAME.test(roadmapId) ? (
+                label
+              ) : (
+                <a href={`#roadmaps/${encodeURIComponent(roadmapId)}`}>{label}</a>
+              )}
+              {prev !== undefined && prev !== index + 1 && (
+                <small className="muted"> (was #{prev})</small>
+              )}
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

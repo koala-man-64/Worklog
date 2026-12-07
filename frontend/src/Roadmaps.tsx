@@ -164,6 +164,14 @@ function CountsBar({
     </span>
   );
 }
+function swapOrder(ids: readonly string[], index: number, delta: number) {
+  const target = index + delta;
+  if (target < 0 || target >= ids.length) return null;
+  const next = [...ids];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+}
+
 export function Roadmaps({
   selected,
   step,
@@ -186,8 +194,10 @@ export function Roadmaps({
   const tree = roadmapChildren(shown);
   // Rows keep one toggle column only when some roadmap has sub-roadmaps.
   const nested = tree.size > 1;
-  const rows = (parent: string | null): React.ReactNode =>
-    tree.get(parent)?.map((r) => {
+  const rows = (parent: string | null): React.ReactNode => {
+    const siblings = tree.get(parent) ?? [];
+    const siblingIds = siblings.map((s) => s.id);
+    return siblings.map((r, index) => {
       const kids = tree.get(r.id)?.length ?? 0;
       const closed = kids > 0 && collapsed.has(r.id);
       return (
@@ -221,6 +231,44 @@ export function Roadmaps({
               </div>
             </div>
             <RowProgress counts={r.stepCounts} />
+            {!archive && siblings.length > 1 && (
+              <div className="reorder">
+                <button
+                  type="button"
+                  aria-label={"Move " + r.title + " up"}
+                  disabled={index === 0 || action.isPending}
+                  onClick={() => {
+                    const next = swapOrder(siblingIds, index, -1);
+                    if (next)
+                      action.mutate(() =>
+                        commands.reorderRoadmaps({
+                          parentId: parent,
+                          roadmapIds: next,
+                        }),
+                      );
+                  }}
+                >
+                  <Icon name="up" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={"Move " + r.title + " down"}
+                  disabled={index === siblings.length - 1 || action.isPending}
+                  onClick={() => {
+                    const next = swapOrder(siblingIds, index, 1);
+                    if (next)
+                      action.mutate(() =>
+                        commands.reorderRoadmaps({
+                          parentId: parent,
+                          roadmapIds: next,
+                        }),
+                      );
+                  }}
+                >
+                  <Icon name="down" />
+                </button>
+              </div>
+            )}
             {/* Archive is on the roadmap's own page; the archive keeps Recover at hand. */}
             {archive && (
               <button
@@ -243,6 +291,7 @@ export function Roadmaps({
         </li>
       );
     });
+  };
   return (
     <div className="bounded-screen">
       <header>
@@ -1437,6 +1486,70 @@ export function RoadmapDetail({
                       Add sub-roadmap
                     </button>
                   </form>
+                  {shownChildren.length > 1 && !road.archived && (
+                    <div className="roadmap-children-order">
+                      <span className="muted">Sub-roadmap order</span>
+                      <ol>
+                        {shownChildren.map((c, index) => (
+                          <li key={c.id}>
+                            <span
+                              className="roadmap-order-title"
+                              title={c.title}
+                            >
+                              {c.title}
+                            </span>
+                            <div className="reorder">
+                              <button
+                                type="button"
+                                aria-label={"Move " + c.title + " up"}
+                                disabled={index === 0 || action.isPending}
+                                onClick={() => {
+                                  const next = swapOrder(
+                                    shownChildren.map((item) => item.id),
+                                    index,
+                                    -1,
+                                  );
+                                  if (next)
+                                    action.mutate(() =>
+                                      commands.reorderRoadmaps({
+                                        parentId: id,
+                                        roadmapIds: next,
+                                      }),
+                                    );
+                                }}
+                              >
+                                <Icon name="up" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={"Move " + c.title + " down"}
+                                disabled={
+                                  index === shownChildren.length - 1 ||
+                                  action.isPending
+                                }
+                                onClick={() => {
+                                  const next = swapOrder(
+                                    shownChildren.map((item) => item.id),
+                                    index,
+                                    1,
+                                  );
+                                  if (next)
+                                    action.mutate(() =>
+                                      commands.reorderRoadmaps({
+                                        parentId: id,
+                                        roadmapIds: next,
+                                      }),
+                                    );
+                                }}
+                              >
+                                <Icon name="down" />
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+                  )}
                   {archivedChildren.length > 0 && (
                     <div className="roadmap-archived-children">
                       <span className="muted">Archived sub-roadmaps</span>

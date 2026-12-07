@@ -91,7 +91,7 @@ def test_archived_roadmaps_keep_children_but_accept_no_new_placement(plans):
     child = apply(plans, "roadmap.create", {"title": "Child", "parentId": parent["id"]})
     other = apply(plans, "roadmap.create", {"title": "Other"})
     archived = apply(plans, "roadmap.archive", {"id": parent["id"], "revision": parent["revision"]})
-    assert plans.detail(child["id"])["ancestors"] == [{"id": parent["id"], "title": "Parent", "archived": True}]
+    assert plans.detail(child["id"])["ancestors"] == [{"id": parent["id"], "title": "Parent", "archived": True, "position": 0}]
     assert [c["id"] for c in plans.detail(parent["id"])["children"]] == [child["id"]]
     for action, payload in (("roadmap.create", {"title": "New", "parentId": parent["id"]}),
                             ("roadmap.move", {"id": other["id"], "revision": other["revision"], "parentId": parent["id"]})):

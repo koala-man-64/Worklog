@@ -43,9 +43,12 @@ def test_v43_upgrade_adds_empty_todo_tables_and_preserves_existing_records(tmp_p
     assert (after_version, after_shape) == (SCHEMA_VERSION, sealed.current())
     assert set(after) - set(before) == TODO_TABLES | LATER_TABLES
     assert all(after[table] == [] for table in TODO_TABLES | LATER_TABLES)
-    assert {table: rows for table, rows in after.items() if table not in TODO_TABLES | LATER_TABLES} == {
-        table: rows for table, rows in before.items() if table not in V46_DROPPED_TABLES
+    expected = {
+        table: ([(*row, 0) for row in rows] if table == "roadmaps" else rows)
+        for table, rows in before.items()
+        if table not in V46_DROPPED_TABLES
     }
+    assert {table: rows for table, rows in after.items() if table not in TODO_TABLES | LATER_TABLES} == expected
     with closing(sqlite3.connect(db_path)) as conn:
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     validate_database(db_path)

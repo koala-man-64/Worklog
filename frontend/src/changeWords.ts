@@ -8,6 +8,7 @@ const VERBS: Record<string, string> = {
   restore: "Restore",
   retire: "Retire",
   move: "Move",
+  reorder: "Reorder",
   revise: "Revise",
   split: "Split",
   merge: "Merge",
@@ -38,6 +39,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 /** A change's action in words: "step.update" reads "Edit step", "progress.set" "Set progress". */
 export function changeVerb(action: string): string {
   if (action === "progress.set") return "Set progress";
+  if (action === "roadmap.reorder") return "Reorder roadmaps";
   const [kind = "", verb = ""] = action.split(".");
   const doing = VERBS[verb] ?? capitalize(words(verb));
   return `${doing} ${KINDS[kind] ?? words(kind)}`.trim();
@@ -45,6 +47,7 @@ export function changeVerb(action: string): string {
 
 const FIELDS: Record<string, string> = {
   repositoryIds: "Repositories",
+  roadmapIds: "Roadmaps",
   stepIds: "Steps",
   upstreamIds: "Upstream repositories",
   workClass: "Work class",

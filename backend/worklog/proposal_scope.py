@@ -55,7 +55,7 @@ def _landing(action: str, payload: dict[str, Any]) -> str | None:
         return _existing(payload.get("roadmapId"))
     if payload.get("ownerType") == "roadmap":
         return _existing(payload.get("ownerId"))
-    if action == "roadmap.create":
+    if action in {"roadmap.create", "roadmap.reorder"}:
         return _existing(payload.get("parentId"))
     return None
 
@@ -66,9 +66,18 @@ def scopes(conn: sqlite3.Connection, rows: list[tuple[str, str]]) -> dict[str, d
     plans: dict[str, list[tuple[str, str | None, str | None]]] = {}
     wanted: dict[str, set[str]] = {kind: set() for kind in TITLES}
     for proposal, operations in rows:
-        plan = []
+        plan: list[tuple[str, str | None, str | None]] = []
         for action, payload in _changes(operations):
             kind = _kind(action)
+            if action == "roadmap.reorder" and _existing(payload.get("parentId")) is None:
+                roadmap_ids = payload.get("roadmapIds")
+                if isinstance(roadmap_ids, list):
+                    for rid in roadmap_ids:
+                        existing_id = _existing(rid)
+                        if existing_id:
+                            wanted["roadmap"].add(existing_id)
+                            plan.append(("roadmap", existing_id, None))
+                continue
             created = action.endswith(".create") or not _existing(payload.get("id"))
             ident = None if created else _existing(payload.get("id"))
             landing = _landing(action, payload)

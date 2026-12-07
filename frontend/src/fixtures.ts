@@ -20,6 +20,7 @@ export const aRoadmap = (fields: Fields<Roadmap>): Roadmap => ({
   title: "",
   overview: "",
   parentId: null,
+  position: 0,
   revision: 1,
   archived: false,
   createdAt: MADE,

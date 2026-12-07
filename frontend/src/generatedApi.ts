@@ -1061,6 +1061,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/roadmaps/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Roadmap Reorder */
+        post: operations["roadmap_reorder_api_v1_roadmaps_reorder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/roadmaps/{identity}": {
         parameters: {
             query?: never;
@@ -7059,6 +7076,8 @@ export interface components {
             title: string;
             /** Archived */
             archived: boolean;
+            /** Position */
+            position: number;
         };
         /** GithubRefCreate */
         GithubRefCreate: {
@@ -8409,7 +8428,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "repository.create" | "repository.update" | "repository.archive" | "repository.recover" | "dependency.create" | "dependency.confirm" | "dependency.archive" | "item.create" | "item.update" | "item.archive" | "item.recover" | "entry.upsert" | "note.create" | "note.update" | "roadmap.create" | "roadmap.revise" | "roadmap.move" | "progress.set" | "step.update" | "step.create" | "step.split" | "step.move" | "blocker.update" | "blocker.resolve" | "blocker.reopen" | "deliverable.create" | "deliverable.update" | "deliverable.submit" | "deliverable.accept" | "deliverable.reopen" | "todo_list.create" | "todo_list.update" | "todo_item.create" | "todo_item.update" | "person.create" | "person.update" | "person.archive" | "person.recover" | "person.link" | "person.unlink" | "link.create" | "link.update" | "link.archive" | "link.recover" | "attachment.create" | "chat.create" | "chat.update" | "chat.archive" | "chat.recover" | "github.create" | "github.update" | "github.archive" | "github.recover" | "question.create" | "question.update" | "question.archive" | "question.recover" | "decision.create" | "decision.update" | "decision.archive" | "decision.recover" | "resource.create" | "resource.update" | "resource.archive" | "resource.recover" | "ticket.create" | "ticket.update";
+            action: "repository.create" | "repository.update" | "repository.archive" | "repository.recover" | "dependency.create" | "dependency.confirm" | "dependency.archive" | "item.create" | "item.update" | "item.archive" | "item.recover" | "entry.upsert" | "note.create" | "note.update" | "roadmap.create" | "roadmap.revise" | "roadmap.move" | "roadmap.reorder" | "progress.set" | "step.update" | "step.create" | "step.split" | "step.move" | "blocker.update" | "blocker.resolve" | "blocker.reopen" | "deliverable.create" | "deliverable.update" | "deliverable.submit" | "deliverable.accept" | "deliverable.reopen" | "todo_list.create" | "todo_list.update" | "todo_item.create" | "todo_item.update" | "person.create" | "person.update" | "person.archive" | "person.recover" | "person.link" | "person.unlink" | "link.create" | "link.update" | "link.archive" | "link.recover" | "attachment.create" | "chat.create" | "chat.update" | "chat.archive" | "chat.recover" | "github.create" | "github.update" | "github.archive" | "github.recover" | "question.create" | "question.update" | "question.archive" | "question.recover" | "decision.create" | "decision.update" | "decision.archive" | "decision.recover" | "resource.create" | "resource.update" | "resource.archive" | "resource.recover" | "ticket.create" | "ticket.update";
             /** Payload */
             payload: {
                 [key: string]: unknown;
@@ -9308,6 +9327,8 @@ export interface components {
             overview: string;
             /** Parentid */
             parentId: string | null;
+            /** Position */
+            position: number;
             /** Revision */
             revision: number;
             /** Archived */
@@ -10565,6 +10586,8 @@ export interface components {
             overview: string;
             /** Parentid */
             parentId: string | null;
+            /** Position */
+            position: number;
             /** Revision */
             revision: number;
             /** Archived */
@@ -10715,6 +10738,8 @@ export interface components {
             overview: string;
             /** Parentid */
             parentId: string | null;
+            /** Position */
+            position: number;
             /** Revision */
             revision: number;
             /** Archived */
@@ -10796,6 +10821,16 @@ export interface components {
             tags: string[];
         };
         /**
+         * RoadmapOrder
+         * @description The ordered active roadmaps under one parent (or at the top level when parentId is null).
+         */
+        RoadmapOrder: {
+            /** Parentid */
+            parentId: string | null;
+            /** Roadmapids */
+            roadmapIds: string[];
+        };
+        /**
          * RoadmapOutline
          * @description A roadmap's plan without its text: active-only and bounded by default, depth-first in outline
          *     order, each before its children.
@@ -10834,6 +10869,13 @@ export interface components {
             createdAt: string;
             /** Updatedat */
             updatedAt: string;
+        };
+        /** RoadmapReorder */
+        RoadmapReorder: {
+            /** Parentid */
+            parentId?: string | null;
+            /** Roadmapids */
+            roadmapIds: string[];
         };
         /** RoadmapRevision */
         RoadmapRevision: {
@@ -11176,6 +11218,8 @@ export interface components {
             overview: string;
             /** Parentid */
             parentId: string | null;
+            /** Position */
+            position: number;
             /** Revision */
             revision: number;
             /** Archived */
@@ -15533,6 +15577,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedRoadmap"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    roadmap_reorder_api_v1_roadmaps_reorder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoadmapReorder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadmapOrder"];
                 };
             };
             /** @description Validation Error */

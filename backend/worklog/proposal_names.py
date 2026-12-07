@@ -28,7 +28,7 @@ from .operations import CREATE_ID, NAME_RULE, NAMED, is_name
 KINDS = {"itemId": "item", "roadmapId": "roadmap", "personId": "person", "stepId": "step",
          "todoListId": "todo_list"}
 TYPED = {"ownerId": "ownerType", "targetId": "targetType"}
-LISTS = {"repositoryIds": "repository", "stepIds": "step", "upstreamIds": "repository"}
+LISTS = {"repositoryIds": "repository", "stepIds": "step", "upstreamIds": "repository", "roadmapIds": "roadmap"}
 DEPENDENCY_REFS = ("dependent", "prerequisite", "context")
 # The kind of record a change names by `id`, where it isn't the one its action starts with.
 OWN = {"progress": "step"}

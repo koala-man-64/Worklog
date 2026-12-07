@@ -223,6 +223,15 @@
       "revision"
     ]
   },
+  "roadmap.reorder": {
+    "required": [
+      "roadmapIds"
+    ],
+    "allowed": [
+      "parentId",
+      "roadmapIds"
+    ]
+  },
   "progress.set": {
     "required": [
       "id",

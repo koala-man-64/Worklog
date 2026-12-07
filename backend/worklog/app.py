@@ -742,6 +742,11 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     def roadmap_create(request: Request, body: m.RoadmapCreate) -> dict:
         return apply(request, "roadmap.create", body.model_dump(), create=True)
 
+    @app.post("/api/v1/roadmaps/reorder", response_model=out.RoadmapOrder)
+    def roadmap_reorder(request: Request, body: m.RoadmapReorder) -> dict:
+        p = body.model_dump()
+        return mutate(request, p, lambda c, a: work.apply(c, a, "roadmap.reorder", p))
+
     @app.get("/api/v1/roadmaps/{identity}", response_model=out.Roadmap)
     def roadmap_detail(
         identity: str,

@@ -141,6 +141,7 @@ A proposal JSON file contains `{title, rationale, operations, supersedesId?}`. U
 | `roadmap.create` | `title` | `id`, `overview`, `parentId`, `steps` |
 | `roadmap.revise` | `id`, `revision`, `steps`, `title` | `note`, `overview` |
 | `roadmap.move` | `id`, `parentId`, `revision` | - |
+| `roadmap.reorder` | `roadmapIds` | `parentId` |
 | `progress.set` | `id`, `revision`, `status` | `cascade` |
 | `step.update` | `id`, `revision` | `description`, `outcome`, `repositoryIds`, `title`, `workClass` |
 | `step.create` | `revision`, `roadmapId`, `title` | `description`, `id`, `outcome`, `parentId`, `position`, `repositoryIds`, `workClass` |

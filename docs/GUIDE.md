@@ -463,11 +463,11 @@ Issues you and your agents file, work on and close, kept as history.
 Plans broken into steps, with every saved version kept.
 
 - **The list:**
-  - "Your roadmaps": "Roadmap title" and "Create roadmap" in one row with "Show archive", then the tree of roadmaps. Each row shows the title, the start of its overview as plain text, and its progress, such as *3 of 10 done · 1 blocked* (parked steps aside). In the archive, each row has "Recover".
+  - "Your roadmaps": "Roadmap title" and "Create roadmap" in one row with "Show archive", then the tree of roadmaps. Each row shows the title, the start of its overview as plain text, and its progress, such as *3 of 10 done · 1 blocked* (parked steps aside), with up and down controls whenever two or more sibling roadmaps share a level. In the archive, each row has "Recover".
 - **A roadmap's page:**
   - **The header:**
     - Its parents ("All roadmaps" first) and the title.
-    - "Edit structure", "Live panel", "Nesting", and "Archive" or "Recover". "Nesting" holds "Nested under", "Add sub-roadmap" and the archived sub-roadmaps.
+    - "Edit structure", "Live panel", "Nesting", and "Archive" or "Recover". "Nesting" holds "Nested under", "Add sub-roadmap", "Sub-roadmap order" when two or more active sub-roadmaps exist, and the archived sub-roadmaps.
     - The progress bar.
     - The active sub-roadmaps on one line; those past it are under a button that counts them, such as +5.
     - Its views, each at its own address: "Status", "Outline", "To-do", "Notes", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Material" and "History". Views past the line are under "More", which names the view you are on when it is one of them. Live shows in the panel beside them; an old address for the roadmap's "Live" view opens the roadmap with the panel showing.

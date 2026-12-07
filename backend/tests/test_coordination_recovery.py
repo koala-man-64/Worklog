@@ -245,6 +245,9 @@ def test_populated_current_main_upgrades_without_losing_records(tmp_path, operat
     # v31 gives each step an outcome, empty; v35 adds work_class, empty.
     assert after["steps"] == [(*row, "", "") for row in before["steps"]]
     after["steps"] = before["steps"]
+    # v51 adds sibling position to roadmaps, starting at 0 for each parent.
+    assert after["roadmaps"] == [(*row, 0) for row in before["roadmaps"]]
+    after["roadmaps"] = before["roadmaps"]
     assert after == before
     recovery.validate_database(target)
     with Database(target).read() as conn:

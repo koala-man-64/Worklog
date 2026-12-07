@@ -116,8 +116,11 @@ def _related(action: str, payload: dict, target: dict | None) -> Iterable[tuple[
             reference = payload.get(role)
             if isinstance(reference, dict):
                 yield reference.get("type", ""), reference.get("id")
-    if action in {"roadmap.create", "roadmap.move"}:
+    if action in {"roadmap.create", "roadmap.move", "roadmap.reorder"}:
         yield "roadmap", payload.get("parentId")
+    if action == "roadmap.reorder" and isinstance(payload.get("roadmapIds"), list):
+        for rid in payload["roadmapIds"]:
+            yield "roadmap", rid
     if action in {"step.create", "step.move"}:
         yield "step", payload.get("parentId")
     if (action.startswith("step.") or action == "progress.set") and target is not None:
@@ -225,6 +228,32 @@ class ProposalCurrent:
                         state = "new"
                     else:
                         state, issue = "unavailable", "Person link not found"
+            elif action == "roadmap.reorder":
+                parent_id = payload.get("parentId")
+                if parent_id is not None:
+                    identity = self.aliases.get(parent_id, parent_id) if isinstance(parent_id, str) else ""
+                    current, created_by, state = self.existing(action, "roadmap", identity)
+                    if current is not None and current["archived"]:
+                        state, issue = "unavailable", "Recover the parent roadmap before reordering its sub-roadmaps"
+                if state != "unavailable":
+                    if parent_id is None:
+                        actual = [
+                            r[0] for r in self.conn.execute(
+                                "SELECT id FROM roadmaps WHERE parent_id IS NULL AND archived=0 "
+                                "ORDER BY position,created_at,id"
+                            )
+                        ]
+                    elif created_by is None:
+                        actual = [
+                            r[0] for r in self.conn.execute(
+                                "SELECT id FROM roadmaps WHERE parent_id=? AND archived=0 "
+                                "ORDER BY position,created_at,id",
+                                (parent_id,),
+                            )
+                        ]
+                    else:
+                        actual = []
+                    current = {**(current or {}), "parentId": parent_id, "roadmapIds": actual}
             elif state != "new" and kind in RECORD_KINDS:
                 current, created_by, state = self.existing(action, kind, identity)
                 if kind == "todo_item" and current is not None and current["archived"]:
@@ -251,7 +280,7 @@ class ProposalCurrent:
         if missing_related is not None and state not in {"invalid", "unavailable"}:
             state, issue = "unavailable", missing_related
         forecast = self.revisions.get(number)
-        canonical = _target(kind, before) if before is not None else None
+        canonical = _target(kind, before) if before is not None and "id" in before else None
         if canonical is None and state == "new" and isinstance(raw_id, str):
             canonical = _target(kind, {**payload, "id": raw_id})
         approval_record = approval_record or canonical

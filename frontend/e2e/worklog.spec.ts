@@ -1679,3 +1679,50 @@ test("the roadmap outline toggles done steps on and off and remembers the choice
     reloadedOutline.getByRole("link", { name: "Remaining task" }),
   ).toBeVisible();
 });
+
+test("reordering sub-roadmaps updates the header, sidebar and roadmaps list across reload", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("heading", { name: "Today" }).waitFor();
+  const token = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/session/bootstrap", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Worklog-Bootstrap": "1" },
+      body: "{}",
+    });
+    return (await response.json()).csrfToken as string;
+  });
+  const suffix = Date.now();
+  const postRoadmap = async (title: string, parentId?: string) => {
+    const response = await page.request.post("/api/v1/roadmaps", {
+      headers: {
+        Origin: new URL(page.url()).origin,
+        "X-CSRF-Token": token,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      data: { title, overview: "", steps: [], ...(parentId ? { parentId } : {}) },
+    });
+    expect(response.ok()).toBeTruthy();
+    return (await response.json()) as { id: string; title: string };
+  };
+  const parent = await postRoadmap(`Program ${suffix}`);
+  const first = await postRoadmap(`Alpha Sub ${suffix}`, parent.id);
+  const second = await postRoadmap(`Beta Sub ${suffix}`, parent.id);
+
+  await page.goto(`/#roadmaps/${parent.id}`);
+  await expect(page.getByRole("heading", { name: parent.title })).toBeVisible();
+  const headerLinks = page.locator(".roadmap-children > a");
+  await expect(headerLinks).toHaveText([first.title, second.title]);
+
+  await page.getByRole("button", { name: "Nesting" }).click();
+  const nesting = page.getByRole("dialog", { name: "Nesting" });
+  await nesting.getByRole("button", { name: `Move ${second.title} up` }).click();
+  await expect(headerLinks).toHaveText([second.title, first.title]);
+
+  await page.reload();
+  await expect(page.locator(".roadmap-children > a")).toHaveText([
+    second.title,
+    first.title,
+  ]);
+});

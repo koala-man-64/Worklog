@@ -1616,3 +1616,58 @@ it("keeps a list's status and page in the address and goes back to it from a pro
   await userEvent.click(await screen.findByRole("button", { name: "Proposal list" }));
   expect(location.hash).toBe("#review/approved/50");
 });
+
+it("renders a roadmap.reorder proposal with roadmap titles and prior ranks", async () => {
+  const ID = "00000000-0000-4000-8000-000000000222";
+  const PARENT = "00000000-0000-4000-8000-000000000223";
+  const CHILD_A = "00000000-0000-4000-8000-000000000224";
+  const CHILD_B = "00000000-0000-4000-8000-000000000225";
+  const proposal = {
+    ...dated(ID, "submitted", SUBMITTED, CHANGED),
+    title: "Reorder Asset Allocation sub-roadmaps",
+    operations: [
+      {
+        action: "roadmap.reorder",
+        payload: { parentId: PARENT, roadmapIds: [CHILD_B, CHILD_A] },
+      },
+    ],
+  };
+  requestMock.mockImplementation(async (path: string) => {
+    if (path === "/settings") return { requireProposalApproval: true };
+    if (path === `/proposals/${ID}`) return proposal;
+    if (path === `/proposals/${ID}/current`) {
+      return snapshot(proposal.revision, [
+        {
+          number: 1,
+          target: { type: "roadmap", id: PARENT, title: "Asset Allocation" },
+          related: [
+            { type: "roadmap", id: PARENT, title: "Asset Allocation" },
+            { type: "roadmap", id: CHILD_B, title: "Postgres Modernization" },
+            { type: "roadmap", id: CHILD_A, title: "First Unattended Trade" },
+          ],
+          current: { parentId: PARENT, roadmapIds: [CHILD_A, CHILD_B] },
+          approvalTarget: null,
+          currentRevision: null,
+          conflict: false,
+          state: "ready",
+          issue: null,
+          createdBy: null,
+          registeredRepository: null,
+          scratchpadExists: null,
+        },
+      ]);
+    }
+    if (path === `/proposals/${ID}/guardrails`) return { repositories: [], multiRepoSteps: [] };
+    return { items: [], total: 0 };
+  });
+  renderWithClient(<Review selectedId={ID} />);
+  expect(
+    await screen.findByRole("link", { name: "Postgres Modernization" }),
+  ).toHaveAttribute("href", `#roadmaps/${CHILD_B}`);
+  expect(
+    screen.getByRole("heading", { name: /^Change 1: Reorder roadmaps/ }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Proposed order (2 roadmaps)")).toBeInTheDocument();
+  expect(screen.getByText("(was #2)")).toBeInTheDocument();
+  expect(screen.getByText("(was #1)")).toBeInTheDocument();
+});

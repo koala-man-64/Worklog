@@ -410,6 +410,11 @@ class RoadmapMove(Expected):
     parentId: str | None
 
 
+class RoadmapReorder(Command):
+    parentId: str | None = None
+    roadmapIds: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(min_length=1, max_length=5000)
+
+
 class Restore(Expected):
     number: Annotated[StrictInt, Field(ge=1)]
 
@@ -481,7 +486,7 @@ class Operation(Command):
                     "dependency.create", "dependency.confirm", "dependency.archive",
                     "item.create", "item.update", "item.archive", "item.recover", "entry.upsert",
                     "note.create", "note.update",
-                    "roadmap.create", "roadmap.revise", "roadmap.move", "progress.set", "step.update",
+                    "roadmap.create", "roadmap.revise", "roadmap.move", "roadmap.reorder", "progress.set", "step.update",
                     "step.create", "step.split", "step.move",
                     "blocker.update", "blocker.resolve", "blocker.reopen",
                     "deliverable.create", "deliverable.update", "deliverable.submit", "deliverable.accept", "deliverable.reopen",
