@@ -31,8 +31,17 @@ function view(road: Roadmap) {
     </QueryClientProvider>
   );
 }
-const stepTitle = (n: number) =>
-  screen.queryByRole("textbox", { name: `Step ${n} title` });
+/** The structure editor's rows, by title: a saved step's as text, a new step's in its field. */
+const stepTitles = () =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      ".structure-row .structure-title",
+    ),
+  ].map((title) =>
+    title instanceof HTMLInputElement
+      ? title.value
+      : (title.lastChild?.textContent ?? ""),
+  );
 beforeEach(() => {
   vi.restoreAllMocks();
   setDataContext("roadmap-test-" + crypto.randomUUID());
@@ -63,7 +72,7 @@ it("discards a stale draft and loads the current structure", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Discard draft" }));
   expect(localStorage.getItem(draftKey())).toBeNull();
   expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("Plan");
-  expect(stepTitle(2)).toHaveValue("Beta");
+  expect(stepTitles()).toEqual(["Alpha", "Beta"]);
   expect(screen.queryByText(/based on revision/)).toBeNull();
 });
 it("rebases onto the current revision, keeping steps added elsewhere", async () => {
@@ -82,9 +91,7 @@ it("rebases onto the current revision, keeping steps added elsewhere", async () 
   await userEvent.click(
     screen.getByRole("button", { name: "Rebase onto current" }),
   );
-  expect(stepTitle(1)).toHaveValue("Alpha edited");
-  expect(stepTitle(2)).toHaveValue("Beta");
-  expect(stepTitle(3)).toBeNull();
+  expect(stepTitles()).toEqual(["Alpha edited", "Beta"]);
   await userEvent.click(
     screen.getByRole("button", { name: "Save new version" }),
   );
@@ -143,14 +150,7 @@ it("rebases keeping the current text of what the draft left as it found it", asy
   await userEvent.click(
     screen.getByRole("button", { name: "Rebase onto current" }),
   );
-  expect(stepTitle(1)).toHaveValue("Alpha edited");
-  expect(
-    screen.getByRole("textbox", { name: "Step 2 description" }),
-  ).toHaveValue("AB#1559 is the predecessor");
-  // The draft was saved before steps had outcomes, so Beta takes the one given since.
-  expect(screen.getByRole("textbox", { name: "Step 2 outcome" })).toHaveValue(
-    "Releases ship with notes",
-  );
+  expect(stepTitles()).toEqual(["Alpha edited", "Beta", "Gamma"]);
   expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue(
     "Plan, retitled",
   );
@@ -168,6 +168,7 @@ it("rebases keeping the current text of what the draft left as it found it", asy
     ["Beta", "AB#1559 is the predecessor", null],
     ["Gamma", "", A.id],
   ]);
+  // The draft was saved before steps had outcomes, so Beta takes the one given since.
   expect(body.steps.map((s: Step) => s.outcome)).toEqual([
     "",
     "Releases ship with notes",
@@ -230,12 +231,11 @@ it("asks about server-only steps when a legacy draft has no recorded base", asyn
   await userEvent.click(
     screen.getByRole("button", { name: "Rebase onto current" }),
   );
-  expect(stepTitle(2)).toHaveValue("Beta");
-  expect(stepTitle(3)).toBeNull();
+  expect(stepTitles()).toEqual(["Alpha", "Beta"]);
 });
 it("records the base revision and step ids with a new draft", async () => {
   render(view(roadmap(4, [A, B])));
-  await userEvent.type(stepTitle(1)!, "!");
+  await userEvent.click(screen.getByRole("button", { name: "Move step 2 up" }));
   const stored = JSON.parse(localStorage.getItem(draftKey())!);
   expect(stored.revision).toBe(4);
   expect(stored.baseStepIds).toEqual([A.id, B.id]);
@@ -248,28 +248,75 @@ it("records the base revision and step ids with a new draft", async () => {
     parentId: null,
   });
 });
-it("saves each step's outcome with the structure", async () => {
+it("shows one row a step, names only a new step, and keeps each step's text when saving", async () => {
   const network = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async () => new Response("{}", { status: 200 }));
-  render(view(roadmap(4, [{ ...A, outcome: "Alpha's goal" }, B])));
-  expect(screen.getByRole("textbox", { name: "Step 1 outcome" })).toHaveValue(
-    "Alpha's goal",
+  render(
+    view(
+      roadmap(4, [
+        { ...A, outcome: "Alpha's goal", description: "Alpha's notes" },
+        { ...B, parentId: A.id },
+        C,
+      ]),
+    ),
   );
-  await userEvent.type(
-    screen.getByRole("textbox", { name: "Step 2 outcome" }),
-    "Beta's goal",
+  // A saved step's text is changed with "Edit step" on its page, so its row has no text fields.
+  expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  expect(stepTitles()).toEqual(["Alpha", "Beta", "Gamma"]);
+  expect(screen.queryByRole("textbox", { name: /^Step \d/ })).toBeNull();
+  expect(screen.getByRole("combobox", { name: "Step 2 parent" })).toHaveValue(
+    A.id,
+  );
+  // Retiring Alpha puts Beta where Alpha was; a new step opens with its name ready to type over.
+  await userEvent.click(screen.getByRole("button", { name: "Retire step 1" }));
+  expect(stepTitles()).toEqual(["Beta", "Gamma"]);
+  expect(screen.getByRole("combobox", { name: "Step 1 parent" })).toHaveValue(
+    "",
   );
   await userEvent.click(screen.getByRole("button", { name: "Add step" }));
+  const added = screen.getByRole("textbox", { name: "Step 3 title" });
+  expect(added).toHaveFocus();
+  await userEvent.keyboard("Delta");
+  await userEvent.click(screen.getByRole("button", { name: "Move step 3 up" }));
+  expect(stepTitles()).toEqual(["Beta", "Delta", "Gamma"]);
   await userEvent.click(
     screen.getByRole("button", { name: "Save new version" }),
   );
   await waitFor(() => expect(network).toHaveBeenCalled());
   const body = JSON.parse(String(network.mock.calls.at(-1)?.[1]?.body));
-  expect(body.steps.map((s: Step) => [s.title, s.outcome])).toEqual([
-    ["Alpha", "Alpha's goal"],
-    ["Beta", "Beta's goal"],
-    ["New step", ""],
+  expect(
+    body.steps.map((s: Step) => [s.title, s.parentId, s.position]),
+  ).toEqual([
+    ["Beta", null, 0],
+    ["Delta", null, 1],
+    ["Gamma", null, 2],
+  ]);
+  expect(body.steps.map((s: Step) => s.outcome)).toEqual(["", "", ""]);
+});
+it("keeps each step's outcome and description, which the editor leaves alone, when saving", async () => {
+  const network = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () => new Response("{}", { status: 200 }));
+  render(
+    view(
+      roadmap(4, [
+        { ...A, outcome: "Alpha's goal", description: "Alpha's notes" },
+        { ...B, outcome: "Beta's goal" },
+      ]),
+    ),
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Move step 2 up" }));
+  await userEvent.click(
+    screen.getByRole("button", { name: "Save new version" }),
+  );
+  await waitFor(() => expect(network).toHaveBeenCalled());
+  const body = JSON.parse(String(network.mock.calls.at(-1)?.[1]?.body));
+  expect(
+    body.steps.map((s: Step) => [s.title, s.outcome, s.description]),
+  ).toEqual([
+    ["Beta", "Beta's goal", ""],
+    ["Alpha", "Alpha's goal", "Alpha's notes"],
   ]);
 });
 it("edits one step's text alone, with the step's own revision", async () => {
@@ -522,10 +569,12 @@ it("offers a rebase, keeping the draft and note, when a save conflicts", async (
   await userEvent.click(
     await screen.findByRole("button", { name: "Edit structure" }),
   );
-  await userEvent.type(stepTitle(1)!, "!");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Move step 2 up" }),
+  );
   await userEvent.type(
     screen.getByRole("textbox", { name: "Version note" }),
-    "Rename alpha",
+    "Beta first",
   );
   // The roadmap moves on elsewhere, e.g. progress set by an approved proposal.
   current = roadmap(5, [A, B, C]);
@@ -543,16 +592,16 @@ it("offers a rebase, keeping the draft and note, when a save conflicts", async (
   expect(
     screen.getByRole("button", { name: "Save new version" }),
   ).toBeDisabled();
-  expect(stepTitle(1)).toHaveValue("Alpha!");
+  expect(stepTitles()).toEqual(["Beta", "Alpha"]);
   expect(screen.getByRole("textbox", { name: "Version note" })).toHaveValue(
-    "Rename alpha",
+    "Beta first",
   );
 });
 it("reorders steps without mutating the cached roadmap", async () => {
   const road = roadmap(4, [step(A.id, "Alpha", 0), step(B.id, "Beta", 1)]);
   render(view(road));
   await userEvent.click(screen.getByRole("button", { name: "Move step 2 up" }));
-  expect(stepTitle(1)).toHaveValue("Beta");
+  expect(stepTitles()).toEqual(["Beta", "Alpha"]);
   expect(road.steps.map((s) => [s.title, s.position])).toEqual([
     ["Alpha", 0],
     ["Beta", 1],

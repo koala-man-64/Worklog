@@ -786,18 +786,24 @@ test("a progress change made while editing leaves the structure draft current", 
     },
   });
   expect(created.ok()).toBeTruthy();
-  const { id } = await created.json();
+  const { id, steps } = await created.json();
   await page.goto("/#roadmaps/" + id);
   await page.getByRole("button", { name: "Edit structure" }).click();
-  await page
-    .getByRole("textbox", { name: "Step 1 title" })
-    .fill("Leaf one, renamed");
+  // The editor takes the page; a draft moves Leaf two first.
+  await page.getByRole("button", { name: "Move step 2 up" }).click();
   // Progress is the step's: it leaves the roadmap's revision, which used to strand the draft (K4).
-  const progressed = page.waitForResponse(
-    (r) => r.url().includes("/progress") && r.request().method() === "PATCH",
+  const progressed = await page.request.patch(
+    `/api/v1/steps/${steps[1].id}/progress`,
+    {
+      headers: {
+        Origin: origin,
+        "X-CSRF-Token": csrfToken,
+        "Idempotency-Key": crypto.randomUUID(),
+      },
+      data: { status: "doing", revision: steps[1].revision, cascade: false },
+    },
   );
-  await page.getByLabel("Progress for Leaf two").selectOption("doing");
-  expect((await progressed).ok()).toBeTruthy();
+  expect(progressed.ok(), await progressed.text()).toBeTruthy();
   const current = await (await page.request.get(`/api/v1/roadmaps/${id}`)).json();
   expect(current.revision).toBe(1);
   await expect(page.getByText(/based on revision/)).toHaveCount(0);
@@ -808,10 +814,10 @@ test("a progress change made while editing leaves the structure draft current", 
   const saved = await (await page.request.get(`/api/v1/roadmaps/${id}`)).json();
   const active = saved.steps.filter((s: { retired: boolean }) => !s.retired);
   expect(active.map((s: { title: string }) => s.title)).toEqual([
-    "Leaf one, renamed",
     "Leaf two",
+    "Leaf one",
   ]);
-  expect(active[1].status).toBe("doing");
+  expect(active[0].status).toBe("doing");
   expect(saved.revision).toBe(2);
 });
 test("Material shows attachments across the roadmap tree and links to their sources", async ({
@@ -915,11 +921,9 @@ test("a step's text edited alone survives a structure draft's rebase", async ({
   expect(created.ok()).toBeTruthy();
   const { id, steps } = await created.json();
   await page.goto("/#roadmaps/" + id);
-  // A structure draft starts, and is left open in this browser.
+  // A structure draft starts, retiring Leaf one, and is left open in this browser.
   await page.getByRole("button", { name: "Edit structure" }).click();
-  await page
-    .getByRole("textbox", { name: "Step 1 title" })
-    .fill("Leaf one, renamed");
+  await page.getByRole("button", { name: "Retire step 1" }).click();
   await page.getByRole("button", { name: "Close editor" }).click();
   // Meanwhile one step's text changes alone, as an agent's step.update would.
   await page.goto(`/#roadmaps/${id}/${steps[1].id}`);
@@ -941,18 +945,22 @@ test("a step's text edited alone survives a structure draft's rebase", async ({
   await expect(page.getByText(/based on revision 1/)).toBeVisible();
   await page.getByRole("button", { name: "Rebase onto current" }).click();
   await expect(
-    page.getByRole("textbox", { name: "Step 2 description" }),
-  ).toHaveValue("AB#1559 is the predecessor");
+    page
+      .getByRole("list", { name: "Steps", exact: true })
+      .getByRole("listitem"),
+  ).toHaveCount(2);
   await page.getByRole("button", { name: "Save new version" }).click();
   await expect(
     page.getByRole("button", { name: "Edit structure" }),
   ).toBeVisible();
   const plan = await (
-    await page.request.get(`/api/v1/roadmaps/${id}?includeText=true`)
+    await page.request.get(
+      `/api/v1/roadmaps/${id}?includeText=true&includeRetired=true`,
+    )
   ).json();
   const by = (title: string) =>
     plan.steps.find((s: { title: string }) => s.title === title);
-  expect(by("Leaf one, renamed").revision).toBe(2);
+  expect(by("Leaf one").retired).toBe(true);
   expect(by("Leaf two").description).toBe("AB#1559 is the predecessor");
   expect(by("Leaf two").revision).toBe(2);
   // Untouched, and the step edit recorded no version: create, then the structure save.

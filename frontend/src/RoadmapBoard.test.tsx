@@ -538,27 +538,43 @@ it("keeps the versions, with their notes and Restore, under History, and no revi
   expect(screen.queryByText(/^Revision /)).toBeNull();
 });
 
-it("opens the structure editor beside the outline, and closes it for another view", async () => {
+it("opens the structure editor across the page in place of the outline and Live, and closes it for another view", async () => {
   const { rerender } = render(page());
+  expect(
+    await screen.findByRole("complementary", { name: "Live activity" }),
+  ).toBeInTheDocument();
   await userEvent.click(
     await screen.findByRole("button", { name: "Edit structure" }),
   );
   expect(location.hash).toBe(`#roadmaps/${ROADMAP}/outline`);
+  const editor = screen.getByRole("region", { name: "Structure editor" });
+  expect(editor).toBeVisible();
+  // One row a step, with no text fields for saved steps, and nothing beside it.
   expect(
-    screen.getByRole("region", { name: "Structure editor" }),
-  ).toBeVisible();
-  expect(screen.getByRole("region", { name: "Plan outline" })).toBeVisible();
+    await within(editor).findByRole("list", { name: "Steps" }),
+  ).toBeInTheDocument();
+  expect(
+    within(editor).queryByRole("textbox", { name: /^Step \d/ }),
+  ).toBeNull();
+  expect(screen.queryByRole("region", { name: "Plan outline" })).toBeNull();
+  expect(
+    screen.queryByRole("complementary", { name: "Live activity" }),
+  ).toBeNull();
+  expect(screen.getByRole("button", { name: "Live panel" })).toBeDisabled();
   rerender(page("outline"));
   expect(
     screen.getByRole("region", { name: "Structure editor" }),
   ).toBeVisible();
-  // Another view closes it; its draft stays saved.
+  // Another view closes it; its draft stays saved, and Live comes back.
   rerender(page("questions"));
   expect(
     await screen.findByRole("region", { name: "Questions and decisions" }),
   ).toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Structure editor" })).toBeNull();
   expect(screen.getByRole("button", { name: "Edit structure" })).toBeVisible();
+  expect(
+    screen.getByRole("complementary", { name: "Live activity" }),
+  ).toBeInTheDocument();
 });
 
 it("gives each title it may cut short in full on hover", async () => {
@@ -718,7 +734,7 @@ it("starts with the panel hidden in a window under 900 px tall, though it was le
   }
 });
 
-it("places Step details and Structure editor in a tab of the Live panel on Outline", async () => {
+it("places Step details in a tab of the Live panel on Outline", async () => {
   const { rerender } = render(page("outline"));
   expect(
     await screen.findByRole("region", { name: "Plan outline" }),
@@ -761,14 +777,19 @@ it("places Step details and Structure editor in a tab of the Live panel on Outli
     within(panel).getByRole("region", { name: "Step details" }),
   ).toBeVisible();
 
-  // Edit structure uses the same tab in the Live panel.
+  // The structure editor takes the page while it is open; closing it brings the step back.
   await userEvent.click(screen.getByRole("button", { name: "Edit structure" }));
-  const editorTab = within(panel).getByRole("tab", {
-    name: "Structure editor",
-  });
-  expect(editorTab).toHaveAttribute("aria-selected", "true");
   expect(
-    within(panel).getByRole("region", { name: "Structure editor" }),
+    screen.getByRole("region", { name: "Structure editor" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("complementary", { name: "Live activity" }),
+  ).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Close editor" }));
+  expect(
+    within(
+      screen.getByRole("complementary", { name: "Live activity" }),
+    ).getByRole("region", { name: "Step details" }),
   ).toBeVisible();
 });
 
