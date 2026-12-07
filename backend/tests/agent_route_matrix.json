@@ -228,6 +228,7 @@
   "POST /api/v1/resources": "refused",
   "POST /api/v1/resources/{identity}/{verb}": "refused",
   "POST /api/v1/roadmaps": "refused",
+  "POST /api/v1/roadmaps/reorder": "refused",
   "POST /api/v1/roadmaps/{identity}/deliverables": "refused",
   "POST /api/v1/roadmaps/{identity}/move": "refused",
   "POST /api/v1/roadmaps/{identity}/restore": "refused",

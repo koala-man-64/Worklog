@@ -341,6 +341,35 @@
   margin: 4px 0 0;
   padding-left: 18px;
 }
+.roadmap-children-order ol {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 18rem;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+.roadmap-children-order li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.roadmap-children-order .roadmap-order-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roadmap-children-order .reorder {
+  flex: none;
+}
+.roadmap-children-order .reorder button {
+  padding: 2px 5px;
+}
 /* The roadmap's sub-roadmaps on one line; those past it are a "+N" menu away. */
 .roadmap-children-row {
   display: flex;

@@ -42,9 +42,12 @@ def test_v38_upgrade_adds_deliverable_tables_and_preserves_existing_plan(tmp_pat
                   "roadmap_todo_lists", "roadmap_todo_items", "boards_states", "discussion_approvals"}
     assert set(after) - set(before) == new_tables
     assert all(after[table] == [] for table in new_tables)
-    assert {table: rows for table, rows in after.items() if table not in new_tables} == {
-        table: rows for table, rows in before.items() if table not in V46_DROPPED_TABLES
+    expected = {
+        table: ([(*row, 0) for row in rows] if table == "roadmaps" else rows)
+        for table, rows in before.items()
+        if table not in V46_DROPPED_TABLES
     }
+    assert {table: rows for table, rows in after.items() if table not in new_tables} == expected
     with closing(sqlite3.connect(db_path)) as conn:
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     validate_database(db_path)

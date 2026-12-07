@@ -240,6 +240,7 @@
           "id": "<id3>",
           "overview": "",
           "parentId": null,
+          "position": 0,
           "revision": 3,
           "title": "Plan 2",
           "updatedAt": "<time.ffffff+hh:mm>"
@@ -250,6 +251,7 @@
           "id": "<id8>",
           "overview": "",
           "parentId": "<id3>",
+          "position": 0,
           "revision": 1,
           "title": "Sub-plan",
           "updatedAt": "<time.ffffff+hh:mm>"

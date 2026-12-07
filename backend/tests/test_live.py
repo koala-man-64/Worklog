@@ -119,7 +119,7 @@ def base_graph(client):
     first, second = agent(client, "Agent A"), agent(client, "Agent B")
     with client.app.state.db.transaction() as c:
         c.execute(
-            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
             ("road", "Delivery", "", 1, 0, at, at, None),
         )
         c.execute(
@@ -411,7 +411,7 @@ def test_live_scopes_subtree_rejects_unknown_and_controls_idle_agents(client):
             ("other", "Other", None),
         ):
             c.execute(
-                "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+                "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
                 (identity, title, "", 1, 0, at, at, parent),
             )
         for identity, roadmap in (
@@ -555,7 +555,7 @@ def test_live_shows_work_for_an_agent_on_the_map_or_a_reason_of_its_own(client):
     chatty = agent(client, "Chatty")
     with client.app.state.db.transaction() as c:
         c.execute(
-            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
             ("road", "Delivery", "", 1, 0, at, at, None),
         )
         for position, (identity, status) in enumerate(
@@ -692,7 +692,7 @@ def test_legacy_discussion_requests_do_not_keep_idle_agents_on_live(client):
 def road(c, at, *items, steps=()):
     """A roadmap "road" with open work items, each on no step unless given as (item, step)."""
     c.execute(
-        "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+        "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
         ("road", "Delivery", "", 1, 0, at, at, None),
     )
     for position, (identity, retired) in enumerate(steps):
@@ -836,11 +836,11 @@ def test_live_draws_a_line_only_for_a_tie_that_holds_to_the_record_it_names(clie
     )
     with client.app.state.db.transaction() as c:
         c.execute(
-            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
             ("parent", "Programme", "", 1, 0, at, at, None),
         )
         c.execute(
-            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
             ("child", "Decomposition", "", 1, 0, at, at, "parent"),
         )
         for position, identity in enumerate(("one", "two", "three")):
@@ -917,7 +917,7 @@ def test_live_leaves_out_retired_steps_and_archived_roadmaps_without_loose_ends(
     with client.app.state.db.transaction() as c:
         road(c, at, ("kept", "gone"), steps=(("gone", 1),))
         c.execute(
-            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
             ("shelved", "Shelved", "", 1, 1, at, at, None),
         )
         c.execute(
@@ -1051,7 +1051,7 @@ def test_live_scopes_multiple_roadmap_trees_and_controls_revoked_agents(client):
             ("tree-c", "Tree C", None),
         ):
             c.execute(
-                "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+                "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
                 (identity, title, "", 1, 0, at, at, parent),
             )
         for identity, roadmap in (
@@ -1177,11 +1177,11 @@ def test_live_scopes_to_selected_step_and_nested_subtree(client, monkeypatch):
 
     with client.app.state.db.transaction() as c:
         c.execute(
-            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
             ("road", "Main plan", "", 1, 0, at, at, None),
         )
         c.execute(
-            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
             ("sub-road", "Sub plan", "", 1, 0, at, at, "road"),
         )
         c.execute(
@@ -1310,8 +1310,8 @@ def test_live_includes_checkout_leases_and_clears_stale_participation_edges(clie
     hybrid = agent(client, "Hybrid Agent")
     part_only = agent(client, "Part Only Agent")
     with client.app.state.db.transaction() as c:
-        c.execute("INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)", ("road-a", "Road A", "", 1, 0, at, at, None))
-        c.execute("INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)", ("road-b", "Road B", "", 1, 0, at, at, None))
+        c.execute("INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)", ("road-a", "Road A", "", 1, 0, at, at, None))
+        c.execute("INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)", ("road-b", "Road B", "", 1, 0, at, at, None))
         c.execute("INSERT INTO steps VALUES(?,?,?,?,?,?,?,?,?,?,?)", ("step-a", "road-a", "Step A", "", None, 0, "doing", 1, 0, "", ""))
         c.execute("INSERT INTO steps VALUES(?,?,?,?,?,?,?,?,?,?,?)", ("step-b", "road-b", "Step B", "", None, 0, "doing", 1, 0, "", ""))
         c.execute(

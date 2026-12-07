@@ -261,6 +261,7 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/resources/{identity}/{verb}": {"POST": HUMAN},
 
     "/roadmaps": {"GET": READ, "POST": HUMAN},
+    "/roadmaps/reorder": {"POST": HUMAN},
     "/roadmaps/{identity}": {"GET": READ},
     "/roadmaps/{identity}/agents": {"GET": HUMAN},
     "/roadmaps/{identity}/attachments": {"GET": HUMAN},

@@ -203,7 +203,8 @@ def test_v40_upgrade_preserves_existing_progress_and_gates(tmp_path):
     after.pop("search_index_idx", None)
     after.pop("search_keys", None)
     expected = {
-        t: r for t, r in before.items()
+        t: ([(*row, 0) for row in r] if t == "roadmaps" else r)
+        for t, r in before.items()
         if t not in V46_DROPPED_TABLES
         and t not in {"notes", "search_index", "search_index_content", "search_index_data",
                       "search_index_docsize", "search_index_idx", "search_keys"}

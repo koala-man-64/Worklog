@@ -713,8 +713,8 @@ def test_nested_roadmaps_over_http_and_agent_proposals(client):
     child = child.json()
     detail = client.get(f"/api/v1/roadmaps/{child['id']}").json()
     assert detail["parentId"] == parent["id"]
-    assert detail["ancestors"] == [{"id": parent["id"], "title": "Platform", "archived": False}]
-    assert client.get(f"/api/v1/roadmaps/{parent['id']}").json()["children"] == [{"id": child["id"], "title": "Storage", "archived": False}]
+    assert detail["ancestors"] == [{"id": parent["id"], "title": "Platform", "archived": False, "position": 0}]
+    assert client.get(f"/api/v1/roadmaps/{parent['id']}").json()["children"] == [{"id": child["id"], "title": "Storage", "archived": False, "position": 0}]
     assert [r["parentId"] for r in client.get("/api/v1/roadmaps").json()["items"]] == [None, parent["id"]]
 
     # Placement only changes through move; a revision carrying parentId is rejected.

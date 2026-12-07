@@ -8,6 +8,7 @@
       {
         "archived": false,
         "id": "<id9>",
+        "position": 0,
         "title": "Sub-plan"
       }
     ],
@@ -61,6 +62,7 @@
         "relationship": "Reviewer"
       }
     ],
+    "position": 0,
     "questions": [
       {
         "answer": "",

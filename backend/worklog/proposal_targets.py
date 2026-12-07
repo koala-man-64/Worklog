@@ -92,9 +92,14 @@ def targets(conn: sqlite3.Connection, action: Any, payload: Any, applied: str | 
         add("roadmap", payload.get("roadmapId"))
         add("roadmap", _step_roadmap(conn, payload.get("stepId")))
     elif kind == "roadmap":
-        add("roadmap", applied if verb == "create" else payload.get("id"))
-        if verb in {"create", "move"}:
+        if verb == "reorder":
             add("roadmap", payload.get("parentId"))
+            for rid in payload.get("roadmapIds") or []:
+                add("roadmap", rid)
+        else:
+            add("roadmap", applied if verb == "create" else payload.get("id"))
+            if verb in {"create", "move"}:
+                add("roadmap", payload.get("parentId"))
     elif action == "step.create":
         add("roadmap", payload.get("roadmapId"))
     elif action in {"progress.set", "step.update", "step.split", "step.move"}:

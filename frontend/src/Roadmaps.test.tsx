@@ -906,10 +906,10 @@ it("shows where a roadmap sits, adds sub-roadmaps, and moves it", async () => {
   const calls = mockNested({
     ...roadmap(4, []),
     parentId: TOP,
-    ancestors: [{ id: TOP, title: "Platform", archived: false }],
+    ancestors: [{ id: TOP, title: "Platform", archived: false, position: 0 }],
     children: [
-      { id: CHILD, title: "Storage", archived: false },
-      { id: DEEP, title: "Retired idea", archived: true },
+      { id: CHILD, title: "Storage", archived: false, position: 0 },
+      { id: DEEP, title: "Retired idea", archived: true, position: 1 },
     ],
   });
   render(withClient(<RoadmapDetail id={ROADMAP} />));
@@ -976,6 +976,7 @@ it("keeps an archived parent selectable instead of showing the top level", async
         id: "33333333-3333-4333-8333-999999999999",
         title: "Old program",
         archived: true,
+        position: 0,
       },
     ],
   });
@@ -1065,5 +1066,50 @@ it("never shows the last roadmap's steps while another roadmap loads", async () 
     expect(
       screen.queryByRole("heading", { name: "Plan" }),
     ).not.toBeInTheDocument(),
+  );
+});
+it("reorders top-level roadmaps from the roadmaps list and sub-roadmaps from Nesting", async () => {
+  const FIRST = "44444444-4444-4444-8444-444444444441";
+  const SECOND = "44444444-4444-4444-8444-444444444442";
+  const calls = mockNested({
+    ...roadmap(4, []),
+    children: [
+      { id: FIRST, title: "Alpha child", archived: false, position: 0 },
+      { id: SECOND, title: "Beta child", archived: false, position: 1 },
+      { id: DEEP, title: "Retired child", archived: true, position: 2 },
+    ],
+  });
+  const { unmount } = render(withClient(<Roadmaps />));
+  const movePlatformDown = await screen.findByRole("button", {
+    name: "Move Platform down",
+  });
+  expect(screen.getByRole("button", { name: "Move Platform up" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Move Other down" })).toBeDisabled();
+  await userEvent.click(movePlatformDown);
+  await waitFor(() =>
+    expect(calls.at(-1)).toEqual({
+      url: "/api/v1/roadmaps/reorder",
+      method: "POST",
+      body: { parentId: null, roadmapIds: [OTHER, TOP] },
+    }),
+  );
+  unmount();
+
+  render(withClient(<RoadmapDetail id={ROADMAP} />));
+  await userEvent.click(await screen.findByRole("button", { name: "Nesting" }));
+  const nesting = screen.getByRole("dialog", { name: "Nesting" });
+  expect(within(nesting).getByText("Sub-roadmap order")).toBeInTheDocument();
+  expect(
+    within(nesting).getByRole("button", { name: "Move Alpha child up" }),
+  ).toBeDisabled();
+  await userEvent.click(
+    within(nesting).getByRole("button", { name: "Move Beta child up" }),
+  );
+  await waitFor(() =>
+    expect(calls.at(-1)).toEqual({
+      url: "/api/v1/roadmaps/reorder",
+      method: "POST",
+      body: { parentId: ROADMAP, roadmapIds: [SECOND, FIRST] },
+    }),
   );
 });

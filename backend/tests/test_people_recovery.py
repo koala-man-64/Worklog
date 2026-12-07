@@ -95,7 +95,8 @@ def test_v9_upgrade_makes_role_the_team_keeps_every_tie_and_restores(tmp_path):
         assert conn.execute("PRAGMA user_version").fetchone()[0] == migrations.SCHEMA_VERSION
         assert recovery._schema_signature(conn) == sealed.current()
         people = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM people")}
-    assert {t: rows(path, t) for t in kept} == kept
+    expected = {t: ([(*row, 0) for row in r] if t == "roadmaps" else r) for t, r in kept.items()}
+    assert {t: rows(path, t) for t in kept} == expected
     assert people["ann"] == {"id": "ann", "name": "Ann Lee", "team": "Platform", "notes": "Kafka lead", "archived": 0,
                              "revision": 1, "created_at": STAMP, "updated_at": STAMP, "title": "", "description": "",
                              "email": "", "phone": "", "chat": "", "location": ""}

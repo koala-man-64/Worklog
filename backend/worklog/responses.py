@@ -980,6 +980,7 @@ class FamilyRoadmap(Answer):
     id: str
     title: str
     archived: bool
+    position: int
 
 
 class RoadmapWorkItem(WorkItemRecord):
@@ -998,6 +999,7 @@ class Roadmap(Answer):
     title: str
     overview: str
     parentId: str | None
+    position: int
     revision: int
     archived: bool
     createdAt: str
@@ -1348,10 +1350,18 @@ class PlanRoadmap(Answer):
     title: str
     overview: str
     parentId: str | None
+    position: int
     revision: int
     archived: bool
     createdAt: str
     updatedAt: str
+
+
+class RoadmapOrder(Answer):
+    """The ordered active roadmaps under one parent (or at the top level when parentId is null)."""
+
+    parentId: str | None
+    roadmapIds: list[str]
 
 
 class RoadmapListed(PlanRoadmap):

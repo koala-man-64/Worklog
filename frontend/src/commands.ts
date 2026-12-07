@@ -322,6 +322,12 @@ export const commands = {
       "POST",
       body,
     ),
+  reorderRoadmaps: (body: Schema["RoadmapReorder"]) =>
+    request<Answer<"/api/v1/roadmaps/reorder", "post">>(
+      "/roadmaps/reorder",
+      "POST",
+      body,
+    ),
   /** Makes a saved version the roadmap's text again, as a new revision. */
   restoreRoadmap: (id: string, body: Schema["Restore"]) =>
     request<Answer<"/api/v1/roadmaps/{identity}/restore", "post">>(

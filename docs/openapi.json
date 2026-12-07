@@ -3565,6 +3565,44 @@
         }
       }
     },
+    "/api/v1/roadmaps/reorder": {
+      "post": {
+        "summary": "Roadmap Reorder",
+        "operationId": "roadmap_reorder_api_v1_roadmaps_reorder_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoadmapReorder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadmapOrder"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/roadmaps/{identity}": {
       "get": {
         "summary": "Roadmap Detail",
@@ -23073,6 +23111,10 @@
           "archived": {
             "type": "boolean",
             "title": "Archived"
+          },
+          "position": {
+            "type": "integer",
+            "title": "Position"
           }
         },
         "additionalProperties": false,
@@ -23080,7 +23122,8 @@
         "required": [
           "id",
           "title",
-          "archived"
+          "archived",
+          "position"
         ],
         "title": "FamilyRoadmap",
         "description": "A roadmap above or below another, as that one lists it."
@@ -27153,6 +27196,7 @@
               "roadmap.create",
               "roadmap.revise",
               "roadmap.move",
+              "roadmap.reorder",
               "progress.set",
               "step.update",
               "step.create",
@@ -29716,6 +29760,10 @@
             ],
             "title": "Parentid"
           },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
           "revision": {
             "type": "integer",
             "title": "Revision"
@@ -29740,6 +29788,7 @@
           "title",
           "overview",
           "parentId",
+          "position",
           "revision",
           "archived",
           "createdAt",
@@ -33401,6 +33450,10 @@
             ],
             "title": "Parentid"
           },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
           "revision": {
             "type": "integer",
             "title": "Revision"
@@ -33519,6 +33572,7 @@
           "title",
           "overview",
           "parentId",
+          "position",
           "revision",
           "archived",
           "createdAt",
@@ -33845,6 +33899,10 @@
             ],
             "title": "Parentid"
           },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
           "revision": {
             "type": "integer",
             "title": "Revision"
@@ -33883,6 +33941,7 @@
           "title",
           "overview",
           "parentId",
+          "position",
           "revision",
           "archived",
           "createdAt",
@@ -34077,6 +34136,36 @@
         ],
         "title": "RoadmapNotes"
       },
+      "RoadmapOrder": {
+        "properties": {
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentid"
+          },
+          "roadmapIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roadmapids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "parentId",
+          "roadmapIds"
+        ],
+        "title": "RoadmapOrder",
+        "description": "The ordered active roadmaps under one parent (or at the top level when parentId is null)."
+      },
       "RoadmapOutline": {
         "properties": {
           "id": {
@@ -34168,6 +34257,38 @@
         ],
         "title": "RoadmapRecord",
         "description": "A roadmap's own fields, as other records embed it."
+      },
+      "RoadmapReorder": {
+        "properties": {
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parentid"
+          },
+          "roadmapIds": {
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Roadmapids"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "roadmapIds"
+        ],
+        "title": "RoadmapReorder"
       },
       "RoadmapRevision": {
         "properties": {
@@ -35125,6 +35246,10 @@
             ],
             "title": "Parentid"
           },
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
           "revision": {
             "type": "integer",
             "title": "Revision"
@@ -35220,6 +35345,7 @@
           "title",
           "overview",
           "parentId",
+          "position",
           "revision",
           "archived",
           "createdAt",

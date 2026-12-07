@@ -23,7 +23,7 @@ def planned_graph(client):
     issued = agent(client, "Builder")
     with client.app.state.db.transaction() as c:
         c.execute(
-            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
             ("road", "Delivery", "", 1, 0, at, at, None),
         )
         c.execute(
@@ -83,7 +83,7 @@ def test_step_plans_read_only_the_steps_given_however_many(client):
     at = stamp()
     with client.app.state.db.transaction() as c:
         c.execute(
-            "INSERT INTO roadmaps VALUES(?,?,?,?,?,?,?,?)",
+            "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
             ("road", "Delivery", "", 1, 0, at, at, None),
         )
         c.execute(

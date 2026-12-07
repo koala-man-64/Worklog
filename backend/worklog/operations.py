@@ -79,6 +79,7 @@ OPERATIONS: dict[str, Spec] = {
     # A proposed revision states the whole plan, so it can't leave the steps out by accident.
     "roadmap.revise": _existing(m.RoadmapRevision, also_required=frozenset({"steps"})),
     "roadmap.move": _existing(m.RoadmapMove),
+    "roadmap.reorder": Spec(m.RoadmapReorder),
     "progress.set": _existing(m.Progress),
     # One step's text, repositories or work class, without the whole plan a revise states.
     "step.update": _existing(m.StepUpdate),

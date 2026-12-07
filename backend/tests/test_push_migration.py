@@ -76,6 +76,8 @@ def test_v35_and_populated_v36_upgrades_preserve_existing_records(tmp_path):
         elif table == "discussion_messages":
             assert [row[:-2] for row in after_rows[table]] == rows
             assert [row[-2:] for row in after_rows[table]] == [(None, 0)] * len(rows)  # unlinked (v36), not automatic (v50)
+        elif table == "roadmaps":
+            assert [row[:-1] for row in after_rows[table]] == rows
         else:
             assert after_rows[table] == rows, table
     for table in (*V36_TABLES, *V37_TABLES):
@@ -123,6 +125,8 @@ def test_v35_and_populated_v36_upgrades_preserve_existing_records(tmp_path):
             assert rows == []
         elif table == "discussion_messages":  # v50 adds the automatic flag, 0 for these
             assert upgraded_rows[table] == [(*row, 0) for row in rows]
+        elif table == "roadmaps":  # v51 adds sibling position
+            assert [row[:-1] for row in upgraded_rows[table]] == rows
         else:
             assert upgraded_rows[table] == rows, table
     assert upgraded_rows["dependencies"] == []

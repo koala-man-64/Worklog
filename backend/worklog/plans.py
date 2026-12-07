@@ -62,9 +62,15 @@ def _row(conn, identifier):
 
 def _roadmap(row):
     return {"id": row["id"], "title": row["title"], "overview": row["overview"],
-            "parentId": row["parent_id"], "revision": row["revision"],
+            "parentId": row["parent_id"], "position": row["position"], "revision": row["revision"],
             "archived": bool(row["archived"]),
             "createdAt": row["created_at"], "updatedAt": row["updated_at"]}
+
+
+def _next_roadmap_position(conn, parent_id):
+    if parent_id is None:
+        return conn.execute("SELECT COALESCE(MAX(position),-1)+1 FROM roadmaps WHERE parent_id IS NULL").fetchone()[0]
+    return conn.execute("SELECT COALESCE(MAX(position),-1)+1 FROM roadmaps WHERE parent_id=?", (parent_id,)).fetchone()[0]
 
 
 def _parent(conn, identifier, parent):
@@ -609,7 +615,7 @@ class PlanService:
         with self.db.read() as conn:
             columns = ("r.id,r.title,(SELECT count(*) FROM roadmap_questions q WHERE q.roadmap_id=r.id "
                        "AND q.status='open' AND q.archived=0) AS openQuestions") if summary else "r.*"
-            rows = conn.execute(f"SELECT {columns} FROM roadmaps r WHERE r.archived=? ORDER BY r.created_at,r.id",
+            rows = conn.execute(f"SELECT {columns} FROM roadmaps r WHERE r.archived=? ORDER BY r.position,r.created_at,r.id",
                                 (int(archived),))
             render = dict if summary else _roadmap
             items = [render(row) for row in rows]
@@ -689,10 +695,14 @@ class PlanService:
         while parent is not None and parent not in seen:
             seen.add(parent)
             row = _row(conn, parent)
-            ancestors.insert(0, {"id": row["id"], "title": row["title"], "archived": bool(row["archived"])})
+            ancestors.insert(0, {"id": row["id"], "title": row["title"], "archived": bool(row["archived"]),
+                                 "position": row["position"]})
             parent = row["parent_id"]
-        children = [{"id": r["id"], "title": r["title"], "archived": bool(r["archived"])} for r in conn.execute(
-            "SELECT id,title,archived FROM roadmaps WHERE parent_id=? ORDER BY created_at,id", (identifier,))]
+        children = [{"id": r["id"], "title": r["title"], "archived": bool(r["archived"]), "position": r["position"]}
+                    for r in conn.execute(
+                        "SELECT id,title,archived,position FROM roadmaps WHERE parent_id=? ORDER BY position,created_at,id",
+                        (identifier,),
+                    )]
         return {"ancestors": ancestors, "children": children}
 
     def version(self, identifier, number):
@@ -1090,6 +1100,55 @@ class PlanService:
         event(conn, actor, "step.move", identifier, before, after)
         return {**after, "roadmapId": row["roadmap_id"], "roadmapRevision": rm["revision"] + 1}
 
+    def _reorder_roadmaps(self, conn, actor, payload):
+        """Reorder active top-level roadmaps or active sub-roadmaps under one parent.
+
+        Leaves each roadmap's own revision untouched (K4), so open editors and waiting proposals on
+        siblings remain valid."""
+        parent_id = payload.get("parentId")
+        if parent_id is not None:
+            if not isinstance(parent_id, str):
+                raise AppError(422, "validation", "parentId must be a roadmap id or null")
+            parent = _row(conn, parent_id)
+            if parent["archived"]:
+                raise AppError(409, "conflict", "Recover the parent roadmap before reordering its sub-roadmaps")
+        if parent_id is None:
+            actual = [r[0] for r in conn.execute(
+                "SELECT id FROM roadmaps WHERE parent_id IS NULL AND archived=0 ORDER BY position,created_at,id"
+            )]
+            archived_siblings = [r[0] for r in conn.execute(
+                "SELECT id FROM roadmaps WHERE parent_id IS NULL AND archived=1 ORDER BY position,created_at,id"
+            )]
+        else:
+            actual = [r[0] for r in conn.execute(
+                "SELECT id FROM roadmaps WHERE parent_id=? AND archived=0 ORDER BY position,created_at,id",
+                (parent_id,),
+            )]
+            archived_siblings = [r[0] for r in conn.execute(
+                "SELECT id FROM roadmaps WHERE parent_id=? AND archived=1 ORDER BY position,created_at,id",
+                (parent_id,),
+            )]
+        ids = payload.get("roadmapIds")
+        if not isinstance(ids, list) or not all(isinstance(i, str) and i for i in ids):
+            raise AppError(422, "validation", "roadmapIds must be a list of roadmap IDs")
+        if len(ids) != len(set(ids)) or set(ids) != set(actual):
+            raise AppError(409, "conflict", "Order must include exactly the current active roadmaps under this parent")
+        if ids == actual:
+            return {"parentId": parent_id, "roadmapIds": list(ids)}
+        for pos, rid in enumerate(ids):
+            conn.execute("UPDATE roadmaps SET position=? WHERE id=?", (pos, rid))
+        for pos, rid in enumerate(archived_siblings, len(ids)):
+            conn.execute("UPDATE roadmaps SET position=? WHERE id=?", (pos, rid))
+        event(
+            conn,
+            actor,
+            "roadmap.reorder",
+            parent_id or "roadmaps",
+            {"parentId": parent_id, "roadmapIds": actual},
+            {"parentId": parent_id, "roadmapIds": list(ids)},
+        )
+        return {"parentId": parent_id, "roadmapIds": list(ids)}
+
     def apply(self, conn, actor, action, payload):
         if actor.get("kind") not in {"human", "agent"}:
             raise AppError(403, "forbidden", "Invalid actor")
@@ -1159,6 +1218,8 @@ class PlanService:
             return self._split_step(conn, actor, payload)
         if action == "step.move":
             return self._move_step(conn, actor, payload)
+        if action == "roadmap.reorder":
+            return self._reorder_roadmaps(conn, actor, payload)
         identifier = payload.get("id") or payload.get("roadmapId")
         if action == "roadmap.create":
             identifier = uid()
@@ -1166,9 +1227,13 @@ class PlanService:
             overview = _text(payload.get("overview"), "overview", "")
             steps = self.validate_steps(conn, identifier, payload.get("steps", []))
             parent = _parent(conn, identifier, payload.get("parentId"))
+            pos = _next_roadmap_position(conn, parent)
             stamp = now()
-            conn.execute("INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id) VALUES(?,?,?,?,?,?,?,?)",
-                         (identifier, title, overview, 1, 0, stamp, stamp, parent))
+            conn.execute(
+                "INSERT INTO roadmaps(id,title,overview,revision,archived,created_at,updated_at,parent_id,position) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
+                (identifier, title, overview, 1, 0, stamp, stamp, parent, pos),
+            )
             note = "Created"
         else:
             row = _row(conn, identifier)
@@ -1193,8 +1258,9 @@ class PlanService:
             if action == "roadmap.move":
                 # Placement is not plan content: no version is recorded and restores keep it.
                 parent = _parent(conn, identifier, payload.get("parentId"))
-                conn.execute("UPDATE roadmaps SET parent_id=?,revision=revision+1,updated_at=? WHERE id=?",
-                             (parent, now(), identifier))
+                pos = _next_roadmap_position(conn, parent) if parent != row["parent_id"] else row["position"]
+                conn.execute("UPDATE roadmaps SET parent_id=?,position=?,revision=revision+1,updated_at=? WHERE id=?",
+                             (parent, pos, now(), identifier))
                 result = self._detail(conn, identifier)
                 event(conn, actor, action, identifier, fields(before), fields(result))
                 return result
