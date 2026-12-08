@@ -6,7 +6,7 @@ restores.
 
 ## Upgrade
 
-Keep the previous checkout and its dependencies available for rollback. Stop Worklog, make and [verify a manual backup](#verify-a-backup) with the installed version, run `Setup.ps1` in the new checkout, then start and check Worklog. Use the same data directory and port throughout. On first startup, v51 takes an automatic pre-migration snapshot and upgrades a supported v1 through v50 database in one transaction.
+Keep the previous checkout and its dependencies available for rollback. Stop Worklog, make and [verify a manual backup](#verify-a-backup) with the installed version, run `Setup.ps1` in the new checkout, then start and check Worklog. Use the same data directory and port throughout. On first startup, v52 takes an automatic pre-migration snapshot and upgrades a supported v1 through v51 database in one transaction.
 
 `./scripts/Run.ps1` does the stop, backup, setup, and start in one step from a checkout with Worklog already installed. It checks shared dependencies and serving ownership before stopping Worklog. Use the manual sequence to compare the backup hash before starting the upgrade. To intentionally change serving checkouts, use `./scripts/Worklog.ps1 start -Force` in the manual sequence or `./scripts/Run.ps1 -Force` with an existing installation. Both record the new serving checkout for the same data directory.
 
@@ -31,6 +31,7 @@ Keep the path and the original SHA-256 from the backup receipt. `./scripts/Workl
 
 ## What each version changes
 
+- **Version 52** restores Reminders. A database upgrading directly from v20 through v26 keeps its reminder records and search entries. For databases already upgraded to v27 through v51, the restored table starts empty.
 - **Version 51** adds sibling ordering to roadmaps and sub-roadmaps (`position` on `roadmaps`). Existing roadmaps keep their prior `(created_at, id)` order within each parent, and reordering leaves each roadmap's own revision untouched.
 - **Version 50** marks the discussion messages Worklog writes itself, such as the notices to a proposal's agent, as automatic (`automatic` on `discussion_messages`). The upgrade marks the opening message of each earlier notice thread, those titled "Plan changed — re-review proposal:" or "Proposal returned to draft:" whose first message the person posted and starts "Proposal **".
 - **Version 49** lets a proposal keep the reason the person gave for returning it to draft or rejecting it (`decision_reason` on `proposals`). Every existing proposal starts without one.

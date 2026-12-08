@@ -1,3 +1,4 @@
+import { TodayReminders } from "./RecordReminders";
 import { useEffect, useState, type ReactNode } from "react";
 import { contextStorageKey, request, getDataContext } from "./api";
 import { commands } from "./commands";
@@ -360,6 +361,7 @@ export function Today({
         </label>
       </header>
       <WaitingLine />
+      <TodayReminders date={date} today={today} />
       <CreateItem day={date} onAdded={(item) => setRevealing(item.id)} />
       <ErrorMessage error={day.error || action.error || rescheduleError} />
       {data && (

@@ -1,3 +1,4 @@
+import { RecordReminders } from "./RecordReminders";
 import {
   Fragment,
   useEffect,
@@ -1143,6 +1144,11 @@ export function RoadmapDetail({
   );
   const statusView = (
     <>
+      <RecordReminders
+        targetType="roadmap"
+        targetId={id}
+        archived={!!road.archived}
+      />
       <RoadmapDeliverablesSummary roadmapId={id} />
       <ErrorMessage error={blockerQuery.error} />
       <RoadmapOpenBlockers items={blockerRead?.items ?? []} />

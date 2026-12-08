@@ -195,7 +195,9 @@ function serve(
     // The list also asks what runs untracked.
     const body = url.includes("/claude-sessions")
       ? { items: running }
-      : respond(url);
+      : url.includes("/api/v1/reminders?")
+        ? { items: [], total: 0, limit: 50, offset: 0 }
+        : respond(url);
     return new Response(JSON.stringify(body), { status: 200 });
   });
   render(

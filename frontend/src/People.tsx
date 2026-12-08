@@ -16,6 +16,7 @@ import type {
   Roadmap,
 } from "./apiTypes";
 import { Icon } from "./icons";
+import { RecordReminders } from "./RecordReminders";
 
 type TargetType = "item" | "roadmap" | "repository";
 
@@ -495,6 +496,11 @@ export function PersonDetailView({ id }: { id: string }) {
           </div>
         )}
       </section>
+      <RecordReminders
+        targetType="person"
+        targetId={id}
+        archived={!!person.archived}
+      />
       <ChangeHistory id={person.id} />
     </>
   );

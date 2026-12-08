@@ -4,6 +4,7 @@ import "./styles/work.css";
 import "./styles/pull-requests.css";
 import "./styles/roadmaps.css";
 import "./styles/people.css";
+import "./styles/reminders.css";
 import "./styles/resources.css";
 import "./styles/agents.css";
 import "./styles/live.css";

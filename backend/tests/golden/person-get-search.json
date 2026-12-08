@@ -32,13 +32,22 @@
         "id": "<id5>",
         "ownerId": "<id5>",
         "routeId": "<id5>",
+        "routeType": "reminders",
+        "snippet": "",
+        "title": "Check the parser",
+        "type": "reminder"
+      },
+      {
+        "id": "<id6>",
+        "ownerId": "<id6>",
+        "routeId": "<id6>",
         "routeType": "work",
         "snippet": "Parse the plan",
         "title": "Parser",
         "type": "item"
       },
       {
-        "id": "<id6>",
+        "id": "<id7>",
         "ownerId": "<id1>",
         "routeId": "<id1>",
         "routeType": "discussions",
@@ -47,7 +56,7 @@
         "type": "discussion_message"
       },
       {
-        "id": "<id7>",
+        "id": "<id8>",
         "ownerId": "<id1>",
         "routeId": "<id1>",
         "routeType": "discussions",
@@ -56,7 +65,7 @@
         "type": "discussion_message"
       },
       {
-        "id": "<id8>",
+        "id": "<id9>",
         "ownerId": "<id1>",
         "routeId": "<id1>",
         "routeType": "discussions",
@@ -65,16 +74,16 @@
         "type": "discussion_message"
       },
       {
-        "id": "<id9>",
-        "ownerId": "<id9>",
-        "routeId": "<id9>",
+        "id": "<id10>",
+        "ownerId": "<id10>",
+        "routeId": "<id10>",
         "routeType": "tickets",
         "snippet": "bug parser",
         "title": "T-1 Crash on save",
         "type": "ticket"
       },
       {
-        "id": "<id10>",
+        "id": "<id11>",
         "ownerId": "<id1>",
         "routeId": "<id1>",
         "routeType": "discussions",
@@ -83,7 +92,7 @@
         "type": "discussion_message"
       }
     ],
-    "total": 9
+    "total": 10
   },
   "status": 200
 }

@@ -30,7 +30,7 @@ DAY = "2026-11-04"
 
 def to_v25(path):
     """Take a current database back to v25 the documented way: to version 26 first."""
-    from test_reminder_removal import to_v26
+    from test_reminder_restoration import to_v26
 
     to_v26(path)
     with closing(sqlite3.connect(path)) as conn:

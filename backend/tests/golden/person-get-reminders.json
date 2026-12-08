@@ -1,0 +1,36 @@
+{
+  "body": {
+    "items": [
+      {
+        "archived": false,
+        "author": {
+          "avatar": null,
+          "id": "local-user",
+          "kind": "human",
+          "label": "You"
+        },
+        "createdAt": "<time.ffffff+hh:mm>",
+        "date": "<today>",
+        "doneAt": null,
+        "due": true,
+        "id": "<id1>",
+        "overdue": false,
+        "revision": 1,
+        "state": "open",
+        "target": {
+          "archived": false,
+          "id": "<id2>",
+          "title": "Parser",
+          "type": "item"
+        },
+        "time": null,
+        "title": "Check the parser",
+        "updatedAt": "<time.ffffff+hh:mm>"
+      }
+    ],
+    "limit": 50,
+    "offset": 0,
+    "total": 1
+  },
+  "status": 200
+}

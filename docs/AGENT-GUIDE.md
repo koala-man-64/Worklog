@@ -38,6 +38,7 @@ $env:WORKLOG_AGENT_TOKEN = [Environment]::GetEnvironmentVariable('WORKLOG_AGENT_
 | Surface | Direct as `--as NAME` | Via proposal on Review | Person only |
 |---|---|---|---|
 | Routine bookkeeping | `step progress`, `step update`, `note add/update`, `question ask`, `blocker report/resolve/reopen`, `github add`, `link add`, `item update`, day entry upsert | Optional (still supported) | Archive / recover records, rank work items, answer questions |
+| Reminders | `reminders list/show/add/update/done/reopen` | | Archive and recover |
 | Coordination & issues | `leases`, `runs`, `participation`, `updates`, `chats track/start`, `discussions`, `tickets`, `dependencies report/confirm/archive`, `repositories ensure`, `overlaps`, `owners`, `inbox`, `push` | `ticket.create/update`, `repository.create` (if registration is off) | Slot policies, lock/unlock base, confirm/merge repos, reassign roles, pin/archive threads |
 | Structural & governance | Read-only (`roadmap`, `step`, `deliverables`, `todo-lists`, `resources`, `context`, `search`) | `roadmap.create/revise/move`, `step.create/split/move`, `decision.*`, `deliverable.*`, `todo_list.*`, `todo_item.*`, `item.create`, `person.*`, `resource.*`, `attachment.create`, `repository.update`, `dependency.create` | Approve/reject proposals, Settings, backups/export, transcripts, Live, Agents, step session launches |
 

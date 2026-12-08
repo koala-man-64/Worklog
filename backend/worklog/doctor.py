@@ -1,7 +1,7 @@
 """Read-only checks of what the schema does not enforce: `worklog doctor` (consolidation step 4.4, B-09).
 
 Startup and restore check SQLite's integrity, foreign keys and the exact schema. Some references the
-schema cannot state: a supporting record names its owner by type and id; tags, person links and
+schema cannot state: a supporting record names its owner by type and id; tags, reminders, person links and
 applied proposals name records of many kinds; a step names its parent;
 and search_keys names the search_index row of each record, with nothing in the schema tying them
 (from the review of #96).
@@ -36,7 +36,7 @@ EXAMPLES = 5
 TABLES = {"item": "work_items", "roadmap": "roadmaps", "step": "steps", "repository": "repositories",
           "agent": "communication_agents", "deliverable": "deliverables",
           "person": "people", "resource": "resources", "proposal": "proposals", "ticket": "tickets",
-          "question": "roadmap_questions", "decision": "roadmap_decisions"}
+          "question": "roadmap_questions", "decision": "roadmap_decisions", "chat": "agent_chats"}
 # What names a record by type and id, with the types each takes: those its CHECK allows (since v23,
 # notes and attachments have one too) but for the RETIRED ones, which test_doctor.py keeps equal.
 REFERENCES = [
@@ -49,6 +49,7 @@ REFERENCES = [
     ("dependencies", "dependent_type", "dependent_id", ("repository", "step", "item", "ticket", "agent")),
     ("dependencies", "prerequisite_type", "prerequisite_id", ("repository", "step", "item", "ticket", "agent")),
     ("dependencies", "context_type", "context_id", ("repository", "step", "item", "ticket")),
+    ("reminders", "target_type", "target_id", ("item", "ticket", "roadmap", "person", "repository", "chat")),
     ("person_links", "target_type", "target_id", ("item", "roadmap", "repository")),
     ("discussion_contexts", "context_type", "context_id",
      ("item", "roadmap", "step", "repository", "ticket", "person", "resource", "question", "decision")),
@@ -62,7 +63,7 @@ RETIRED = {"discussion_contexts": ("release",)}
 SEARCHED = {"item": "work_items", "step": "steps", "roadmap": "roadmaps", "note": "notes", "attachment": "attachments",
             "link": "web_links", "chat": "agent_chats", "github": "github_refs", "question": "roadmap_questions",
             "decision": "roadmap_decisions", "person": "people", "ticket": "tickets", "ticket_comment": "ticket_comments",
-            "discussion": "discussions", "discussion_message": "discussion_messages", "resource": "resources"}
+            "discussion": "discussions", "discussion_message": "discussion_messages", "resource": "resources", "reminder": "reminders"}
 
 
 def doctor_database(db_path: Path | str) -> dict[str, Any]:

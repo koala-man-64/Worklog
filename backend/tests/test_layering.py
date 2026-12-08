@@ -26,7 +26,7 @@ ORDER = [
     # Roadmaps, then the database, which opens, upgrades and validates the file.
     "plans", "push_signal", "db",
     # Records that stand on their own, and the agent identities that discussions and chats share.
-    "resources", "tickets", "discussions", "push",
+    "resources", "tickets", "reminders", "discussions", "push",
     # Reusable slot worktrees and bounded repository checkout leases.
     "windows_file_time", "caller_cleanliness", "slot_worktrees", "worktree_claims", "claude_settings", "leases",
     # Agent runs and participations with the repository catalog, dispatch, then agent registration.
@@ -41,7 +41,7 @@ ORDER = [
     # HTTP: the routes of each domain, the request guard in front of them all, the usage counts kept
     # inside it, and the app.
     "coordination_api", "lease_api", "dispatch_api", "dependency_api", "blocker_api", "discussion_api", "registry_api",
-    "resource_api", "ticket_api", "deliverable_api", "todo_api", "session_api", "live_api", "push_api", "guard", "usage", "app",
+    "resource_api", "ticket_api", "reminder_api", "deliverable_api", "todo_api", "session_api", "live_api", "push_api", "guard", "usage", "app",
     # The command line.
     "push_notice", "push_providers", "push_channel", "push_cli", "local_sessions", "boards_azure", "cli",
 ]

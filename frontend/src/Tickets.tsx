@@ -1,3 +1,4 @@
+import { RecordReminders } from "./RecordReminders";
 import { useEffect, useState } from "react";
 import { contextStorageKey } from "./api";
 import { commands } from "./commands";
@@ -609,6 +610,12 @@ function TicketView({ id, comment }: { id: string; comment?: string }) {
         commentsOffset={commentsOffset}
         onCommentsOffset={setCommentsOffset}
         revealed={revealed}
+      />
+      <RecordReminders
+        targetType="ticket"
+        targetId={ticket.id}
+        archived={ticket.archived}
+        heading="h2"
       />
       <ChangeHistory id={ticket.id} changes={ticket.history.length} />
     </>

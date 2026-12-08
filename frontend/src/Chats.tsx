@@ -1,3 +1,4 @@
+import { RecordReminders } from "./RecordReminders";
 import {
   memo,
   useEffect,
@@ -665,6 +666,12 @@ export function ChatHistory({
           </div>
         )}
       </div>
+      <RecordReminders
+        targetType="chat"
+        targetId={chat.id}
+        archived={!!chat.archived}
+        heading="h2"
+      />
       <ErrorMessage error={transcript.error} />
       {transcript.isPending ? (
         <p>Reading the transcript…</p>

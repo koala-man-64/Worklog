@@ -39,6 +39,7 @@ The sidebar groups these pages into four sections, in this order:
 | Plan | Today | Plan a day and record what you worked on |
 | Plan | Work | Every work item, the backlog, and each item's page |
 | Plan | Tickets | Issues you and your agents file, work and close |
+| Plan | Reminders | Set, snooze and complete dated reminders |
 | Plan | Roadmaps | Bigger efforts broken into steps, with versions |
 | Directory | Repositories | The code repositories you and your agents work in |
 | Directory | People | Who you work with and how to reach them, tied to work, roadmaps and repositories |
@@ -570,6 +571,12 @@ The people involved in your work.
 - **A person's page** has "Name", "Title", "Team", "Email", "Phone", "Chat", "Location or time zone", "Description" and "Notes (Markdown)". Below them come the work items, roadmaps and repositories they are tied to, each with a role and "Unlink", with "Tie work item", "Tie roadmap" and "Tie repository", then "Activity history".
 
 See [Keep people and tie them to work](#keep-people-and-tie-them-to-work).
+
+### Reminders
+
+Open **Reminders** in the sidebar to set an all-day reminder or choose a time in the Worklog timezone. Use **Add reminder** on a work item, ticket, roadmap's Status view, person, repository or tracked chat to link the reminder to that record.
+
+**Today** shows open reminders due by the end of today, including overdue ones. When you select another day, it shows reminders for that date. The sidebar count shows how many are due now. Open a reminder to edit its date and time, snooze it, mark it done or reopen it. Agents can set and update reminders, and Worklog shows who set them. You can archive and recover them on the Reminders page.
 
 ### Resources
 
