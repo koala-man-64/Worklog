@@ -1,0 +1,30 @@
+{
+  "body": {
+    "archived": false,
+    "author": {
+      "avatar": null,
+      "id": "local-user",
+      "kind": "human",
+      "label": "You"
+    },
+    "createdAt": "<time.ffffff+hh:mm>",
+    "date": "<today>",
+    "doneAt": null,
+    "due": true,
+    "id": "<id1>",
+    "notes": "",
+    "overdue": false,
+    "revision": 1,
+    "state": "open",
+    "target": {
+      "archived": false,
+      "id": "<id2>",
+      "title": "Parser",
+      "type": "item"
+    },
+    "time": null,
+    "title": "Check the parser",
+    "updatedAt": "<time.ffffff+hh:mm>"
+  },
+  "status": 200
+}

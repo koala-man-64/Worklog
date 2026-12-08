@@ -98,6 +98,7 @@ from .registration import (
     revoke_registered,
 )
 from .registry_api import install_registry_routes
+from .reminder_api import install_reminder_routes
 from .resource_api import install_resource_routes
 from .resources import ResourceService
 from .search import SearchType, global_search
@@ -1243,6 +1244,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     install_coordination_routes(app, db, mutate)
     install_dependency_routes(app, db, mutate)
     install_ticket_routes(app, db, mutate)
+    install_reminder_routes(app, db, mutate)
     install_resource_routes(app, db, mutate)
     install_discussion_routes(app, db, discussion_mutate)
     install_registration_routes(app, db, support.continue_chats)

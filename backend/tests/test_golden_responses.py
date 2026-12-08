@@ -204,6 +204,9 @@ class World:
         ticket = self.write(p, "POST", "/tickets", {"title": "Crash on save"})
         ids["ticket"] = ticket["id"]
         ids["ticketRef"] = ticket.get("key") or f"T-{ticket['number']}"
+        ids["reminder"] = self.write(p, "POST", "/reminders", {
+            "title": "Check the parser", "date": today, "targetType": "item", "targetId": item["id"],
+        })["id"]
         discussion = self.write(p, "POST", "/discussions", {"title": "Parser", "text": "Where do we start?",
                                                             "contexts": [{"type": "item", "id": item["id"]}]})
         ids["discussion"] = discussion["discussion"]["id"]
@@ -332,7 +335,7 @@ def concrete(template: str, ids: dict[str, str], today: str) -> str:
                  ("/attachments/", "attachment"), ("/roadmaps/", "roadmap"),
                  ("/deliverables/", "deliverable"), ("/steps/", "step"), ("/questions/", "question"), ("/decisions/", "decision"),
                  ("/github/", "github"), ("/chats/", "chat"), ("/people/", "person"), ("/resources/", "resource"),
-                 ("/repositories/", "repository"),
+                 ("/repositories/", "repository"), ("/reminders/", "reminder"),
                  ("/dependencies/roadmaps/", "roadmap"), ("/dependencies/", "dependency"),
                  ("/blockers/", "blocker"), ("/todo-lists/", "todo_list"), ("/todo-items/", "todo_item"),
                  ("/approvals/", "approval"), ("/discussions/messages/", "message"),

@@ -118,6 +118,19 @@ For `discussions request-approval`, supply `{"title":"Request title","scope":"Ex
 
 Use the ID from the result to link the person to `http://127.0.0.1:8877/#approvals/APPROVAL_ID`. Read the choice at `GET /api/v1/approvals/APPROVAL_ID`. Wait for the person's stored decision before relying on authorization.
 
+### Reminders
+
+Use the person's Worklog timezone for `--on YYYY-MM-DD` and `--at HH:MM`. Omitting the time when adding a reminder makes it all-day. You can name one record with `--item`, `--ticket`, `--roadmap`, `--person`, `--repository` or `--chat`. For `--chat`, use the Worklog record ID.
+
+```powershell
+worklog agent --as NAME reminders list --state due --ticket T-12
+worklog agent --as NAME reminders add --title 'Review the release notes' --on 2026-12-09 --at 09:00 --ticket T-12 --request-id reminder-release-notes
+worklog agent --as NAME reminders show REMINDER_ID
+worklog agent --as NAME reminders update REMINDER_ID --revision 1 --on 2026-12-10 --all-day
+worklog agent --as NAME reminders done REMINDER_ID --revision 2
+worklog agent --as NAME reminders reopen REMINDER_ID --revision 3
+```
+
 ## 2. Proposal operations
 
 A proposal JSON file contains `{title, rationale, operations, supersedesId?}`. Use `@name` as `id` on create operations to reference the newly created record in later operations of the same proposal.

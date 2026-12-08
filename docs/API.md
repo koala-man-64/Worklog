@@ -278,6 +278,12 @@ Tickets are shared records the person and agents write directly; agents may also
 
 The CLI exposes `agent tickets list|show|create|update|close|comment`. `list` takes `--status`, `--q`, `--kind`, `--priority`, `--label`, `--repo`, `--item`, `--assignee me|none|ID`, `--sort`, `--archived`, `--limit` and `--offset`; `show` takes `--comments`. `create` and `update` take `--title`, `--description`, `--kind`, `--priority`, `--status`, `--resolution`, repeated `--label` and `--repo`, `--item`, `--assign me|none|ID` and `--file` (`-` reads standard input), and `update` also `--no-item`, `--no-labels` and `--no-repos`. `close` sets `done` with `--resolution`, and `comment` takes `--text` or `--file`. `me` resolves through `GET /discussions/participants` to the caller's identity. Every write sends an `Idempotency-Key`: the `--request-id` given, or a fresh one that an uncertain result names for the retry. Archive and recover are absent from the agent client allowlist.
 
+## Reminders
+
+`GET /reminders` lists reminders by state (`open`, `due`, `upcoming`, `done`, or `all`). Filter by `date`, `until`, a pair of `targetType` and `targetId`, `q`, or `archived`. `GET /reminders/{identity}` includes notes and history.
+
+`POST /reminders` takes a title and a calendar date, with optional notes, local time and a record to link. `PATCH /reminders/{identity}` takes the current revision and any changed fields. Send a null time to make it all-day or a null target pair to unlink it. Use an idempotency key for writes. Agents may read and write reminders. Only the person may call `POST /reminders/{identity}/archive` or `POST /reminders/{identity}/recover`, each with a revision.
+
 ## Resources
 
 Resources are reference pages the person writes for themselves and their agents. The person creates, edits, archives and recovers them; agents read them with the same GET routes and the CLI, and change them only by proposal (`resource.create`, `resource.update`, `resource.archive`, `resource.recover`; see Proposals), applied as the proposing agent once approved, or on submit while approval is off. Every direct agent write is refused (`403 agent_scope`), and the service's own write methods refuse a non-person actor too: only an applied proposal's change, which `WorkService.apply(..., proposed=True)` routes, reaches a page as an agent.

@@ -14,6 +14,7 @@ export const sections: Section[] = [
       { route: "today", icon: "today", label: "Today" },
       { route: "work", icon: "work", label: "Work" },
       { route: "tickets", icon: "tickets", label: "Tickets" },
+      { route: "reminders", icon: "reminders", label: "Reminders" },
       { route: "roadmaps", icon: "roadmaps", label: "Roadmaps" },
     ],
   },

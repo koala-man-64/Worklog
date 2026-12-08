@@ -529,8 +529,15 @@ class Resource(ResourcePage):
     attachments: list[Attachment]
 
 
+class ReminderTarget(Answer):
+    type: Literal["item", "ticket", "roadmap", "person", "repository", "chat"]
+    id: str
+    title: str
+    archived: bool
+
+
 class Author(Answer):
-    """Who wrote a ticket or a ticket's comment, as written then, with the avatar their agent identity
+    """Who wrote a reminder, a ticket or a ticket's comment, as written then, with the avatar their agent identity
     has now."""
 
     id: str
@@ -1321,6 +1328,44 @@ class People(Answer):
 
 class Resources(Answer):
     items: list[ResourceListed]
+    total: int
+    limit: int
+    offset: int
+
+
+class ReminderListed(Answer):
+    """A reminder as lists show it, without its notes or history."""
+
+    id: str
+    title: str
+    date: str
+    time: str | None
+    state: Literal["open", "done"]
+    due: bool
+    overdue: bool
+    target: ReminderTarget | None
+    author: Author
+    archived: bool
+    revision: int
+    createdAt: str
+    updatedAt: str
+    doneAt: str | None
+
+
+class ReminderRecord(ReminderListed):
+    """A reminder with its notes, as its commands return it."""
+
+    notes: str
+
+
+class Reminder(ReminderRecord):
+    """A reminder with its notes and history, as its own read returns it."""
+
+    history: list[Change]
+
+
+class Reminders(Answer):
+    items: list[ReminderListed]
     total: int
     limit: int
     offset: int
@@ -3048,12 +3093,12 @@ class Transcript(TranscriptSummary):
 class SearchResult(Answer):
     id: str
     type: Literal["item", "step", "roadmap", "note", "attachment", "link", "chat", "github", "question", "decision",
-                  "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource"]
+                  "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource", "reminder"]
     title: str
     snippet: str
     ownerId: str
     # The page a result opens on, and the record that page shows; null if that record is missing.
-    routeType: Literal["resources", "discussions", "tickets", "work", "people", "repositories", "roadmaps"]
+    routeType: Literal["resources", "reminders", "discussions", "tickets", "work", "people", "repositories", "roadmaps"]
     routeId: str | None
 
 

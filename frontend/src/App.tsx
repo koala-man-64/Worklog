@@ -23,6 +23,7 @@ import {
 } from "./RoadmapNav";
 import { Repositories } from "./Repositories";
 import { PullRequests } from "./PullRequests";
+import { Reminders, RemindersLink } from "./Reminders";
 import { Tickets } from "./Tickets";
 import { People } from "./People";
 import { Resources } from "./Resources";
@@ -219,6 +220,11 @@ export default function App() {
                           />
                         </button>
                       </div>
+                    ) : route === "reminders" && session.data ? (
+                      <RemindersLink
+                        key={session.data.dataId}
+                        current={page === route}
+                      />
                     ) : route === "review" && session.data ? (
                       <ReviewLink
                         current={current(route)}
@@ -298,6 +304,8 @@ export default function App() {
             <Work key={id ?? "list"} selected={id} />
           ) : page === "tickets" ? (
             <Tickets key={id ?? "list"} selected={id} comment={sub} />
+          ) : page === "reminders" ? (
+            <Reminders selected={id} />
           ) : page === "roadmaps" ? (
             <Roadmaps key={id ?? "list"} selected={id} step={sub} chat={part} />
           ) : page === "repositories" ? (

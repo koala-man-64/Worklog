@@ -1,3 +1,4 @@
+import { RecordReminders } from "./RecordReminders";
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { request, getDataContext } from "./api";
@@ -710,6 +711,11 @@ export function ItemDetail({ id }: { id: string }) {
         ]}
       />
       <AppliedProposals path={"/work-items/" + id} noun="work item" />
+      <RecordReminders
+        targetType="item"
+        targetId={id}
+        archived={!!item.archived}
+      />
       <ChangeHistory id={item.id} />
     </>
   );

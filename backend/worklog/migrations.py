@@ -15,11 +15,11 @@ import sqlite3
 from .common import now, setting, today, uid
 from .schema import APPROVALS_SCHEMA
 
-SCHEMA_VERSION = 51
+SCHEMA_VERSION = 52
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
                                  24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-                                 48, 49, 50})
+                                 48, 49, 50, 51})
 
 # v46: the Azure Boards state last read for a linked work item. The table starts empty.
 BOARDS_STATES_SCHEMA = """
@@ -962,16 +962,6 @@ def drop_tasks(conn: sqlite3.Connection) -> None:
     conn.execute("DROP TABLE IF EXISTS tasks")  # and its index
 
 
-def drop_reminders(conn: sqlite3.Connection) -> None:
-    """Drop Reminders (v27, step 0.4 of docs/ROADMAPS-RETHINK.md): the reminders table, its indexes,
-    every reminder in it and their rows in the search index, which global search would otherwise
-    still find. The records a reminder named stay, and so do the events a reminder wrote. Nothing
-    references reminders. The pre-migration backup keeps the table as it was."""
-    conn.execute("DELETE FROM search_index WHERE type='reminder'")
-    conn.execute("DELETE FROM search_keys WHERE type='reminder'")
-    conn.execute("DROP TABLE IF EXISTS reminders")  # and its indexes
-
-
 def drop_releases(conn: sqlite3.Connection) -> None:
     """Drop Releases (v28, step 0.5 of docs/ROADMAPS-RETHINK.md): the releases, release_contents and
     release_checks tables with their indexes and every row in them, the search rows of releases and
@@ -1166,8 +1156,6 @@ def upgrade(conn: sqlite3.Connection) -> None:
         drop_plan_imports(conn)
     if version < 26:
         drop_tasks(conn)
-    if version < 27:
-        drop_reminders(conn)
     if version < 28:
         drop_releases(conn)
     if version < 29:
@@ -1234,6 +1222,9 @@ def upgrade(conn: sqlite3.Connection) -> None:
             pos = positions.get(parent_id, 0)
             conn.execute("UPDATE roadmaps SET position=? WHERE id=?", (pos, row[0]))
             positions[parent_id] = pos + 1
+    # v27 through v51 shipped without the table. Earlier databases keep their reminders and search rows.
+    if 27 <= version < 52:
+        execute_schema(conn, REMINDER_SCHEMA)
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 

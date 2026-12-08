@@ -1,3 +1,4 @@
+import { RecordReminders } from "./RecordReminders";
 import { useState } from "react";
 import { useData, useWrites } from "./hooks";
 import { DependenciesPanel } from "./Dependencies";
@@ -561,6 +562,15 @@ function RepositoryDetail({ id }: { id: string }) {
         />
       )}
       {!repo.mergedInto && <RepositoryFiles repo={repo} />}
+      {/* A merge moves its reminders to the record that answers for this one, too. */}
+      {!repo.mergedInto && (
+        <RecordReminders
+          targetType="repository"
+          targetId={repo.id}
+          archived={repo.archived}
+          heading="h2"
+        />
+      )}
       <Coordination repositoryId={id} />
     </>
   );
