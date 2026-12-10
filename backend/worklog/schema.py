@@ -278,3 +278,11 @@ CREATE INDEX discussion_approvals_thread ON discussion_approvals(discussion_id,r
 """
 
 BASELINE += APPROVALS_SCHEMA
+
+# A roadmap's risks, each optionally on one of its steps (v53).
+RISK_SCHEMA = """
+CREATE TABLE roadmap_risks(id TEXT PRIMARY KEY,roadmap_id TEXT NOT NULL REFERENCES roadmaps(id),step_id TEXT REFERENCES steps(id),title TEXT NOT NULL,details TEXT NOT NULL DEFAULT '',mitigation TEXT NOT NULL DEFAULT '',severity TEXT NOT NULL DEFAULT 'medium' CHECK(severity IN('low','medium','high')),status TEXT NOT NULL DEFAULT 'open' CHECK(status IN('open','mitigated','accepted','occurred')),archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)),revision INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,updated_at TEXT NOT NULL);
+CREATE INDEX roadmap_risks_roadmap ON roadmap_risks(roadmap_id,archived);
+"""
+
+BASELINE += RISK_SCHEMA

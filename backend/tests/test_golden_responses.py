@@ -182,6 +182,9 @@ class World:
         ids["question"] = self.write(p, "POST", "/questions", {"roadmapId": roadmap["id"], "title": "Which parser?"})["id"]
         ids["decision"] = self.write(p, "POST", "/decisions", {"roadmapId": roadmap["id"], "title": "Use the HTML one",
                                                                "decidedDate": "2026-01-05"})["id"]
+        ids["risk"] = self.write(p, "POST", "/risks", {"roadmapId": roadmap["id"], "title": "Parser breaks on tables",
+                                                       "severity": "high", "stepId": child,
+                                                       "mitigation": "Pin a fixture"})["id"]
         ids["github"] = self.write(p, "POST", "/github", {"ownerType": "item", "ownerId": item["id"], "kind": "pr",
                                                           "url": "https://github.com/example/repo/pull/1"})["id"]
         ids["chat"] = self.write(p, "POST", "/chats", {"ownerType": "item", "ownerId": item["id"], "chatId": "chat-1",
@@ -334,6 +337,7 @@ def concrete(template: str, ids: dict[str, str], today: str) -> str:
     by_prefix = [("/work-items/", "item"), ("/notes/", "note"), ("/links/", "link"),
                  ("/attachments/", "attachment"), ("/roadmaps/", "roadmap"),
                  ("/deliverables/", "deliverable"), ("/steps/", "step"), ("/questions/", "question"), ("/decisions/", "decision"),
+                 ("/risks/", "risk"),
                  ("/github/", "github"), ("/chats/", "chat"), ("/people/", "person"), ("/resources/", "resource"),
                  ("/repositories/", "repository"), ("/reminders/", "reminder"),
                  ("/dependencies/roadmaps/", "roadmap"), ("/dependencies/", "dependency"),
@@ -438,6 +442,7 @@ def test_proposal_current_reads_each_existing_target_family(tmp_path):
         "github.update": ("github", {}, "github"),
         "question.update": ("question", {}, "question"),
         "decision.update": ("decision", {}, "decision"),
+        "risk.update": ("risk", {}, "risk"),
         "resource.update": ("resource", {}, "resource"),
         "ticket.update": ("ticket", {}, "ticket"),
     }

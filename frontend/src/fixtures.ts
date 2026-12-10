@@ -35,6 +35,7 @@ export const aRoadmap = (fields: Fields<Roadmap>): Roadmap => ({
   github: [],
   questions: [],
   decisions: [],
+  risks: [],
   ancestors: [],
   children: [],
   workItems: [],

@@ -125,5 +125,6 @@ def test_the_upgrade_from_v51_starts_with_an_empty_table(tmp_path):
     version, signature, after = contents(database)
     assert (version, signature) == (migrations.SCHEMA_VERSION, sealed.current())
     assert after.pop("reminders") == []
+    assert after.pop("roadmap_risks") == []
     assert after == before
     recovery.validate_database(database)

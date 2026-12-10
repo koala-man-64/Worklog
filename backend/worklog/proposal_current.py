@@ -26,6 +26,7 @@ SUPPORT_TABLES = {
     "github": "github_refs",
     "question": "roadmap_questions",
     "decision": "roadmap_decisions",
+    "risk": "roadmap_risks",
 }
 RECORD_KINDS = frozenset({
     *SUPPORT_TABLES, "blocker", "deliverable", "dependency", "item",
@@ -98,7 +99,7 @@ def _target_kind(action: str) -> str:
 
 
 def _related(action: str, payload: dict, target: dict | None) -> Iterable[tuple[str, Any]]:
-    if action in {"step.create", "deliverable.create", "question.create", "decision.create", "todo_list.create"}:
+    if action in {"step.create", "deliverable.create", "question.create", "decision.create", "risk.create", "todo_list.create"}:
         yield "roadmap", payload.get("roadmapId")
     elif action == "todo_list.update" and target is not None:
         yield "roadmap", target.get("roadmapId")

@@ -532,6 +532,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     @app.get("/api/v1/github/{identity}", response_model=out.GithubReference)
     @app.get("/api/v1/questions/{identity}", response_model=out.Question)
     @app.get("/api/v1/decisions/{identity}", response_model=out.Decision)
+    @app.get("/api/v1/risks/{identity}", response_model=out.Risk)
     def supporting_detail(identity: str, request: Request) -> dict:
         resource = request.url.path.split("/")[-2]
         table = {
@@ -540,6 +541,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
             "github": "github_refs",
             "questions": "roadmap_questions",
             "decisions": "roadmap_decisions",
+            "risks": "roadmap_risks",
         }[resource]
         with db.read() as c:
             row = c.execute(f"SELECT * FROM {table} WHERE id=?", (identity,)).fetchone()
@@ -659,6 +661,14 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     def update_decision(identity: str, request: Request, body: m.DecisionUpdate) -> dict:
         return apply(request, "decision.update", {**body.model_dump(exclude_unset=True), "id": identity})
 
+    @app.post("/api/v1/risks", response_model=out.Risk)
+    def create_risk(request: Request, body: m.RiskCreate) -> dict:
+        return apply(request, "risk.create", body.model_dump(), create=True)
+
+    @app.patch("/api/v1/risks/{identity}", response_model=out.Risk)
+    def update_risk(identity: str, request: Request, body: m.RiskUpdate) -> dict:
+        return apply(request, "risk.update", {**body.model_dump(exclude_unset=True), "id": identity})
+
     def support_command(kind: str, verb: str) -> Callable:
         def command(identity: str, request: Request, body: m.Expected) -> dict:
             return apply(request, f"{kind}.{verb}", {"id": identity, **body.model_dump()})
@@ -670,10 +680,10 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     # names the chat that made it, as its owner's list does.
     written = {"note": out.Note, "attachment": out.Attachment,
                "link": out.WebLink, "chat": out.TrackedChat, "github": out.ListedGithubReference,
-               "question": out.Question, "decision": out.Decision}
+               "question": out.Question, "decision": out.Decision, "risk": out.Risk}
     for resource, kind in {"notes": "note", "attachments": "attachment",
                            "links": "link", "chats": "chat", "github": "github", "questions": "question",
-                           "decisions": "decision"}.items():
+                           "decisions": "decision", "risks": "risk"}.items():
         for verb in ("archive", "recover"):
             app.add_api_route(f"/api/v1/{resource}/{{identity}}/{verb}", support_command(kind, verb),
                               methods=["POST"], name=f"{kind}_{verb}", response_model=written[kind])

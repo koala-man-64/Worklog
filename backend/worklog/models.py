@@ -242,6 +242,31 @@ class DecisionUpdate(Expected):
     decidedDate: str | None = None
 
 
+RiskSeverity = Literal["low", "medium", "high"]
+RiskStatus = Literal["open", "mitigated", "accepted", "occurred"]
+
+
+class RiskCreate(Command):
+    roadmapId: str
+    title: str
+    details: str = ""
+    mitigation: str = ""
+    severity: RiskSeverity = "medium"
+    status: RiskStatus = "open"
+    # One step of the same roadmap the risk threatens, or none.
+    stepId: str | None = None
+
+
+class RiskUpdate(Expected):
+    title: str | None = None
+    details: str | None = None
+    mitigation: str | None = None
+    severity: RiskSeverity | None = None
+    status: RiskStatus | None = None
+    # An empty string takes the risk off its step.
+    stepId: str | None = None
+
+
 TicketKind = Literal["bug", "incident", "task"]
 TicketPriority = Literal["low", "normal", "high", "urgent"]
 
@@ -498,6 +523,7 @@ class Operation(Command):
                     "github.create", "github.update", "github.archive", "github.recover",
                     "question.create", "question.update", "question.archive", "question.recover",
                     "decision.create", "decision.update", "decision.archive", "decision.recover",
+                    "risk.create", "risk.update", "risk.archive", "risk.recover",
                     "resource.create", "resource.update", "resource.archive", "resource.recover",
                     "ticket.create", "ticket.update"]
     payload: dict[str, Any]

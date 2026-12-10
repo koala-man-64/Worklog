@@ -35,6 +35,7 @@ _HELD = {
     "github": ("github_refs", "owner_type", "owner_id"),
     "question": ("roadmap_questions", "'roadmap'", "roadmap_id"),
     "decision": ("roadmap_decisions", "'roadmap'", "roadmap_id"),
+    "risk": ("roadmap_risks", "'roadmap'", "roadmap_id"),
 }
 INSERT = ("INSERT OR IGNORE INTO proposal_targets(proposal_id,operation,action,target_type,target_id) "
           "VALUES(?,?,?,?,?)")
@@ -168,10 +169,10 @@ def targets(conn: sqlite3.Connection, action: Any, payload: Any, applied: str | 
     elif kind in _HELD:
         table, type_column, id_column = _HELD[kind]
         if verb == "create":
-            # A new record names its owner; tasks and paths name a work item, questions and
-            # decisions a roadmap, and the rest an owner type and id.
+            # A new record names its owner; tasks and paths name a work item, questions,
+            # decisions and risks a roadmap, and the rest an owner type and id.
             owner = (("item", payload.get("itemId")) if kind in {"task", "reference"}
-                     else ("roadmap", payload.get("roadmapId")) if kind in {"question", "decision"}
+                     else ("roadmap", payload.get("roadmapId")) if kind in {"question", "decision", "risk"}
                      else (payload.get("ownerType"), payload.get("ownerId")))
         else:
             identity = _named(payload.get("id"))

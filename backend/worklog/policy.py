@@ -142,6 +142,10 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/decisions/{identity}": {"GET": READ, "PATCH": HUMAN},
     "/decisions/{identity}/archive": {"POST": HUMAN},
     "/decisions/{identity}/recover": {"POST": HUMAN},
+    "/risks": {"POST": HUMAN},
+    "/risks/{identity}": {"GET": READ, "PATCH": HUMAN},
+    "/risks/{identity}/archive": {"POST": HUMAN},
+    "/risks/{identity}/recover": {"POST": HUMAN},
 
     "/discussions": {"GET": READ, "POST": DISCUSS},
     "/discussions/avatar": {"POST": DISCUSS},

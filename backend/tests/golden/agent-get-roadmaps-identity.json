@@ -7,7 +7,7 @@
     "children": [
       {
         "archived": false,
-        "id": "<id9>",
+        "id": "<id10>",
         "position": 0,
         "title": "Sub-plan"
       }
@@ -54,9 +54,9 @@
       {
         "archived": false,
         "createdAt": "<time.ffffff+hh:mm>",
-        "id": "<id13>",
+        "id": "<id14>",
         "name": "Ada",
-        "personId": "<id12>",
+        "personId": "<id13>",
         "personTeam": "",
         "personTitle": "Engineer",
         "relationship": "Reviewer"
@@ -90,6 +90,22 @@
       }
     ],
     "revision": 3,
+    "risks": [
+      {
+        "archived": false,
+        "createdAt": "<time.ffffff+hh:mm>",
+        "details": "",
+        "id": "<id9>",
+        "mitigation": "Pin a fixture",
+        "revision": 1,
+        "roadmapId": "<id1>",
+        "severity": "high",
+        "status": "open",
+        "stepId": "<id3>",
+        "title": "Parser breaks on tables",
+        "updatedAt": "<time.ffffff+hh:mm>"
+      }
+    ],
     "stepCounts": {
       "blocked": 0,
       "doing": 0,
@@ -166,14 +182,14 @@
         "backlogOrder": 1,
         "createdAt": "<time.ffffff+hh:mm>",
         "description": "Parse the plan",
-        "id": "<id10>",
+        "id": "<id11>",
         "people": [
           {
             "archived": false,
             "createdAt": "<time.ffffff+hh:mm>",
-            "id": "<id11>",
+            "id": "<id12>",
             "name": "Ada",
-            "personId": "<id12>",
+            "personId": "<id13>",
             "personTeam": "",
             "personTitle": "Engineer",
             "relationship": "Reviewer"

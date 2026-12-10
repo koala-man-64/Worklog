@@ -519,6 +519,24 @@ export interface paths {
         patch: operations["update_note_api_v1_notes__identity__patch"];
         trace?: never;
     };
+    "/api/v1/risks/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Supporting Detail */
+        get: operations["supporting_detail_api_v1_risks__identity__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Risk */
+        patch: operations["update_risk_api_v1_risks__identity__patch"];
+        trace?: never;
+    };
     "/api/v1/decisions/{identity}": {
         parameters: {
             query?: never;
@@ -770,6 +788,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/risks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Risk */
+        post: operations["create_risk_api_v1_risks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notes/{identity}/archive": {
         parameters: {
             query?: never;
@@ -1002,6 +1037,40 @@ export interface paths {
         put?: never;
         /** Decision Recover */
         post: operations["decision_recover_api_v1_decisions__identity__recover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risks/{identity}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Risk Archive */
+        post: operations["risk_archive_api_v1_risks__identity__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/risks/{identity}/recover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Risk Recover */
+        post: operations["risk_recover_api_v1_risks__identity__recover_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8481,7 +8550,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "repository.create" | "repository.update" | "repository.archive" | "repository.recover" | "dependency.create" | "dependency.confirm" | "dependency.archive" | "item.create" | "item.update" | "item.archive" | "item.recover" | "entry.upsert" | "note.create" | "note.update" | "roadmap.create" | "roadmap.revise" | "roadmap.move" | "roadmap.reorder" | "progress.set" | "step.update" | "step.create" | "step.split" | "step.move" | "blocker.update" | "blocker.resolve" | "blocker.reopen" | "deliverable.create" | "deliverable.update" | "deliverable.submit" | "deliverable.accept" | "deliverable.reopen" | "todo_list.create" | "todo_list.update" | "todo_item.create" | "todo_item.update" | "person.create" | "person.update" | "person.archive" | "person.recover" | "person.link" | "person.unlink" | "link.create" | "link.update" | "link.archive" | "link.recover" | "attachment.create" | "chat.create" | "chat.update" | "chat.archive" | "chat.recover" | "github.create" | "github.update" | "github.archive" | "github.recover" | "question.create" | "question.update" | "question.archive" | "question.recover" | "decision.create" | "decision.update" | "decision.archive" | "decision.recover" | "resource.create" | "resource.update" | "resource.archive" | "resource.recover" | "ticket.create" | "ticket.update";
+            action: "repository.create" | "repository.update" | "repository.archive" | "repository.recover" | "dependency.create" | "dependency.confirm" | "dependency.archive" | "item.create" | "item.update" | "item.archive" | "item.recover" | "entry.upsert" | "note.create" | "note.update" | "roadmap.create" | "roadmap.revise" | "roadmap.move" | "roadmap.reorder" | "progress.set" | "step.update" | "step.create" | "step.split" | "step.move" | "blocker.update" | "blocker.resolve" | "blocker.reopen" | "deliverable.create" | "deliverable.update" | "deliverable.submit" | "deliverable.accept" | "deliverable.reopen" | "todo_list.create" | "todo_list.update" | "todo_item.create" | "todo_item.update" | "person.create" | "person.update" | "person.archive" | "person.recover" | "person.link" | "person.unlink" | "link.create" | "link.update" | "link.archive" | "link.recover" | "attachment.create" | "chat.create" | "chat.update" | "chat.archive" | "chat.recover" | "github.create" | "github.update" | "github.archive" | "github.recover" | "question.create" | "question.update" | "question.archive" | "question.recover" | "decision.create" | "decision.update" | "decision.archive" | "decision.recover" | "risk.create" | "risk.update" | "risk.archive" | "risk.recover" | "resource.create" | "resource.update" | "resource.archive" | "resource.recover" | "ticket.create" | "ticket.update";
             /** Payload */
             payload: {
                 [key: string]: unknown;
@@ -10799,6 +10868,87 @@ export interface components {
             /** Registeredrevoked */
             registeredRevoked: number;
         };
+        /** Risk */
+        Risk: {
+            /** Id */
+            id: string;
+            /** Roadmapid */
+            roadmapId: string;
+            /** Stepid */
+            stepId: string | null;
+            /** Title */
+            title: string;
+            /** Details */
+            details: string;
+            /** Mitigation */
+            mitigation: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "mitigated" | "accepted" | "occurred";
+            /** Archived */
+            archived: boolean;
+            /** Revision */
+            revision: number;
+            /** Createdat */
+            createdAt: string;
+            /** Updatedat */
+            updatedAt: string;
+        };
+        /** RiskCreate */
+        RiskCreate: {
+            /** Roadmapid */
+            roadmapId: string;
+            /** Title */
+            title: string;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+            /**
+             * Mitigation
+             * @default
+             */
+            mitigation: string;
+            /**
+             * Severity
+             * @default medium
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high";
+            /**
+             * Status
+             * @default open
+             * @enum {string}
+             */
+            status: "open" | "mitigated" | "accepted" | "occurred";
+            /** Stepid */
+            stepId?: string | null;
+        };
+        /** RiskUpdate */
+        RiskUpdate: {
+            /** Revision */
+            revision: number;
+            /** Title */
+            title?: string | null;
+            /** Details */
+            details?: string | null;
+            /** Mitigation */
+            mitigation?: string | null;
+            /** Severity */
+            severity?: ("low" | "medium" | "high") | null;
+            /** Status */
+            status?: ("open" | "mitigated" | "accepted" | "occurred") | null;
+            /** Stepid */
+            stepId?: string | null;
+        };
         /**
          * Roadmap
          * @description A roadmap with everything its page shows.
@@ -10841,6 +10991,8 @@ export interface components {
             questions: components["schemas"]["Question"][];
             /** Decisions */
             decisions: components["schemas"]["Decision"][];
+            /** Risks */
+            risks: components["schemas"]["Risk"][];
             /** Ancestors */
             ancestors: components["schemas"]["FamilyRoadmap"][];
             /** Children */
@@ -11472,6 +11624,8 @@ export interface components {
             questions: components["schemas"]["Question"][];
             /** Decisions */
             decisions: components["schemas"]["Decision"][];
+            /** Risks */
+            risks: components["schemas"]["Risk"][];
             /**
              * Staleproposals
              * @default []
@@ -11521,7 +11675,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder";
+            type: "item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "risk" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder";
             /** Title */
             title: string;
             /** Snippet */
@@ -14515,6 +14669,72 @@ export interface operations {
             };
         };
     };
+    supporting_detail_api_v1_risks__identity__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Risk"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_risk_api_v1_risks__identity__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Risk"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     supporting_detail_api_v1_decisions__identity__get: {
         parameters: {
             query?: never;
@@ -15161,6 +15381,39 @@ export interface operations {
             };
         };
     };
+    create_risk_api_v1_risks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RiskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Risk"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     note_archive_api_v1_notes__identity__archive_post: {
         parameters: {
             query?: never;
@@ -15638,6 +15891,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Decision"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    risk_archive_api_v1_risks__identity__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Expected"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Risk"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    risk_recover_api_v1_risks__identity__recover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Expected"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Risk"];
                 };
             };
             /** @description Validation Error */
@@ -16670,7 +16993,7 @@ export interface operations {
                 archived?: boolean;
                 limit?: number;
                 offset?: number;
-                type?: ("item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder")[];
+                type?: ("item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "risk" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder")[];
             };
             header?: never;
             path?: never;

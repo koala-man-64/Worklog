@@ -15,6 +15,7 @@ export const RESULT_KINDS: Record<SearchResult["type"], string> = {
   github: "GitHub reference",
   question: "Question",
   decision: "Decision",
+  risk: "Risk",
   person: "Person",
   ticket: "Ticket",
   ticket_comment: "Ticket comment",
