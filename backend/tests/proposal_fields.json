@@ -802,6 +802,58 @@
       "revision"
     ]
   },
+  "risk.create": {
+    "required": [
+      "roadmapId",
+      "title"
+    ],
+    "allowed": [
+      "details",
+      "id",
+      "mitigation",
+      "roadmapId",
+      "severity",
+      "status",
+      "stepId",
+      "title"
+    ]
+  },
+  "risk.update": {
+    "required": [
+      "id",
+      "revision"
+    ],
+    "allowed": [
+      "details",
+      "id",
+      "mitigation",
+      "revision",
+      "severity",
+      "status",
+      "stepId",
+      "title"
+    ]
+  },
+  "risk.archive": {
+    "required": [
+      "id",
+      "revision"
+    ],
+    "allowed": [
+      "id",
+      "revision"
+    ]
+  },
+  "risk.recover": {
+    "required": [
+      "id",
+      "revision"
+    ],
+    "allowed": [
+      "id",
+      "revision"
+    ]
+  },
   "resource.create": {
     "required": [
       "title"

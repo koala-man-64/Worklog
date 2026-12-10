@@ -23,7 +23,7 @@ CHUNK = 500
 MAX_TERMS = 30
 # Every kind of record the index holds, which global search can be narrowed to.
 SearchType = Literal["item", "step", "roadmap", "note", "attachment", "link", "chat", "github", "question",
-                     "decision", "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource", "reminder"]
+                     "decision", "risk", "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource", "reminder"]
 
 
 def prefix_match(query: str) -> str | None:
@@ -135,6 +135,7 @@ def global_search(c: sqlite3.Connection, query: str, archived: bool = False, lim
         LEFT JOIN github_refs gr ON s.type='github' AND gr.id=s.entity_id
         LEFT JOIN roadmap_questions rq ON s.type='question' AND rq.id=s.entity_id
         LEFT JOIN roadmap_decisions rd ON s.type='decision' AND rd.id=s.entity_id
+        LEFT JOIN roadmap_risks rr ON s.type='risk' AND rr.id=s.entity_id
         LEFT JOIN work_items w ON w.id=CASE WHEN s.type='item' THEN s.entity_id
             WHEN n.owner_type='item' THEN n.owner_id WHEN a.owner_type='item' THEN a.owner_id
             WHEN wl.owner_type='item' THEN wl.owner_id WHEN ac.owner_type='item' THEN ac.owner_id
@@ -146,6 +147,7 @@ def global_search(c: sqlite3.Connection, query: str, archived: bool = False, lim
             WHEN wl.owner_type='roadmap' THEN wl.owner_id WHEN ac.owner_type='roadmap' THEN ac.owner_id
             WHEN gr.owner_type='roadmap' THEN gr.owner_id
             WHEN rq.id IS NOT NULL THEN rq.roadmap_id WHEN rd.id IS NOT NULL THEN rd.roadmap_id
+            WHEN rr.id IS NOT NULL THEN rr.roadmap_id
             ELSE st.roadmap_id END
         LEFT JOIN people p ON p.id=CASE WHEN s.type='person' THEN s.entity_id END
         LEFT JOIN repositories rp ON a.owner_type='repository' AND rp.id=a.owner_id

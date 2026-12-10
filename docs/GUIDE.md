@@ -83,7 +83,7 @@ Work items, roadmaps, people, tickets and resources keep an "Activity history" a
 
 Work items and roadmaps also keep "Applied proposals" just above it. It lists every proposal applied to the record, the latest first, each numbered in the order it was applied. A row names the agent that proposed it, when it was applied, and which of its changes were made here, by their numbers on Review. Its title opens the proposal on Review.
 
-A change counts toward a work item when it changes the item itself or what the item holds: scratchpad, links, files, agent chats, GitHub references, day entries and people. It counts toward a roadmap in the same way: the roadmap itself, its steps and their progress, its questions and decisions, and its notes, links, files, chats, GitHub references and people. It also counts toward the roadmap it puts a work item on, or a sub-roadmap under.
+A change counts toward a work item when it changes the item itself or what the item holds: scratchpad, links, files, agent chats, GitHub references, day entries and people. It counts toward a roadmap in the same way: the roadmap itself, its steps and their progress, its questions, decisions and risks, and its notes, links, files, chats, GitHub references and people. It also counts toward the roadmap it puts a work item on, or a sub-roadmap under.
 
 ### Search
 
@@ -277,6 +277,16 @@ On a roadmap's "Questions and decisions":
 - **"Decisions"**: write the "New decision", its "Date decided" and why, then press "Record decision".
 
 Open questions also wait under "Needs you" on the roadmap's "Status", and the sidebar counts them beside Roadmaps.
+
+### Track risks
+
+On a roadmap's "Risks", type what could go wrong as a "New risk", pick its severity (high, medium or low) and, if it threatens one step, that step, then press "Add risk". Details and a mitigation are optional Markdown.
+
+- "Open risks" lists the open ones, high severity first; the tab counts them.
+- Each risk's status menu marks it "Mitigated", "Accepted" or "Occurred", which moves it under "Handled", or opens it again. "Edit" changes the rest, and "Archive" takes a risk that no longer applies away; recover it below the lists.
+- A step's page lists the open risks on that step. A risk keeps naming a step later removed from the plan.
+
+Agents read a roadmap's risks and propose new ones or changes on **Review** (`risk.*` operations); only you write them directly. Risk notes (a note's "Risk" category) stay as they were.
 
 ### Keep people and tie them to work
 

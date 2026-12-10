@@ -26,7 +26,7 @@ TITLES = {
     "deliverable": ("deliverables", "title"),
 }
 # Creates whose new record lands in a roadmap they name.
-LANDS_IN_ROADMAP = {"step.create", "deliverable.create", "question.create", "decision.create", "todo_list.create"}
+LANDS_IN_ROADMAP = {"step.create", "deliverable.create", "question.create", "decision.create", "risk.create", "todo_list.create"}
 
 
 def _kind(action: str) -> str:

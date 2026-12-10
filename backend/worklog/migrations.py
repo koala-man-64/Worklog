@@ -13,13 +13,13 @@ import re
 import sqlite3
 
 from .common import now, setting, today, uid
-from .schema import APPROVALS_SCHEMA
+from .schema import APPROVALS_SCHEMA, RISK_SCHEMA
 
-SCHEMA_VERSION = 52
+SCHEMA_VERSION = 53
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
                                  24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-                                 48, 49, 50, 51})
+                                 48, 49, 50, 51, 52})
 
 # v46: the Azure Boards state last read for a linked work item. The table starts empty.
 BOARDS_STATES_SCHEMA = """
@@ -1225,6 +1225,8 @@ def upgrade(conn: sqlite3.Connection) -> None:
     # v27 through v51 shipped without the table. Earlier databases keep their reminders and search rows.
     if 27 <= version < 52:
         execute_schema(conn, REMINDER_SCHEMA)
+    if version < 53:
+        execute_schema(conn, RISK_SCHEMA)
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 

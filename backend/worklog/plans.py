@@ -628,7 +628,7 @@ class PlanService:
         result["versions"] = [{"number": r["number"], "createdAt": r["created_at"],
                                "note": r["note"]} for r in conn.execute(
             "SELECT number,created_at,note FROM roadmap_versions WHERE roadmap_id=? ORDER BY number", (identifier,))]
-        result.update(notes=[], attachments=[], links=[], chats=[], github=[], questions=[], decisions=[])
+        result.update(notes=[], attachments=[], links=[], chats=[], github=[], questions=[], decisions=[], risks=[])
         return result
 
     def detail(self, identifier, *, include_text=True):
@@ -639,7 +639,7 @@ class PlanService:
             result["versions"] = [{"number": r["number"], "createdAt": r["created_at"],
                                    "note": r["note"]} for r in conn.execute(
                 "SELECT number,created_at,note FROM roadmap_versions WHERE roadmap_id=? ORDER BY number", (identifier,))]
-            result.update(notes=[], attachments=[], links=[], chats=[], github=[], questions=[], decisions=[])
+            result.update(notes=[], attachments=[], links=[], chats=[], github=[], questions=[], decisions=[], risks=[])
             summaries = blockers.summaries_for_roadmaps(conn, [identifier])
             for step in result["steps"]:
                 step["blockerSummary"] = summaries.get(step["id"], blockers.empty_summary())

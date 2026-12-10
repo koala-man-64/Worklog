@@ -354,7 +354,15 @@ def for_owner(c: sqlite3.Connection, owner_type: str, owner_id: str) -> dict:
     if owner_type == "roadmap":
         result["questions"] = [support_record(r) for r in c.execute("SELECT * FROM roadmap_questions WHERE roadmap_id=? ORDER BY created_at,id", (owner_id,))]
         result["decisions"] = [support_record(r) for r in c.execute("SELECT * FROM roadmap_decisions WHERE roadmap_id=? ORDER BY decided_date DESC,created_at DESC,id", (owner_id,))]
+        result["risks"] = [support_record(r) for r in c.execute(f"SELECT * FROM roadmap_risks WHERE roadmap_id=? ORDER BY {RISK_ORDER}", (owner_id,))]
     return result
+
+
+RISK_SEVERITIES = ("low", "medium", "high")
+RISK_STATUSES = ("open", "mitigated", "accepted", "occurred")
+# Open risks first, then the most severe, then the oldest.
+RISK_ORDER = ("CASE status WHEN 'open' THEN 0 ELSE 1 END, CASE severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, "
+              "created_at, id")
 
 
 def for_steps(c: sqlite3.Connection, roadmap_id: str) -> dict[str, dict]:
@@ -570,6 +578,7 @@ def apply(c: sqlite3.Connection, actor: dict, action: str, p: dict, *, moved_to:
         "github": "github_refs",
         "question": "roadmap_questions",
         "decision": "roadmap_decisions",
+        "risk": "roadmap_risks",
     }[kind]
     creating = verb == "create"
     row = None if creating else c.execute(f"SELECT * FROM {table} WHERE id=?", (p.get("id", ""),)).fetchone()
@@ -772,6 +781,34 @@ def apply(c: sqlite3.Connection, actor: dict, action: str, p: dict, *, moved_to:
             (val["id"], val["roadmapId"], val["title"], val["rationale"], val["decidedDate"], 0, val["revision"] + 1, val["createdAt"], now()),
         )
         p = {**p, "id": val["id"]}
+    elif kind == "risk" and verb in {"create", "update"}:
+        val = before.copy() if before else {"id": uid(), "roadmapId": p.get("roadmapId"), "stepId": None, "title": "", "details": "",
+                                            "mitigation": "", "severity": "medium", "status": "open", "createdAt": now(), "revision": 0}
+        check_owner(c, "roadmap", val["roadmapId"])
+        for k in ("title", "details", "mitigation", "severity", "status"):
+            if k in p and p[k] is not None:
+                val[k] = p[k]
+        val["title"] = text(val["title"], "title", required=True, limit=1000)
+        val["details"] = text(val["details"], "details", limit=100_000)
+        val["mitigation"] = text(val["mitigation"], "mitigation", limit=100_000)
+        if val["severity"] not in RISK_SEVERITIES:
+            raise AppError(422, "validation", "Risk severity must be low, medium or high", {"severity": "invalid"})
+        if val["status"] not in RISK_STATUSES:
+            raise AppError(422, "validation", "Risk status must be open, mitigated, accepted or occurred", {"status": "invalid"})
+        # stepId is optional; an empty string unlinks the step. A step named anew must be a live step of
+        # this roadmap. A link kept from before stays even once its step is removed, so history reads true.
+        if "stepId" in p and p["stepId"] is not None:
+            step_id = p["stepId"] or None
+            if step_id is not None and step_id != val["stepId"]:
+                step = c.execute("SELECT roadmap_id,retired FROM steps WHERE id=?", (step_id,)).fetchone()
+                if step is None or step["roadmap_id"] != val["roadmapId"] or step["retired"]:
+                    raise AppError(422, "validation", "A risk can point only at a step of its own roadmap", {"stepId": "invalid"})
+            val["stepId"] = step_id
+        c.execute(
+            "INSERT INTO roadmap_risks(id,roadmap_id,step_id,title,details,mitigation,severity,status,archived,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET step_id=excluded.step_id,title=excluded.title,details=excluded.details,mitigation=excluded.mitigation,severity=excluded.severity,status=excluded.status,revision=excluded.revision,updated_at=excluded.updated_at",
+            (val["id"], val["roadmapId"], val["stepId"], val["title"], val["details"], val["mitigation"], val["severity"], val["status"], 0, val["revision"] + 1, val["createdAt"], now()),
+        )
+        p = {**p, "id": val["id"]}
     elif kind == "attachment" and creating:
         # Only an applied proposal attaches a file this way: a copy of evidence uploaded to it,
         # so the proposal keeps the file it was reviewed with. The person uploads directly.
@@ -816,6 +853,8 @@ def apply(c: sqlite3.Connection, actor: dict, action: str, p: dict, *, moved_to:
         search.put(c, after["id"], "question", after["title"], (after["details"] + "\n" + after["answer"]).strip(), after["roadmapId"], after["archived"])
     elif kind == "decision":
         search.put(c, after["id"], "decision", after["title"], after["rationale"], after["roadmapId"], after["archived"])
+    elif kind == "risk":
+        search.put(c, after["id"], "risk", after["title"], (after["details"] + "\n" + after["mitigation"]).strip(), after["roadmapId"], after["archived"])
     elif kind == "attachment":
         # Proposal evidence lands here: unapproved files never appear in global search.
         search.remove(c, after["id"])

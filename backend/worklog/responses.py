@@ -494,6 +494,22 @@ class Decision(Answer):
     updatedAt: str
 
 
+class Risk(Answer):
+    id: str
+    roadmapId: str
+    # The step of the roadmap it threatens, or null. It stays named once that step is removed.
+    stepId: str | None
+    title: str
+    details: str
+    mitigation: str
+    severity: Literal["low", "medium", "high"]
+    status: Literal["open", "mitigated", "accepted", "occurred"]
+    archived: bool
+    revision: int
+    createdAt: str
+    updatedAt: str
+
+
 class Change(Answer):
     """One entry of a record's history as the record's own read lists it: who changed it, how and when."""
 
@@ -1021,6 +1037,8 @@ class Roadmap(Answer):
     github: list[ListedGithubReference]
     questions: list[Question]
     decisions: list[Decision]
+    # Open risks first, then by severity, high first, then oldest.
+    risks: list[Risk]
     ancestors: list[FamilyRoadmap]
     children: list[FamilyRoadmap]
     workItems: list[RoadmapWorkItem]
@@ -3092,7 +3110,7 @@ class Transcript(TranscriptSummary):
 
 class SearchResult(Answer):
     id: str
-    type: Literal["item", "step", "roadmap", "note", "attachment", "link", "chat", "github", "question", "decision",
+    type: Literal["item", "step", "roadmap", "note", "attachment", "link", "chat", "github", "question", "decision", "risk",
                   "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource", "reminder"]
     title: str
     snippet: str
@@ -3306,6 +3324,8 @@ class SavedRoadmap(PlanRoadmap):
     github: list[ListedGithubReference]
     questions: list[Question]
     decisions: list[Decision]
+    # Open risks first, then by severity, high first, then oldest.
+    risks: list[Risk]
     # The waiting proposals this edit left stale, whose agents were told; empty when there are
     # none, and always empty for a new roadmap or an approved proposal's change.
     staleProposals: list[StaleProposal] = []

@@ -467,6 +467,7 @@ it("links each view at its own address and marks the one shown", async () => {
     ["Execution", `#roadmaps/${ROADMAP}/execution`],
     // Beside it, how many questions are open, which its name says in words.
     ["Questions and decisions1", `#roadmaps/${ROADMAP}/questions`],
+    ["Risks", `#roadmaps/${ROADMAP}/risks`],
     ["Chats", `#roadmaps/${ROADMAP}/chats`],
     ["Discussions", `#roadmaps/${ROADMAP}/discussions`],
     ["Material", `#roadmaps/${ROADMAP}/material`],
@@ -676,7 +677,7 @@ it("opens the old Live address as the roadmap with the panel showing", async () 
   // The roadmap's own address takes its place, on the status board, with no Live view to pick.
   expect(location.hash).toBe(`#roadmaps/${ROADMAP}`);
   const views = screen.getByRole("navigation", { name: "Roadmap views" });
-  expect(within(views).getAllByRole("link")).toHaveLength(11);
+  expect(within(views).getAllByRole("link")).toHaveLength(12);
   expect(within(views).queryByRole("link", { name: "Live" })).toBeNull();
   expect(
     within(views).getByRole("link", { name: "Status" }),

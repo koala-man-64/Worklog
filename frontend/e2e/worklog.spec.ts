@@ -1274,7 +1274,7 @@ test("a roadmap with a dozen sub-roadmaps keeps its header short and every view 
   ).toHaveText("More · History");
   // A full-size window has every view and sub-roadmap on its row, as before.
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await expect(views.getByRole("link")).toHaveCount(11);
+  await expect(views.getByRole("link")).toHaveCount(12);
   await expect(views.getByRole("button")).toHaveCount(0);
   await expect(more).toHaveCount(0);
   await expect(chips).toHaveCount(10);
@@ -1486,6 +1486,84 @@ test("a roadmap's questions are answered and its decisions recorded", async ({
       title: "Use SQLite",
       rationale: "One file, no server.",
       decidedDate: "2026-10-30",
+    },
+  ]);
+});
+test("a roadmap's risks are raised on a step and mitigated", async ({
+  page,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Today", exact: true }),
+  ).toBeVisible();
+  const boot = await page.request.post("/api/v1/session/bootstrap", {
+    headers: { Origin: origin, "X-Worklog-Bootstrap": "1" },
+    data: {},
+  });
+  const { csrfToken } = await boot.json();
+  const created = await page.request.post("/api/v1/roadmaps", {
+    headers: {
+      Origin: origin,
+      "X-CSRF-Token": csrfToken,
+      "Idempotency-Key": crypto.randomUUID(),
+    },
+    data: { title: "Risks " + Date.now(), steps: [{ title: "Migrate data" }] },
+  });
+  expect(created.ok()).toBeTruthy();
+  const { id } = await created.json();
+  await page.goto(`/#roadmaps/${id}/risks`);
+  const detail = page.getByRole("region", { name: "Risks" });
+  const tab = page
+    .getByRole("navigation", { name: "Roadmap views" })
+    .getByRole("link", { name: /^Risks/ });
+  await detail
+    .getByRole("textbox", { name: "New risk", exact: true })
+    .fill("Migration loses rows");
+  await detail
+    .getByRole("combobox", { name: "New risk severity" })
+    .selectOption("high");
+  await detail
+    .getByRole("combobox", { name: "New risk step" })
+    .selectOption({ label: "Migrate data" });
+  await detail
+    .getByRole("textbox", { name: "New risk mitigation" })
+    .fill("Dry-run on a copy.");
+  await detail.getByRole("button", { name: "Add risk" }).click();
+  await expect(tab).toHaveAccessibleName("Risks, 1 open");
+  await expect(
+    detail.getByRole("article").getByText("Dry-run on a copy."),
+  ).toBeVisible();
+  // The add form clears for the next one.
+  await expect(
+    detail.getByRole("textbox", { name: "New risk mitigation" }),
+  ).toHaveValue("");
+
+  // The step's page lists it, and its link comes back to the Risks view.
+  await detail.getByRole("link", { name: "Migrate data" }).click();
+  await page.getByRole("link", { name: "Migration loses rows" }).click();
+  await expect(page).toHaveURL(new RegExp(`#roadmaps/${id}/risks$`));
+
+  await detail
+    .getByRole("combobox", { name: "Status of risk Migration loses rows" })
+    .selectOption("mitigated");
+  await expect(detail.getByText("No open risks.")).toBeVisible();
+  await expect(tab).toHaveAccessibleName("Risks");
+  await page.reload();
+  await expect(
+    detail
+      .getByRole("heading", { name: /^Handled/ })
+      .locator("..")
+      .getByText("Migration loses rows"),
+  ).toBeVisible();
+  const saved = await (await page.request.get(`/api/v1/roadmaps/${id}`)).json();
+  expect(saved.risks).toMatchObject([
+    {
+      title: "Migration loses rows",
+      severity: "high",
+      status: "mitigated",
+      mitigation: "Dry-run on a copy.",
     },
   ]);
 });

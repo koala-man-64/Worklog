@@ -199,6 +199,10 @@ A proposal JSON file contains `{title, rationale, operations, supersedesId?}`. U
 | `decision.update` | `id`, `revision` | `decidedDate`, `rationale`, `title` |
 | `decision.archive` | `id`, `revision` | - |
 | `decision.recover` | `id`, `revision` | - |
+| `risk.create` | `roadmapId`, `title` | `details`, `id`, `mitigation`, `severity`, `status`, `stepId` |
+| `risk.update` | `id`, `revision` | `details`, `mitigation`, `severity`, `status`, `stepId`, `title` |
+| `risk.archive` | `id`, `revision` | - |
+| `risk.recover` | `id`, `revision` | - |
 | `resource.create` | `title` | `body`, `id`, `summary` |
 | `resource.update` | `id`, `revision` | `body`, `summary`, `title` |
 | `resource.archive` | `id`, `revision` | - |

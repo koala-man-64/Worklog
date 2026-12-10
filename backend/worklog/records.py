@@ -30,7 +30,7 @@ def entry_record(r: Any) -> dict:
 def support_record(r: Any) -> dict:
     keys = {"owner_type": "ownerType", "owner_id": "ownerId", "item_id": "itemId",
             "chat_id": "chatId", "created_date": "createdDate", "chat_title": "chatTitle",
-            "roadmap_id": "roadmapId", "decided_date": "decidedDate",
+            "roadmap_id": "roadmapId", "decided_date": "decidedDate", "step_id": "stepId",
             "created_at": "createdAt", "updated_at": "updatedAt", "submitted_by": "submittedBy",
             "owner_title": "ownerTitle", "pinned_at": "pinnedAt"}
     # A file's bytes are read on their own. A file with a size and no bytes was emptied by compact.

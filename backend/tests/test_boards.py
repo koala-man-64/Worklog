@@ -122,6 +122,7 @@ def test_v45_upgrade_adds_an_empty_boards_table_and_changes_no_record(tmp_path):
     assert after.pop("boards_states") == []
     assert after.pop("discussion_approvals") == []
     assert after.pop("reminders") == []
+    assert after.pop("roadmap_risks") == []
     from test_repo_execution_schema import V47_DROPPED_TABLES
     assert after == {t: r for t, r in before.items() if t not in V47_DROPPED_TABLES}
     with closing(sqlite3.connect(path)) as conn:

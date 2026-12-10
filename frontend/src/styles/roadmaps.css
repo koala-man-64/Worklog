@@ -896,6 +896,43 @@ button.agent-chip.more {
 .roadmap-record-form .toolbar {
   margin: 0;
 }
+/* Roadmap risks: a severity badge before the title; the step and mitigation beneath. */
+.badge.risk-severity.high {
+  background: var(--status-blocked-bg);
+  color: var(--status-blocked-ink);
+  border-color: var(--status-blocked-border);
+}
+.badge.risk-severity.medium {
+  background: var(--status-doing-bg);
+  color: var(--status-doing-ink);
+  border-color: var(--status-doing-border);
+}
+.roadmap-record-head select {
+  font-size: 12px;
+  width: auto;
+}
+.risk-step {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+.risk-mitigation {
+  margin-top: 8px;
+  padding-left: 12px;
+  border-left: 3px solid var(--teal);
+}
+.risk-mitigation h4 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.step-risks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step-risks li {
+  padding: 4px 0;
+}
 .answered-questions {
   margin-top: 15px;
 }

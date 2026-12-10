@@ -1,0 +1,17 @@
+{
+  "body": {
+    "archived": false,
+    "createdAt": "<time.ffffff+hh:mm>",
+    "details": "",
+    "id": "<id1>",
+    "mitigation": "Pin a fixture",
+    "revision": 1,
+    "roadmapId": "<id2>",
+    "severity": "high",
+    "status": "open",
+    "stepId": "<id3>",
+    "title": "Parser breaks on tables",
+    "updatedAt": "<time.ffffff+hh:mm>"
+  },
+  "status": 200
+}

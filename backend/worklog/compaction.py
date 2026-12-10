@@ -77,7 +77,7 @@ BACKUPS_KEPT = 3
 # state: state goes in columns (CONSOLIDATION.md's *Rules*). A kind of any other family keeps its
 # payloads whole.
 THINNED = frozenset({"item", "entry", "day", "backlog", "note", "task", "link", "github", "reference",
-                     "question", "decision", "attachment", "step", "roadmap", "progress", "import"})
+                     "question", "decision", "risk", "attachment", "step", "roadmap", "progress", "import"})
 KEPT = ("id", "title", "status", "_statusChanged")
 SIDECARS = ("-journal", "-wal", "-shm")
 # Each roadmap's versions after its VERSIONS_KEPT newest, whatever gaps its numbers have.

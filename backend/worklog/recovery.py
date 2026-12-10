@@ -42,6 +42,7 @@ BOARDS_TABLES = frozenset({"boards_states"})
 # digest against it, so a schema change needs a new version, its upgrade, the same change in
 # schema.BASELINE and a new seal.
 SEALED_SCHEMAS: dict[int, frozenset[str]] = {
+    53: frozenset({"d137f498a3fcf997b0213b67e32f7701ae116ccc75ef7a05b6bd5de40c0d830d"}),  # roadmap risks
     52: frozenset({"0c6b8abba416b0308df87dec0606f726997f914d4a4d87c32abcf48eb2260759"}),  # Reminders restored
     51: frozenset({"d4a7620d103da58e01aa4c8d35c2e7c04b4bdc9965990baf58cb1ba1f769d8bc"}),  # sibling order on roadmaps
     49: frozenset({"d883ef4f8dcf057ef8387c813c35221bfefe8e5020ed91715c8f6f31f45853a9"}),  # the reason a proposal was returned or rejected
@@ -198,6 +199,7 @@ def validate_database(path: Path | str, *, require_current: bool = True) -> None
                     | (TODO_TABLES if version >= 44 else frozenset())
                     | (BOARDS_TABLES if version >= 46 else frozenset())
                     | ({"reminders"} if version >= 52 else set())
+                    | ({"roadmap_risks"} if version >= 53 else set())
                     | ({"discussion_approvals"} if version >= 48 else set())
                 )
                 missing = required - tables

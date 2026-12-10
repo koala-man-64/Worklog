@@ -42,6 +42,7 @@ import {
   statusLabel,
 } from "./ui/Status";
 import { DecisionsSection, QuestionsSection } from "./QuestionsDecisions";
+import { RisksSection, StepRisks, openRisks } from "./RoadmapRisks";
 import { AgentChips, AgentRoster, rosterOn, workersOn } from "./RoadmapAgents";
 import { AppliedProposals } from "./ProposalHistory";
 import { DependenciesPanel, DependencyCount } from "./Dependencies";
@@ -365,6 +366,7 @@ const VIEWS = [
   { id: "deliverables", label: "Deliverables" },
   { id: "execution", label: "Execution" },
   { id: "questions", label: "Questions and decisions" },
+  { id: "risks", label: "Risks" },
   { id: "chats", label: "Chats" },
   { id: "discussions", label: "Discussions" },
   { id: "material", label: "Material" },
@@ -673,10 +675,11 @@ export function RoadmapDetail({
   const openQuestions = (road.questions ?? []).filter(
     (q) => q.status === "open" && !q.archived,
   ).length;
+  const openRiskCount = openRisks(road.risks).length;
+  const viewCount = (v: (typeof VIEWS)[number]) =>
+    v.id === "questions" ? openQuestions : v.id === "risks" ? openRiskCount : 0;
   const viewName = (v: (typeof VIEWS)[number]) =>
-    v.id === "questions" && openQuestions > 0
-      ? `${v.label}, ${openQuestions} open`
-      : undefined;
+    viewCount(v) > 0 ? `${v.label}, ${viewCount(v)} open` : undefined;
   const hiddenCurrent = VIEWS.slice(viewsFit).find((v) => v.id === view);
   /** A work item's row. Material names the step it is on, which its page attaches work to. */
   const renderWorkItem = (item: RoadmapWorkItem, onStepPage = false) => (
@@ -1076,6 +1079,7 @@ export function RoadmapDetail({
         stepId={selected.id}
         disabled={road.archived || selected.retired}
       />
+      <StepRisks roadmapId={id} stepId={selected.id} risks={road.risks} />
       <StepDeliverables roadmapId={id} stepId={selected.id} />
       <DependenciesPanel
         key={selected.id}
@@ -1212,6 +1216,19 @@ export function RoadmapDetail({
             records: road.decisions ?? [],
           },
         ]}
+      />
+    </>
+  );
+  const risksView = (
+    <>
+      <RisksSection
+        roadmapId={id}
+        risks={road.risks}
+        steps={road.steps}
+        disabled={road.archived}
+      />
+      <RecoverRecords
+        groups={[{ label: "Risks", path: "risks", records: road.risks ?? [] }]}
       />
     </>
   );
@@ -1637,8 +1654,8 @@ export function RoadmapDetail({
               aria-label={viewName(v)}
             >
               {v.label}
-              {v.id === "questions" && openQuestions > 0 && (
-                <span className="count">{openQuestions}</span>
+              {viewCount(v) > 0 && (
+                <span className="count">{viewCount(v)}</span>
               )}
             </a>
           ))}
@@ -1666,8 +1683,8 @@ export function RoadmapDetail({
                         onClick={close}
                       >
                         {v.label}
-                        {v.id === "questions" && openQuestions > 0 && (
-                          <span className="count">{openQuestions}</span>
+                        {viewCount(v) > 0 && (
+                          <span className="count">{viewCount(v)}</span>
                         )}
                       </a>
                     </li>
@@ -1957,6 +1974,8 @@ export function RoadmapDetail({
                   ? statusView
                   : view === "questions"
                     ? questionsView
+                    : view === "risks"
+                      ? risksView
                     : view === "material"
                       ? materialView
                       : historyView}

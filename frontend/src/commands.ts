@@ -14,7 +14,8 @@ export type ArchiveKind =
   | "chats"
   | "github"
   | "questions"
-  | "decisions";
+  | "decisions"
+  | "risks";
 /** What a proposal's author or the person can do to it next. */
 export type ProposalVerb =
   "submit" | "withdraw" | "reopen" | "approve" | "reject";
@@ -235,6 +236,14 @@ export const commands = {
   updateDecision: (id: string, body: Schema["DecisionUpdate"]) =>
     request<Answer<"/api/v1/decisions/{identity}", "patch">>(
       "/decisions/" + id,
+      "PATCH",
+      body,
+    ),
+  createRisk: (body: Schema["RiskCreate"]) =>
+    request<Answer<"/api/v1/risks", "post">>("/risks", "POST", body),
+  updateRisk: (id: string, body: Schema["RiskUpdate"]) =>
+    request<Answer<"/api/v1/risks/{identity}", "patch">>(
+      "/risks/" + id,
       "PATCH",
       body,
     ),

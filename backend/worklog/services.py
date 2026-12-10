@@ -52,7 +52,7 @@ class WorkService:
             return self.items.apply(c, actor, action, p)
         if action == "entry.upsert":
             return self.items.upsert_entry(c, actor, p)
-        if action.startswith(("note.", "attachment.", "link.", "chat.", "github.", "question.", "decision.")):
+        if action.startswith(("note.", "attachment.", "link.", "chat.", "github.", "question.", "decision.", "risk.")):
             return support.apply(c, actor, action, p)
         if action.startswith(("roadmap.", "progress.", "step.")):
             result = self.plans.apply(c, actor, action, p)

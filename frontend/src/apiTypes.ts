@@ -200,6 +200,7 @@ export type RoadmapWorkItem = Schema["RoadmapWorkItem"];
 export type RoadmapRef = Schema["FamilyRoadmap"];
 export type RoadmapQuestion = Schema["Question"];
 export type RoadmapDecision = Schema["Decision"];
+export type RoadmapRisk = Schema["Risk"];
 export type CreatedStep = Schema["CreatedStep"];
 export type SplitStepResult = Schema["SplitStepResult"];
 export type RoadmapDispatch = Schema["RoadmapDispatch"];
