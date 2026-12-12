@@ -1745,6 +1745,9 @@ code {
   .sidebar-scroll {
     margin-top: 14px;
   }
+  .sidebar nav .nav-section {
+    gap: 1px;
+  }
   .sidebar nav a {
     padding-block: 4px;
   }
