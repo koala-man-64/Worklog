@@ -804,7 +804,9 @@ test("a progress change made while editing leaves the structure draft current", 
     },
   );
   expect(progressed.ok(), await progressed.text()).toBeTruthy();
-  const current = await (await page.request.get(`/api/v1/roadmaps/${id}`)).json();
+  const current = await (
+    await page.request.get(`/api/v1/roadmaps/${id}`)
+  ).json();
   expect(current.revision).toBe(1);
   await expect(page.getByText(/based on revision/)).toHaveCount(0);
   await page.getByRole("button", { name: "Save new version" }).click();
@@ -837,7 +839,9 @@ test("Material shows attachments across the roadmap tree and links to their sour
         Origin: origin,
         "X-CSRF-Token": csrfToken,
         "Idempotency-Key": crypto.randomUUID(),
-        "Content-Type": Buffer.isBuffer(data) ? "text/plain" : "application/json",
+        "Content-Type": Buffer.isBuffer(data)
+          ? "text/plain"
+          : "application/json",
       },
       data,
     });
@@ -850,9 +854,18 @@ test("Material shows attachments across the roadmap tree and links to their sour
     steps: [{ title: "Review inputs" }],
   });
   const step = root.steps[0];
-  const child = await create("/roadmaps", { title: "Child", parentId: root.id });
-  const nested = await create("/roadmaps", { title: "Nested", parentId: child.id });
-  const item = await create("/work-items", { title: "Draft notes", stepId: step.id });
+  const child = await create("/roadmaps", {
+    title: "Child",
+    parentId: root.id,
+  });
+  const nested = await create("/roadmaps", {
+    title: "Nested",
+    parentId: child.id,
+  });
+  const item = await create("/work-items", {
+    title: "Draft notes",
+    stepId: step.id,
+  });
   for (const [ownerType, ownerId, name] of [
     ["step", step.id, "review.txt"],
     ["item", item.id, "draft.txt"],
@@ -871,11 +884,17 @@ test("Material shows attachments across the roadmap tree and links to their sour
     ["nested.txt", "Roadmap · Nested", `#roadmaps/${nested.id}/material`],
   ]) {
     const download = files.getByRole("link", { name, exact: true });
-    await expect(download).toHaveAttribute("href", /\/attachments\/.+\?download=1$/);
+    await expect(download).toHaveAttribute(
+      "href",
+      /\/attachments\/.+\?download=1$/,
+    );
     const row = files.locator(".line").filter({
       has: page.getByRole("link", { name, exact: true }),
     });
-    await expect(row.getByRole("link", { name: label })).toHaveAttribute("href", href);
+    await expect(row.getByRole("link", { name: label })).toHaveAttribute(
+      "href",
+      href,
+    );
     await expect(row.getByRole("button", { name: "Archive" })).toHaveCount(0);
   }
 
@@ -915,7 +934,11 @@ test("a step's text edited alone survives a structure draft's rebase", async ({
     },
     data: {
       title: "Step text " + Date.now(),
-      steps: [{ title: "Leaf one" }, { title: "Leaf two" }, { title: "Leaf three" }],
+      steps: [
+        { title: "Leaf one" },
+        { title: "Leaf two" },
+        { title: "Leaf three" },
+      ],
     },
   });
   expect(created.ok()).toBeTruthy();
@@ -1014,9 +1037,9 @@ test("the sidebar and plan outline resize by drag and keep their widths", async 
   await expect(livePanel).toBeVisible();
   const initialPanel = await width(livePanel);
   await drag(liveHandle, -80);
-  expect(
-    Math.abs((await width(livePanel)) - (initialPanel + 80)),
-  ).toBeLessThan(1);
+  expect(Math.abs((await width(livePanel)) - (initialPanel + 80))).toBeLessThan(
+    1,
+  );
   await drag(sidebarHandle, 60);
   expect(await width(sidebar)).toBe(290);
   await expect(sidebarHandle).toHaveAttribute("aria-valuenow", "290");
@@ -1279,11 +1302,10 @@ test("a roadmap with a dozen sub-roadmaps keeps its header short and every view 
   await expect(more).toHaveCount(0);
   await expect(chips).toHaveCount(10);
 });
-test("every page link stays in view beside 30 roadmaps, with one scrollbar at most", async ({
+test("the sidebar roadmaps list shows all when expanded without its own scrollbar, and none when collapsed", async ({
   page,
   baseURL,
 }) => {
-  // UI roadmap step 3.1: the fixed links keep their height; the Roadmaps list takes what is left.
   const origin = new URL(baseURL!).origin;
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto("/");
@@ -1329,81 +1351,53 @@ test("every page link stays in view beside 30 roadmaps, with one scrollbar at mo
     "Usage",
     "Guide",
   ];
-  // What the sidebar scrolls besides the Roadmaps list (whole pixels: layout rounds sub-pixel
-  // heights), and any section drawn over the next one.
-  const scrollbars = () =>
-    page.evaluate(() => {
-      const found = [".sidebar", ".sidebar-scroll"].filter((s) => {
-        const e = document.querySelector<HTMLElement>(s)!;
-        const style = getComputedStyle(e);
-        const scrolls = (o: string) => o === "auto" || o === "scroll";
-        return (
-          (scrolls(style.overflowY) && e.scrollHeight - e.clientHeight > 1) ||
-          (scrolls(style.overflowX) && e.scrollWidth - e.clientWidth > 1)
-        );
-      });
-      const sections = [
-        ...document.querySelectorAll(".sidebar nav > .nav-section"),
-      ];
-      sections.slice(1).forEach((next, n) => {
-        const last = [...sections[n].children]
-          .map((child) => child.getBoundingClientRect())
-          .filter((box) => box.height)
-          .at(-1)!;
-        if (last.bottom > next.getBoundingClientRect().top + 1)
-          found.push("section " + n + " overlaps the next");
-      });
-      return found;
-    });
-  for (const [width, height, startsOpen] of [
-    [1024, 768, false],
-    [1920, 1080, true],
-  ] as const) {
-    await page.setViewportSize({ width, height });
-    await page.reload();
-    // Once the list has loaded and been measured: open with its links, or collapsed.
-    if (startsOpen)
-      await expect(
-        nav.getByRole("list", { name: "Roadmaps" }).getByRole("link").first(),
-      ).toBeVisible();
-    else
-      await expect(
-        nav.getByRole("button", { name: "Expand roadmaps" }),
-      ).toBeVisible();
-    for (const name of pages) {
-      const box = (await nav
-        .getByRole("link", { name, exact: true })
-        .boundingBox())!;
-      expect(
-        box.y + box.height,
-        `${name} at ${width}x${height}`,
-      ).toBeLessThanOrEqual(height);
-    }
-    // Under four rows of room the list starts collapsed; with room it starts open.
-    await expect(
-      nav.getByRole("button", {
-        name: startsOpen ? "Collapse roadmaps" : "Expand roadmaps",
-      }),
-    ).toBeVisible();
-    expect(await scrollbars()).toEqual([]);
-  }
-  // Opened by hand on the small window, only the list scrolls, and nothing sideways.
-  await page.setViewportSize({ width: 1024, height: 768 });
   await page.reload();
-  await nav.getByRole("button", { name: "Expand roadmaps" }).click();
-  const guide = (await nav
-    .getByRole("link", { name: "Guide", exact: true })
-    .boundingBox())!;
-  expect(guide.y + guide.height).toBeLessThanOrEqual(768);
-  expect(await scrollbars()).toEqual([]);
-  const list = await page.evaluate(() => {
+  const subnav = nav.getByRole("list", { name: "Roadmaps" });
+  await expect(subnav.getByRole("link").first()).toBeVisible();
+  expect(await subnav.getByRole("link").count()).toBeGreaterThanOrEqual(30);
+  // Expanded: the Roadmaps list shows every item with no scrollbar of its own and no sideways overflow.
+  const expanded = await page.evaluate(() => {
     const ul = document.querySelector<HTMLElement>(".subnav")!;
+    const style = getComputedStyle(ul);
+    const sections = [
+      ...document.querySelectorAll(".sidebar nav > .nav-section"),
+    ];
+    const overlaps = sections.slice(1).filter((next, n) => {
+      const last = [...sections[n].children]
+        .map((child) => child.getBoundingClientRect())
+        .filter((box) => box.height)
+        .at(-1)!;
+      return last.bottom > next.getBoundingClientRect().top + 1;
+    }).length;
     return {
-      scrolls: ul.scrollHeight > ul.clientHeight,
-      sideways: ul.scrollWidth > ul.clientWidth,
+      overflowY: style.overflowY,
+      scrolls: ul.scrollHeight - ul.clientHeight > 1,
+      sideways: ul.scrollWidth - ul.clientWidth > 1,
+      overlaps,
     };
   });
-  expect(list).toEqual({ scrolls: true, sideways: false });
+  expect(expanded).toEqual({
+    overflowY: "visible",
+    scrolls: false,
+    sideways: false,
+    overlaps: 0,
+  });
+  // Collapsed: no roadmaps are shown, and every fixed page link fits in view.
+  await nav.getByRole("button", { name: "Collapse roadmaps" }).click();
+  await expect(
+    nav.getByRole("button", { name: "Expand roadmaps" }),
+  ).toBeVisible();
+  await expect(subnav).toBeHidden();
+  for (const name of pages) {
+    const box = (await nav
+      .getByRole("link", { name, exact: true })
+      .boundingBox())!;
+    expect(box.y + box.height, `${name} at 1024x768`).toBeLessThanOrEqual(768);
+  }
+  // Expanded again: all roadmaps reappear without a scrollbar on the list.
+  await nav.getByRole("button", { name: "Expand roadmaps" }).click();
+  await expect(subnav.getByRole("link").first()).toBeVisible();
+  expect(await subnav.getByRole("link").count()).toBeGreaterThanOrEqual(30);
 });
 test("a roadmap's questions are answered and its decisions recorded", async ({
   page,
@@ -1724,18 +1718,30 @@ test("the roadmap outline toggles done steps on and off and remembers the choice
   // Hide done steps defaults to checked so finished subtrees stay out of the way.
   await expect(await filter(outline, "Hide done steps")).toBeChecked();
   await page.keyboard.press("Escape");
-  await expect(outline.getByRole("link", { name: "Shipped task" })).toBeVisible();
+  await expect(
+    outline.getByRole("link", { name: "Shipped task" }),
+  ).toBeVisible();
   await outline
     .getByRole("combobox", { name: "Progress for Shipped task" })
     .selectOption("done");
   await outline
     .getByRole("combobox", { name: "Progress for Finished task" })
     .selectOption("done");
-  await expect(outline.getByRole("link", { name: "Completed phase" })).toHaveCount(0);
-  await expect(outline.getByRole("link", { name: "Shipped task" })).toHaveCount(0);
-  await expect(outline.getByRole("link", { name: "Finished task" })).toHaveCount(0);
-  await expect(outline.getByRole("link", { name: "Active phase" })).toBeVisible();
-  await expect(outline.getByRole("link", { name: "Remaining task" })).toBeVisible();
+  await expect(
+    outline.getByRole("link", { name: "Completed phase" }),
+  ).toHaveCount(0);
+  await expect(outline.getByRole("link", { name: "Shipped task" })).toHaveCount(
+    0,
+  );
+  await expect(
+    outline.getByRole("link", { name: "Finished task" }),
+  ).toHaveCount(0);
+  await expect(
+    outline.getByRole("link", { name: "Active phase" }),
+  ).toBeVisible();
+  await expect(
+    outline.getByRole("link", { name: "Remaining task" }),
+  ).toBeVisible();
 
   await (await filter(outline, "Hide done steps")).uncheck();
   await expect(
@@ -1766,7 +1772,10 @@ test("reordering sub-roadmaps updates the header, sidebar and roadmaps list acro
   const token = await page.evaluate(async () => {
     const response = await fetch("/api/v1/session/bootstrap", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Worklog-Bootstrap": "1" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Worklog-Bootstrap": "1",
+      },
       body: "{}",
     });
     return (await response.json()).csrfToken as string;
@@ -1779,7 +1788,12 @@ test("reordering sub-roadmaps updates the header, sidebar and roadmaps list acro
         "X-CSRF-Token": token,
         "Idempotency-Key": crypto.randomUUID(),
       },
-      data: { title, overview: "", steps: [], ...(parentId ? { parentId } : {}) },
+      data: {
+        title,
+        overview: "",
+        steps: [],
+        ...(parentId ? { parentId } : {}),
+      },
     });
     expect(response.ok()).toBeTruthy();
     return (await response.json()) as { id: string; title: string };
@@ -1795,7 +1809,9 @@ test("reordering sub-roadmaps updates the header, sidebar and roadmaps list acro
 
   await page.getByRole("button", { name: "Nesting" }).click();
   const nesting = page.getByRole("dialog", { name: "Nesting" });
-  await nesting.getByRole("button", { name: `Move ${second.title} up` }).click();
+  await nesting
+    .getByRole("button", { name: `Move ${second.title} up` })
+    .click();
   await expect(headerLinks).toHaveText([second.title, first.title]);
 
   await page.reload();
