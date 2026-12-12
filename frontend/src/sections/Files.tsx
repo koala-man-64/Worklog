@@ -72,6 +72,12 @@ export function Files({
             {formatBytes(record.size)}
             {record.removed && " · removed"}
           </small>
+          <small>
+            Uploaded{" "}
+            <time dateTime={record.createdAt}>
+              {new Date(record.createdAt).toLocaleString()}
+            </time>
+          </small>
           {attachmentSources?.get(record.id)}
           {!readOnly &&
             record.ownerType === ownerType &&

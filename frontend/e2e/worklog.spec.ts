@@ -891,6 +891,7 @@ test("Material shows attachments across the roadmap tree and links to their sour
     const row = files.locator(".line").filter({
       has: page.getByRole("link", { name, exact: true }),
     });
+    await expect(row.getByRole("time")).toBeVisible();
     await expect(row.getByRole("link", { name: label })).toHaveAttribute(
       "href",
       href,
@@ -905,6 +906,8 @@ test("Material shows attachments across the roadmap tree and links to their sour
   });
   const uploaded = files.getByRole("link", { name: "parent.txt" });
   await expect(uploaded).toBeVisible();
+  const parentRow = files.locator(".line").filter({ hasText: "parent.txt" });
+  await expect(parentRow.getByRole("time")).toBeVisible();
   await expect(files.getByRole("button", { name: "Archive" })).toHaveCount(1);
   await files.getByRole("link", { name: "Roadmap · Nested" }).click();
   await expect(page).toHaveURL(`/#roadmaps/${nested.id}/material`);
