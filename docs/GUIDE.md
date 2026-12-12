@@ -41,6 +41,7 @@ The sidebar groups these pages into four sections, in this order:
 | Plan | Tickets | Issues you and your agents file, work and close |
 | Plan | Reminders | Set, snooze and complete dated reminders |
 | Plan | Roadmaps | Bigger efforts broken into steps, with versions |
+| Directory | Diagrams | Create, explore and export system architecture maps |
 | Directory | Repositories | The code repositories you and your agents work in |
 | Directory | People | Who you work with and how to reach them, tied to work, roadmaps and repositories |
 | Directory | Resources | Reference pages you write for yourself and your agents |
@@ -539,6 +540,12 @@ Plans broken into steps, with every saved version kept.
     - "Hide" in the panel, or "Live panel" in the header, closes and opens it. It stays as you leave it, on every roadmap, and reads nothing while closed (opening a step on "Outline" still opens its tab without reading Live until you switch to "Live"). It steps aside while the structure editor is open. In a window under 900 px tall it starts closed, leaving the view the height; "Live panel" opens it. Drag its edge to resize it. When the window is too narrow for both, it sits under the view.
   - **"Material"**: "Work items", the work on the roadmap, each with a link to the step it is on; add and attach work on a step's page. Then links and GitHub references. "Files" lists active attachments from the roadmap, its current steps and active work items, and the same records on nested active sub-roadmaps. Each file links to its source. Uploads here attach to the current roadmap. Archive or recover a file on the record that owns it. Open an archived sub-roadmap directly to see its files.
   - **"History"**: "Immutable versions", each with its note and "Restore as new version", then "Applied proposals" and "Activity history".
+
+### Diagrams
+
+Open Diagrams in Directory. Name a new diagram or import editable JSON. In Edit, add cards, drag them into place, resize from the corner and use Connect to select a destination. Shift-click several cards to align them. Add a view to save the current viewport. Map settings and cards accept Worklog links, one per line. Save creates a revision. History can restore an earlier revision as a new one.
+
+In Explore, search for a component or select a view. Blue outlines show upstream components and green outlines show downstream components. Escape clears selection. Use the mouse wheel to zoom and drag the background to pan. Export JSON to edit elsewhere, HTML for offline exploration, or SVG and PNG for documents.
 
 ### Repositories
 

@@ -195,6 +195,8 @@ def test_v40_upgrade_preserves_existing_progress_and_gates(tmp_path):
     assert after.pop("discussion_approvals") == []
     assert after.pop("reminders") == []
     assert after.pop("roadmap_risks") == []
+    for table in ("diagrams", "diagram_versions", "diagram_refs"):
+        assert after.pop(table) == []
     # v47 preserves the open gate on the unfinished step as a reference note before dropping step_gates.
     migrated_notes = after.pop("notes")
     assert len(migrated_notes) == 1 and "Approval" in str(migrated_notes[0])

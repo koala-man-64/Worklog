@@ -1,0 +1,10 @@
+{
+  "body": {
+    "archived": false,
+    "id": "<id1>",
+    "revision": 1,
+    "title": "Request flow",
+    "updatedAt": "<time.ffffff+hh:mm>"
+  },
+  "status": 200
+}

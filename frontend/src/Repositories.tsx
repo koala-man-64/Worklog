@@ -1,3 +1,4 @@
+import { DiagramLinks } from "./Diagrams";
 import { RecordReminders } from "./RecordReminders";
 import { useState } from "react";
 import { useData, useWrites } from "./hooks";
@@ -563,6 +564,9 @@ function RepositoryDetail({ id }: { id: string }) {
       )}
       {!repo.mergedInto && <RepositoryFiles repo={repo} />}
       {/* A merge moves its reminders to the record that answers for this one, too. */}
+      {!repo.mergedInto && (
+        <DiagramLinks target={`repositories/${repo.id}`} />
+      )}
       {!repo.mergedInto && (
         <RecordReminders
           targetType="repository"

@@ -14,6 +14,7 @@ it("groups every page once, in K7's sections and sidebar order", () => {
     "tickets",
     "reminders",
     "roadmaps",
+    "diagrams",
     "repositories",
     "pull-requests",
     "people",

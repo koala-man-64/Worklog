@@ -1,0 +1,44 @@
+.diagram-page {
+  min-width: 0;
+  width: 100%;
+}
+.diagram-page .diagram-canvas {
+  height: calc(100dvh - 146px);
+  min-height: 520px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.diagram-actions,
+.diagram-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 14px;
+}
+.diagram-links a {
+  margin-right: 12px;
+}
+.diagram-actions input:not([type="checkbox"]) {
+  width: min(230px, 100%);
+}
+.diagram-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 20px;
+}
+.diagram-grid article {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid #8295ae66;
+  overflow-wrap: anywhere;
+}
+.diagram-thumb {
+  height: 206px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.diagram-history {
+  max-height: 210px;
+  overflow: auto;
+}

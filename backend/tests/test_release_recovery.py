@@ -185,7 +185,7 @@ def test_the_upgrade_from_v18_snapshots_first_and_changes_no_record(tmp_path):
     assert state(path) == (migrations.SCHEMA_VERSION, sealed.current())
 
     assert set(tables(path)) == ({
-        *names, *V33_TABLES, *V34_TABLES, *V35_TABLES, *V36_TABLES, *V37_TABLES, *V39_TABLES, *V40_TABLES, *V41_TABLES, *V43_TABLES, *V44_TABLES, *V46_TABLES, *V48_TABLES, "reminders", "roadmap_risks",
+        *names, *V33_TABLES, *V34_TABLES, *V35_TABLES, *V36_TABLES, *V37_TABLES, *V39_TABLES, *V40_TABLES, *V41_TABLES, *V43_TABLES, *V44_TABLES, *V46_TABLES, *V48_TABLES, "reminders", "roadmap_risks", "diagrams", "diagram_versions", "diagram_refs",
     } - set(V47_DROPPED_TABLES))
     after_names = {t: r for t, r in before_v33(rows(path, names)).items() if t in before}
     assert after_names == {**before, "github_refs": [(*ref, "") for ref in before["github_refs"]]}

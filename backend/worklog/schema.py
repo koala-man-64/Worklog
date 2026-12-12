@@ -286,3 +286,10 @@ CREATE INDEX roadmap_risks_roadmap ON roadmap_risks(roadmap_id,archived);
 """
 
 BASELINE += RISK_SCHEMA
+
+BASELINE += """
+CREATE TABLE diagrams(id TEXT PRIMARY KEY,title TEXT NOT NULL,revision INTEGER NOT NULL,archived INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL);
+CREATE TABLE diagram_versions(diagram_id TEXT NOT NULL REFERENCES diagrams(id),revision INTEGER NOT NULL,document TEXT NOT NULL,author TEXT NOT NULL,summary TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(diagram_id,revision));
+CREATE TABLE diagram_refs(diagram_id TEXT NOT NULL REFERENCES diagrams(id),target TEXT NOT NULL,component TEXT NOT NULL,PRIMARY KEY(diagram_id,target,component));
+CREATE INDEX diagram_targets ON diagram_refs(target);
+"""

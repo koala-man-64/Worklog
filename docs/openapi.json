@@ -5247,7 +5247,8 @@
                   "discussion",
                   "discussion_message",
                   "resource",
-                  "reminder"
+                  "reminder",
+                  "diagram"
                 ],
                 "type": "string"
               },
@@ -10863,6 +10864,346 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TicketListed"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagrams": {
+      "get": {
+        "summary": "Diagrams",
+        "operationId": "diagrams_api_v1_diagrams_get",
+        "parameters": [
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Archived"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Target"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Record"
+                  },
+                  "title": "Response Diagrams Api V1 Diagrams Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Diagram",
+        "operationId": "create_diagram_api_v1_diagrams_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Write"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagrams/{identity}": {
+      "get": {
+        "summary": "Diagram",
+        "operationId": "diagram_api_v1_diagrams__identity__get",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Record"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Edit Diagram",
+        "operationId": "edit_diagram_api_v1_diagrams__identity__patch",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Write"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagrams/{identity}/history": {
+      "get": {
+        "summary": "Versions",
+        "operationId": "versions_api_v1_diagrams__identity__history_get",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Version"
+                  },
+                  "title": "Response Versions Api V1 Diagrams  Identity  History Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagrams/{identity}/restore": {
+      "post": {
+        "summary": "Restore Diagram",
+        "operationId": "restore_diagram_api_v1_diagrams__identity__restore_post",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Write"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/diagrams/{identity}/{verb}": {
+      "post": {
+        "summary": "Archive Diagram",
+        "operationId": "archive_diagram_api_v1_diagrams__identity___verb__post",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          },
+          {
+            "name": "verb",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "archive",
+                "recover"
+              ],
+              "type": "string",
+              "title": "Verb"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Write"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
                 }
               }
             }
@@ -17991,6 +18332,124 @@
         ],
         "title": "ClaudeSessions"
       },
+      "Component": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 10000,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Kind",
+            "default": "Service"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Description",
+            "default": ""
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Source",
+            "default": ""
+          },
+          "output": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Output",
+            "default": ""
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000,
+                "pattern": "^https?://[^\\s]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "manifest": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000,
+                "pattern": "^https?://[^\\s]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manifest"
+          },
+          "refs": {
+            "items": {
+              "type": "string",
+              "maxLength": 10000,
+              "pattern": "^(roadmaps|tickets|repositories)/[a-f0-9-]{36}(/[a-f0-9-]{36})?$"
+            },
+            "type": "array",
+            "title": "Refs",
+            "default": []
+          },
+          "repo": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Repo",
+            "default": ""
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Status",
+            "default": ""
+          },
+          "trigger": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Trigger",
+            "default": ""
+          },
+          "cron": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Cron",
+            "default": ""
+          },
+          "event": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Event",
+            "default": ""
+          },
+          "workload": {
+            "type": "boolean",
+            "title": "Workload",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "Component"
+      },
       "Context": {
         "properties": {
           "type": {
@@ -23350,6 +23809,92 @@
         ],
         "title": "DispatchUnassignedStepCard"
       },
+      "Document": {
+        "properties": {
+          "format": {
+            "type": "integer",
+            "const": 1,
+            "title": "Format",
+            "default": 1
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 250,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Description",
+            "default": ""
+          },
+          "refs": {
+            "items": {
+              "type": "string",
+              "maxLength": 10000,
+              "pattern": "^(roadmaps|tickets|repositories)/[a-f0-9-]{36}(/[a-f0-9-]{36})?$"
+            },
+            "type": "array",
+            "title": "Refs",
+            "default": []
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/Component"
+            },
+            "type": "array",
+            "title": "Components",
+            "default": []
+          },
+          "placements": {
+            "items": {
+              "$ref": "#/components/schemas/Placement"
+            },
+            "type": "array",
+            "title": "Placements",
+            "default": []
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/Edge"
+            },
+            "type": "array",
+            "title": "Edges",
+            "default": []
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/Frame"
+            },
+            "type": "array",
+            "title": "Sections",
+            "default": []
+          },
+          "annotations": {
+            "items": {
+              "$ref": "#/components/schemas/Frame"
+            },
+            "type": "array",
+            "title": "Annotations",
+            "default": []
+          },
+          "views": {
+            "items": {
+              "$ref": "#/components/schemas/View"
+            },
+            "type": "array",
+            "title": "Views",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "Document"
+      },
       "Done": {
         "properties": {
           "ok": {
@@ -23390,6 +23935,90 @@
         ],
         "title": "DoneStep",
         "description": "A step marked done, and when it last was."
+      },
+      "Edge": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 10000,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$",
+            "title": "Id"
+          },
+          "start": {
+            "type": "string",
+            "maxLength": 10000,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "maxLength": 10000,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$",
+            "title": "End"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Label",
+            "default": ""
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "flow",
+              "queue",
+              "database",
+              "proposed",
+              "source-only",
+              "trace"
+            ],
+            "title": "Kind",
+            "default": "flow"
+          },
+          "outPort": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "top",
+              "bottom"
+            ],
+            "title": "Outport",
+            "default": "right"
+          },
+          "inPort": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right",
+              "top",
+              "bottom"
+            ],
+            "title": "Inport",
+            "default": "left"
+          },
+          "via": {
+            "items": {
+              "items": {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": -100000.0
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Via"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "start",
+          "end"
+        ],
+        "title": "Edge"
       },
       "EnsuredRepository": {
         "properties": {
@@ -23697,6 +24326,62 @@
         ],
         "title": "FamilyRoadmap",
         "description": "A roadmap above or below another, as that one lists it."
+      },
+      "Frame": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 10000,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$",
+            "title": "Id"
+          },
+          "x": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "Y"
+          },
+          "w": {
+            "type": "integer",
+            "maximum": 50000.0,
+            "minimum": 40.0,
+            "title": "W"
+          },
+          "h": {
+            "type": "integer",
+            "maximum": 50000.0,
+            "minimum": 40.0,
+            "title": "H"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Description",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "x",
+          "y",
+          "w",
+          "h",
+          "title"
+        ],
+        "title": "Frame"
       },
       "GithubRefCreate": {
         "properties": {
@@ -30310,6 +30995,70 @@
         ],
         "title": "Pin"
       },
+      "Placement": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 10000,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$",
+            "title": "Id"
+          },
+          "x": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "Y"
+          },
+          "w": {
+            "type": "integer",
+            "maximum": 50000.0,
+            "minimum": 40.0,
+            "title": "W"
+          },
+          "h": {
+            "type": "integer",
+            "maximum": 50000.0,
+            "minimum": 40.0,
+            "title": "H"
+          },
+          "component": {
+            "type": "string",
+            "maxLength": 10000,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$",
+            "title": "Component"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000,
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Section"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "x",
+          "y",
+          "w",
+          "h",
+          "component"
+        ],
+        "title": "Placement"
+      },
       "PlanRoadmap": {
         "properties": {
           "id": {
@@ -32192,6 +32941,84 @@
         ],
         "title": "RankResult",
         "description": "A work item's stack rank after a move, 1 first, among how many ranked items."
+      },
+      "Receipt": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Id"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Title"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Updatedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "title",
+          "archived",
+          "updatedAt"
+        ],
+        "title": "Receipt"
+      },
+      "Record": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Id"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Title"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "updatedAt": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Updatedat"
+          },
+          "document": {
+            "$ref": "#/components/schemas/Document"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "title",
+          "archived",
+          "updatedAt",
+          "document"
+        ],
+        "title": "Record"
       },
       "RecordChange": {
         "properties": {
@@ -36873,7 +37700,8 @@
               "discussion",
               "discussion_message",
               "resource",
-              "reminder"
+              "reminder",
+              "diagram"
             ],
             "title": "Type"
           },
@@ -36892,6 +37720,7 @@
           "routeType": {
             "type": "string",
             "enum": [
+              "diagrams",
               "resources",
               "reminders",
               "discussions",
@@ -41999,6 +42828,103 @@
         ],
         "title": "ValidationError"
       },
+      "Version": {
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Author"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Summary"
+          },
+          "createdAt": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Createdat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "revision",
+          "author",
+          "summary",
+          "createdAt"
+        ],
+        "title": "Version"
+      },
+      "View": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 10000,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$",
+            "title": "Id"
+          },
+          "x": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "Y"
+          },
+          "w": {
+            "type": "integer",
+            "maximum": 50000.0,
+            "minimum": 40.0,
+            "title": "W"
+          },
+          "h": {
+            "type": "integer",
+            "maximum": 50000.0,
+            "minimum": 40.0,
+            "title": "H"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Description",
+            "default": ""
+          },
+          "hidden": {
+            "items": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "type": "array",
+            "title": "Hidden",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "x",
+          "y",
+          "w",
+          "h",
+          "title"
+        ],
+        "title": "View"
+      },
       "WaitContextRef": {
         "properties": {
           "type": {
@@ -42680,6 +43606,63 @@
           "outcome"
         ],
         "title": "WorkedOn"
+      },
+      "Write": {
+        "properties": {
+          "document": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Document"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Summary",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Write"
       }
     }
   }

@@ -1,3 +1,4 @@
+import { DiagramLinks } from "./Diagrams";
 import { RecordReminders } from "./RecordReminders";
 import { useEffect, useState } from "react";
 import { contextStorageKey } from "./api";
@@ -611,6 +612,7 @@ function TicketView({ id, comment }: { id: string; comment?: string }) {
         onCommentsOffset={setCommentsOffset}
         revealed={revealed}
       />
+      <DiagramLinks target={`tickets/${ticket.id}`} />
       <RecordReminders
         targetType="ticket"
         targetId={ticket.id}

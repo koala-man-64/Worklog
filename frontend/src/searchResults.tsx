@@ -21,6 +21,7 @@ export const RESULT_KINDS: Record<SearchResult["type"], string> = {
   ticket_comment: "Ticket comment",
   discussion: "Discussion",
   discussion_message: "Discussion message",
+  diagram: "Diagram",
   reminder: "Reminder",
   resource: "Resource",
 };
