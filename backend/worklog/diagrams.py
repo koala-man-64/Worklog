@@ -247,18 +247,21 @@ def save(c: sqlite3.Connection, actor: dict, identity: str, verb: str, body: Wri
             raise AppError(422, "validation", f"Unknown Worklog reference {ref}")
     title = doc["title"]
     c.execute(
-        """INSERT INTO diagrams VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,revision=excluded.revision,archived=excluded.archived,updated_at=excluded.updated_at""",
+        """INSERT INTO diagrams(id,title,revision,archived,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title,revision=excluded.revision,archived=excluded.archived,updated_at=excluded.updated_at""",
         (identity, title, revision, archived, stamp),
     )
     summary = body.summary or (
         f"Restore revision {body.version}" if verb == "restore" else verb.capitalize()
     )
     c.execute(
-        "INSERT INTO diagram_versions VALUES(?,?,?,?,?,?)",
+        "INSERT INTO diagram_versions(diagram_id,revision,document,author,summary,created_at) VALUES(?,?,?,?,?,?)",
         (identity, revision, json.dumps(doc, ensure_ascii=False), actor["label"], summary, stamp),
     )
     c.execute("DELETE FROM diagram_refs WHERE diagram_id=?", (identity,))
-    c.executemany("INSERT INTO diagram_refs VALUES(?,?,?)", [(identity, r, k) for r, k in refs])
+    c.executemany(
+        "INSERT INTO diagram_refs(diagram_id,target,component) VALUES(?,?,?)",
+        [(identity, r, k) for r, k in refs],
+    )
     search.put(
         c,
         identity,
@@ -328,7 +331,7 @@ def install_diagram_routes(app: FastAPI, db: Database, mutate: Callable) -> None
         return write(request, body, identity, "restore")
 
     @app.post("/api/v1/diagrams/{identity}/{verb}", response_model=Receipt)
-    def archive_diagram(
-        request: Request, identity: str, verb: Literal["archive", "recover"], body: Write
-    ) -> dict:
+    def archive_diagram(request: Request, identity: str, verb: str, body: Write) -> dict:
+        if verb not in {"archive", "recover"}:
+            raise AppError(404, "not_found", "Unknown diagram command")
         return write(request, body, identity, verb)

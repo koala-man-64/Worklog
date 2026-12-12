@@ -9148,7 +9148,7 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "today" | "work" | "tickets" | "reminders" | "roadmaps" | "repositories" | "pull-requests" | "people" | "resources" | "live" | "agents" | "chats" | "discussions" | "review" | "settings" | "usage" | "guide" | "agent-guide";
+            page: "today" | "work" | "tickets" | "reminders" | "roadmaps" | "diagrams" | "repositories" | "pull-requests" | "people" | "resources" | "live" | "agents" | "chats" | "discussions" | "review" | "settings" | "usage" | "guide" | "agent-guide";
         };
         /**
          * Participant
@@ -21195,7 +21195,7 @@ export interface operations {
             header?: never;
             path: {
                 identity: string;
-                verb: "archive" | "recover";
+                verb: string;
             };
             cookie?: never;
         };

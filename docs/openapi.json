@@ -11178,10 +11178,6 @@
             "in": "path",
             "required": true,
             "schema": {
-              "enum": [
-                "archive",
-                "recover"
-              ],
               "type": "string",
               "title": "Verb"
             }
@@ -29570,6 +29566,7 @@
               "tickets",
               "reminders",
               "roadmaps",
+              "diagrams",
               "repositories",
               "pull-requests",
               "people",
