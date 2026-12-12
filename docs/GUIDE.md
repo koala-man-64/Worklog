@@ -6,10 +6,11 @@ Worklog is a personal workbench that runs entirely on your own machine. It keeps
 - a backlog of work with its notes, files and links;
 - tickets for issues;
 - roadmaps for bigger efforts;
+- [diagrams](#diagrams) of systems and their dependencies;
 - the people involved;
 - reference pages you write for yourself and your agents.
 
-It is also where you work with AI coding agents. They report what they are doing, talk with you, file tickets, and propose changes to your records that you approve before anything changes.
+It is also where you work with AI coding agents. They report what they are doing, talk with you, file tickets and [make some changes directly](#what-agents-can-change). You review proposals for structural changes.
 
 This guide shows how to use Worklog. You can read it here or on the **Guide** page in Worklog's sidebar. To install, start or stop Worklog, see the README in your Worklog folder; to back it up, restore it or check it, `docs/OPERATIONS.md`; to upgrade it, `docs/UPGRADING.md`. AI agents have a guide of their own, which they print with `worklog agent guide` and you can read under "For agents" on the Guide page.
 
@@ -28,7 +29,7 @@ Worklog runs at `http://127.0.0.1:8877`. Start it from PowerShell in your Worklo
    - **Active** shows beside the menu while an agent is working on Open or Doing work: one of its runs reports work on the item, and the report is less than 2 hours old. Worklog works it out, so the menu never offers it and keeps the status you set. Waiting, Blocked and Done show as you set them. Archived work never shows Active.
    - A page works Active out when it reads the work: when you open the page or come back to it, and after your own changes. A page left open in front of you keeps what it last read until then.
 
-You never press Save: Worklog saves as you type. Tomorrow, "Open work" on Today lists everything still open, ready to plan again.
+On Today, Worklog saves as you type. Tomorrow, "Open work" on Today lists everything still open, ready to plan again.
 
 ### The pages at a glance
 
@@ -58,6 +59,7 @@ The sidebar groups these pages into four sections, in this order:
 
 ### Saving and drafts
 
+- **Diagrams use Save.** Choose **Save** to record a revision. See [Diagrams](#diagrams) for drafts and recovery.
 - **Text saves itself** about a second after you stop typing, or when you leave the field. "Save now" saves at once. Long fields have "Preview" to see the Markdown rendered, and "Edit" to return.
 - **The status beside a field** reads "Unsaved draft", "Saving…" or "Saved". If a save fails, it reads "Save failed: draft kept. Retry." and your text stays.
 - **Unsaved text survives a reload** in the same browser. If the browser blocks storage, a warning asks you to keep the tab open until the text is saved.
@@ -109,6 +111,7 @@ Agents act with credentials you issue in Settings (see [Bring an AI agent in](#b
 - read your work, roadmaps and resources
 - report what they work on and where, acquire repository checkout slot leases, and put their own chat on that work
 - handle routine execution bookkeeping directly (with an audit trail in Activity history): update step progress (including parking/unparking subtrees), edit a step's title/outcome/description/repositories, add or update notes, ask roadmap questions, report/resolve/reopen blockers, attach links and GitHub references, and update work items
+- create and update [diagrams](#diagrams) directly, with each saved version in **History**
 - talk in Discussions and file, update and close tickets
 
 Structural and scope changes — revising roadmap structure, adding/splitting/moving steps, creating work items, recording decisions, creating or accepting deliverables, managing to-do lists, editing people, repositories or resources, and attaching files — still go through proposals on **Review** so you approve or reject them first. You can turn approval off in Settings; then proposals apply as soon as their agent submits them.
@@ -314,6 +317,18 @@ Write down once what you and your agents keep looking up: how you like work done
 Each page has its own address, such as `#resources/ID`, so one page, or anything else in Worklog, can link to another. A link to one of the page's own headings, such as `#testing`, jumps to that heading.
 
 Agents read your pages and change them only by proposal: you see each change on Review before it applies, unless you turned approval off, and the page's "Activity history" names who made it. Their `context` lists every page by title and summary, and `worklog agent resources show` reads one whole, so point them at the pages that matter in their instructions or in a message to their chat. Archive a page that no longer applies: it leaves the list and your agents' context, and "Show archive" brings it back to recover. Archiving hides a page but does not withdraw it: an agent can still open an archived page by its ID, and a page's history keeps every earlier version, which agents can read too. Keep secrets out of your pages.
+
+### Map a system and trace a dependency
+
+Suppose an import job writes to a database and a dashboard reads the results. Draw arrows in the direction the data travels so you can see what a failed import might affect.
+
+1. Open **Directory → Diagrams**. Enter a name and choose **New diagram**. If you already have a Worklog diagram file, **Import JSON** creates a separate diagram. Worklog opens the new diagram automatically.
+2. Choose **Edit**, then **+ Card**. Change the title to *Import job* and drag the card to the left. Add *Dashboard* and drag it to the right. Add *Database* in the middle. Zoom out if you need room. Drag a corner to resize a card.
+3. Select *Import job*, choose **Connect to…**, then select *Database*. Give the arrow a label such as *Writes rows*. Repeat from *Database* to *Dashboard*.
+4. Choose **Check layout**. If a finding appears, select it to zoom to the problem area. Move a card or select an arrow and use **Add waypoint** to route it around a card. Choose **Save** and look for **Saved revision**.
+5. Choose **Explore** and select *Database*. Under **Upstream** you should see *Import job* and under **Downstream** you should see *Dashboard*. Select a name to follow the next connection. Press **Escape** to clear the selection.
+
+The map shows the connections you or an agent recorded. It cannot tell you whether the import ran today. See [Diagrams](#diagrams) to link the map to work, save a view or export a copy.
 
 ### Register, confirm and merge repositories
 
@@ -543,9 +558,32 @@ Plans broken into steps, with every saved version kept.
 
 ### Diagrams
 
-Open Diagrams in Directory. Name a new diagram or import editable JSON. In Edit, add cards, drag them into place, resize from the corner and use Connect to select a destination. Shift-click several cards to align them. Add a view to save the current viewport. Map settings and cards accept Worklog links, one per line. Save creates a revision. History can restore an earlier revision as a new one.
+Open **Directory → Diagrams** to search by title or description. Start with [Map a system and trace a dependency](#map-a-system-and-trace-a-dependency) for a three-card example.
 
-In Explore, search for a component or select a view. Blue outlines show upstream components and green outlines show downstream components. Escape clears selection. Use the mouse wheel to zoom and drag the background to pan. Export JSON to edit elsewhere, HTML for offline exploration, or SVG and PNG for documents.
+**Explore a large map**
+
+- Select a named view or use **Find a component…** and press **Enter** for the first match. **Workloads only** appears on maps that identify workloads. Use **Layers and sections** to hide parts of a busy map.
+- Select a card to see its details and immediate connections. Blue outlines mark upstream components and green outlines mark downstream ones. Some connections appear only when you select a related card.
+- Drag the background to pan, scroll to zoom and choose **Fit** to see the whole map. **Reset** clears filters and brings the map back into view.
+
+**Organize and link the diagram**
+
+- In **Edit**, use **+ Section** to group cards and **+ Note** to explain a decision. Shift-click cards to use **Align / distribute**. Use **Place same component again** when one service belongs in two places. Both cards share its details.
+- Pan and zoom to the area you want to revisit. Choose **+ View**, give it a title, choose **Visible layers** and **Save**. The view appears in **Explore**.
+- Copy a roadmap, step, repository or ticket address from Worklog. In **Edit**, open **Map settings** to link the whole map, or select a card to link just that component. Paste one address per line under **Worklog paths** and **Save**. The linked record now has a **Diagrams** link back to the map or card.
+
+**Keep or recover changes**
+
+- **Undo** and **Redo** work while editing. Choose **Save** before closing the tab. If you reload with a draft, you can continue editing or choose **Discard draft** to return to the saved version.
+- If another tab or an agent saved first, export your draft as JSON before discarding it. Reopen the latest version and apply the changes you still need.
+- **History** shows who saved each revision and when. **Restore** makes an older version current by adding a revision. Earlier versions remain available.
+- On the list, choose **Duplicate** to experiment on a copy. **Archive** hides a diagram from the active list. Select **Archived**, then **Recover** to bring it back.
+
+**Choose an export**
+
+Use **Export** on the diagram. **JSON** keeps the map editable for **Import JSON**. **HTML** opens in a browser for offline exploration. Links back to Worklog still need the local app. Choose **SVG** for a scalable illustration or **PNG** for a fixed image.
+
+Exports cover the whole diagram. Hiding layers or zooming in does not remove private details from the file. Check the contents before sharing.
 
 ### Repositories
 
