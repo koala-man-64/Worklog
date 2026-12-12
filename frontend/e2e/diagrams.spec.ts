@@ -1,0 +1,34 @@
+import { test, expect } from "@playwright/test";
+test("author, trace and restore a diagram", async ({ page }) => {
+  const title = "Map " + Date.now();
+  await page.goto("/#diagrams");
+  await page.getByLabel("Diagram name").fill(title);
+  await page.getByRole("button", { name: "New diagram" }).click();
+  const canvas = page.locator(".diagram-canvas");
+  const click = async (name: string) =>
+    canvas.getByRole("button", { name, exact: true }).click();
+  await click("Edit");
+  await click("+ Card");
+  const input = canvas.getByLabel("title", { exact: true });
+  await input.fill("Gateway");
+  await input.blur();
+  await click("Save");
+  await expect(canvas).toContainText("Saved revision 2");
+  await click("+ Card");
+  await input.fill("Database");
+  await input.blur();
+  await canvas.getByLabel("x", { exact: true }).fill("1200");
+  await canvas.getByLabel("x", { exact: true }).blur();
+  await click("Fit");
+  await click("Connect to…");
+  await canvas.locator("g[data-group=placements]").first().click();
+  await click("Save");
+  await expect(canvas).toContainText("Saved revision 3");
+  await page.reload();
+  await canvas.getByPlaceholder("Find a component…").fill("Gateway");
+  await click("Gateway");
+  await expect(canvas.getByRole("button", { name: "Database" })).toBeVisible();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.getByRole("button", { name: "Restore v2" }).click();
+  await expect(canvas.locator("g[data-group=placements]")).toHaveCount(1);
+});

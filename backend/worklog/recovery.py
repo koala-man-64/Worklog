@@ -42,6 +42,7 @@ BOARDS_TABLES = frozenset({"boards_states"})
 # digest against it, so a schema change needs a new version, its upgrade, the same change in
 # schema.BASELINE and a new seal.
 SEALED_SCHEMAS: dict[int, frozenset[str]] = {
+    54: frozenset({"199f08d607090e7e837cff9c1debd89801ba3136749f9942fd6a5610d2660cf3"}),  # diagrams
     53: frozenset({"d137f498a3fcf997b0213b67e32f7701ae116ccc75ef7a05b6bd5de40c0d830d"}),  # roadmap risks
     52: frozenset({"0c6b8abba416b0308df87dec0606f726997f914d4a4d87c32abcf48eb2260759"}),  # Reminders restored
     51: frozenset({"d4a7620d103da58e01aa4c8d35c2e7c04b4bdc9965990baf58cb1ba1f769d8bc"}),  # sibling order on roadmaps

@@ -149,3 +149,7 @@ See `docs/AGENT-REFERENCE.md` for:
 - Complete proposal operation table (`FIELDS`), field rules, and limits
 - Every API error code (`## 8. Errors`) and HTTP read allowlist (`policy.ROUTES`)
 - Complete REST schema: `docs/API.md` and `docs/openapi.json`
+
+### Architecture diagrams
+
+Use `worklog agent --as NAME diagrams list` to find a map. Inspect stable IDs and placement coordinates, preview edits, then apply the batch against the revision you read. Writes are direct and versioned. See AGENT-REFERENCE.md for the document format, targeted changes, layout checks and exports.

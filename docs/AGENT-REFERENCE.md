@@ -328,3 +328,38 @@ Browser/startup-only codes: `host` (400), `content_length` (400), `origin` (403)
 - **Readable routes.** Worklog's route table (`policy.ROUTES`) lists each read an agent credential may make, in the scope `agent:read`: every GET under `/api/v1` but the person's. The person's are `/settings`, `/credentials/inactive`, `/export`, `/openapi.json`, `/usage`, `/chats`, `/chats/ID/transcript`, `/chats/ID/handoff-brief`, `/claude-sessions`, `/local-sessions`, `/integrations/antigravity/bridge`, `/steps/ID/sessions`, `/session-launches/ID`, `/dispatch-queue`, `/live`, `/needs-you`, `/pull-requests`, `/pull-requests/activity`, `/agents`, `/agents/ID`, `/agents/ID/activity`, `/agents/ID/proposals`, `/roadmaps/ID/agents`, `/roadmaps/ID/attachments`, and `/roadmaps/ID/board`. Those return `403 agent_scope`.
 - **ETag / conditional GET:** `GET /api/v1/roadmaps/{id}` returns an `ETag` header and supports `If-None-Match` (`304 Not Modified`).
 - **Contract:** `docs/API.md` and `docs/openapi.json`.
+
+## Architecture diagrams
+
+Use diagram IDs from Worklog and stable local keys for objects inside a map. Each placement names a component and optional section. Connections name placements, so a service can appear in more than one view. Coordinates are integer diagram units. The origin is at the upper left. A positive y moves down.
+
+```powershell
+worklog agent --as NAME diagrams list
+worklog agent --as NAME diagrams validate --file map.json
+worklog agent --as NAME diagrams preview --file map.json --output map.png
+worklog agent --as NAME diagrams create --file map.json --request-id diagram-new-CHAT_ID
+worklog agent --as NAME diagrams show ID
+worklog agent --as NAME diagrams inspect ID --component api
+worklog agent --as NAME diagrams preview ID --file edits.json --region 0 0 1300 500 --output detail.png
+worklog agent --as NAME diagrams apply ID --file edits.json --revision 1 --summary "Clarify storage path" --request-id diagram-edit-CHAT_ID
+worklog agent --as NAME diagrams history ID
+worklog agent --as NAME diagrams restore ID --version 1 --revision 2 --request-id diagram-restore-CHAT_ID
+worklog agent --as NAME diagrams export ID --format html --output map.html
+```
+
+Start with this map.json. A diagram can also start with just a title.
+
+```json
+{"title":"Service boundary","components":[{"id":"api","title":"API"},{"id":"db","title":"Storage","kind":"Storage"}],"placements":[{"id":"a","component":"api","x":40,"y":100,"w":400,"h":180},{"id":"b","component":"db","x":620,"y":100,"w":400,"h":180}],"edges":[{"id":"writes","start":"a","end":"b","kind":"database"}]}
+```
+
+Example edits.json follows. Change only the named fields. A null object removes that ID. Remove incident edges and orphaned placements in the same batch.
+
+```json
+{"components":{"db":{"description":"Stores accepted requests"}},"placements":{"b":{"x":760}},"edges":{"writes":{"label":"Persist"}}}
+```
+
+- Use sections, annotations and views with id, title, description, x, y, w and h. A view records a viewport and hidden layers. Use hidden with section IDs or connection kinds prefixed by a colon. Place cards below section headings. Leave space for labels and allow more height for long text.
+- Use inPort and outPort (left, right, top, bottom) and via waypoint pairs. Edge kinds are flow, database, queue, trace, proposed and source-only. Trace edges appear on selection. Component refs and diagram refs are lists of Worklog hash paths without the hash, such as roadmaps/UUID/STEP_UUID, repositories/UUID and tickets/UUID. External url and manifest fields accept HTTP(S).
+- Use --section KEY or --region X Y W H for focused inspection and rendering. Review the PNG and fix issues before applying. Visual findings are advisory. Structural errors reject the whole batch. Preview and validate with an existing ID and --file to check edits without saving. Supply a fresh request ID for each new write. On conflict, reread and reconcile.
+- Export formats are json (editable), svg, png and html (offline). Node.js, frontend npm ci and Edge or Playwright Chromium are needed for visual checks, SVG and PNG from the CLI. HTML and JSON need no browser. Keep internal maps private.

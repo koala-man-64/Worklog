@@ -21,6 +21,7 @@ import {
   RoadmapNav,
   RoadmapsLink,
 } from "./RoadmapNav";
+import { Diagrams } from "./Diagrams";
 import { Repositories } from "./Repositories";
 import { PullRequests } from "./PullRequests";
 import { Reminders, RemindersLink } from "./Reminders";
@@ -304,6 +305,8 @@ export default function App() {
             <Work key={id ?? "list"} selected={id} />
           ) : page === "tickets" ? (
             <Tickets key={id ?? "list"} selected={id} comment={sub} />
+          ) : page === "diagrams" ? (
+            <Diagrams key={id || "library"} id={id} focus={sub} />
           ) : page === "reminders" ? (
             <Reminders selected={id} />
           ) : page === "roadmaps" ? (

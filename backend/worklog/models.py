@@ -602,7 +602,7 @@ class ReminderUpdate(Expected):
 # The pages the browser counts as the person opens them (usage.py): the sidebar's
 # (frontend/src/navigation.ts), then the Guide page's view for agents (frontend/src/Guide.tsx);
 # test_usage.py keeps the lists equal.
-Page = Literal["today", "work", "tickets", "reminders", "roadmaps", "repositories", "pull-requests", "people",
+Page = Literal["today", "work", "tickets", "reminders", "roadmaps", "diagrams", "repositories", "pull-requests", "people",
                "resources", "live", "agents", "chats", "discussions", "review", "settings", "usage", "guide",
                "agent-guide"]
 # Who made a use the usage counts keep (usage.py): the person or an agent. GET /usage reports

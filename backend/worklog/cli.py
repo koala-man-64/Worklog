@@ -863,6 +863,11 @@ class AgentClient:
             query = parse_qs(urlsplit(path).query)
             ids = query.get("ownerId", [])
             allowed = query.get("ownerType") == ["proposal"] and len(ids) == 1 and valid_id(ids[0])
+        if segments[0] == "diagrams":
+            allowed = (route == "/diagrams" and method in ("GET", "POST")
+                       or len(segments) == 2 and valid_id(segments[1]) and method in ("GET", "PATCH")
+                       or len(segments) == 3 and valid_id(segments[1]) and
+                       (method, segments[2]) in (("GET", "history"), ("POST", "restore")))
         allowed = (allowed or _discussion_route_allowed(method, route) or _push_route_allowed(method, route)
                    or _coordination_route_allowed(method, route) or _dependency_route_allowed(method, route)
                    or _lease_route_allowed(method, route) or _ticket_route_allowed(method, route)
@@ -882,7 +887,7 @@ class AgentClient:
             or route.startswith(("/repositories", "/agent-runs", "/participations", "/tickets",
                                  "/chats/track", "/leases", "/push", "/dependencies",
                                  "/steps", "/notes", "/github", "/links", "/questions",
-                                 "/work-items", "/days", "/blockers", "/reminders"))
+                                 "/work-items", "/days", "/blockers", "/reminders", "/diagrams"))
         )
         if method == "POST" or coordination_write:
             request_id = request_id or str(uuid.uuid4())
@@ -1317,6 +1322,10 @@ def agent_command(args: argparse.Namespace, port: int, redact: list[str]) -> Any
         return ticket_command(client, args)
     if args.agent_action == "dependencies":
         return dependency_command(client, args)
+    if args.agent_action == "diagrams":
+        from .diagram_cli import command
+
+        return command(client, args)
     if args.agent_action == "reminders":
         return reminder_command(client, args)
     if args.agent_action == "resources":
@@ -2730,6 +2739,9 @@ def parser() -> argparse.ArgumentParser:
     _push_parser(actions)
     _coordination_parser(actions)
     _lease_parser(actions)
+    from .diagram_cli import parser as diagram_parser
+
+    diagram_parser(actions)
     _reminder_parser(actions)
     _ticket_parser(actions)
     _dependency_parser(actions)

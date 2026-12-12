@@ -3043,6 +3043,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/diagrams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Diagrams */
+        get: operations["diagrams_api_v1_diagrams_get"];
+        put?: never;
+        /** Create Diagram */
+        post: operations["create_diagram_api_v1_diagrams_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diagrams/{identity}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Diagram */
+        get: operations["diagram_api_v1_diagrams__identity__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Diagram */
+        patch: operations["edit_diagram_api_v1_diagrams__identity__patch"];
+        trace?: never;
+    };
+    "/api/v1/diagrams/{identity}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Versions */
+        get: operations["versions_api_v1_diagrams__identity__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diagrams/{identity}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Diagram */
+        post: operations["restore_diagram_api_v1_diagrams__identity__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diagrams/{identity}/{verb}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Diagram */
+        post: operations["archive_diagram_api_v1_diagrams__identity___verb__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reminders": {
         parameters: {
             query?: never;
@@ -5327,6 +5414,72 @@ export interface components {
             /** Items */
             items: components["schemas"]["ClaudeSession"][];
         };
+        /** Component */
+        Component: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Kind
+             * @default Service
+             */
+            kind: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /**
+             * Output
+             * @default
+             */
+            output: string;
+            /** Url */
+            url?: string | null;
+            /** Manifest */
+            manifest?: string | null;
+            /**
+             * Refs
+             * @default []
+             */
+            refs: string[];
+            /**
+             * Repo
+             * @default
+             */
+            repo: string;
+            /**
+             * Status
+             * @default
+             */
+            status: string;
+            /**
+             * Trigger
+             * @default
+             */
+            trigger: string;
+            /**
+             * Cron
+             * @default
+             */
+            cron: string;
+            /**
+             * Event
+             * @default
+             */
+            event: string;
+            /**
+             * Workload
+             * @default false
+             */
+            workload: boolean;
+        };
         /**
          * Context
          * @description A tag: a record of one kind by its id, or a ticket by its key or number.
@@ -7078,6 +7231,57 @@ export interface components {
             /** Suggestedrepoids */
             suggestedRepoIds: string[];
         };
+        /** Document */
+        Document: {
+            /**
+             * Format
+             * @default 1
+             * @constant
+             */
+            format: 1;
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Refs
+             * @default []
+             */
+            refs: string[];
+            /**
+             * Components
+             * @default []
+             */
+            components: components["schemas"]["Component"][];
+            /**
+             * Placements
+             * @default []
+             */
+            placements: components["schemas"]["Placement"][];
+            /**
+             * Edges
+             * @default []
+             */
+            edges: components["schemas"]["Edge"][];
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["Frame"][];
+            /**
+             * Annotations
+             * @default []
+             */
+            annotations: components["schemas"]["Frame"][];
+            /**
+             * Views
+             * @default []
+             */
+            views: components["schemas"]["View"][];
+        };
         /**
          * Done
          * @description A command that changed what it was asked to, or found nothing to change, and names nothing back.
@@ -7100,6 +7304,40 @@ export interface components {
             title: string;
             /** Doneat */
             doneAt: string;
+        };
+        /** Edge */
+        Edge: {
+            /** Id */
+            id: string;
+            /** Start */
+            start: string;
+            /** End */
+            end: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Kind
+             * @default flow
+             * @enum {string}
+             */
+            kind: "flow" | "queue" | "database" | "proposed" | "source-only" | "trace";
+            /**
+             * Outport
+             * @default right
+             * @enum {string}
+             */
+            outPort: "left" | "right" | "top" | "bottom";
+            /**
+             * Inport
+             * @default left
+             * @enum {string}
+             */
+            inPort: "left" | "right" | "top" | "bottom";
+            /** Via */
+            via?: number[][];
         };
         /**
          * EnsuredRepository
@@ -7200,6 +7438,26 @@ export interface components {
             archived: boolean;
             /** Position */
             position: number;
+        };
+        /** Frame */
+        Frame: {
+            /** Id */
+            id: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
         };
         /** GithubRefCreate */
         GithubRefCreate: {
@@ -8890,7 +9148,7 @@ export interface components {
              * Page
              * @enum {string}
              */
-            page: "today" | "work" | "tickets" | "reminders" | "roadmaps" | "repositories" | "pull-requests" | "people" | "resources" | "live" | "agents" | "chats" | "discussions" | "review" | "settings" | "usage" | "guide" | "agent-guide";
+            page: "today" | "work" | "tickets" | "reminders" | "roadmaps" | "diagrams" | "repositories" | "pull-requests" | "people" | "resources" | "live" | "agents" | "chats" | "discussions" | "review" | "settings" | "usage" | "guide" | "agent-guide";
         };
         /**
          * Participant
@@ -9435,6 +9693,23 @@ export interface components {
             revision: number;
             /** Pinned */
             pinned: boolean;
+        };
+        /** Placement */
+        Placement: {
+            /** Id */
+            id: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
+            /** Component */
+            component: string;
+            /** Section */
+            section?: string | null;
         };
         /**
          * PlanRoadmap
@@ -10087,6 +10362,33 @@ export interface components {
             rank: number;
             /** Rankedcount */
             rankedCount: number;
+        };
+        /** Receipt */
+        Receipt: {
+            /** Id */
+            id: string;
+            /** Revision */
+            revision: number;
+            /** Title */
+            title: string;
+            /** Archived */
+            archived: boolean;
+            /** Updatedat */
+            updatedAt: string;
+        };
+        /** Record */
+        Record: {
+            /** Id */
+            id: string;
+            /** Revision */
+            revision: number;
+            /** Title */
+            title: string;
+            /** Archived */
+            archived: boolean;
+            /** Updatedat */
+            updatedAt: string;
+            document: components["schemas"]["Document"];
         };
         /**
          * RecordChange
@@ -11675,7 +11977,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "risk" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder";
+            type: "item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "risk" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder" | "diagram";
             /** Title */
             title: string;
             /** Snippet */
@@ -11686,7 +11988,7 @@ export interface components {
              * Routetype
              * @enum {string}
              */
-            routeType: "resources" | "reminders" | "discussions" | "tickets" | "work" | "people" | "repositories" | "roadmaps";
+            routeType: "diagrams" | "resources" | "reminders" | "discussions" | "tickets" | "work" | "people" | "repositories" | "roadmaps";
             /** Routeid */
             routeId: string | null;
         };
@@ -13296,6 +13598,42 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** Version */
+        Version: {
+            /** Revision */
+            revision: number;
+            /** Author */
+            author: string;
+            /** Summary */
+            summary: string;
+            /** Createdat */
+            createdAt: string;
+        };
+        /** View */
+        View: {
+            /** Id */
+            id: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
+            /** Title */
+            title: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Hidden
+             * @default []
+             */
+            hidden: string[];
+        };
         /** WaitContextRef */
         WaitContextRef: {
             /**
@@ -13509,6 +13847,23 @@ export interface components {
             title: string;
             /** Outcome */
             outcome: string;
+        };
+        /** Write */
+        Write: {
+            document?: components["schemas"]["Document"] | null;
+            /** Changes */
+            changes?: {
+                [key: string]: unknown;
+            } | null;
+            /** Revision */
+            revision?: number | null;
+            /** Version */
+            version?: number | null;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
         };
     };
     responses: never;
@@ -16993,7 +17348,7 @@ export interface operations {
                 archived?: boolean;
                 limit?: number;
                 offset?: number;
-                type?: ("item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "risk" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder")[];
+                type?: ("item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "risk" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder" | "diagram")[];
             };
             header?: never;
             path?: never;
@@ -20623,6 +20978,240 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketListed"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    diagrams_api_v1_diagrams_get: {
+        parameters: {
+            query?: {
+                archived?: boolean;
+                target?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Record"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_diagram_api_v1_diagrams_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Write"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    diagram_api_v1_diagrams__identity__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Record"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_diagram_api_v1_diagrams__identity__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Write"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    versions_api_v1_diagrams__identity__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Version"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_diagram_api_v1_diagrams__identity__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Write"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_diagram_api_v1_diagrams__identity___verb__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+                verb: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Write"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Receipt"];
                 };
             };
             /** @description Validation Error */

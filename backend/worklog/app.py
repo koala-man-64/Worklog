@@ -47,6 +47,7 @@ from .coordination_api import install_coordination_routes
 from .db import Database
 from .deliverable_api import install_deliverable_routes
 from .dependency_api import install_dependency_routes
+from .diagrams import install_diagram_routes
 from .discussion_api import install_discussion_routes
 from .discussions import bind_credential, communication_actor, registered_by, registered_chats
 from .dispatch_api import install_dispatch_routes
@@ -1254,6 +1255,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     install_coordination_routes(app, db, mutate)
     install_dependency_routes(app, db, mutate)
     install_ticket_routes(app, db, mutate)
+    install_diagram_routes(app, db, mutate)
     install_reminder_routes(app, db, mutate)
     install_resource_routes(app, db, mutate)
     install_discussion_routes(app, db, discussion_mutate)

@@ -39,7 +39,7 @@ def test_v38_upgrade_adds_deliverable_tables_and_preserves_existing_plan(tmp_pat
     after_version, after_shape, after = contents(db_path)
     assert (after_version, after_shape) == (SCHEMA_VERSION, sealed.current())
     new_tables = {"deliverables", "deliverable_steps", "deliverable_acceptances", "step_blockers", "note_tags",
-                  "roadmap_todo_lists", "roadmap_todo_items", "boards_states", "discussion_approvals", "reminders", "roadmap_risks"}
+                  "roadmap_todo_lists", "roadmap_todo_items", "boards_states", "discussion_approvals", "reminders", "roadmap_risks", "diagrams", "diagram_versions", "diagram_refs"}
     assert set(after) - set(before) == new_tables
     assert all(after[table] == [] for table in new_tables)
     expected = {

@@ -39,6 +39,7 @@ READ = "agent:read"  # what agents read (K2)
 PROPOSE = "agent:propose"  # drafts and their evidence, which the person approves or rejects
 DISCUSS = "agent:discuss"  # discussion threads, requests and roles
 COORDINATE = "agent:coordinate"  # an agent's own runs, participations and chat, and the repositories they name
+DIAGRAM = "agent:diagram"
 REMIND = "agent:remind"  # setting, snoozing and completing reminders
 TICKET = "agent:ticket"  # filing, changing and commenting on tickets
 REGISTER = "agent:register"  # registering, continuing and retiring agent identities
@@ -261,6 +262,11 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/repositories/{identity}/slots": {"GET": READ},
     "/repositories/{identity}/{verb}": {"POST": HUMAN},
 
+    "/diagrams": {"GET": READ, "POST": DIAGRAM},
+    "/diagrams/{identity}": {"GET": READ, "PATCH": DIAGRAM},
+    "/diagrams/{identity}/history": {"GET": READ},
+    "/diagrams/{identity}/restore": {"POST": DIAGRAM},
+    "/diagrams/{identity}/{verb}": {"POST": HUMAN},
     "/reminders": {"GET": READ, "POST": REMIND},
     "/reminders/{identity}": {"GET": READ, "PATCH": REMIND},
     "/reminders/{identity}/{verb}": {"POST": HUMAN},

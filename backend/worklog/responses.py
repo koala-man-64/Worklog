@@ -3111,12 +3111,12 @@ class Transcript(TranscriptSummary):
 class SearchResult(Answer):
     id: str
     type: Literal["item", "step", "roadmap", "note", "attachment", "link", "chat", "github", "question", "decision", "risk",
-                  "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource", "reminder"]
+                  "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource", "reminder", "diagram"]
     title: str
     snippet: str
     ownerId: str
     # The page a result opens on, and the record that page shows; null if that record is missing.
-    routeType: Literal["resources", "reminders", "discussions", "tickets", "work", "people", "repositories", "roadmaps"]
+    routeType: Literal["diagrams", "resources", "reminders", "discussions", "tickets", "work", "people", "repositories", "roadmaps"]
     routeId: str | None
 
 

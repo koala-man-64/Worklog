@@ -207,6 +207,7 @@ class World:
         ticket = self.write(p, "POST", "/tickets", {"title": "Crash on save"})
         ids["ticket"] = ticket["id"]
         ids["ticketRef"] = ticket.get("key") or f"T-{ticket['number']}"
+        ids["diagram"] = self.write(p, "POST", "/diagrams", {"document": {"title": "Request flow"}})["id"]
         ids["reminder"] = self.write(p, "POST", "/reminders", {
             "title": "Check the parser", "date": today, "targetType": "item", "targetId": item["id"],
         })["id"]
@@ -339,7 +340,7 @@ def concrete(template: str, ids: dict[str, str], today: str) -> str:
                  ("/deliverables/", "deliverable"), ("/steps/", "step"), ("/questions/", "question"), ("/decisions/", "decision"),
                  ("/risks/", "risk"),
                  ("/github/", "github"), ("/chats/", "chat"), ("/people/", "person"), ("/resources/", "resource"),
-                 ("/repositories/", "repository"), ("/reminders/", "reminder"),
+                 ("/repositories/", "repository"), ("/reminders/", "reminder"), ("/diagrams/", "diagram"),
                  ("/dependencies/roadmaps/", "roadmap"), ("/dependencies/", "dependency"),
                  ("/blockers/", "blocker"), ("/todo-lists/", "todo_list"), ("/todo-items/", "todo_item"),
                  ("/approvals/", "approval"), ("/discussions/messages/", "message"),

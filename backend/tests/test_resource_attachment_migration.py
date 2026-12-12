@@ -34,6 +34,8 @@ def test_v44_upgrade_preserves_attachment_data_and_rowids(tmp_path):
     assert rows.pop("discussion_approvals") == []
     assert rows.pop("reminders") == []
     assert rows.pop("roadmap_risks") == []
+    for table in ("diagrams", "diagram_versions", "diagram_refs"):
+        assert rows.pop(table) == []
     assert rows == {t: r for t, r in old_rows.items() if t not in V46_DROPPED_TABLES}
     with closing(sqlite3.connect(path)) as conn:
         assert conn.execute("SELECT rowid FROM attachments").fetchall() == [(27,)]

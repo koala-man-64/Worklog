@@ -63,7 +63,7 @@ RETIRED = {"discussion_contexts": ("release",)}
 SEARCHED = {"item": "work_items", "step": "steps", "roadmap": "roadmaps", "note": "notes", "attachment": "attachments",
             "link": "web_links", "chat": "agent_chats", "github": "github_refs", "question": "roadmap_questions",
             "decision": "roadmap_decisions", "risk": "roadmap_risks", "person": "people", "ticket": "tickets", "ticket_comment": "ticket_comments",
-            "discussion": "discussions", "discussion_message": "discussion_messages", "resource": "resources", "reminder": "reminders"}
+            "discussion": "discussions", "discussion_message": "discussion_messages", "resource": "resources", "reminder": "reminders", "diagram":"diagrams"}
 
 
 def doctor_database(db_path: Path | str) -> dict[str, Any]:

@@ -1,3 +1,4 @@
+import { DiagramLinks } from "./Diagrams";
 import { RecordReminders } from "./RecordReminders";
 import {
   Fragment,
@@ -1080,6 +1081,7 @@ export function RoadmapDetail({
         disabled={road.archived || selected.retired}
       />
       <StepRisks roadmapId={id} stepId={selected.id} risks={road.risks} />
+      <DiagramLinks target={`roadmaps/${id}/${selected.id}`} />
       <StepDeliverables roadmapId={id} stepId={selected.id} />
       <DependenciesPanel
         key={selected.id}
@@ -1148,6 +1150,7 @@ export function RoadmapDetail({
   );
   const statusView = (
     <>
+      <DiagramLinks target={`roadmaps/${id}`} />
       <RecordReminders
         targetType="roadmap"
         targetId={id}
