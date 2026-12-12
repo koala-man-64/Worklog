@@ -375,9 +375,8 @@ small {
   letter-spacing: 0;
   margin-top: 7px;
 }
-/* Under the brand, the fixed links keep their natural height and the Roadmaps list scrolls in the
-   room left (UI roadmap step 3.1), so the sidebar shows one scrollbar at most. This area scrolls
-   only when a window is too short for the fixed links themselves; the note keeps to the foot. */
+/* Under the brand, the nav and the note scroll together once an expanded Roadmaps list leaves
+   them taller than the window; while they fit, the note keeps to the foot. */
 .sidebar-scroll {
   flex: 1;
   min-height: 0;
@@ -387,26 +386,14 @@ small {
   overflow-x: hidden;
   overflow-y: auto;
 }
-/* Only the section holding the Roadmaps list shrinks, and in it only the list. */
+/* The nav keeps its full height, so an expanded Roadmaps list shows every roadmap without a
+   scrollbar of its own. Its column never outgrows the scroll area, so a narrow sidebar beside
+   a scrollbar does not scroll sideways. */
 .sidebar nav {
-  flex: 0 1 auto;
-  min-height: 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
-}
-.sidebar nav > .nav-section {
-  flex: none;
-}
-.sidebar nav > .nav-section.nav-section-roadmaps {
-  flex: 0 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.sidebar nav > .nav-section-roadmaps > * {
-  flex: none;
 }
 .sidebar nav a {
   color: var(--muted);
@@ -454,8 +441,7 @@ small {
   list-style: none;
   margin: 0 0 4px;
   padding: 0 0 0 36px;
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow-x: clip;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1px;
@@ -472,10 +458,6 @@ small {
 .sidebar nav .subnav a:focus-visible {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.sidebar nav > .nav-section-roadmaps > .subnav {
-  flex: 0 1 auto;
-  min-height: 0;
 }
 .sidebar nav .subnav ul {
   list-style: none;
@@ -634,14 +616,21 @@ header {
   margin-bottom: 16px;
 }
 /* Standard list/overview page headers keep the heading and lede on one baseline row. */
-main > header:not(.title-row):not(.day-header):not(.roadmap-head):not(.live-heading),
+main
+  > header:not(.title-row):not(.day-header):not(.roadmap-head):not(
+    .live-heading
+  ),
 .bounded-screen > header:not(.roadmap-head) {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 16px;
 }
-main > header:not(.title-row):not(.day-header):not(.roadmap-head):not(.live-heading) > h1,
+main
+  > header:not(.title-row):not(.day-header):not(.roadmap-head):not(
+    .live-heading
+  )
+  > h1,
 .bounded-screen > header:not(.roadmap-head) > h1 {
   margin-bottom: 0;
 }
@@ -1735,25 +1724,12 @@ code {
     max-width: 220px;
   }
 }
-/* Short windows make room in the sidebar so every fixed link fits from 768 px up with 30 or more
-   roadmaps and the Roadmaps list keeps four rows where it can (UI roadmap step 3.1): first the
-   note and the brand's tagline go, then, under 1040 px, the spacing tightens. */
+/* Short windows make room in the sidebar so the fixed links fit from 768 px up: first the note
+   and the brand's tagline go, then, under 1040 px, the spacing tightens. */
 @media (max-height: 1100px) {
   .brand small,
   .sidebar-note {
     display: none;
-  }
-}
-/* Under 760 px even the tightened fixed links outgrow the window: the list keeps its old cap and
-   the whole sidebar scrolls, so no section is squeezed under the next. */
-@media (max-height: 759px) {
-  .sidebar nav,
-  .sidebar nav > .nav-section.nav-section-roadmaps,
-  .sidebar nav > .nav-section-roadmaps > .subnav {
-    flex: none;
-  }
-  .sidebar nav > .nav-section-roadmaps > .subnav {
-    max-height: 42vh;
   }
 }
 @media (max-height: 1040px) {
@@ -1816,8 +1792,7 @@ code {
     white-space: nowrap;
   }
   /* The stacked sidebar keeps one grid of links, so the sections and their labels give way to it. */
-  .sidebar nav .nav-section,
-  .sidebar nav > .nav-section.nav-section-roadmaps {
+  .sidebar nav .nav-section {
     display: contents;
   }
   .sidebar nav .nav-section-label {

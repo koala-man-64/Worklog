@@ -96,13 +96,16 @@ export default function App() {
   const typeSearch = (text: string) => {
     setSearch(text);
     const [page, query, offset, archived] = location.hash.slice(1).split("/");
-    const open = page === "search" ? parseSearchRoute(query, offset, archived) : null;
+    const open =
+      page === "search" ? parseSearchRoute(query, offset, archived) : null;
     if (!open) {
       if (!text) return;
       searchEntered.current = true;
       location.hash = searchHash({ query: text, offset: 0, archived: false });
     } else if (text) {
-      replaceRoute(searchHash({ query: text, offset: 0, archived: open.archived }));
+      replaceRoute(
+        searchHash({ query: text, offset: 0, archived: open.archived }),
+      );
     } else if (searchEntered.current) {
       searchEntered.current = false;
       history.back();
@@ -168,11 +171,7 @@ export default function App() {
               // Each section is a group its label names, so a screen reader announces it on entry.
               <div
                 key={section.label}
-                className={
-                  section.destinations.some((d) => d.route === "roadmaps")
-                    ? "nav-section nav-section-roadmaps"
-                    : "nav-section"
-                }
+                className="nav-section"
                 role="group"
                 aria-labelledby={`nav-section-${section.label.toLowerCase()}`}
               >
@@ -244,8 +243,6 @@ export default function App() {
                       <RoadmapNav
                         key={session.data.dataId}
                         open={roadmapsOpen}
-                        // For this visit only: the stored choice stays for a taller window.
-                        onCramped={() => setRoadmapsOpen(false)}
                         selected={page === "roadmaps" ? id : undefined}
                       />
                     )}
@@ -293,7 +290,10 @@ export default function App() {
               <button onClick={() => session.refetch()}>Reconnect</button>
             </div>
           ) : page === "search" ? (
-            <Search {...parseSearchRoute(id, sub, part)} onReplace={replaceRoute} />
+            <Search
+              {...parseSearchRoute(id, sub, part)}
+              onReplace={replaceRoute}
+            />
           ) : page === "today" ? (
             <Today
               key={id ?? "today"}
@@ -367,16 +367,19 @@ function Search({
   );
   // Step results name their roadmap. The sidebar already reads the active list; a step of an
   // archived roadmap shows only when archived records are searched.
-  const active = useData<Answer<"/api/v1/roadmaps">>("/roadmaps?archived=false");
+  const active = useData<Answer<"/api/v1/roadmaps">>(
+    "/roadmaps?archived=false",
+  );
   const archivedRoadmaps = useData<Answer<"/api/v1/roadmaps">>(
     "/roadmaps?archived=true",
     undefined,
     { enabled: archived },
   );
   const roadmapTitles = new Map(
-    [...(active.data?.items ?? []), ...(archived ? (archivedRoadmaps.data?.items ?? []) : [])].map(
-      (r) => [r.id, r.title] as const,
-    ),
+    [
+      ...(active.data?.items ?? []),
+      ...(archived ? (archivedRoadmaps.data?.items ?? []) : []),
+    ].map((r) => [r.id, r.title] as const),
   );
   return (
     <>
@@ -397,12 +400,16 @@ function Search({
       </p>
       {results.data?.items.map((r) => {
         const roadmap =
-          r.type === "step" && r.routeId ? roadmapTitles.get(r.routeId) : undefined;
+          r.type === "step" && r.routeId
+            ? roadmapTitles.get(r.routeId)
+            : undefined;
         return (
           <article className="search-result" key={r.type + r.id}>
             <small>
               {RESULT_KINDS[r.type] ?? r.type}
-              {roadmap !== undefined && <> · in {roadmap || "Untitled roadmap"}</>}
+              {roadmap !== undefined && (
+                <> · in {roadmap || "Untitled roadmap"}</>
+              )}
             </small>
             <a className="item-title" href={resultHref(r)}>
               {r.title ? markMatches(r.title, stable) : "Untitled"}
