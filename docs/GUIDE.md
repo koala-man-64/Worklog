@@ -502,14 +502,14 @@ Plans broken into steps, with every saved version kept.
     - Its views, each at its own address: "Status", "Outline", "To-do", "Notes", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Material" and "History". Views past the line are under "More", which names the view you are on when it is one of them. Live shows in the panel beside them; an old address for the roadmap's "Live" view opens the roadmap with the panel showing.
   - **"Status"**, which the roadmap opens on:
     - "Open blockers": each unresolved blocker recorded on a step or phase.
-    - "Pinned notes": pinned notes across the roadmap tree when any exist, with their category, tags and source, linking directly into "Notes".
-    - "Phases": each step at the top of the outline, with how many of the steps under it are done, in progress, blocked and open, and a bar filled in those colours.
+    - "Needs you": the open questions, the blocked steps, and the proposals waiting on Review that would change the roadmap.
     - "Now": the steps in progress, Active ones among them, each with its phase and the agents working on it.
     - "Next": the open steps no agent is working on, in outline order.
-    - "Needs you": the open questions, the blocked steps, and the proposals waiting on Review that would change the roadmap.
+    - "Phases": each step at the top of the outline, with how many of the steps under it are done, in progress, blocked and open, and a bar filled in those colours.
     - "Recently done": the steps last marked done, the latest first.
     - "Now", "Next" and each list under "Needs you" show their first eight and link to the rest; "Recently done" shows the last ten.
-    - Then the overview text, its people and "Agents": every agent whose work ties it to the roadmap, now or before: its reported work, status updates, responsibilities, discussion messages and tracked chats, the same work that names the roadmap on its card on **Agents**. Each row says why, with "Current" while something is still open and otherwise when it last was. Agents whose credentials are revoked sit under "Retired agents". Nobody ties them here by hand.
+    - "Pinned notes": pinned notes across the roadmap tree when any exist, with their category, tags and source, linking directly into "Notes".
+    - Then the overview text, the pinned notes, the deliverables summary, its diagrams, its reminders, its people and "Agents": every agent whose work ties it to the roadmap, now or before: its reported work, status updates, responsibilities, discussion messages and tracked chats, the same work that names the roadmap on its card on **Agents**. Each row says why, with "Current" while something is still open and otherwise when it last was. Agents whose credentials are revoked sit under "Retired agents". Nobody ties them here by hand.
   - **"Outline":**
     - "Plan & progress": the outline of steps, with "Collapse done", "Collapse all" and "Expand all", and "Show retired steps" once a step is retired. A long title is cut short on its line; hover over it to read it whole, as on "Status".
     - Above the steps, one row: "Filters", counting those on, and "Agents working here". "Filters" holds the filters by repository and work class, "Multi-repo leaves only", "Hide done steps" (on by default), "Hide parked steps" (on by default, both remembered across roadmaps) and "Clear filters".
@@ -524,7 +524,7 @@ Plans broken into steps, with every saved version kept.
       - Its agent chats, with "Assign chat", "Add chat to step" and "Unassign". "Messages" opens a chat on the roadmap's "Chats".
       - Its "Sessions" tab lets you start a background or desktop-prepared Codex, Claude or Antigravity session directly on the step, choose a repository checkout slot and Worklog agent identity, monitor live transcript status, "Stop" or "Open in app", build a "Handoff brief", or "Pair existing session" / "Replace / pair" from local Codex, Claude and Antigravity sessions. To enable direct Antigravity conversation launches, run `worklog antigravity-bridge register` from an Antigravity shell; without it, Worklog generates a copyable slot brief you can pair once started.
       - "Agents": the agents whose work ties them to the step or to the steps under it, as "Status" lists them.
-      - Its "Notes" (each with "Pin" or "Unpin", "Open in Notes", and "Add note"), its files, and "Activity history".
+      - Its "Notes" (each with "Pin" or "Unpin", "Open in Notes", and "Add note"), its files, and "Activity history". A note shows its title and one line of its text; "Show" opens it and "Hide" closes it. A pinned note starts open.
   - **"To-do"**
     - Create and name lists for this roadmap. Open a sub-roadmap to see its own lists.
     - Add an item, edit its text, and select its checkbox to complete it. Clear the checkbox to reopen it. Each list shows its completed count.
@@ -532,7 +532,7 @@ Plans broken into steps, with every saved version kept.
     - Archive a list or an item to put it away. Use the archive controls to find and recover it. Recover a list before changing its items.
   - **"Notes":**
     - Split list and Markdown reader/editor for this roadmap's notes, rolling up notes on active steps and active sub-roadmaps under "Roadmap tree" (or "This roadmap only" for notes owned directly by this roadmap).
-    - Filter with "Find notes", "All sources", "All categories" ("General", "Context", "Meeting", "Handoff", "Risk", "Reference"), "All tags", "Pinned only" and "Show archive".
+    - Filter with "Find notes" and "Show archive", and under "Filters", which counts the ones that are on: "All sources", "All categories" ("General", "Context", "Meeting", "Handoff", "Risk", "Reference"), "All tags" and "Pinned only".
     - "Add note" creates a note and opens it in edit mode; "Edit note" and "Done" switch between reading and editing, with "Pin" / "Unpin", "Category", "Add tag", "Archive" / "Recover" and "Activity history". Pinned notes list first and surface under "Pinned notes" on "Status".
   - **"Execution":**
     - Groups the roadmap's active leaf steps into "Repository lanes" with each repository's dependency tier, live WIP cap, active writers, queued order and blocked work, while preserving the phase hierarchy on "Outline".

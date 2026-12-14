@@ -108,7 +108,12 @@ test("roadmap notes support creating, categorizing, tagging, pinning to Status, 
   ).toBeVisible();
 
   // Filter by category and archive/recover round-trip.
+  // The filters sit in one menu, which counts the ones that are on.
+  await listPanel.getByRole("button", { name: "Filters", exact: true }).click();
   await listPanel.getByLabel("Filter by category").selectOption("risk");
+  await expect(
+    listPanel.getByRole("button", { name: "Filters, 1 on" }),
+  ).toBeVisible();
   await expect(
     listPanel.getByRole("link", { name: /Rollout risk/ }),
   ).toBeVisible();
