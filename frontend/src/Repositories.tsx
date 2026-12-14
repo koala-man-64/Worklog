@@ -8,7 +8,7 @@ import { BlockerReasonLink } from "./StepBlockers";
 import { Files } from "./sections/Files";
 import { PeopleLinks } from "./sections/PeopleLinks";
 import { RecoverRecords } from "./sections/RecoverRecords";
-import { DraftField } from "./ui/DraftField";
+import { DraftField, hasUnsavedDraft } from "./ui/DraftField";
 import { Empty, ErrorMessage } from "./ui/Messages";
 import { statusLabel } from "./ui/Status";
 import { Pager } from "./ui/Pager";
@@ -474,6 +474,8 @@ function RepositoryFiles({ repo }: { repo: Repository }) {
 function RepositoryDetail({ id }: { id: string }) {
   const query = useData<RepositoryDetail>("/repositories/" + id);
   const action = useWrites();
+  // The heading shows the name and the line under it the remote; "Edit details" opens their fields.
+  const [editing, setEditing] = useState(false);
   const repo = query.data;
   if (!repo)
     return (
@@ -489,6 +491,11 @@ function RepositoryDetail({ id }: { id: string }) {
       </a>
       <header className="title-row">
         <h1>{repo.name}</h1>
+        {!repo.mergedInto && !repo.archived && (
+          <button aria-pressed={editing} onClick={() => setEditing(!editing)}>
+            Edit details
+          </button>
+        )}
         {!repo.mergedInto && (
           <button
             disabled={action.isPending}
@@ -517,15 +524,26 @@ function RepositoryDetail({ id }: { id: string }) {
           {repo.duplicateOf && <SameRemote id={repo.duplicateOf} />}
           <Registrant repo={repo} />
           <ErrorMessage error={action.error} />
+          {!editing && !!repo.url && (
+            <p className="muted repository-remote">{repo.url}</p>
+          )}
           {(
             [
               ["name", "Repository name", false],
               ["url", "Remote URL", false],
               ["description", "Description", true],
             ] as const
-          ).map(([field, label, multiline]) => (
+          )
+            .filter(
+              ([field, , multiline]) =>
+                multiline ||
+                editing ||
+                hasUnsavedDraft(`repository-${field}-${id}`),
+            )
+            .map(([field, label, multiline]) => (
             <DraftField
               key={field}
+              readFirst={multiline}
               draftKey={`repository-${field}-${id}`}
               label={label}
               initial={repo[field]}

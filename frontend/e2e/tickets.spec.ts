@@ -89,9 +89,16 @@ test("the person files a ticket, an agent works and closes it, and search finds 
   await expect(page.getByRole("combobox", { name: "Status" })).toHaveValue(
     "done",
   );
+  // A saved resolution is there to be read; "Edit" opens its field.
+  const resolution = page.getByRole("group", {
+    name: "Resolution (needed to mark Done)",
+  });
+  await expect(resolution).toHaveText(
+    "Take the snapshot with the online backup API.",
+  );
   await expect(
     page.getByRole("textbox", { name: "Resolution (needed to mark Done)" }),
-  ).toHaveValue("Take the snapshot with the online backup API.");
+  ).toHaveCount(0);
   const comments = page.locator(".ticket-comments");
   await expect(comments.getByText("Ticket agent " + suffix)).toBeVisible();
   await expect(comments.getByText(new RegExp(clue))).toBeVisible();

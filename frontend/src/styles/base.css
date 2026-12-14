@@ -905,6 +905,18 @@ button.rank:hover {
 .field-heading .quiet {
   font-size: 12px;
 }
+/* A field being read is named as its label names it while it is edited; its one button keeps to
+   the row's end. */
+.field-heading span.field-name {
+  margin-left: 0;
+  margin-right: auto;
+  color: inherit;
+  font-weight: 500;
+}
+/* A repository's remote under its name: a long address wraps rather than widen the page. */
+.repository-remote {
+  overflow-wrap: anywhere;
+}
 .item-title {
   font-size: 16px;
   font-weight: 600;
