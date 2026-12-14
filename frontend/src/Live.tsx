@@ -765,8 +765,15 @@ function NeedsYou({ items }: { items: LiveNeedsYouItem[] }) {
         {shown.map((item) => (
           <li key={item.kind + ":" + item.id}>
             <span className="live-needs-kind">{NEEDS_KIND[item.kind]}</span>
-            <a href={item.href}>{item.title || "Untitled"}</a>
-            {needsDetail(item) && <span className="live-muted">{needsDetail(item)}</span>}
+            {/* One line each: a long title or roadmap name is cut, and reads in full on hover. */}
+            <a href={item.href} title={item.title || undefined}>
+              {item.title || "Untitled"}
+            </a>
+            {needsDetail(item) && (
+              <span className="live-muted" title={needsDetail(item)}>
+                {needsDetail(item)}
+              </span>
+            )}
           </li>
         ))}
       </ul>
