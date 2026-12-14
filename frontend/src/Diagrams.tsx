@@ -10,6 +10,13 @@ type Diagram = components["schemas"]["Record"];
 type Version = components["schemas"]["Version"];
 type Receipt = components["schemas"]["Receipt"];
 
+export async function createDiagram(
+  document: Partial<Diagram["document"]> & { title: string },
+) {
+  const d = await request<Receipt>("/diagrams", "POST", { document });
+  location.hash = "diagrams/" + d.id;
+}
+
 export function DiagramLinks({ target }: { target: string }) {
   const [links, setLinks] = useState<Diagram[]>([]);
   useEffect(() => {
@@ -139,10 +146,6 @@ export function Diagrams({ id, focus }: { id?: string; focus?: string }) {
       setPending(false);
     }
   }
-  async function create(document: unknown) {
-    const d = await request<Receipt>("/diagrams", "POST", { document });
-    location.hash = "diagrams/" + d.id;
-  }
   const row = rows[0];
   const errorBox = error && <p role="alert">{error}</p>;
   if (id)
@@ -205,7 +208,8 @@ export function Diagrams({ id, focus }: { id?: string; focus?: string }) {
         className="diagram-actions"
         onSubmit={(e) => {
           e.preventDefault();
-          if (title.trim()) void run(() => create({ title: title.trim() }));
+          if (title.trim())
+            void run(() => createDiagram({ title: title.trim() }));
         }}
       >
         <input
@@ -222,7 +226,8 @@ export function Diagrams({ id, focus }: { id?: string; focus?: string }) {
           accept=".json"
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) void run(async () => create(JSON.parse(await f.text())));
+            if (f)
+              void run(async () => createDiagram(JSON.parse(await f.text())));
             e.target.value = "";
           }}
         />
@@ -283,7 +288,10 @@ export function Diagrams({ id, focus }: { id?: string; focus?: string }) {
                   disabled={pending}
                   onClick={() =>
                     run(() =>
-                      create({ ...d.document, title: d.title + " copy" }),
+                      createDiagram({
+                        ...d.document,
+                        title: d.title + " copy",
+                      }),
                     )
                   }
                 >

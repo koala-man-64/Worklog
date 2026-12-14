@@ -559,6 +559,8 @@ Plans broken into steps, with every saved version kept.
 
 ### Diagrams
 
+On a roadmap or in a step’s details, choose **Create diagram**. Worklog opens a new diagram named after that roadmap or step and links it back automatically. Choose **Edit** to add cards or rename the diagram in **Map settings**. Reopen it under **Diagrams** on the roadmap’s **Status** page or in the original step’s details.
+
 Open **Directory → Diagrams** to search by title or description. Start with [Map a system and trace a dependency](#map-a-system-and-trace-a-dependency) for a three-card example.
 
 **Explore a large map**
