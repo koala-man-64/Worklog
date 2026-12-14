@@ -485,7 +485,7 @@ Issues you and your agents file, work on and close, kept as history.
 - **A ticket's page:**
   - The key and title, the status, "Reminders", "Rename" (which opens the "Title" field), "Archive ticket" or "Recover ticket", and who filed it.
   - "Kind", "Priority", "Assignee", then the "Description", shown rendered with "Edit" once it has text. "Resolution (needed to mark Done)" shows once the ticket has one or is being closed.
-  - "Labels", "Repositories", the linked work item, "Comments" and "Activity history". A long thread opens on its latest 10 comments, with "Show … earlier comments" above them.
+  - "Labels", "Repositories", the linked work item, "Comments" and "Activity history". A long thread opens on its latest 10 comments, with a button above them that shows the earlier ones.
 
 ### Roadmaps
 
