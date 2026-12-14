@@ -13,7 +13,7 @@ import { LinksSection } from "./sections/Links";
 import { Scratchpad } from "./sections/Notes";
 import { PeopleLinks, PersonBadges } from "./sections/PeopleLinks";
 import { RecoverRecords } from "./sections/RecoverRecords";
-import { DraftField } from "./ui/DraftField";
+import { DraftField, hasUnsavedDraft } from "./ui/DraftField";
 import { AddedLine, Empty, ErrorMessage } from "./ui/Messages";
 import {
   ACTIVE_TITLE,
@@ -455,6 +455,8 @@ export function ItemDetail({ id }: { id: string }) {
   });
   const action = useWrites();
   const [ranking, setRanking] = useState(false);
+  // The heading shows the title; "Rename" opens its field.
+  const [renaming, setRenaming] = useState(false);
   const [date, setDate] = useState("");
   if (!item)
     return (
@@ -488,6 +490,9 @@ export function ItemDetail({ id }: { id: string }) {
             onChange={(status) => patch({ status })}
           />
           <ActiveBadge active={item.agentActive} />
+          <button aria-pressed={renaming} onClick={() => setRenaming(!renaming)}>
+            Rename
+          </button>
           <button
             onClick={() =>
               action.mutate(() =>
@@ -509,19 +514,24 @@ export function ItemDetail({ id }: { id: string }) {
         )}
       </header>
       <ErrorMessage error={action.error} />
-      <DraftField
-        draftKey={"item-title-" + id}
-        label="Title"
-        initial={item.title}
-        revision={item.revision}
-        multiline={false}
-        save={(title, revision) => commands.updateItem(id, { revision, title })}
-      />
+      {(renaming || hasUnsavedDraft("item-title-" + id)) && (
+        <DraftField
+          draftKey={"item-title-" + id}
+          label="Title"
+          initial={item.title}
+          revision={item.revision}
+          multiline={false}
+          save={(title, revision) =>
+            commands.updateItem(id, { revision, title })
+          }
+        />
+      )}
       <DraftField
         draftKey={"item-description-" + id}
         label="Description (Markdown)"
         initial={item.description}
         revision={item.revision}
+        readFirst
         save={(description, revision) =>
           commands.updateItem(id, { revision, description })
         }
@@ -647,12 +657,13 @@ export function ItemDetail({ id }: { id: string }) {
         </section>
       </div>
       <DependenciesPanel target={{ type: "item", id }} disabled={item.archived} />
-      <Coordination key={id} itemId={id} />
+      {/* The page is keyed by its item where it is mounted, so these sections take no key of their
+          own: two siblings sharing one left a stale copy of a section on the page. */}
+      <Coordination itemId={id} />
       <Scratchpad itemId={id} notes={item.notes} />
       <PeopleLinks targetType="item" targetId={id} people={item.people} />
       <LinksSection ownerType="item" ownerId={id} links={item.links} />
       <StartSession
-        key={id}
         itemId={id}
         title={item.title}
         description={item.description}

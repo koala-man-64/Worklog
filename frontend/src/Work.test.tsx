@@ -634,6 +634,9 @@ it("saves the link on the item's acknowledged revision after a title save", asyn
       revision: body.revision + 1,
     }));
   render(view(newClient()));
+  // The heading shows the title; its field opens on "Rename".
+  expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Rename" }));
   await userEvent.type(screen.getByRole("textbox", { name: "Title" }), " now");
   await userEvent.tab();
   await waitFor(() =>
@@ -915,4 +918,19 @@ it("fills the step picker from the roadmap's outline, and still names a retired 
   const urls = network.mock.calls.map(([url]) => String(url));
   expect(urls).toContain(`/api/v1/roadmaps/${ROAD}/outline`);
   expect(urls).not.toContain(`/api/v1/roadmaps/${ROAD}`);
+});
+it("keeps one of each section when the title field opens and closes", async () => {
+  render(view(newClient()));
+  const rename = await screen.findByRole("button", { name: "Rename" });
+  await userEvent.click(rename);
+  expect(screen.getByRole("textbox", { name: "Title" })).toBeInTheDocument();
+  await userEvent.click(rename);
+  expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+  // Two sections once shared a key, and a re-render left a stale copy of one on the page.
+  expect(
+    screen.getAllByRole("region", { name: "Agent coordination" }),
+  ).toHaveLength(1);
+  expect(
+    screen.getAllByRole("heading", { name: "Start a session" }),
+  ).toHaveLength(1);
 });

@@ -315,3 +315,86 @@ it("retains typing in memory when draft persistence hits quota and still saves s
     remove.mockRestore();
   }
 });
+it("opens a read-first field rendered, edits it on request and reads it again when done", async () => {
+  const save = vi.fn().mockResolvedValue({ revision: 2 });
+  render(
+    <DraftField
+      draftKey="test-read-first"
+      label="Description"
+      initial="Ship the **parser**"
+      revision={1}
+      save={save}
+      readFirst
+    />,
+    { wrapper },
+  );
+  // Read: the Markdown is rendered, with no editor, save state or "Save now" beside it.
+  const reading = screen.getByRole("group", { name: "Description" });
+  expect(reading.querySelector("strong")).toHaveTextContent("parser");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save now" })).toBeNull();
+  expect(screen.queryByRole("status")).toBeNull();
+  // "Edit" opens the editor with the caret in it.
+  await userEvent.click(
+    screen.getByRole("button", { name: "Edit Description" }),
+  );
+  const editor = screen.getByRole("textbox", { name: "Description" });
+  expect(editor).toHaveFocus();
+  expect((editor as HTMLTextAreaElement).selectionStart).toBe(
+    "Ship the **parser**".length,
+  );
+  await userEvent.type(editor, " today");
+  // "Done" saves and shows the text rendered again.
+  await userEvent.click(
+    screen.getByRole("button", { name: "Done editing Description" }),
+  );
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith("Ship the **parser** today", 1),
+  );
+  expect(screen.getByRole("group", { name: "Description" })).toHaveTextContent(
+    "Ship the parser today",
+  );
+});
+it("opens a read-first field in its editor when it is empty or holds an unsaved draft", async () => {
+  const save = vi.fn().mockResolvedValue({ revision: 2 });
+  const { unmount } = render(
+    <DraftField
+      draftKey="test-read-first-empty"
+      label="Description"
+      initial=""
+      revision={1}
+      save={save}
+      readFirst
+    />,
+    { wrapper },
+  );
+  // An empty field is typed into without a click, and its saves leave the editor open.
+  const editor = screen.getByRole("textbox", { name: "Description" });
+  await userEvent.type(editor, "First words");
+  await userEvent.click(screen.getByRole("button", { name: "Save now" }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith("First words", 1));
+  expect(
+    screen.getByRole("textbox", { name: "Description" }),
+  ).toBeInTheDocument();
+  unmount();
+  // A draft the server has not taken stays in reach.
+  localStorage.setItem(
+    "worklog:test:draft:test-read-first-draft",
+    "Half a thought",
+  );
+  localStorage.setItem("worklog:test:draft-base:test-read-first-draft", "1");
+  render(
+    <DraftField
+      draftKey="test-read-first-draft"
+      label="Description"
+      initial="Saved text"
+      revision={1}
+      save={save}
+      readFirst
+    />,
+    { wrapper },
+  );
+  expect(screen.getByRole("textbox", { name: "Description" })).toHaveValue(
+    "Half a thought",
+  );
+});

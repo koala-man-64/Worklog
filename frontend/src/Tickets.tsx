@@ -8,7 +8,7 @@ import { useCommand, useData, useWrites } from "./hooks";
 import { revealId, useReveal } from "./reveal";
 import { localStore } from "./storage";
 import { ChangeHistory } from "./sections/History";
-import { DraftField } from "./ui/DraftField";
+import { DraftField, hasUnsavedDraft } from "./ui/DraftField";
 import { Markdown } from "./ui/Markdown";
 import { AddedLine, Empty, ErrorMessage } from "./ui/Messages";
 import { STATUSES, StatusSelect } from "./ui/Status";
@@ -398,6 +398,8 @@ function TicketView({ id, comment }: { id: string; comment?: string }) {
     keepPrevious: commentsOffset !== null,
   });
   const loaded = query.data?.comments;
+  // The heading shows the title; "Rename" opens its field.
+  const [renaming, setRenaming] = useState(false);
   // Where the page on screen starts, as Comments works it out.
   const firstShown = !loaded
     ? 0
@@ -453,6 +455,14 @@ function TicketView({ id, comment }: { id: string; comment?: string }) {
             disabled={locked}
             onChange={(status) => patch({ status })}
           />
+          {!ticket.archived && (
+            <button
+              aria-pressed={renaming}
+              onClick={() => setRenaming(!renaming)}
+            >
+              Rename
+            </button>
+          )}
           <button
             disabled={action.isPending}
             onClick={() =>
@@ -550,9 +560,17 @@ function TicketView({ id, comment }: { id: string; comment?: string }) {
             "What fixed it, or why it was closed",
           ],
         ] as const
-      ).map(([field, label, multiline, maxLength, placeholder]) => (
+      )
+        .filter(
+          ([field]) =>
+            field !== "title" ||
+            renaming ||
+            hasUnsavedDraft("ticket-title-" + ticket.id),
+        )
+        .map(([field, label, multiline, maxLength, placeholder]) => (
         <DraftField
           key={field}
+          readFirst={multiline}
           draftKey={`ticket-${field}-${ticket.id}`}
           label={label}
           initial={ticket[field]}

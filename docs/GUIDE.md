@@ -61,6 +61,7 @@ The sidebar groups these pages into four sections, in this order:
 
 - **Diagrams use Save.** Choose **Save** to record a revision. See [Diagrams](#diagrams) for drafts and recovery.
 - **Text saves itself** about a second after you stop typing, or when you leave the field. "Save now" saves at once. Long fields have "Preview" to see the Markdown rendered, and "Edit" to return.
+- **A record opens to be read.** On a work item, ticket or repository, the description (and a ticket's resolution) shows as rendered Markdown. "Edit" opens its field and "Done" saves it and shows it rendered again. A field that is empty, or holds text not saved yet, opens ready to type in. The title stays in the page heading: "Rename" opens its field (on a repository, "Edit details" opens the name and the remote URL).
 - **The status beside a field** reads "Unsaved draft", "Saving…" or "Saved". If a save fails, it reads "Save failed: draft kept. Retry." and your text stays.
 - **Unsaved text survives a reload** in the same browser. If the browser blocks storage, a warning asks you to keep the tab open until the text is saved.
 - **A save that failed on the network** keeps its request key, so retrying never applies it twice.
@@ -181,8 +182,8 @@ The list shows 100 items at a time ("Previous work" and "Next work").
 
 Open the item from **Work**. Its page holds, from top to bottom:
 
-- **The header:** the title, the status menu, the stack rank, and "Archive" or "Recover".
-- **"Title" and "Description (Markdown)".**
+- **The header:** the title, the status menu, the stack rank, "Rename" (which opens the "Title" field), and "Archive" or "Recover".
+- **"Description (Markdown)"**, shown rendered, with "Edit".
 - **"Context"**:
   - the "Azure DevOps link", with "Open work item ↗" to follow it. Once `boards sync` has read the link, a line under it starts "Azure Boards:" with the state Boards holds, the kind of item and when it was last checked, and ends "Done follows Azure Boards.": the work item is Done exactly while Boards has closed its item, and a status you set against that goes back at the next sync. You run `boards sync` yourself, from the command line or on a schedule; nothing runs it for you
   - the repositories the work touches ("Link repository")
@@ -481,8 +482,8 @@ Issues you and your agents file, work on and close, kept as history.
   - "Find tickets" and status ("Open, doing or blocked" by default, or "All states") in one row. "Filters" opens kind, priority, label, assignee, sort order, repository and "Show archive", and counts those you have set beside its name.
   - The list shows 50 tickets a page.
 - **A ticket's page:**
-  - The key and title, the status, "Archive ticket" or "Recover ticket", and who filed it.
-  - "Kind", "Priority", "Assignee", "Title", "Description" and "Resolution (needed to mark Done)".
+  - The key and title, the status, "Rename" (which opens the "Title" field), "Archive ticket" or "Recover ticket", and who filed it.
+  - "Kind", "Priority", "Assignee", then "Description" and "Resolution (needed to mark Done)", each shown rendered with "Edit" once it has text.
   - "Labels", "Repositories", the linked work item, "Comments" and "Activity history".
 
 ### Roadmaps
@@ -594,7 +595,7 @@ The repositories you and your agents work in.
   - Rows note "Registered by", "unreviewed", "Same remote as" or "Merged into", with "Confirm" and "Edit" for agent registrations.
   - At the bottom, "Open agent runs" and "Reported activity across repositories".
 - **A repository's page:**
-  - "Repository name", "Remote URL" and "Description", plus "Archive repository" or "Recover repository".
+  - The name and the remote URL, with "Edit details" to open the "Repository name" and "Remote URL" fields, the "Description" shown rendered with "Edit", plus "Archive repository" or "Recover repository".
   - "Merge into another repository" and "Linked work" ("Link work item").
   - "Checkout slots & queue" has checkout-slot settings and the repository's WIP cap. Each has its own save button.
   - "Execution policy" (dependency tier and upstream repository dependencies) and "Execution queue" (the repository's active, queued and blocked roadmap steps, reorderable in priority order).
