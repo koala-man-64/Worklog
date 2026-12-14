@@ -44,15 +44,62 @@ export function resultHref(r: SearchResult): string {
   return "#work/" + (r.ownerId ?? r.id);
 }
 
+/**
+ * The kinds of result the Search page narrows to, a few to a group so the choices fit one row.
+ * Every kind of result is in one group.
+ */
+export const RESULT_GROUPS: readonly {
+  id: string;
+  label: string;
+  types: readonly SearchResult["type"][];
+}[] = [
+  { id: "work", label: "Work", types: ["item"] },
+  {
+    id: "roadmaps",
+    label: "Roadmaps",
+    types: ["roadmap", "step", "note", "question", "decision", "risk"],
+  },
+  { id: "tickets", label: "Tickets", types: ["ticket", "ticket_comment"] },
+  {
+    id: "discussions",
+    label: "Discussions",
+    types: ["discussion", "discussion_message"],
+  },
+  { id: "chats", label: "Chats", types: ["chat"] },
+  {
+    id: "files",
+    label: "Files and links",
+    types: ["attachment", "link", "github", "diagram", "resource"],
+  },
+  { id: "other", label: "People and reminders", types: ["person", "reminder"] },
+];
+
 /** A search as its address holds it, so Back and reload show the same results. */
-export type SearchRoute = { query: string; offset: number; archived: boolean };
+export type SearchRoute = {
+  query: string;
+  offset: number;
+  archived: boolean;
+  /** The group of kinds the results are narrowed to; absent for every kind. */
+  kind?: string;
+};
 
 /**
  * The address of a search: `#search/<query>`, then the page's offset when it isn't the first or
- * the archive is searched, then `archived` when it is.
+ * anything follows it, then `archived` (or `active`, when a kind follows), then the kind.
  */
-export function searchHash({ query, offset, archived }: SearchRoute): string {
-  const rest = archived ? `/${offset}/archived` : offset ? `/${offset}` : "";
+export function searchHash({
+  query,
+  offset,
+  archived,
+  kind,
+}: SearchRoute): string {
+  const rest = kind
+    ? `/${offset}/${archived ? "archived" : "active"}/${kind}`
+    : archived
+      ? `/${offset}/archived`
+      : offset
+        ? `/${offset}`
+        : "";
   return "#search/" + encodeURIComponent(query) + rest;
 }
 
@@ -61,6 +108,7 @@ export function parseSearchRoute(
   query = "",
   offset = "",
   archived = "",
+  kind = "",
 ): SearchRoute {
   let text = "";
   try {
@@ -69,7 +117,8 @@ export function parseSearchRoute(
     // An address typed by hand can hold a lone %; it opens an empty search, not an error.
   }
   const page = /^\d+$/.test(offset) ? Number(offset) : 0;
-  return { query: text, offset: page, archived: archived === "archived" };
+  const route = { query: text, offset: page, archived: archived === "archived" };
+  return RESULT_GROUPS.some((g) => g.id === kind) ? { ...route, kind } : route;
 }
 
 // The words search matched on: what the backend's prefix_match takes from the query (\w+).

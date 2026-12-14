@@ -164,10 +164,11 @@ it("lists open reminders by when they come due and opens the first", async () =>
 it("filters by state, words and the archive, each from the first page", async () => {
   const { paths } = serve({});
   show(<Reminders />);
-  await screen.findByText("No reminders yet.");
+  // With nothing set, the pane says what a reminder is for and the list adds no line of its own.
   expect(
-    screen.getByText(/Set a reminder for what you want to come back to/),
+    await screen.findByText(/Set a reminder for what you want to come back to/),
   ).toBeInTheDocument();
+  expect(screen.queryByText("No reminders yet.")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Due" }));
   expect(screen.getByRole("button", { name: "Due" })).toHaveAttribute(
     "aria-pressed",

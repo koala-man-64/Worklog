@@ -76,7 +76,7 @@ The field shows "Conflict: draft kept. Reload to compare." beside the saved valu
 
 Nothing is deleted. Archived records leave the lists, and their pages show what happened to them:
 
-- Work items, tickets, roadmaps, people, repositories and resources have "Archive" and "Recover" on their page or row. Work items and roadmaps are archived from their own page; in their list's archive, each row has "Recover".
+- Work items, tickets, roadmaps, people, repositories and resources have "Archive" and "Recover" on their page or row. Work items, roadmaps and repositories are archived from their own page; in their list's archive, each row has "Recover".
 - Lists have "Show archive" to show only archived records.
 - On a work item, roadmap or repository, archived notes, links and files are under "Archived supporting records", each with "Recover".
 - An archived roadmap, ticket or resource is read-only until you recover it.
@@ -97,7 +97,7 @@ The box at the top of every page ("Search your work…") searches:
 - people, discussions, tickets and ticket comments
 - resources
 
-Tick "Search archived records" to search the archive instead. Agent proposals are not searched: find them on Review.
+Tick "Search archived records" to search the archive instead. The row of buttons under it narrows the results to one kind of record: "Work", "Roadmaps", "Tickets", "Discussions", "Chats", "Files and links" or "People and reminders"; "All" shows every kind. The choice is part of the address, so Back from a result returns to it. Snippets read as plain text. Agent proposals are not searched: find them on Review.
 
 Results open as a page of their own: the address holds the search (`#search/<words>`), its page of results and whether the archive is searched. Back from a result returns to the same results, a results page can be reloaded or bookmarked, and the sidebar marks no page while results show. Clearing the box returns you to the page you were on.
 
@@ -163,10 +163,9 @@ The work item itself doesn't change. While it isn't done it is back under "Open 
 1. Open **Work** and type into "New work item". Pick repositories for it if you like, then press "Add work". The list keeps its order, so a line under the field names the new item after "Added:", with a link to it; the next add replaces it. Today and Tickets do the same.
 2. Narrow the list:
    - by text ("Find in work…")
-   - by repository
-   - by person
+   - by repository or by person, under "Filters"
    - by status: the Open, Doing, Active, Waiting, Blocked and Done buttons combine; with none pressed, every state shows. Active matches the work an agent is on, whichever status you set it to, so "Doing" alone still lists Doing work an agent is on.
-3. Switch "Work view" between "All work" and "Unscheduled backlog". The backlog holds items not done and not planned for today or later.
+3. Under "Filters", switch "Work view" between "All work" and "Unscheduled backlog". The backlog holds items not done and not planned for today or later. "Show archive" is there too. The "Filters" button counts the filters that are on, and "Clear filters" turns them off.
 4. Rank the work (below).
 
 Work is stack ranked:
@@ -664,7 +663,7 @@ A live view of work items, roadmaps, agents, tracked chats and repositories. It 
 Every agent identity, once you issue its credential or an agent registers it, in a table, the most recently active first.
 
 - **"Active now"** lists the agents active at the moment: those that ran, reported or wrote in the last two hours, hold a checkout lease or have a proposal waiting on your review. Every other identity, idle or with its credentials revoked, folds behind "Show idle (N)", in pages of 50.
-- **Each row** names the agent, with its providers and status, then what it is "Working on" (its reported work, else the repositories it holds a lease on), its "Last activity" and its "Waiting proposals", which open Review. The status is one of:
+- **Each row** names the agent, with its providers and status, then what it is "Working on" (its reported work, else the repositories it holds a lease on), its "Last activity" and, once an agent in the table has one, its "Waiting proposals", which open Review. The status is one of:
   - "Reporting work"
   - "Stale reports"
   - "No current reports"

@@ -308,6 +308,17 @@ beforeEach(() => {
   setDataContext("agents-test-" + crypto.randomUUID());
 });
 
+it("leaves the Waiting proposals column out while no agent in the table has one", async () => {
+  serve([{ ...quiet, current: true, leases: 1, waitingProposals: 0 }], []);
+  show(<Agents />);
+  const active = await screen.findByRole("table", { name: "Active agents" });
+  expect(
+    within(active)
+      .getAllByRole("columnheader")
+      .map((head) => head.textContent),
+  ).toEqual(["Agent", "Working on", "Last activity"]);
+});
+
 it("opens on the active agents in a table: who, what they are on, when last active, waiting proposals", async () => {
   const user = userEvent.setup();
   serve([summary, { ...quiet, current: true, leases: 1 }], [idle]);

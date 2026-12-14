@@ -159,6 +159,16 @@ test("a search has an address: Back from a result and reload show the same resul
   await expect(box).toHaveValue(word);
   await expect(page.getByRole("link", { name: `${word} kept item` })).toBeVisible();
 
+  // The kind of result is part of the address: Tickets leaves no work item, and All brings it back.
+  const kinds = page.getByRole("group", { name: "Kind of result" });
+  await kinds.getByRole("button", { name: "Tickets", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`#search/${word}/0/active/tickets$`));
+  await expect(page.getByText(`0 results for “${word}”`)).toBeVisible();
+  await kinds.getByRole("button", { name: "Work", exact: true }).click();
+  await expect(page.getByRole("link", { name: `${word} kept item` })).toBeVisible();
+  await kinds.getByRole("button", { name: "All", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`#search/${word}$`));
+
   // The archive choice is part of the address too, and survives a reload.
   await page.getByRole("checkbox", { name: "Search archived records" }).check();
   await expect(page).toHaveURL(new RegExp(`#search/${word}/0/archived$`));

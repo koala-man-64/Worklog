@@ -41,9 +41,11 @@ import { Icon, type IconName } from "./icons";
 import { sections } from "./navigation";
 import type { Answer } from "./apiTypes";
 import { countPageView } from "./usage";
+import { excerpt } from "./ui/excerpt";
 import {
   markMatches,
   parseSearchRoute,
+  RESULT_GROUPS,
   RESULT_KINDS,
   resultHref,
   searchHash,
@@ -96,16 +98,25 @@ export default function App() {
   // not the route, because the next key can come before the first key's hashchange.
   const typeSearch = (text: string) => {
     setSearch(text);
-    const [page, query, offset, archived] = location.hash.slice(1).split("/");
+    const [page, query, offset, archived, kind] = location.hash
+      .slice(1)
+      .split("/");
     const open =
-      page === "search" ? parseSearchRoute(query, offset, archived) : null;
+      page === "search"
+        ? parseSearchRoute(query, offset, archived, kind)
+        : null;
     if (!open) {
       if (!text) return;
       searchEntered.current = true;
       location.hash = searchHash({ query: text, offset: 0, archived: false });
     } else if (text) {
       replaceRoute(
-        searchHash({ query: text, offset: 0, archived: open.archived }),
+        searchHash({
+          query: text,
+          offset: 0,
+          archived: open.archived,
+          kind: open.kind,
+        }),
       );
     } else if (searchEntered.current) {
       searchEntered.current = false;
@@ -114,7 +125,7 @@ export default function App() {
       replaceRoute("#today");
     }
   };
-  const [page, id, sub, part] = route.split("/");
+  const [page, id, sub, part, more] = route.split("/");
   // The agent guide is the Guide page's other view, so the sidebar marks Guide for it too.
   const destination = guideRoutes.includes(page) ? "guide" : page;
   const dataId = session.data?.dataId;
@@ -291,7 +302,7 @@ export default function App() {
             </div>
           ) : page === "search" ? (
             <Search
-              {...parseSearchRoute(id, sub, part)}
+              {...parseSearchRoute(id, sub, part, more)}
               onReplace={replaceRoute}
             />
           ) : page === "today" ? (
@@ -351,6 +362,7 @@ function Search({
   query,
   offset,
   archived,
+  kind,
   onReplace,
 }: SearchRoute & { onReplace: (hash: string) => void }) {
   // The address follows each key; the results follow once typing pauses.
@@ -361,9 +373,12 @@ function Search({
   }, [query]);
   // Paging and the archive choice replace the address, so Back from a result returns to this page.
   const go = (next: Partial<SearchRoute>) =>
-    onReplace(searchHash({ query, offset, archived, ...next }));
+    onReplace(searchHash({ query, offset, archived, kind, ...next }));
+  const types = (RESULT_GROUPS.find((g) => g.id === kind)?.types ?? [])
+    .map((type) => "&type=" + type)
+    .join("");
   const results = useData<Answer<"/api/v1/search">>(
-    `/search?q=${encodeURIComponent(stable)}&archived=${archived}&limit=50&offset=${offset}`,
+    `/search?q=${encodeURIComponent(stable)}&archived=${archived}&limit=50&offset=${offset}${types}`,
     undefined,
     { enabled: stable !== "" },
   );
@@ -396,6 +411,30 @@ function Search({
         />{" "}
         Search archived records
       </label>
+      {/* One kind of record at a time, or all of them. */}
+      <div
+        className="status-toggles search-kinds"
+        role="group"
+        aria-label="Kind of result"
+      >
+        <button
+          type="button"
+          aria-pressed={!kind}
+          onClick={() => go({ kind: undefined, offset: 0 })}
+        >
+          All
+        </button>
+        {RESULT_GROUPS.map((g) => (
+          <button
+            key={g.id}
+            type="button"
+            aria-pressed={kind === g.id}
+            onClick={() => go({ kind: g.id, offset: 0 })}
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
       <ErrorMessage error={results.error} />
       <p className="muted">
         {results.data?.total ?? 0} results for “{stable}”
@@ -416,7 +455,8 @@ function Search({
             <a className="item-title" href={resultHref(r)}>
               {r.title ? markMatches(r.title, stable) : "Untitled"}
             </a>
-            <p>{markMatches(r.snippet, stable)}</p>
+            {/* Plain text, as the lists show it: Markdown marks go and a link reads as its text. */}
+            <p>{markMatches(excerpt(r.snippet, 220), stable)}</p>
           </article>
         );
       })}
