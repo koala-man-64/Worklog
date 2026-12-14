@@ -486,17 +486,18 @@ function exportFile(doc, fmt, source) {
       fmt,
     );
   const { svg, box } = picture(doc);
-  const blob = new Blob([serialize(svg)], { type: "image/svg+xml" });
-  if (fmt === "svg") return download(blob, fmt);
+  const xml = serialize(svg);
+  if (fmt === "svg")
+    return download(new Blob([xml], { type: "image/svg+xml" }), fmt);
   const img = new Image();
   img.onload = () => {
     const canvas = document.createElement("canvas");
     [canvas.width, canvas.height] = size(box);
     canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
     canvas.toBlob((b) => download(b, fmt));
-    URL.revokeObjectURL(img.src);
   };
-  img.src = URL.createObjectURL(blob);
+  // Worklog's img-src policy allows data URLs for images but blocks blob URLs.
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
 }
 export function thumbnail(host, doc) {
   const { svg } = picture(doc);
