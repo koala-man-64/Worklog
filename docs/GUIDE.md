@@ -182,7 +182,7 @@ The list shows 100 items at a time ("Previous work" and "Next work").
 
 Open the item from **Work**. Its page holds, from top to bottom:
 
-- **The header:** the title, the status menu, the stack rank, "Rename" (which opens the "Title" field), and "Archive" or "Recover".
+- **The header:** the title, the status menu, the stack rank, "Reminders" (with a count when the item has open ones; it opens the form to set one and the open ones), "Rename" (which opens the "Title" field), and "Archive" or "Recover".
 - **"Description (Markdown)"**, shown rendered, with "Edit".
 - **"Context"**:
   - the "Azure DevOps link", with "Open work item ↗" to follow it. Once `boards sync` has read the link, a line under it starts "Azure Boards:" with the state Boards holds, the kind of item and when it was last checked, and ends "Done follows Azure Boards.": the work item is Done exactly while Boards has closed its item, and a status you set against that goes back at the next sync. You run `boards sync` yourself, from the command line or on a schedule; nothing runs it for you
@@ -190,6 +190,7 @@ Open the item from **Work**. Its page holds, from top to bottom:
   - the "Roadmap" and "Roadmap step" the item belongs to
   - "Plan for day", with a "Schedule date"
 - **"Scratchpad (Markdown)"**: one running note for the item. Notes archived earlier stay readable under "Archived notes".
+- **Folded sections.** "People", "Links", "Agent chats", "GitHub commits & PRs", "Tickets", "Daily record" and "Files" each show as one line with a count where the page knows it. Press a line to open it; the sections you open stay open on every work item in this browser.
 - **"People"**: choose someone in "Choose person" ("+ New person…" adds one), give a "Relationship or role", and press "Tie person".
 - **"Links"**: a "Link title", "Link URL" and "Link description", then "Add link".
 - **"Agent chats"**: chats an agent works in for this item ([Follow a chat and its agents](#follow-a-chat-and-its-agents)).
@@ -197,7 +198,7 @@ Open the item from **Work**. Its page holds, from top to bottom:
 - **"Tickets"**: "File ticket" files a ticket tied to this item.
 - **"Files"**: use "Attach a file" to store a copy in Worklog, up to 25 MB.
 
-Below these come the item's "Daily record" (every day it was planned or worked), "Participants" and "Recent updates" (what agents report about it), "Archived supporting records", "Applied proposals" (see [Activity history](#activity-history)) and "Activity history".
+The page also has the item's "Daily record" (every day it was planned or worked), "Participants" and "Recent updates" (what agents report about it), "Archived supporting records", "Applied proposals" (see [Activity history](#activity-history)) and "Activity history".
 
 ### Track an issue as a ticket
 
@@ -210,7 +211,7 @@ Below these come the item's "Daily record" (every day it was planned or worked),
    - link repositories
    - link one work item: "Find existing work", then "Link work item"
 4. Add notes as you learn with "Add a comment". Comments can't be edited: correct one with another.
-5. To close the ticket, write the "Resolution (needed to mark Done)", then set its status to Done. Reopening keeps the resolution.
+5. To close the ticket, set its status to Done. The "Resolution (needed to mark Done)" field opens: write what fixed it, then press "Mark Done". Reopening keeps the resolution.
 
 The list shows open, doing and blocked tickets, most urgent first. Filter it by text (which also searches comments and resolutions), status, kind, priority, label, repository and assignee. "Recent activity first" sorts by latest activity instead. Closed tickets stay searchable, so the next agent can find what fixed an issue last time.
 
@@ -482,9 +483,9 @@ Issues you and your agents file, work on and close, kept as history.
   - "Find tickets" and status ("Open, doing or blocked" by default, or "All states") in one row. "Filters" opens kind, priority, label, assignee, sort order, repository and "Show archive", and counts those you have set beside its name.
   - The list shows 50 tickets a page.
 - **A ticket's page:**
-  - The key and title, the status, "Rename" (which opens the "Title" field), "Archive ticket" or "Recover ticket", and who filed it.
-  - "Kind", "Priority", "Assignee", then "Description" and "Resolution (needed to mark Done)", each shown rendered with "Edit" once it has text.
-  - "Labels", "Repositories", the linked work item, "Comments" and "Activity history".
+  - The key and title, the status, "Reminders", "Rename" (which opens the "Title" field), "Archive ticket" or "Recover ticket", and who filed it.
+  - "Kind", "Priority", "Assignee", then the "Description", shown rendered with "Edit" once it has text. "Resolution (needed to mark Done)" shows once the ticket has one or is being closed.
+  - "Labels", "Repositories", the linked work item, "Comments" and "Activity history". A long thread opens on its latest 10 comments, with a button above them that shows the earlier ones.
 
 ### Roadmaps
 
@@ -595,12 +596,12 @@ The repositories you and your agents work in.
   - Rows note "Registered by", "unreviewed", "Same remote as" or "Merged into", with "Confirm" and "Edit" for agent registrations.
   - At the bottom, "Open agent runs" and "Reported activity across repositories".
 - **A repository's page:**
-  - The name and the remote URL, with "Edit details" to open the "Repository name" and "Remote URL" fields, the "Description" shown rendered with "Edit", plus "Archive repository" or "Recover repository".
+  - The name and the remote URL, with "Reminders", "Edit details" to open the "Repository name" and "Remote URL" fields, the "Description" shown rendered with "Edit", plus "Archive repository" or "Recover repository".
   - "Merge into another repository" and "Linked work" ("Link work item").
   - "Checkout slots & queue" has checkout-slot settings and the repository's WIP cap. Each has its own save button.
   - "Execution policy" (dependency tier and upstream repository dependencies) and "Execution queue" (the repository's active, queued and blocked roadmap steps, reorderable in priority order).
-  - "People" ("Tie person"): who is tied to it, with their role.
-  - "Files" ("Attach a file"), with archived files under "Archived supporting records".
+  - "People" ("Tie person"): who is tied to it, with their role. It is folded to one line with its count until you press it.
+  - "Files" ("Attach a file"), with archived files under "Archived supporting records". It is folded too.
   - "Participants" and "Recent updates": who works there, on which branch, checkout or worktree, and what they reported.
 - **Reports are advisory.** They reserve nothing, and show "Stale report" after two hours without news.
 
@@ -630,7 +631,7 @@ See [Keep people and tie them to work](#keep-people-and-tie-them-to-work).
 
 ### Reminders
 
-Open **Reminders** in the sidebar to set an all-day reminder or choose a time in the Worklog timezone. Use **Add reminder** on a work item, ticket, roadmap's Status view, person, repository or tracked chat to link the reminder to that record.
+Open **Reminders** in the sidebar to set an all-day reminder or choose a time in the Worklog timezone. Use **Add reminder** on a roadmap's Status view, person or tracked chat to link the reminder to that record. On a work item, ticket or repository, press **Reminders** in the page header first.
 
 **Today** shows open reminders due by the end of today, including overdue ones. When you select another day, it shows reminders for that date. The sidebar count shows how many are due now. Open a reminder to edit its date and time, snooze it, mark it done or reopen it. Agents can set and update reminders, and Worklog shows who set them. You can archive and recover them on the Reminders page.
 

@@ -124,6 +124,8 @@ test("an agent's file reaches a work item only once the person approves it", asy
   await expect(page.getByText(/approved, revision/)).toBeVisible();
 
   await page.goto(`/#work/${item.id}`);
+  // Files is a fold on the work item's page, counted and closed until asked for.
+  await page.getByRole("button", { name: "Files 1", exact: true }).click();
   const attached = page.getByRole("link", { name, exact: true });
   await expect(attached).toBeVisible();
   const download = await page.request.get(

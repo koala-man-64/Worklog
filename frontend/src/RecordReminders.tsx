@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Avatar } from "./Avatar";
 import { commands } from "./commands";
 import { ErrorMessage } from "./ui/Messages";
+import { Popover } from "./ui/Popover";
 import { refreshAfterWrite, useCommand, useData } from "./hooks";
 import {
   clockIn,
@@ -268,7 +269,8 @@ export function RecordReminders({
   targetType: ReminderTargetType;
   targetId: string;
   archived?: boolean;
-  heading?: "h2" | "h3";
+  /** False inside the header button's panel, which names it. */
+  heading?: "h2" | "h3" | false;
 }) {
   const today = clockIn(useTimezone()).date;
   const list = useData<Answer<"/api/v1/reminders">>(
@@ -280,15 +282,17 @@ export function RecordReminders({
   const Heading = heading;
   return (
     <section className="reminder-section">
-      <Heading>
-        Reminders
-        {total > 0 && (
-          <>
-            {" "}
-            <span className="count">{total}</span>
-          </>
-        )}
-      </Heading>
+      {Heading && (
+        <Heading>
+          Reminders
+          {total > 0 && (
+            <>
+              {" "}
+              <span className="count">{total}</span>
+            </>
+          )}
+        </Heading>
+      )}
       {!archived && (
         <NewReminder
           target={{ type: targetType, id: targetId }}
@@ -318,6 +322,55 @@ export function RecordReminders({
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * A record's reminders behind one button in its page header, counted when it has open ones: the
+ * button opens the form to set one and the open ones, in a panel that stays up while they are
+ * worked on.
+ */
+export function ReminderButton({
+  targetType,
+  targetId,
+  archived = false,
+}: {
+  targetType: ReminderTargetType;
+  targetId: string;
+  archived?: boolean;
+}) {
+  // The same request the panel makes, so the count and the list are one answer.
+  const list = useData<Answer<"/api/v1/reminders">>(
+    `/reminders?state=open&targetType=${targetType}&targetId=${encodeURIComponent(targetId)}&limit=${SHOWN}`,
+    60_000,
+  );
+  const total = list.data?.total ?? 0;
+  return (
+    <Popover
+      label="Reminders"
+      align="end"
+      className="reminder-popover"
+      button={
+        <>
+          Reminders
+          {total > 0 && (
+            <>
+              {" "}
+              <span className="count">{total}</span>
+            </>
+          )}
+        </>
+      }
+    >
+      {() => (
+        <RecordReminders
+          targetType={targetType}
+          targetId={targetId}
+          archived={archived}
+          heading={false}
+        />
+      )}
+    </Popover>
   );
 }
 

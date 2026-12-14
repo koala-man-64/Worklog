@@ -10,7 +10,11 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { setDataContext } from "./api";
-import { RecordReminders, TodayReminders } from "./RecordReminders";
+import {
+  RecordReminders,
+  ReminderButton,
+  TodayReminders,
+} from "./RecordReminders";
 import type { Reminder } from "./apiTypes";
 
 const ITEM = "11111111-1111-4111-8111-111111111111";
@@ -230,4 +234,21 @@ it("shows on Today every open reminder due by the day's end, and on another day 
   );
   // With none on that day, Today shows no section at all.
   expect(screen.queryByRole("region")).not.toBeInTheDocument();
+});
+it("keeps a record's reminders behind a counted header button that opens them", async () => {
+  serve(() => ({ items: [reminder()], total: 1 }));
+  show(<ReminderButton targetType="item" targetId={ITEM} />);
+  const button = await screen.findByRole("button", { name: "Reminders 1" });
+  expect(button).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText("Ask Ana about the rollout")).toBeNull();
+  await userEvent.click(button);
+  const panel = screen.getByRole("dialog", { name: "Reminders" });
+  expect(
+    await within(panel).findByText("Ask Ana about the rollout"),
+  ).toBeInTheDocument();
+  // The panel is named by its button, so it carries no heading of its own.
+  expect(within(panel).queryByRole("heading")).toBeNull();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(button).toHaveFocus();
 });

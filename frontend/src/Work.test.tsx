@@ -660,6 +660,9 @@ it("files a ticket for the work item from its page", async () => {
     .spyOn(commands, "createTicket")
     .mockResolvedValue({} as Awaited<ReturnType<typeof commands.createTicket>>);
   render(view(newClient()));
+  // Tickets is a fold: closed until asked for.
+  expect(screen.queryByText("No tickets for this work item.")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Tickets" }));
   expect(
     screen.getByText("No tickets for this work item."),
   ).toBeInTheDocument();
@@ -707,6 +710,7 @@ it("attaches file copies and lists active attachments oldest first", async () =>
     ],
   });
   render(view(newClient()));
+  await userEvent.click(screen.getByRole("button", { name: /^Files/ }));
   await userEvent.upload(
     screen.getByLabelText("Attach a file"),
     new File(["Local evidence"], "evidence.txt", { type: "text/plain" }),
@@ -737,9 +741,10 @@ it("gives the work item one scratchpad instead of a list of notes", () => {
   );
   expect(screen.queryByRole("button", { name: "Add note" })).toBeNull();
 });
-it("files no tickets for archived work", () => {
+it("files no tickets for archived work", async () => {
   state.item = item({ archived: true });
   render(view(newClient()));
+  await userEvent.click(screen.getByRole("button", { name: "Tickets" }));
   expect(
     screen.getByRole("textbox", { name: "New ticket title" }),
   ).toBeDisabled();

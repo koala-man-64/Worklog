@@ -172,7 +172,9 @@ test("a person keeps their details and how to reach them, and is tied to work, a
 
   // The repository's page and the work item's page show them, with their title and team.
   await page.goto("/#repositories/" + repository.id);
+  // People is a fold on both pages: counted, closed until asked for, and then left open.
   const people = section(page, /^People/);
+  await page.getByRole("button", { name: "People 1", exact: true }).click();
   await expect(people.getByRole("link", { name, exact: true })).toBeVisible();
   await expect(
     people.getByText("Site Reliability Engineer · Platform", { exact: true }),
@@ -181,6 +183,7 @@ test("a person keeps their details and how to reach them, and is tied to work, a
     people.getByRole("textbox", { name: "Role for " + name, exact: true }),
   ).toHaveValue("Maintainer");
   await page.goto("/#work/" + work.id);
+  await page.getByRole("button", { name: "People 1", exact: true }).click();
   await expect(
     section(page, /^People/).getByRole("link", { name, exact: true }),
   ).toBeVisible();

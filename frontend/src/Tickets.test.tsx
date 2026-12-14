@@ -226,7 +226,7 @@ it("lists active tickets by priority, narrows them by filters and files a new on
   ).toHaveAttribute("href", "#tickets/" + ID);
 });
 
-it("changes fields on the ticket's revision, explains why Done needs a resolution, and adds a comment", async () => {
+it("changes fields on the ticket's revision, asks for the resolution when Done is chosen, and adds a comment", async () => {
   const { writes } = serve(
     {
       "/tickets/": () => detail(),
@@ -264,15 +264,24 @@ it("changes fields on the ticket's revision, explains why Done needs a resolutio
       .getAllByRole("option")
       .map((option) => option.getAttribute("value")),
   ).toEqual(["open", "doing", "blocked", "done"]);
+  // The resolution is asked for only when closing: choosing Done opens its field instead of
+  // sending a change the server would refuse.
+  expect(
+    screen.queryByRole("textbox", { name: "Resolution (needed to mark Done)" }),
+  ).toBeNull();
   await userEvent.selectOptions(
     screen.getByRole("combobox", { name: "Status" }),
     "done",
   );
   expect(
-    await screen.findByText(
-      "Write a resolution before marking the ticket done",
-    ),
-  ).toBeInTheDocument();
+    screen.getByRole("textbox", { name: "Resolution (needed to mark Done)" }),
+  ).toHaveFocus();
+  expect(screen.getByRole("button", { name: "Mark Done" })).toBeDisabled();
+  expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("open");
+  await userEvent.click(screen.getByRole("button", { name: "Not now" }));
+  expect(
+    screen.queryByRole("textbox", { name: "Resolution (needed to mark Done)" }),
+  ).toBeNull();
   await userEvent.selectOptions(
     screen.getByRole("combobox", { name: "Priority" }),
     "low",
@@ -286,13 +295,8 @@ it("changes fields on the ticket's revision, explains why Done needs a resolutio
     "Reproduced with an empty file.",
   );
   await userEvent.click(screen.getByRole("button", { name: "Add comment" }));
-  await waitFor(() => expect(writes).toHaveLength(4));
+  await waitFor(() => expect(writes).toHaveLength(3));
   expect(writes).toEqual([
-    {
-      method: "PATCH",
-      path: "/tickets/" + ID,
-      body: { revision: 2, status: "done" },
-    },
     {
       method: "PATCH",
       path: "/tickets/" + ID,
@@ -454,4 +458,63 @@ it("pages back to earlier ticket comments and persists comment drafts across rem
   expect(
     await screen.findByRole("textbox", { name: "Add a comment" }),
   ).toHaveValue("Draft note kept on reload");
+});
+it("closes a ticket from under its written resolution", async () => {
+  const { writes } = serve(
+    {
+      "/tickets/": () => detail({ resolution: "Snapshot uses the backup API." }),
+      "/discussions/participants": () => participants,
+    },
+    () => json(ticket({ revision: 3, status: "done" })),
+  );
+  show(<Tickets selected={ID} />);
+  // A ticket with a resolution shows it, rendered, whatever its status.
+  expect(
+    await screen.findByRole("group", {
+      name: "Resolution (needed to mark Done)",
+    }),
+  ).toHaveTextContent("Snapshot uses the backup API.");
+  expect(screen.queryByRole("button", { name: "Mark Done" })).toBeNull();
+  await userEvent.selectOptions(
+    screen.getByRole("combobox", { name: "Status" }),
+    "done",
+  );
+  await waitFor(() =>
+    expect(writes).toEqual([
+      {
+        method: "PATCH",
+        path: "/tickets/" + ID,
+        body: { revision: 2, status: "done" },
+      },
+    ]),
+  );
+});
+it("opens a long thread on its latest comments and shows the earlier ones on request", async () => {
+  const items = Array.from({ length: 14 }, (_, i) => ({
+    id: "comment-" + (i + 1),
+    ticketId: ID,
+    text: "Finding number " + (i + 1) + ".",
+    createdAt: "2026-11-02T09:00:00Z",
+    author: {
+      id: agent.id,
+      label: agent.label,
+      kind: "agent" as const,
+      avatar: agent.avatar,
+    },
+  }));
+  serve({
+    "/tickets/": () => detail({ comments: { items, total: 14 } }),
+    "/discussions/participants": () => participants,
+  });
+  show(<Tickets selected={ID} />);
+  expect(await screen.findByText("Finding number 14.")).toBeInTheDocument();
+  expect(screen.getByText("Finding number 5.")).toBeInTheDocument();
+  expect(screen.queryByText("Finding number 4.")).toBeNull();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Show 4 earlier comments" }),
+  );
+  expect(screen.getByText("Finding number 1.")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /earlier comments/ }),
+  ).toBeNull();
 });
