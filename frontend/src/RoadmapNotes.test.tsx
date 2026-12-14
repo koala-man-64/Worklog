@@ -230,7 +230,11 @@ it("lists notes with rollup sources, switches read/edit mode, pins, tags, and fi
     }),
   );
 
-  // Filtering by scope, category, tag, and pinned updates query params cleanly.
+  // Filtering by scope, category, tag, and pinned updates query params cleanly. The filters sit
+  // in one menu, which counts the ones that are on.
+  await userEvent.click(
+    within(listPanel).getByRole("button", { name: "Filters" }),
+  );
   await userEvent.selectOptions(
     within(listPanel).getByLabelText("Note scope"),
     "own",
@@ -244,6 +248,9 @@ it("lists notes with rollup sources, switches read/edit mode, pins, tags, and fi
     "ledger",
   );
   await userEvent.click(within(listPanel).getByLabelText("Pinned only"));
+  expect(
+    within(listPanel).getByRole("button", { name: "Filters, 4 on" }),
+  ).toBeInTheDocument();
   await waitFor(() =>
     expect(
       requests.some(
@@ -394,6 +401,15 @@ it("renders StepNotes with Open in Notes link, Pin toggle, and quick-add form", 
     "href",
     `#roadmaps/${ROADMAP}/notes/${NOTE_A}`,
   );
+  // A pinned note is open; any note closes to its title and a line of its text.
+  expect(screen.getByText("Handle empty page.").tagName).toBe("P");
+  await userEvent.click(screen.getByRole("button", { name: "Hide Edge case" }));
+  expect(screen.getByText("Handle empty page.")).toHaveClass(
+    "step-note-excerpt",
+  );
+  expect(
+    screen.getByRole("button", { name: "Show Edge case" }),
+  ).toHaveAttribute("aria-expanded", "false");
 
   await userEvent.click(screen.getByRole("button", { name: "Add note" }));
   await userEvent.type(screen.getByLabelText("New step note title"), "Gotcha");
@@ -451,4 +467,36 @@ it("removes legacy roadmap Notes from Material and shows Notes in its own view",
   const material = await screen.findByRole("region", { name: "Material" });
   expect(within(material).queryByRole("heading", { name: "Notes" })).toBeNull();
   expect(within(material).queryByText("Moved out of Material")).toBeNull();
+});
+
+it("opens a step's notes closed, to a title and one line, unless pinned", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({ items: [], total: 0 }),
+  );
+  render(
+    wrap(
+      <StepNotes
+        roadmapId={ROADMAP}
+        stepId={STEP}
+        notes={[
+          aNote({
+            id: NOTE_A,
+            ownerType: "step",
+            ownerId: STEP,
+            title: "Long finding",
+            text: "## Result\n\nThe **parser** drops rows.",
+          }),
+        ]}
+      />,
+    ),
+  );
+  // Closed: plain text on one line, no rendered Markdown.
+  expect(screen.getByText("Result The parser drops rows.")).toHaveClass(
+    "step-note-excerpt",
+  );
+  expect(screen.queryByRole("heading", { name: "Result" })).toBeNull();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Show Long finding" }),
+  );
+  expect(screen.getByRole("heading", { name: "Result" })).toBeInTheDocument();
 });
