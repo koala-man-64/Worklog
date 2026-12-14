@@ -1,6 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { contextStorageKey } from "../api";
 import { useDraft } from "../hooks";
+import { localStore } from "../storage";
 import { Markdown } from "./Markdown";
+
+/** This field holds a draft the server has not taken yet, so its editor must stay in reach. */
+export const hasUnsavedDraft = (draftKey: string) =>
+  localStore.read(contextStorageKey("draft", draftKey)).value !== null;
+
 export function DraftField({
   draftKey,
   label,
@@ -13,6 +20,7 @@ export function DraftField({
   disabled = false,
   labelHidden = false,
   preview: previewable = multiline,
+  readFirst = false,
 }: {
   draftKey: string;
   label: string;
@@ -27,34 +35,106 @@ export function DraftField({
   labelHidden?: boolean;
   /** False for plain text that is never shown as Markdown, such as a person's description. */
   preview?: boolean;
+  /**
+   * For a record's main text: it opens rendered, to be read, and "Edit" opens its editor. A
+   * field that is empty, holds an unsaved draft or is in conflict shows its editor at once.
+   */
+  readFirst?: boolean;
 }) {
   const draft = useDraft(draftKey, initial, revision, save);
-  const [preview, setPreview] = useState(false);
+  const rendersFirst = readFirst && multiline && previewable;
+  // Decided once, as the field opens: an empty field that is then typed into keeps its editor
+  // through its saves.
+  const [preview, setPreview] = useState(
+    () => rendersFirst && draft.state === "Saved" && initial.trim() !== "",
+  );
+  // "Edit" puts the caret at the end of the editor it opens; the editor a page opens with takes
+  // no focus.
+  const opened = useRef(false);
+  const editor = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!preview && opened.current) {
+      opened.current = false;
+      const field = editor.current;
+      if (!field) return;
+      field.focus();
+      // At the end of the text, where writing goes on; a focused textarea starts at its top.
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
+  }, [preview]);
+  // A conflict is settled in the editor.
+  const rendered =
+    preview && !(rendersFirst && draft.state.startsWith("Conflict"));
+  const reading = rendersFirst && rendered;
   return (
     <section className="draft">
       {/* The label, the save state and the field's own buttons share one row above it. */}
       <div className="field-heading">
-        <label
-          htmlFor={draftKey}
-          className={labelHidden ? "visually-hidden" : undefined}
-        >
-          {label}
-        </label>
-        <span role="status">{draft.state}</span>
-        {multiline && previewable && (
-          <button className="quiet" onClick={() => setPreview(!preview)}>
-            {preview ? "Edit" : "Preview"}
+        {reading ? (
+          <span className="field-name" id={draftKey + "-name"}>
+            {label}
+          </span>
+        ) : (
+          <label
+            htmlFor={draftKey}
+            className={labelHidden ? "visually-hidden" : undefined}
+          >
+            {label}
+          </label>
+        )}
+        {/* Text being read says nothing about saving until there is something to say. */}
+        {(!reading || draft.state !== "Saved") && (
+          <span role="status">{draft.state}</span>
+        )}
+        {rendersFirst
+          ? reading
+            ? !disabled && (
+                <button
+                  className="quiet"
+                  aria-label={"Edit " + label}
+                  onClick={() => {
+                    opened.current = true;
+                    setPreview(false);
+                  }}
+                >
+                  Edit
+                </button>
+              )
+            : // Nothing to read in an empty field: its editor stays, with no "Done" to press.
+              draft.value.trim() !== "" && (
+                <button
+                  className="quiet"
+                  aria-label={"Done editing " + label}
+                  onClick={() => {
+                    draft.flush();
+                    setPreview(true);
+                  }}
+                >
+                  Done
+                </button>
+              )
+          : multiline &&
+            previewable && (
+              <button className="quiet" onClick={() => setPreview(!preview)}>
+                {preview ? "Edit" : "Preview"}
+              </button>
+            )}
+        {!reading && (
+          <button className="quiet" onClick={draft.flush} disabled={disabled}>
+            Save now
           </button>
         )}
-        <button className="quiet" onClick={draft.flush} disabled={disabled}>
-          Save now
-        </button>
       </div>
-      {preview ? (
+      {reading ? (
+        <div role="group" aria-labelledby={draftKey + "-name"}>
+          <Markdown text={draft.value} />
+        </div>
+      ) : rendered ? (
         <Markdown text={draft.value} />
       ) : multiline ? (
         <textarea
           id={draftKey}
+          ref={editor}
           maxLength={maxLength}
           disabled={disabled}
           value={draft.value}

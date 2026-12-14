@@ -65,6 +65,12 @@ test("a reminder set on a work item's page shows there, on Today and in the side
     title: `Rollout plan ${suffix}`,
   });
   await page.goto(`/#work/${item.id}`);
+  // A record's reminders open from the button in its header.
+  const button = page
+    .getByRole("main")
+    .getByRole("button", { name: /^Reminders/ });
+  await expect(button).toHaveText("Reminders");
+  await button.click();
   const section = page.locator("section.reminder-section");
   await expect(
     section.getByText("No open reminders for this work item."),
@@ -75,6 +81,7 @@ test("a reminder set on a work item's page shows there, on Today and in the side
     .fill(title);
   await section.getByRole("button", { name: "Add reminder" }).click();
   await expect(section.getByRole("link", { name: title })).toBeVisible();
+  await expect(button).toHaveText("Reminders 1");
   // The sidebar says how many are due, and its link keeps the name "Reminders".
   await expect(
     page
@@ -142,6 +149,10 @@ test("an agent sets a reminder about a ticket, and the person sees who set it", 
   );
   expect(set.author.kind).toBe("agent");
   await page.goto(`/#tickets/${ticket.id}`);
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Reminders 1", exact: true })
+    .click();
   const row = page
     .locator("section.reminder-section")
     .getByRole("listitem")

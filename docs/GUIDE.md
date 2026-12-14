@@ -61,6 +61,7 @@ The sidebar groups these pages into four sections, in this order:
 
 - **Diagrams use Save.** Choose **Save** to record a revision. See [Diagrams](#diagrams) for drafts and recovery.
 - **Text saves itself** about a second after you stop typing, or when you leave the field. "Save now" saves at once. Long fields have "Preview" to see the Markdown rendered, and "Edit" to return.
+- **A record opens to be read.** On a work item, ticket or repository, the description (and a ticket's resolution) shows as rendered Markdown. "Edit" opens its field and "Done" saves it and shows it rendered again. A field that is empty, or holds text not saved yet, opens ready to type in. The title stays in the page heading: "Rename" opens its field (on a repository, "Edit details" opens the name and the remote URL).
 - **The status beside a field** reads "Unsaved draft", "Saving…" or "Saved". If a save fails, it reads "Save failed: draft kept. Retry." and your text stays.
 - **Unsaved text survives a reload** in the same browser. If the browser blocks storage, a warning asks you to keep the tab open until the text is saved.
 - **A save that failed on the network** keeps its request key, so retrying never applies it twice.
@@ -181,14 +182,15 @@ The list shows 100 items at a time ("Previous work" and "Next work").
 
 Open the item from **Work**. Its page holds, from top to bottom:
 
-- **The header:** the title, the status menu, the stack rank, and "Archive" or "Recover".
-- **"Title" and "Description (Markdown)".**
+- **The header:** the title, the status menu, the stack rank, "Reminders" (with a count when the item has open ones; it opens the form to set one and the open ones), "Rename" (which opens the "Title" field), and "Archive" or "Recover".
+- **"Description (Markdown)"**, shown rendered, with "Edit".
 - **"Context"**:
   - the "Azure DevOps link", with "Open work item ↗" to follow it. Once `boards sync` has read the link, a line under it starts "Azure Boards:" with the state Boards holds, the kind of item and when it was last checked, and ends "Done follows Azure Boards.": the work item is Done exactly while Boards has closed its item, and a status you set against that goes back at the next sync. You run `boards sync` yourself, from the command line or on a schedule; nothing runs it for you
   - the repositories the work touches ("Link repository")
   - the "Roadmap" and "Roadmap step" the item belongs to
   - "Plan for day", with a "Schedule date"
 - **"Scratchpad (Markdown)"**: one running note for the item. Notes archived earlier stay readable under "Archived notes".
+- **Folded sections.** "People", "Links", "Agent chats", "GitHub commits & PRs", "Tickets", "Daily record" and "Files" each show as one line with a count where the page knows it. Press a line to open it; the sections you open stay open on every work item in this browser.
 - **"People"**: choose someone in "Choose person" ("+ New person…" adds one), give a "Relationship or role", and press "Tie person".
 - **"Links"**: a "Link title", "Link URL" and "Link description", then "Add link".
 - **"Agent chats"**: chats an agent works in for this item ([Follow a chat and its agents](#follow-a-chat-and-its-agents)).
@@ -196,7 +198,7 @@ Open the item from **Work**. Its page holds, from top to bottom:
 - **"Tickets"**: "File ticket" files a ticket tied to this item.
 - **"Files"**: use "Attach a file" to store a copy in Worklog, up to 25 MB.
 
-Below these come the item's "Daily record" (every day it was planned or worked), "Participants" and "Recent updates" (what agents report about it), "Archived supporting records", "Applied proposals" (see [Activity history](#activity-history)) and "Activity history".
+The page also has the item's "Daily record" (every day it was planned or worked), "Participants" and "Recent updates" (what agents report about it), "Archived supporting records", "Applied proposals" (see [Activity history](#activity-history)) and "Activity history".
 
 ### Track an issue as a ticket
 
@@ -209,7 +211,7 @@ Below these come the item's "Daily record" (every day it was planned or worked),
    - link repositories
    - link one work item: "Find existing work", then "Link work item"
 4. Add notes as you learn with "Add a comment". Comments can't be edited: correct one with another.
-5. To close the ticket, write the "Resolution (needed to mark Done)", then set its status to Done. Reopening keeps the resolution.
+5. To close the ticket, set its status to Done. The "Resolution (needed to mark Done)" field opens: write what fixed it, then press "Mark Done". Reopening keeps the resolution.
 
 The list shows open, doing and blocked tickets, most urgent first. Filter it by text (which also searches comments and resolutions), status, kind, priority, label, repository and assignee. "Recent activity first" sorts by latest activity instead. Closed tickets stay searchable, so the next agent can find what fixed an issue last time.
 
@@ -481,9 +483,9 @@ Issues you and your agents file, work on and close, kept as history.
   - "Find tickets" and status ("Open, doing or blocked" by default, or "All states") in one row. "Filters" opens kind, priority, label, assignee, sort order, repository and "Show archive", and counts those you have set beside its name.
   - The list shows 50 tickets a page.
 - **A ticket's page:**
-  - The key and title, the status, "Archive ticket" or "Recover ticket", and who filed it.
-  - "Kind", "Priority", "Assignee", "Title", "Description" and "Resolution (needed to mark Done)".
-  - "Labels", "Repositories", the linked work item, "Comments" and "Activity history".
+  - The key and title, the status, "Reminders", "Rename" (which opens the "Title" field), "Archive ticket" or "Recover ticket", and who filed it.
+  - "Kind", "Priority", "Assignee", then the "Description", shown rendered with "Edit" once it has text. "Resolution (needed to mark Done)" shows once the ticket has one or is being closed.
+  - "Labels", "Repositories", the linked work item, "Comments" and "Activity history". A long thread opens on its latest 10 comments, with a button above them that shows the earlier ones.
 
 ### Roadmaps
 
@@ -500,14 +502,14 @@ Plans broken into steps, with every saved version kept.
     - Its views, each at its own address: "Status", "Outline", "To-do", "Notes", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Material" and "History". Views past the line are under "More", which names the view you are on when it is one of them. Live shows in the panel beside them; an old address for the roadmap's "Live" view opens the roadmap with the panel showing.
   - **"Status"**, which the roadmap opens on:
     - "Open blockers": each unresolved blocker recorded on a step or phase.
-    - "Pinned notes": pinned notes across the roadmap tree when any exist, with their category, tags and source, linking directly into "Notes".
-    - "Phases": each step at the top of the outline, with how many of the steps under it are done, in progress, blocked and open, and a bar filled in those colours.
+    - "Needs you": the open questions, the blocked steps, and the proposals waiting on Review that would change the roadmap.
     - "Now": the steps in progress, Active ones among them, each with its phase and the agents working on it.
     - "Next": the open steps no agent is working on, in outline order.
-    - "Needs you": the open questions, the blocked steps, and the proposals waiting on Review that would change the roadmap.
+    - "Phases": each step at the top of the outline, with how many of the steps under it are done, in progress, blocked and open, and a bar filled in those colours.
     - "Recently done": the steps last marked done, the latest first.
     - "Now", "Next" and each list under "Needs you" show their first eight and link to the rest; "Recently done" shows the last ten.
-    - Then the overview text, its people and "Agents": every agent whose work ties it to the roadmap, now or before: its reported work, status updates, responsibilities, discussion messages and tracked chats, the same work that names the roadmap on its card on **Agents**. Each row says why, with "Current" while something is still open and otherwise when it last was. Agents whose credentials are revoked sit under "Retired agents". Nobody ties them here by hand.
+    - "Pinned notes": pinned notes across the roadmap tree when any exist, with their category, tags and source, linking directly into "Notes".
+    - Then the overview text, the pinned notes, the deliverables summary, its diagrams, its reminders, its people and "Agents": every agent whose work ties it to the roadmap, now or before: its reported work, status updates, responsibilities, discussion messages and tracked chats, the same work that names the roadmap on its card on **Agents**. Each row says why, with "Current" while something is still open and otherwise when it last was. Agents whose credentials are revoked sit under "Retired agents". Nobody ties them here by hand.
   - **"Outline":**
     - "Plan & progress": the outline of steps, with "Collapse done", "Collapse all" and "Expand all", and "Show retired steps" once a step is retired. A long title is cut short on its line; hover over it to read it whole, as on "Status".
     - Above the steps, one row: "Filters", counting those on, and "Agents working here". "Filters" holds the filters by repository and work class, "Multi-repo leaves only", "Hide done steps" (on by default), "Hide parked steps" (on by default, both remembered across roadmaps) and "Clear filters".
@@ -522,7 +524,7 @@ Plans broken into steps, with every saved version kept.
       - Its agent chats, with "Assign chat", "Add chat to step" and "Unassign". "Messages" opens a chat on the roadmap's "Chats".
       - Its "Sessions" tab lets you start a background or desktop-prepared Codex, Claude or Antigravity session directly on the step, choose a repository checkout slot and Worklog agent identity, monitor live transcript status, "Stop" or "Open in app", build a "Handoff brief", or "Pair existing session" / "Replace / pair" from local Codex, Claude and Antigravity sessions. To enable direct Antigravity conversation launches, run `worklog antigravity-bridge register` from an Antigravity shell; without it, Worklog generates a copyable slot brief you can pair once started.
       - "Agents": the agents whose work ties them to the step or to the steps under it, as "Status" lists them.
-      - Its "Notes" (each with "Pin" or "Unpin", "Open in Notes", and "Add note"), its files, and "Activity history".
+      - Its "Notes" (each with "Pin" or "Unpin", "Open in Notes", and "Add note"), its files, and "Activity history". A note shows its title and one line of its text; "Show" opens it and "Hide" closes it. A pinned note starts open.
   - **"To-do"**
     - Create and name lists for this roadmap. Open a sub-roadmap to see its own lists.
     - Add an item, edit its text, and select its checkbox to complete it. Clear the checkbox to reopen it. Each list shows its completed count.
@@ -530,7 +532,7 @@ Plans broken into steps, with every saved version kept.
     - Archive a list or an item to put it away. Use the archive controls to find and recover it. Recover a list before changing its items.
   - **"Notes":**
     - Split list and Markdown reader/editor for this roadmap's notes, rolling up notes on active steps and active sub-roadmaps under "Roadmap tree" (or "This roadmap only" for notes owned directly by this roadmap).
-    - Filter with "Find notes", "All sources", "All categories" ("General", "Context", "Meeting", "Handoff", "Risk", "Reference"), "All tags", "Pinned only" and "Show archive".
+    - Filter with "Find notes" and "Show archive", and under "Filters", which counts the ones that are on: "All sources", "All categories" ("General", "Context", "Meeting", "Handoff", "Risk", "Reference"), "All tags" and "Pinned only".
     - "Add note" creates a note and opens it in edit mode; "Edit note" and "Done" switch between reading and editing, with "Pin" / "Unpin", "Category", "Add tag", "Archive" / "Recover" and "Activity history". Pinned notes list first and surface under "Pinned notes" on "Status".
   - **"Execution":**
     - Groups the roadmap's active leaf steps into "Repository lanes" with each repository's dependency tier, live WIP cap, active writers, queued order and blocked work, while preserving the phase hierarchy on "Outline".
@@ -594,12 +596,12 @@ The repositories you and your agents work in.
   - Rows note "Registered by", "unreviewed", "Same remote as" or "Merged into", with "Confirm" and "Edit" for agent registrations.
   - At the bottom, "Open agent runs" and "Reported activity across repositories".
 - **A repository's page:**
-  - "Repository name", "Remote URL" and "Description", plus "Archive repository" or "Recover repository".
+  - The name and the remote URL, with "Reminders", "Edit details" to open the "Repository name" and "Remote URL" fields, the "Description" shown rendered with "Edit", plus "Archive repository" or "Recover repository".
   - "Merge into another repository" and "Linked work" ("Link work item").
   - "Checkout slots & queue" has checkout-slot settings and the repository's WIP cap. Each has its own save button.
   - "Execution policy" (dependency tier and upstream repository dependencies) and "Execution queue" (the repository's active, queued and blocked roadmap steps, reorderable in priority order).
-  - "People" ("Tie person"): who is tied to it, with their role.
-  - "Files" ("Attach a file"), with archived files under "Archived supporting records".
+  - "People" ("Tie person"): who is tied to it, with their role. It is folded to one line with its count until you press it.
+  - "Files" ("Attach a file"), with archived files under "Archived supporting records". It is folded too.
   - "Participants" and "Recent updates": who works there, on which branch, checkout or worktree, and what they reported.
 - **Reports are advisory.** They reserve nothing, and show "Stale report" after two hours without news.
 
@@ -629,7 +631,7 @@ See [Keep people and tie them to work](#keep-people-and-tie-them-to-work).
 
 ### Reminders
 
-Open **Reminders** in the sidebar to set an all-day reminder or choose a time in the Worklog timezone. Use **Add reminder** on a work item, ticket, roadmap's Status view, person, repository or tracked chat to link the reminder to that record.
+Open **Reminders** in the sidebar to set an all-day reminder or choose a time in the Worklog timezone. Use **Add reminder** on a roadmap's Status view, person or tracked chat to link the reminder to that record. On a work item, ticket or repository, press **Reminders** in the page header first.
 
 **Today** shows open reminders due by the end of today, including overdue ones. When you select another day, it shows reminders for that date. The sidebar count shows how many are due now. Open a reminder to edit its date and time, snooze it, mark it done or reopen it. Agents can set and update reminders, and Worklog shows who set them. You can archive and recover them on the Reminders page.
 

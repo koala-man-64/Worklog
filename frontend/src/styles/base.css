@@ -905,6 +905,18 @@ button.rank:hover {
 .field-heading .quiet {
   font-size: 12px;
 }
+/* A field being read is named as its label names it while it is edited; its one button keeps to
+   the row's end. */
+.field-heading span.field-name {
+  margin-left: 0;
+  margin-right: auto;
+  color: inherit;
+  font-weight: 500;
+}
+/* A repository's remote under its name: a long address wraps rather than widen the page. */
+.repository-remote {
+  overflow-wrap: anywhere;
+}
 .item-title {
   font-size: 16px;
   font-weight: 600;
@@ -2616,4 +2628,73 @@ code {
 }
 .quick-add .added-line a {
   font-weight: 600;
+}
+/* A record's secondary section, folded: one ruled line with its name and count until it is opened. */
+section.fold:not(.draft) {
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+section.fold + :not(.fold) {
+  margin-top: 20px;
+}
+section.fold:not(.draft) > h2,
+section.fold:not(.draft) > h3 {
+  margin: 0;
+}
+.fold-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fold-toggle:hover {
+  color: var(--teal);
+}
+.fold-mark {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 120ms ease-out;
+}
+.fold.is-open .fold-mark {
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fold-mark {
+    transition: none;
+  }
+}
+.fold-body {
+  padding-bottom: 16px;
+}
+.fold-body > section:not(.draft) {
+  margin: 0;
+}
+/* Closing a ticket: the button that does it sits under the resolution it needs. */
+.ticket-resolve {
+  margin: -6px 0 16px;
+}
+.ticket-comments-earlier {
+  margin: 4px 0;
+}
+/* A record's reminders, opened from its header: wide enough for the form's date and time. */
+.reminder-popover .popover-panel {
+  width: min(26rem, calc(100vw - 24px));
+  text-align: left;
+  font-weight: 400;
+}
+.reminder-popover .reminder-section {
+  margin: 0;
 }

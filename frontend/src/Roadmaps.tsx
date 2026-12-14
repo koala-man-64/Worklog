@@ -1147,16 +1147,10 @@ export function RoadmapDetail({
   );
   const statusView = (
     <>
-      <DiagramLinks target={`roadmaps/${id}`} />
-      <RecordReminders
-        targetType="roadmap"
-        targetId={id}
-        archived={!!road.archived}
-      />
-      <RoadmapDeliverablesSummary roadmapId={id} />
+      {/* Status opens on what is blocked, what waits on the person and what is moving; the
+          reference sections and the forms come after. */}
       <ErrorMessage error={blockerQuery.error} />
       <RoadmapOpenBlockers items={blockerRead?.items ?? []} />
-      <RoadmapPinnedNotes roadmapId={id} />
       <StatusBoard
         id={id}
         road={road}
@@ -1175,6 +1169,14 @@ export function RoadmapDetail({
           <p className="muted">No overview yet. Add one with Edit structure.</p>
         )}
       </section>
+      <RoadmapPinnedNotes roadmapId={id} />
+      <RoadmapDeliverablesSummary roadmapId={id} />
+      <DiagramLinks target={`roadmaps/${id}`} />
+      <RecordReminders
+        targetType="roadmap"
+        targetId={id}
+        archived={!!road.archived}
+      />
       <PeopleLinks
         targetType="roadmap"
         targetId={id}
@@ -2173,6 +2175,103 @@ function StatusBoard({
   return (
     <div className="roadmap-board">
       <ErrorMessage error={board.error} />
+      <section>
+        {/* Counted once the proposals are read, so the count doesn't jump or come up short. */}
+        <h3>Needs you {read && <span className="count">{needs}</span>}</h3>
+        {!needs && read && <p className="muted">Nothing waits on you here.</p>}
+        {questions.length > 0 && (
+          <>
+            <h4>Open questions</h4>
+            <ul className="board-list">
+              {questions.slice(0, BOARD_ROWS).map((q) => (
+                <li className="line" key={q.id}>
+                  <a
+                    className="item-title"
+                    href={viewAddress(id, "questions")}
+                    title={q.title}
+                  >
+                    {q.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            {more(
+              questions.length - BOARD_ROWS,
+              "open questions",
+              viewAddress(id, "questions"),
+            )}
+          </>
+        )}
+        {blocked.length > 0 && (
+          <>
+            <h4>Blocked steps</h4>
+            <ul className="board-list">
+              {blocked.slice(0, BOARD_ROWS).map((s) => stepRow(s))}
+            </ul>
+            {more(blocked.length - BOARD_ROWS, "blocked", outline)}
+          </>
+        )}
+        {waiting.length > 0 && (
+          <>
+            <h4>Proposals to review</h4>
+            <ul className="board-list">
+              {waiting.slice(0, BOARD_ROWS).map((p) => (
+                <li className="line" key={p.id}>
+                  <a
+                    className="item-title"
+                    href={"#review/" + p.id}
+                    title={p.title}
+                  >
+                    {p.title}
+                  </a>
+                  <small className="muted">
+                    {p.actorLabel} · {p.operationCount} change
+                    {p.operationCount === 1 ? "" : "s"}
+                  </small>
+                </li>
+              ))}
+            </ul>
+            {more(waiting.length - BOARD_ROWS, "to review", "#review")}
+          </>
+        )}
+      </section>
+      <section>
+        <h3>
+          Now <span className="count">{doing.length}</span>
+        </h3>
+        {doing.length ? (
+          <ul className="board-list">
+            {doing
+              .slice(0, BOARD_ROWS)
+              .map((s) =>
+                stepRow(
+                  s,
+                  <AgentChips
+                    placed={workersOn(workers, new Set([s.id]))}
+                    stepTitle={stepTitle}
+                    here={s.id}
+                  />,
+                ),
+              )}
+          </ul>
+        ) : (
+          <p className="muted">No step is in progress.</p>
+        )}
+        {more(doing.length - BOARD_ROWS, "in progress", outline)}
+      </section>
+      <section>
+        <h3>
+          Next <span className="count">{next.length}</span>
+        </h3>
+        {next.length ? (
+          <ul className="board-list">
+            {next.slice(0, BOARD_ROWS).map((s) => stepRow(s))}
+          </ul>
+        ) : (
+          <p className="muted">No step is ready.</p>
+        )}
+        {more(next.length - BOARD_ROWS, "open", outline)}
+      </section>
       {dependencyCount > 0 && (
         <section aria-label="Open dependency blockers">
           <h3>Open dependencies <span className="count">{dependencyCount}</span></h3>
@@ -2242,103 +2341,6 @@ function StatusBoard({
           </table>
         </section>
       )}
-      <section>
-        <h3>
-          Now <span className="count">{doing.length}</span>
-        </h3>
-        {doing.length ? (
-          <ul className="board-list">
-            {doing
-              .slice(0, BOARD_ROWS)
-              .map((s) =>
-                stepRow(
-                  s,
-                  <AgentChips
-                    placed={workersOn(workers, new Set([s.id]))}
-                    stepTitle={stepTitle}
-                    here={s.id}
-                  />,
-                ),
-              )}
-          </ul>
-        ) : (
-          <p className="muted">No step is in progress.</p>
-        )}
-        {more(doing.length - BOARD_ROWS, "in progress", outline)}
-      </section>
-      <section>
-        <h3>
-          Next <span className="count">{next.length}</span>
-        </h3>
-        {next.length ? (
-          <ul className="board-list">
-            {next.slice(0, BOARD_ROWS).map((s) => stepRow(s))}
-          </ul>
-        ) : (
-          <p className="muted">No step is ready.</p>
-        )}
-        {more(next.length - BOARD_ROWS, "open", outline)}
-      </section>
-      <section>
-        {/* Counted once the proposals are read, so the count doesn't jump or come up short. */}
-        <h3>Needs you {read && <span className="count">{needs}</span>}</h3>
-        {!needs && read && <p className="muted">Nothing waits on you here.</p>}
-        {questions.length > 0 && (
-          <>
-            <h4>Open questions</h4>
-            <ul className="board-list">
-              {questions.slice(0, BOARD_ROWS).map((q) => (
-                <li className="line" key={q.id}>
-                  <a
-                    className="item-title"
-                    href={viewAddress(id, "questions")}
-                    title={q.title}
-                  >
-                    {q.title}
-                  </a>
-                </li>
-              ))}
-            </ul>
-            {more(
-              questions.length - BOARD_ROWS,
-              "open questions",
-              viewAddress(id, "questions"),
-            )}
-          </>
-        )}
-        {blocked.length > 0 && (
-          <>
-            <h4>Blocked steps</h4>
-            <ul className="board-list">
-              {blocked.slice(0, BOARD_ROWS).map((s) => stepRow(s))}
-            </ul>
-            {more(blocked.length - BOARD_ROWS, "blocked", outline)}
-          </>
-        )}
-        {waiting.length > 0 && (
-          <>
-            <h4>Proposals to review</h4>
-            <ul className="board-list">
-              {waiting.slice(0, BOARD_ROWS).map((p) => (
-                <li className="line" key={p.id}>
-                  <a
-                    className="item-title"
-                    href={"#review/" + p.id}
-                    title={p.title}
-                  >
-                    {p.title}
-                  </a>
-                  <small className="muted">
-                    {p.actorLabel} · {p.operationCount} change
-                    {p.operationCount === 1 ? "" : "s"}
-                  </small>
-                </li>
-              ))}
-            </ul>
-            {more(waiting.length - BOARD_ROWS, "to review", "#review")}
-          </>
-        )}
-      </section>
       <section>
         <h3>Recently done</h3>
         {done.length ? (

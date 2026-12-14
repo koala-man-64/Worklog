@@ -1,5 +1,5 @@
 import { DiagramLinks } from "./Diagrams";
-import { RecordReminders } from "./RecordReminders";
+import { ReminderButton } from "./RecordReminders";
 import { useEffect, useState } from "react";
 import { contextStorageKey } from "./api";
 import { commands } from "./commands";
@@ -8,7 +8,7 @@ import { useCommand, useData, useWrites } from "./hooks";
 import { revealId, useReveal } from "./reveal";
 import { localStore } from "./storage";
 import { ChangeHistory } from "./sections/History";
-import { DraftField } from "./ui/DraftField";
+import { DraftField, hasUnsavedDraft } from "./ui/DraftField";
 import { Markdown } from "./ui/Markdown";
 import { AddedLine, Empty, ErrorMessage } from "./ui/Messages";
 import { STATUSES, StatusSelect } from "./ui/Status";
@@ -44,6 +44,8 @@ const VIEWS = {
 type View = keyof typeof VIEWS;
 const PAGE = 50;
 const COMMENTS_PAGE = 200;
+/** How many of the latest comments a ticket opens with; the rest of the page is one press away. */
+const RECENT_COMMENTS = 10;
 const capital = (value: string) => value[0].toUpperCase() + value.slice(1);
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 function timestamp(value: string) {
@@ -398,6 +400,13 @@ function TicketView({ id, comment }: { id: string; comment?: string }) {
     keepPrevious: commentsOffset !== null,
   });
   const loaded = query.data?.comments;
+  // The heading shows the title; "Rename" opens its field.
+  const [renaming, setRenaming] = useState(false);
+  // The resolution is asked for when the ticket is being closed, and shown once it has one.
+  const [resolving, setResolving] = useState(false);
+  useEffect(() => {
+    if (resolving) document.getElementById("ticket-resolution-" + id)?.focus();
+  }, [resolving, id]);
   // Where the page on screen starts, as Comments works it out.
   const firstShown = !loaded
     ? 0
@@ -451,8 +460,26 @@ function TicketView({ id, comment }: { id: string; comment?: string }) {
             value={ticket.status}
             options={STATUSES}
             disabled={locked}
-            onChange={(status) => patch({ status })}
+            onChange={(status) => {
+              // Done needs a resolution: its field opens to be written, and "Mark Done" closes.
+              if (status === "done" && !ticket.resolution.trim())
+                setResolving(true);
+              else patch({ status });
+            }}
           />
+          <ReminderButton
+            targetType="ticket"
+            targetId={ticket.id}
+            archived={ticket.archived}
+          />
+          {!ticket.archived && (
+            <button
+              aria-pressed={renaming}
+              onClick={() => setRenaming(!renaming)}
+            >
+              Rename
+            </button>
+          )}
           <button
             disabled={action.isPending}
             onClick={() =>
@@ -550,9 +577,20 @@ function TicketView({ id, comment }: { id: string; comment?: string }) {
             "What fixed it, or why it was closed",
           ],
         ] as const
-      ).map(([field, label, multiline, maxLength, placeholder]) => (
+      )
+        .filter(([field]) =>
+          field === "title"
+            ? renaming || hasUnsavedDraft("ticket-title-" + ticket.id)
+            : field !== "resolution" ||
+              resolving ||
+              ticket.status === "done" ||
+              ticket.resolution.trim() !== "" ||
+              hasUnsavedDraft("ticket-resolution-" + ticket.id),
+        )
+        .map(([field, label, multiline, maxLength, placeholder]) => (
         <DraftField
           key={field}
+          readFirst={multiline}
           draftKey={`ticket-${field}-${ticket.id}`}
           label={label}
           initial={ticket[field]}
@@ -566,6 +604,26 @@ function TicketView({ id, comment }: { id: string; comment?: string }) {
           }
         />
       ))}
+      {resolving && ticket.status !== "done" && !ticket.archived && (
+        <div className="toolbar ticket-resolve">
+          <button
+            className="primary"
+            disabled={locked || !ticket.resolution.trim()}
+            onClick={() => {
+              setResolving(false);
+              patch({ status: "done" });
+            }}
+          >
+            Mark Done
+          </button>
+          <button className="quiet" onClick={() => setResolving(false)}>
+            Not now
+          </button>
+          <span className="muted">
+            Write what fixed it, or why it was closed. It saves as you type.
+          </span>
+        </div>
+      )}
       <Labels
         labels={ticket.labels}
         disabled={locked}
@@ -610,12 +668,6 @@ function TicketView({ id, comment }: { id: string; comment?: string }) {
         revealed={revealed}
       />
       <DiagramLinks target={`tickets/${ticket.id}`} />
-      <RecordReminders
-        targetType="ticket"
-        targetId={ticket.id}
-        archived={ticket.archived}
-        heading="h2"
-      />
       <ChangeHistory id={ticket.id} changes={ticket.history.length} />
     </>
   );
@@ -751,6 +803,15 @@ function Comments({
     commentsOffset === null ? Math.max(0, total - items.length) : commentsOffset;
   const end = start + items.length;
   const paged = total > items.length || commentsOffset !== null;
+  // The latest comments and the box to add one stay near the top of a long thread; the earlier
+  // ones of this page open on request, or by themselves for the comment a search result opened.
+  const [earlierShown, setEarlierShown] = useState(false);
+  const held =
+    commentsOffset !== null || earlierShown
+      ? 0
+      : Math.max(0, items.length - RECENT_COMMENTS);
+  const hidden =
+    revealed && items.slice(0, held).some((c) => c.id === revealed) ? 0 : held;
   function updateText(next: string) {
     setText(next);
     if (next) {
@@ -804,7 +865,16 @@ function Comments({
         </div>
       )}
       {!total && <p className="muted">No comments yet.</p>}
-      {items.map((comment) => (
+      {hidden > 0 && (
+        <button
+          type="button"
+          className="quiet ticket-comments-earlier"
+          onClick={() => setEarlierShown(true)}
+        >
+          Show {hidden} earlier {hidden === 1 ? "comment" : "comments"}
+        </button>
+      )}
+      {items.slice(hidden).map((comment) => (
         <article
           className={
             "ticket-comment" + (comment.id === revealed ? " is-revealed" : "")
@@ -864,9 +934,12 @@ function Comments({
 export function TicketsSection({
   itemId,
   disabled = false,
+  heading = true,
 }: {
   itemId: string;
   disabled?: boolean;
+  /** False inside a fold, which names the section. */
+  heading?: boolean;
 }) {
   const [offset, setOffset] = useState(0);
   const list = useData<Answer<"/api/v1/tickets">>(
@@ -874,7 +947,7 @@ export function TicketsSection({
   );
   return (
     <section className="ticket-section">
-      <h3>Tickets</h3>
+      {heading && <h3>Tickets</h3>}
       <NewTicket itemId={itemId} disabled={disabled} />
       <ErrorMessage error={list.error} />
       {list.isPending ? (

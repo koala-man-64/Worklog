@@ -12,6 +12,8 @@ import { DraftField } from "./ui/DraftField";
 import { Markdown } from "./ui/Markdown";
 import { Empty, ErrorMessage } from "./ui/Messages";
 import { Pager } from "./ui/Pager";
+import { Popover } from "./ui/Popover";
+import { excerpt } from "./ui/excerpt";
 import type {
   Note,
   NoteDetail,
@@ -105,6 +107,13 @@ export function RoadmapNotes({
   const items = list.data?.items ?? [];
   const availableTags = list.data?.tags ?? [];
   const current = selectedId ?? items[0]?.id;
+  // What the Filters menu holds that is on; the search box is in view and counts for itself.
+  const filterCount =
+    Number(scope === "own") +
+    Number(ownerType !== "") +
+    Number(kind !== "") +
+    Number(tag !== "") +
+    Number(pinnedOnly);
   const hasFilters = Boolean(
     q.trim() || ownerType || kind || tag || pinnedOnly || scope === "own",
   );
@@ -153,79 +162,97 @@ export function RoadmapNotes({
             }}
           />
           <div className="roadmap-notes-filters">
-            <select
-              aria-label="Note scope"
-              value={scope}
-              onChange={(e) => {
-                const next = e.target.value as "tree" | "own";
-                setScope(next);
-                if (next === "own") setOwnerType("");
-                setOffset(0);
-              }}
+            <Popover
+              label="Filter notes"
+              button={
+                <>
+                  Filters
+                  {filterCount > 0 && <span className="count">{filterCount}</span>}
+                </>
+              }
+              buttonLabel={
+                filterCount > 0 ? `Filters, ${filterCount} on` : "Filters"
+              }
+              buttonClassName="quiet outline-filters-trigger"
             >
-              <option value="tree">Roadmap tree</option>
-              <option value="own">This roadmap only</option>
-            </select>
-            {scope === "tree" && (
-              <select
-                aria-label="Filter by owner"
-                value={ownerType}
-                onChange={(e) => {
-                  setOwnerType(e.target.value as "" | "roadmap" | "step");
-                  setOffset(0);
-                }}
-              >
-                <option value="">All sources</option>
-                <option value="roadmap">Roadmap notes</option>
-                <option value="step">Step notes</option>
-              </select>
-            )}
-            <select
-              aria-label="Filter by category"
-              value={kind}
-              onChange={(e) => {
-                setKind(e.target.value as "" | NoteKind);
-                setOffset(0);
-              }}
-            >
-              <option value="">All categories</option>
-              {NOTE_KIND_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            {(availableTags.length > 0 || tag !== "") && (
-              <select
-                aria-label="Filter by tag"
-                value={tag}
-                onChange={(e) => {
-                  setTag(e.target.value);
-                  setOffset(0);
-                }}
-              >
-                <option value="">All tags</option>
-                {tag && !availableTags.includes(tag) && (
-                  <option value={tag}>#{tag}</option>
-                )}
-                {availableTags.map((t) => (
-                  <option key={t} value={t}>
-                    #{t}
-                  </option>
-                ))}
-              </select>
-            )}
-            <label className="roadmap-notes-pin-toggle">
-              <input
-                type="checkbox"
-                checked={pinnedOnly}
-                onChange={(e) => {
-                  setPinnedOnly(e.target.checked);
-                  setOffset(0);
-                }}
-              />{" "}
-              Pinned only
-            </label>
+              {() => (
+                <div className="outline-filters">
+                    <select
+                      aria-label="Note scope"
+                      value={scope}
+                      onChange={(e) => {
+                        const next = e.target.value as "tree" | "own";
+                        setScope(next);
+                        if (next === "own") setOwnerType("");
+                        setOffset(0);
+                      }}
+                    >
+                      <option value="tree">Roadmap tree</option>
+                      <option value="own">This roadmap only</option>
+                    </select>
+                    {scope === "tree" && (
+                      <select
+                        aria-label="Filter by owner"
+                        value={ownerType}
+                        onChange={(e) => {
+                          setOwnerType(e.target.value as "" | "roadmap" | "step");
+                          setOffset(0);
+                        }}
+                      >
+                        <option value="">All sources</option>
+                        <option value="roadmap">Roadmap notes</option>
+                        <option value="step">Step notes</option>
+                      </select>
+                    )}
+                    <select
+                      aria-label="Filter by category"
+                      value={kind}
+                      onChange={(e) => {
+                        setKind(e.target.value as "" | NoteKind);
+                        setOffset(0);
+                      }}
+                    >
+                      <option value="">All categories</option>
+                      {NOTE_KIND_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    {(availableTags.length > 0 || tag !== "") && (
+                      <select
+                        aria-label="Filter by tag"
+                        value={tag}
+                        onChange={(e) => {
+                          setTag(e.target.value);
+                          setOffset(0);
+                        }}
+                      >
+                        <option value="">All tags</option>
+                        {tag && !availableTags.includes(tag) && (
+                          <option value={tag}>#{tag}</option>
+                        )}
+                        {availableTags.map((t) => (
+                          <option key={t} value={t}>
+                            #{t}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <label className="roadmap-notes-pin-toggle">
+                      <input
+                        type="checkbox"
+                        checked={pinnedOnly}
+                        onChange={(e) => {
+                          setPinnedOnly(e.target.checked);
+                          setOffset(0);
+                        }}
+                      />{" "}
+                      Pinned only
+                    </label>
+                </div>
+              )}
+            </Popover>
             {hasFilters && (
               <button
                 type="button"
@@ -825,6 +852,10 @@ export function StepNotes({
   const [text, setText] = useState("");
   const [kind, setKind] = useState<NoteKind>("general");
   const active = notes.filter((n) => !n.archived);
+  // A step can carry dozens of long notes: each shows its title and a line of its text until it
+  // is opened. A pinned note is one the person wants read, so it starts open.
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
+  const isOpen = (n: Note) => toggled.has(n.id) !== Boolean(n.pinned);
 
   return (
     <section className="step-notes">
@@ -956,6 +987,24 @@ export function StepNotes({
                     {n.pinned ? "Unpin" : "Pin"}
                   </button>
                 )}
+                {n.text.trim() && (
+                  <button
+                    type="button"
+                    className="quiet"
+                    aria-expanded={isOpen(n)}
+                    aria-label={
+                      (isOpen(n) ? "Hide " : "Show ") +
+                      (n.title || "Untitled note")
+                    }
+                    onClick={() => {
+                      const next = new Set(toggled);
+                      if (!next.delete(n.id)) next.add(n.id);
+                      setToggled(next);
+                    }}
+                  >
+                    {isOpen(n) ? "Hide" : "Show"}
+                  </button>
+                )}
                 <a className="quiet" href={roadmapNotesPath(roadmapId, n.id)}>
                   Open in Notes
                 </a>
@@ -970,7 +1019,12 @@ export function StepNotes({
                 ))}
               </div>
             )}
-            {n.text.trim() && <Markdown text={n.text} />}
+            {n.text.trim() &&
+              (isOpen(n) ? (
+                <Markdown text={n.text} />
+              ) : (
+                <p className="muted step-note-excerpt">{excerpt(n.text, 160)}</p>
+              ))}
           </article>
         ))
       )}

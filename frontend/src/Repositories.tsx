@@ -1,14 +1,16 @@
 import { DiagramLinks } from "./Diagrams";
-import { RecordReminders } from "./RecordReminders";
+import { ReminderButton } from "./RecordReminders";
 import { useState } from "react";
-import { useData, useWrites } from "./hooks";
+import { contextStorageKey } from "./api";
+import { useCollapsed, useData, useWrites } from "./hooks";
+import { Fold } from "./ui/Fold";
 import { DependenciesPanel } from "./Dependencies";
 import { commands } from "./commands";
 import { BlockerReasonLink } from "./StepBlockers";
 import { Files } from "./sections/Files";
 import { PeopleLinks } from "./sections/PeopleLinks";
 import { RecoverRecords } from "./sections/RecoverRecords";
-import { DraftField } from "./ui/DraftField";
+import { DraftField, hasUnsavedDraft } from "./ui/DraftField";
 import { Empty, ErrorMessage } from "./ui/Messages";
 import { statusLabel } from "./ui/Status";
 import { Pager } from "./ui/Pager";
@@ -437,7 +439,14 @@ function LinkedWork({ repo }: { repo: Repository }) {
 }
 // Documents kept with the repository, such as designs and runbooks. As with links, only an
 // active record takes new ones; an archived record's files can still be archived and recovered.
-function RepositoryFiles({ repo }: { repo: Repository }) {
+function RepositoryFiles({
+  repo,
+  heading = true,
+}: {
+  repo: Repository;
+  /** False inside a fold, which names the section. */
+  heading?: boolean;
+}) {
   const owner = `/attachments?ownerType=repository&ownerId=${encodeURIComponent(repo.id)}`;
   const active = useData<Answer<"/api/v1/attachments">>(owner);
   const archived = useData<Answer<"/api/v1/attachments">>(
@@ -445,7 +454,7 @@ function RepositoryFiles({ repo }: { repo: Repository }) {
   );
   return (
     <section>
-      <h2>Files</h2>
+      {heading && <h2>Files</h2>}
       <ErrorMessage error={active.error || archived.error} />
       {active.isPending ? (
         <p>Loading files…</p>
@@ -474,6 +483,9 @@ function RepositoryFiles({ repo }: { repo: Repository }) {
 function RepositoryDetail({ id }: { id: string }) {
   const query = useData<RepositoryDetail>("/repositories/" + id);
   const action = useWrites();
+  // The heading shows the name and the line under it the remote; "Edit details" opens their fields.
+  const [editing, setEditing] = useState(false);
+  const folds = useCollapsed(contextStorageKey("record-open", "repository"));
   const repo = query.data;
   if (!repo)
     return (
@@ -489,6 +501,19 @@ function RepositoryDetail({ id }: { id: string }) {
       </a>
       <header className="title-row">
         <h1>{repo.name}</h1>
+        {/* A merge moves its reminders to the record that answers for this one. */}
+        {!repo.mergedInto && (
+          <ReminderButton
+            targetType="repository"
+            targetId={repo.id}
+            archived={repo.archived}
+          />
+        )}
+        {!repo.mergedInto && !repo.archived && (
+          <button aria-pressed={editing} onClick={() => setEditing(!editing)}>
+            Edit details
+          </button>
+        )}
         {!repo.mergedInto && (
           <button
             disabled={action.isPending}
@@ -517,15 +542,26 @@ function RepositoryDetail({ id }: { id: string }) {
           {repo.duplicateOf && <SameRemote id={repo.duplicateOf} />}
           <Registrant repo={repo} />
           <ErrorMessage error={action.error} />
+          {!editing && !!repo.url && (
+            <p className="muted repository-remote">{repo.url}</p>
+          )}
           {(
             [
               ["name", "Repository name", false],
               ["url", "Remote URL", false],
               ["description", "Description", true],
             ] as const
-          ).map(([field, label, multiline]) => (
+          )
+            .filter(
+              ([field, , multiline]) =>
+                multiline ||
+                editing ||
+                hasUnsavedDraft(`repository-${field}-${id}`),
+            )
+            .map(([field, label, multiline]) => (
             <DraftField
               key={field}
+              readFirst={multiline}
               draftKey={`repository-${field}-${id}`}
               label={label}
               initial={repo[field]}
@@ -551,26 +587,29 @@ function RepositoryDetail({ id }: { id: string }) {
       {/* A merge moves every tie and file to the record that answers for this one. An archived
           record keeps its ties, and their roles, but takes no new one until it is recovered. */}
       {!repo.mergedInto && (
-        <PeopleLinks
-          targetType="repository"
-          targetId={repo.id}
-          people={repo.people}
-          canTie={!repo.archived}
-          headingLevel={2}
-        />
+        <Fold
+          id="people"
+          label="People"
+          count={(repo.people ?? []).length}
+          folds={folds}
+          level={2}
+        >
+          <PeopleLinks
+            targetType="repository"
+            targetId={repo.id}
+            people={repo.people}
+            canTie={!repo.archived}
+            heading={false}
+          />
+        </Fold>
       )}
-      {!repo.mergedInto && <RepositoryFiles repo={repo} />}
-      {/* A merge moves its reminders to the record that answers for this one, too. */}
+      {!repo.mergedInto && (
+        <Fold id="files" label="Files" folds={folds} level={2}>
+          <RepositoryFiles repo={repo} heading={false} />
+        </Fold>
+      )}
       {!repo.mergedInto && (
         <DiagramLinks target={`repositories/${repo.id}`} />
-      )}
-      {!repo.mergedInto && (
-        <RecordReminders
-          targetType="repository"
-          targetId={repo.id}
-          archived={repo.archived}
-          heading="h2"
-        />
       )}
       <Coordination repositoryId={id} />
     </>
