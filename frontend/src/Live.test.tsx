@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { LiveSnapshot } from "./apiTypes";
 
@@ -829,6 +829,44 @@ describe("Live", () => {
     ]);
     expect(within(toolbar).getByRole("searchbox", { name: "Filter live view" })).toBeInTheDocument();
     expect(within(toolbar).queryByRole("checkbox")).toBeNull();
+  });
+
+  it("folds the agent waits to one line with a count until they are asked for", () => {
+    const wait = {
+      id: "wait-1",
+      dependent: { type: "agent", id: "agent-1", title: "Builder" },
+      prerequisite: { type: "item", id: "item-1", title: "Publish the contract" },
+      context: null,
+      condition: "The contract version is published.",
+    };
+    mocks.useData.mockImplementation((path: string) =>
+      String(path).startsWith("/dependencies/waits")
+        ? { data: { items: [wait] }, error: null, isPending: false }
+        : { data: snapshot, error: null, isPending: false },
+    );
+    render(<Live />);
+    const waits = screen.getByRole("region", { name: "Open agent waits" });
+    const toggle = within(waits).getByRole("button", { name: /^Open agent waits/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveTextContent("Open agent waits 1");
+    expect(within(waits).queryByText("Publish the contract")).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(within(waits).getByRole("link", { name: "Publish the contract" })).toHaveAttribute(
+      "href",
+      "#work/item-1",
+    );
+    expect(within(waits).getByText("The contract version is published.")).toBeInTheDocument();
+    // This browser keeps the choice: the list is open when the page is next drawn.
+    cleanup();
+    render(<Live />);
+    expect(
+      within(screen.getByRole("region", { name: "Open agent waits" })).getByRole("button", {
+        name: /^Open agent waits/,
+      }),
+    ).toHaveAttribute("aria-expanded", "true");
+    localStorage.clear();
+    mocks.useData.mockReset();
   });
 
   it("holds the agent waits back until the live picture has loaded, so nothing lands above them", () => {

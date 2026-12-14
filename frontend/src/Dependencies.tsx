@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { commands } from "./commands";
 import { useData, useWrites } from "./hooks";
 import { LinkPicker } from "./LinkPicker";
 import type { Answer, Schema } from "./apiTypes";
+import { localStore } from "./storage";
 import { Empty, ErrorMessage } from "./ui/Messages";
 
 type EndpointType = Schema["DependencyRef"]["type"];
@@ -369,6 +370,7 @@ export function DependencyCount({ count }: { count: number }) {
   ) : null;
 }
 
+const WAITS_OPEN_KEY = "live-waits";
 export function LiveDependencyWaits({
   roadmapId,
   roadmapIds,
@@ -401,13 +403,35 @@ export function LiveDependencyWaits({
     paused ? undefined : refreshMs,
   );
   const items = query.data?.items ?? [];
+  // The waits are agents' own, not the person's: one line with a count until they are asked for.
+  // This browser keeps the choice, so a reload leaves an open list open.
+  const [open, setOpenState] = useState(
+    () => localStore.read(WAITS_OPEN_KEY).value === "open",
+  );
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    localStore.write(WAITS_OPEN_KEY, next ? "open" : "closed");
+  };
+  const list = useId();
   return (
     <>
       <ErrorMessage error={query.error} />
       {items.length > 0 && (
         <section className="live-waits" aria-label="Open agent waits">
-          <h2>Open agent waits <span className="count">{items.length}</span></h2>
-          <ul className="dependency-list">
+          <h2>
+            <button
+              type="button"
+              className="fold-toggle"
+              aria-expanded={open}
+              aria-controls={open ? list : undefined}
+              onClick={() => setOpen(!open)}
+            >
+              <span className="fold-mark" aria-hidden="true" />
+              Open agent waits <span className="count">{items.length}</span>
+            </button>
+          </h2>
+          {open && (
+          <ul className="dependency-list" id={list}>
             {items.map((wait) => (
               <li className="line dependency-row" key={wait.id}>
                 <div>
@@ -425,6 +449,7 @@ export function LiveDependencyWaits({
               </li>
             ))}
           </ul>
+          )}
         </section>
       )}
     </>

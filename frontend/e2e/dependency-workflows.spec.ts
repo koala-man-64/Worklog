@@ -164,6 +164,11 @@ test("confirms a delivery condition alongside a repo catalog link and reflects a
     reporter.token,
   );
   await page.goto("/#live");
+  // The waits are one line with a count until they are asked for.
+  await page
+    .getByRole("region", { name: "Open agent waits" })
+    .getByRole("button", { name: /^Open agent waits/ })
+    .click();
   const notice = linkRow(page.locator(".live-waits"), handoff);
   await expect(
     notice.getByRole("link", { name: consumerName, exact: true }),
