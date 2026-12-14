@@ -1,10 +1,11 @@
-import { RecordReminders } from "./RecordReminders";
+import { ReminderButton } from "./RecordReminders";
 import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { request, getDataContext } from "./api";
+import { contextStorageKey, request, getDataContext } from "./api";
 import { commands } from "./commands";
 import { DependenciesPanel } from "./Dependencies";
-import { useCommand, useData, useWrites } from "./hooks";
+import { useCollapsed, useCommand, useData, useWrites } from "./hooks";
+import { Fold } from "./ui/Fold";
 import { AgentChatsSection } from "./sections/AgentChats";
 import { Files } from "./sections/Files";
 import { GithubRefsSection } from "./sections/GithubRefs";
@@ -457,6 +458,7 @@ export function ItemDetail({ id }: { id: string }) {
   const [ranking, setRanking] = useState(false);
   // The heading shows the title; "Rename" opens its field.
   const [renaming, setRenaming] = useState(false);
+  const folds = useCollapsed(contextStorageKey("record-open", "item"));
   const [date, setDate] = useState("");
   if (!item)
     return (
@@ -490,6 +492,11 @@ export function ItemDetail({ id }: { id: string }) {
             onChange={(status) => patch({ status })}
           />
           <ActiveBadge active={item.agentActive} />
+          <ReminderButton
+            targetType="item"
+            targetId={id}
+            archived={!!item.archived}
+          />
           <button aria-pressed={renaming} onClick={() => setRenaming(!renaming)}>
             Rename
           </button>
@@ -661,8 +668,6 @@ export function ItemDetail({ id }: { id: string }) {
           own: two siblings sharing one left a stale copy of a section on the page. */}
       <Coordination itemId={id} />
       <Scratchpad itemId={id} notes={item.notes} />
-      <PeopleLinks targetType="item" targetId={id} people={item.people} />
-      <LinksSection ownerType="item" ownerId={id} links={item.links} />
       <StartSession
         itemId={id}
         title={item.title}
@@ -670,17 +675,73 @@ export function ItemDetail({ id }: { id: string }) {
         archived={!!item.archived}
         repositoryIds={item.repositoryIds ?? []}
       />
-      <AgentChatsSection ownerType="item" ownerId={id} chats={item.chats} />
-      <GithubRefsSection
-        ownerType="item"
-        ownerId={id}
-        github={item.github}
-        chats={item.chats}
-      />
-      <TicketsSection itemId={id} disabled={!!item.archived} />
+      <Fold
+        id="people"
+        label="People"
+        count={item.people?.length ?? 0}
+        folds={folds}
+      >
+        <PeopleLinks
+          targetType="item"
+          targetId={id}
+          people={item.people}
+          heading={false}
+        />
+      </Fold>
+      <Fold
+        id="links"
+        label="Links"
+        count={(item.links ?? []).filter((l) => !l.archived).length}
+        folds={folds}
+      >
+        <LinksSection
+          ownerType="item"
+          ownerId={id}
+          links={item.links}
+          heading={false}
+        />
+      </Fold>
+      <Fold
+        id="chats"
+        label="Agent chats"
+        count={(item.chats ?? []).filter((c) => !c.archived).length}
+        folds={folds}
+      >
+        <AgentChatsSection
+          ownerType="item"
+          ownerId={id}
+          chats={item.chats}
+          heading={false}
+        />
+      </Fold>
+      <Fold
+        id="github"
+        label="GitHub commits & PRs"
+        count={(item.github ?? []).filter((g) => !g.archived).length}
+        folds={folds}
+      >
+        <GithubRefsSection
+          ownerType="item"
+          ownerId={id}
+          github={item.github}
+          chats={item.chats}
+          heading={false}
+        />
+      </Fold>
+      <Fold id="tickets" label="Tickets" folds={folds}>
+        <TicketsSection
+          itemId={id}
+          disabled={!!item.archived}
+          heading={false}
+        />
+      </Fold>
       {!!item.dailyEntries?.length && (
-        <section>
-          <h3>Daily record</h3>
+        <Fold
+          id="daily"
+          label="Daily record"
+          count={item.dailyEntries.length}
+          folds={folds}
+        >
           {item.dailyEntries.map((entry) => (
             <div className="line" key={entry.id}>
               <a className="line-date" href={"#today/" + entry.date}>
@@ -694,13 +755,21 @@ export function ItemDetail({ id }: { id: string }) {
               <span>{entry.outcome || "No outcome recorded"}</span>
             </div>
           ))}
-        </section>
+        </Fold>
       )}
-      <Files
-        ownerType="item"
-        ownerId={id}
-        files={item.attachments}
-      />
+      <Fold
+        id="files"
+        label="Files"
+        count={(item.attachments ?? []).filter((f) => !f.archived).length}
+        folds={folds}
+      >
+        <Files
+          ownerType="item"
+          ownerId={id}
+          files={item.attachments}
+          heading={false}
+        />
+      </Fold>
       <RecoverRecords
         groups={[
           // Archived notes are read under the scratchpad: beside it, one could only be refused.
@@ -719,11 +788,6 @@ export function ItemDetail({ id }: { id: string }) {
         ]}
       />
       <AppliedProposals path={"/work-items/" + id} noun="work item" />
-      <RecordReminders
-        targetType="item"
-        targetId={id}
-        archived={!!item.archived}
-      />
       <ChangeHistory id={item.id} />
     </>
   );

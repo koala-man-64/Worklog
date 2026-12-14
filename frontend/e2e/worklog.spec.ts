@@ -196,6 +196,7 @@ test("scratchpad, attachments and archive recovery persist", async ({
     .fill("## Durable context\n\n- [x] Captured");
   await scratchpad.getByRole("button", { name: "Save now" }).click();
   await expect(scratchpad.getByRole("status")).toHaveText("Saved");
+  await page.getByRole("button", { name: "Files 0", exact: true }).click();
   await page.getByLabel("Attach a file").setInputFiles({
     name: "evidence.txt",
     mimeType: "text/plain",

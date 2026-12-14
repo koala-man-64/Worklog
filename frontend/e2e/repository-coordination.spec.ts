@@ -88,6 +88,8 @@ test("repositories connect work, named agent reports, chat badges and human run 
   const workHref = await workLink.getAttribute("href");
   const itemId = workHref!.split("/")[1];
   await workLink.click();
+  // Agent chats is a fold on the work item's page.
+  await page.getByRole("button", { name: "Agent chats 0", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Agent chat title", exact: true })
     .fill("Shared API chat");
@@ -527,6 +529,8 @@ test("a person keeps a document with a repository, and search opens the reposito
   const files = page.locator("section").filter({
     has: page.getByRole("heading", { name: "Files", level: 2 }),
   });
+  // Files is a fold: closed until asked for, then left open in this browser.
+  await files.getByRole("button", { name: "Files", exact: true }).click();
   await expect(
     files.getByText("No files attached to this repository."),
   ).toBeVisible();

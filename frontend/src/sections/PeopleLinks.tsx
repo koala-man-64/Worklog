@@ -100,6 +100,7 @@ export function PeopleLinks({
   disabled = false,
   canTie = !disabled,
   headingLevel = 3,
+  heading = true,
 }: {
   targetType: "item" | "roadmap" | "repository";
   targetId: string;
@@ -109,6 +110,8 @@ export function PeopleLinks({
   canTie?: boolean;
   /** 2 where the page's other sections are h2, as on a repository's page. */
   headingLevel?: 2 | 3;
+  /** False inside a fold, which names the section and counts it. */
+  heading?: boolean;
 }) {
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const directory = useData<Answer<"/api/v1/people">>("/people?archived=false");
@@ -119,9 +122,11 @@ export function PeopleLinks({
   const [error, setError] = useState("");
   return (
     <section>
-      <Heading>
-        People <span className="count">{people.length}</span>
-      </Heading>
+      {heading && (
+        <Heading>
+          People <span className="count">{people.length}</span>
+        </Heading>
+      )}
       {people.map((p) => (
         <div className="line person-assignment" key={p.id}>
           <a href={"#people/" + p.personId}>{p.name}</a>

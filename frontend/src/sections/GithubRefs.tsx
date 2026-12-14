@@ -9,12 +9,15 @@ export function GithubRefsSection({
   github = [],
   chats = [],
   disabled = false,
+  heading = true,
 }: {
   ownerType: "item" | "roadmap";
   ownerId: string;
   github?: GithubRef[];
   chats?: AgentChat[];
   disabled?: boolean;
+  /** False inside a fold, which names the section and counts it. */
+  heading?: boolean;
 }) {
   const action = useWrites();
   const [kind, setKind] = useState<"pr" | "commit">("pr");
@@ -28,9 +31,11 @@ export function GithubRefsSection({
   const activeChats = chats.filter((c) => !c.archived);
   return (
     <section>
-      <h3>
-        GitHub commits & PRs <span className="count">{active.length}</span>
-      </h3>
+      {heading && (
+        <h3>
+          GitHub commits & PRs <span className="count">{active.length}</span>
+        </h3>
+      )}
       {active.map((g) => (
         <div className="line" key={g.id}>
           <span className="person-badge">

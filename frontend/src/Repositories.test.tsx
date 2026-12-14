@@ -271,10 +271,18 @@ const runbook: Attachment = {
   createdAt: "2026-11-04T10:00:00+00:00",
 };
 const repoFiles = "/api/v1/attachments?ownerType=repository&ownerId=repo-1";
+/** Files is a fold on a repository's page: closed until asked for. */
 async function filesSection() {
-  return (
-    await screen.findByRole("heading", { name: "Files", level: 2 })
-  ).closest("section")!;
+  const heading = await screen.findByRole("heading", {
+    name: "Files",
+    level: 2,
+  });
+  expect(within(heading).getByRole("button")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await userEvent.click(within(heading).getByRole("button"));
+  return heading.closest("section")!;
 }
 
 it("attaches a file to a repository, offers it for download and recovers an archived one", async () => {
@@ -824,9 +832,10 @@ it("shows the people tied to a repository, ties another, and keeps an archived o
     return json({ items: [], total: 0 });
   });
   const { unmount } = show(<Repositories selected={repo.id} />);
-  expect(
-    await screen.findByRole("heading", { name: /People/ }),
-  ).toBeInTheDocument();
+  // People is a fold that carries its count; it stays open in this browser once opened.
+  const people = await screen.findByRole("button", { name: "People 1" });
+  expect(screen.queryByRole("link", { name: "Dana Kim" })).toBeNull();
+  await userEvent.click(people);
   expect(screen.getByRole("link", { name: "Dana Kim" })).toHaveAttribute(
     "href",
     "#people/person-1",

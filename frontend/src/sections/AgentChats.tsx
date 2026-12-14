@@ -274,20 +274,25 @@ export function AgentChatsSection({
   ownerId,
   chats = [],
   disabled = false,
+  heading = true,
 }: {
   ownerType: "item" | "roadmap";
   ownerId: string;
   chats?: AgentChat[];
   disabled?: boolean;
+  /** False inside a fold, which names the section and counts it. */
+  heading?: boolean;
 }) {
   const action = useWrites();
   const [editing, setEditing] = useState<string | null>(null);
   const active = chats.filter((c) => !c.archived);
   return (
     <section>
-      <h3>
-        Agent chats <span className="count">{active.length}</span>
-      </h3>
+      {heading && (
+        <h3>
+          Agent chats <span className="count">{active.length}</span>
+        </h3>
+      )}
       {active.map((c) =>
         editing === c.id && !disabled ? (
           <div className="line" key={c.id}>
