@@ -531,6 +531,21 @@ it("names the day it plans for when that day is not today", () => {
   ).toHaveTextContent(`Remove from ${weekday}`);
 });
 
+it("counts nothing on an empty day, and keeps the way on to open work", () => {
+  state.day = day("2026-10-28", []);
+  const { unmount } = render(view("2026-10-28", "2026-10-28"));
+  expect(screen.getByText(/No work planned yet/)).toBeInTheDocument();
+  expect(screen.queryByText("worked on")).toBeNull();
+  expect(screen.queryByText("Nothing open to continue.")).toBeNull();
+  unmount();
+  state.day = { ...day("2026-10-28", []), nextItemId: "next" };
+  render(view("2026-10-28", "2026-10-28"));
+  expect(screen.queryByText("worked on")).toBeNull();
+  expect(
+    screen.getByRole("link", { name: "Continue your next open item" }),
+  ).toHaveAttribute("href", "#work/next");
+});
+
 it("says when no other open work is left", () => {
   state.day = day("2026-10-28", [entry("only", "The only item", "open")]);
   state.work = { items: [item("only", "The only item", "open")], total: 1 };

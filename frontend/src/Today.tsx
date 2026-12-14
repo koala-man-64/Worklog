@@ -390,29 +390,43 @@ export function Today({
                 </button>
               </div>
             )}
-            <div className="day-summary">
-              <div>
-                <strong>{data.summary.worked.length}</strong>
-                <span>worked on</span>
+            {/* An empty day has nothing to count: three zeros and "nothing to continue" say less
+                than the line under them. The way on to open work stays. */}
+            {data.entries.length > 0 ? (
+              <div className="day-summary">
+                <div>
+                  <strong>{data.summary.worked.length}</strong>
+                  <span>worked on</span>
+                </div>
+                <div>
+                  <strong>{data.summary.completed.length}</strong>
+                  <span>completed</span>
+                </div>
+                <div>
+                  <strong>{data.summary.blocked.length}</strong>
+                  <span>blocked</span>
+                </div>
+                <p>
+                  {data.nextItemId ? (
+                    <a href={"#work/" + data.nextItemId}>
+                      Continue your next open item
+                    </a>
+                  ) : (
+                    "Nothing open to continue."
+                  )}
+                </p>
               </div>
-              <div>
-                <strong>{data.summary.completed.length}</strong>
-                <span>completed</span>
-              </div>
-              <div>
-                <strong>{data.summary.blocked.length}</strong>
-                <span>blocked</span>
-              </div>
-              <p>
-                {data.nextItemId ? (
-                  <a href={"#work/" + data.nextItemId}>
-                    Continue your next open item
-                  </a>
-                ) : (
-                  "Nothing open to continue."
-                )}
-              </p>
-            </div>
+            ) : (
+              data.nextItemId && (
+                <div className="day-summary">
+                  <p>
+                    <a href={"#work/" + data.nextItemId}>
+                      Continue your next open item
+                    </a>
+                  </p>
+                </div>
+              )
+            )}
           </div>
           {!data.entries.length && (
             <Empty>
