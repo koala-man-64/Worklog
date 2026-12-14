@@ -3,6 +3,7 @@ import { render } from "@testing-library/react";
 import {
   markMatches,
   parseSearchRoute,
+  RESULT_GROUPS,
   RESULT_KINDS,
   resultHref,
   searchHash,
@@ -71,6 +72,19 @@ describe("search addresses", () => {
       const [, query, offset, archived] = searchHash(route).slice(1).split("/");
       expect(parseSearchRoute(query, offset, archived)).toEqual(route);
     }
+  });
+  it("holds the kind of result after the archive choice, and reads it back", () => {
+    expect(searchHash({ query: "x", offset: 0, archived: false, kind: "tickets" })).toBe("#search/x/0/active/tickets");
+    expect(searchHash({ query: "x", offset: 50, archived: true, kind: "work" })).toBe("#search/x/50/archived/work");
+    expect(parseSearchRoute("x", "0", "active", "tickets")).toEqual({ query: "x", offset: 0, archived: false, kind: "tickets" });
+    expect(parseSearchRoute("x", "50", "archived", "work")).toEqual({ query: "x", offset: 50, archived: true, kind: "work" });
+    // A kind the page does not know reads as every kind.
+    expect(parseSearchRoute("x", "0", "active", "nonsense")).toEqual({ query: "x", offset: 0, archived: false });
+  });
+  it("puts every kind of result in one group", () => {
+    const grouped = RESULT_GROUPS.flatMap((group) => group.types);
+    expect([...grouped].sort()).toEqual(Object.keys(RESULT_KINDS).sort());
+    expect(new Set(grouped).size).toBe(grouped.length);
   });
   it("reads a malformed query or offset as none", () => {
     expect(parseSearchRoute("100%", "-5", "yes")).toEqual({ query: "", offset: 0, archived: false });

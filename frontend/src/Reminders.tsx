@@ -152,7 +152,7 @@ export function Reminders({ selected }: { selected?: string }) {
           <div className="panel-body">
             {list.isPending ? (
               <p>Loading reminders…</p>
-            ) : !items.length ? (
+            ) : nothingYet ? null : !items.length ? ( // The pane beside the list says what a reminder is for.
               <p className="muted reminder-none">
                 {archived
                   ? view === "all"

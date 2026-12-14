@@ -177,18 +177,20 @@ function RepositoryList() {
                 summary={repo.slotSummary}
               />
             )}
-            {!repo.mergedInto && (
+            {/* Archive is on the repository's own page, as it is for work and roadmaps; the
+                archive keeps Recover on each row. */}
+            {!repo.mergedInto && repo.archived && (
               <button
                 disabled={action.isPending}
                 onClick={() =>
                   action.mutate(() =>
-                    commands.setRepositoryArchived(repo.id, !repo.archived, {
+                    commands.setRepositoryArchived(repo.id, false, {
                       revision: repo.revision,
                     }),
                   )
                 }
               >
-                {repo.archived ? "Recover" : "Archive"}
+                Recover
               </button>
             )}
           </article>
