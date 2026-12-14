@@ -461,21 +461,20 @@ it("links each view at its own address and marks the one shown", async () => {
   expect(links.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
     ["Status", `#roadmaps/${ROADMAP}`],
     ["Outline", `#roadmaps/${ROADMAP}/outline`],
-    ["To-do", `#roadmaps/${ROADMAP}/todos`],
     ["Notes", `#roadmaps/${ROADMAP}/notes`],
     ["Deliverables", `#roadmaps/${ROADMAP}/deliverables`],
     ["Execution", `#roadmaps/${ROADMAP}/execution`],
-    // Beside it, how many questions are open, which its name says in words.
-    ["Questions and decisions1", `#roadmaps/${ROADMAP}/questions`],
-    ["Risks", `#roadmaps/${ROADMAP}/risks`],
-    ["Chats", `#roadmaps/${ROADMAP}/chats`],
-    ["Discussions", `#roadmaps/${ROADMAP}/discussions`],
-    ["Material", `#roadmaps/${ROADMAP}/material`],
+    // A tab that holds several views opens on its first. Beside it, how many of its questions
+    // and risks are open, which its name says in words.
+    ["Decisions1", `#roadmaps/${ROADMAP}/questions`],
+    ["To-do", `#roadmaps/${ROADMAP}/todos`],
     ["History", `#roadmaps/${ROADMAP}/history`],
   ]);
-  expect(within(views).getByRole("link", { name: /^Questions and decisions/ })).toHaveAccessibleName(
-    "Questions and decisions, 1 open",
-  );
+  expect(
+    within(views).getByRole("link", { name: /^Decisions/ }),
+  ).toHaveAccessibleName("Decisions, 1 open");
+  // A tab with one view has no second row.
+  expect(screen.queryByRole("navigation", { name: /views$/ })).toBe(views);
   const current = () =>
     within(views)
       .getAllByRole("link")
@@ -488,7 +487,37 @@ it("links each view at its own address and marks the one shown", async () => {
   expect(
     await screen.findByRole("region", { name: "Material" }),
   ).toBeInTheDocument();
-  expect(current()).toEqual(["Material"]);
+  // Material sits under Notes, on that tab's second row, at the address it always had.
+  expect(current()).toEqual(["Notes"]);
+  const notesViews = screen.getByRole("navigation", { name: "Notes views" });
+  expect(
+    within(notesViews)
+      .getAllByRole("link")
+      .map((a) => [
+        a.textContent,
+        a.getAttribute("href"),
+        a.getAttribute("aria-current"),
+      ]),
+  ).toEqual([
+    ["Notes", `#roadmaps/${ROADMAP}/notes`, null],
+    ["Material", `#roadmaps/${ROADMAP}/material`, "page"],
+  ]);
+  rerender(page("questions"));
+  const decisionViews = await screen.findByRole("navigation", {
+    name: "Decisions views",
+  });
+  expect(
+    within(decisionViews)
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href")),
+  ).toEqual([
+    `#roadmaps/${ROADMAP}/questions`,
+    `#roadmaps/${ROADMAP}/risks`,
+    `#roadmaps/${ROADMAP}/discussions`,
+  ]);
+  expect(
+    within(decisionViews).getByRole("link", { current: "page" }),
+  ).toHaveAccessibleName("Questions and decisions, 1 open");
   rerender(page("todos"));
   expect(await screen.findByRole("region", { name: /^To-do lists$/ })).toBeVisible();
   expect(current()).toEqual(["To-do"]);
@@ -677,7 +706,7 @@ it("opens the old Live address as the roadmap with the panel showing", async () 
   // The roadmap's own address takes its place, on the status board, with no Live view to pick.
   expect(location.hash).toBe(`#roadmaps/${ROADMAP}`);
   const views = screen.getByRole("navigation", { name: "Roadmap views" });
-  expect(within(views).getAllByRole("link")).toHaveLength(12);
+  expect(within(views).getAllByRole("link")).toHaveLength(8);
   expect(within(views).queryByRole("link", { name: "Live" })).toBeNull();
   expect(
     within(views).getByRole("link", { name: "Status" }),

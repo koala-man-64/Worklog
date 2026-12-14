@@ -472,6 +472,40 @@
   margin-left: auto;
   padding-left: 12px;
 }
+/* The views one tab holds, on a quieter row under the tabs: pills, so the two rows read apart. */
+.roadmap-subviews {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.roadmap-subviews > a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.roadmap-subviews > a:hover {
+  color: var(--ink);
+  border-color: var(--field-edge);
+}
+.roadmap-subviews > a[aria-current] {
+  color: var(--teal);
+  background: var(--teal-wash);
+  font-weight: 600;
+}
+@media (pointer: coarse) {
+  .roadmap-subviews > a {
+    min-height: 38px;
+  }
+}
 @media (pointer: coarse) {
   .roadmap-title > .toolbar button,
   .roadmap-family label > select,
