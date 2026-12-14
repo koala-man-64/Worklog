@@ -115,13 +115,27 @@ test("roadmap immutable revisions and mobile navigation", async ({ page }) => {
     page.getByText("First safe step", { exact: true }),
   ).toBeVisible();
   const views = page.getByRole("navigation", { name: "Roadmap views" });
-  // On a phone the views past the tab row are under More.
-  const openView = async (name: string) => {
+  // On a phone the tabs past the row are under More. A view that shares its tab with others is
+  // on that tab's second row.
+  const openTab = async (name: string) => {
     const tab = views.getByRole("link", { name, exact: true });
     if (await tab.isVisible()) return tab.click();
     await views.getByRole("button", { name: /^More views/ }).click();
     await page
       .getByRole("dialog", { name: "More views" })
+      .getByRole("link", { name, exact: true })
+      .click();
+  };
+  const tabOf: Record<string, string> = {
+    Chats: "Execution",
+    Discussions: "Decisions",
+  };
+  const openView = async (name: string) => {
+    const tab = tabOf[name];
+    if (!tab) return openTab(name);
+    await openTab(tab);
+    await page
+      .getByRole("navigation", { name: tab + " views" })
       .getByRole("link", { name, exact: true })
       .click();
   };
@@ -877,7 +891,15 @@ test("Material shows attachments across the roadmap tree and links to their sour
   }
 
   await page.goto(`/#roadmaps/${root.id}`);
-  await page.getByRole("link", { name: "Material", exact: true }).click();
+  // Material sits under the Notes tab, on its second row.
+  await page
+    .getByRole("navigation", { name: "Roadmap views" })
+    .getByRole("link", { name: "Notes", exact: true })
+    .click();
+  await page
+    .getByRole("navigation", { name: "Notes views" })
+    .getByRole("link", { name: "Material", exact: true })
+    .click();
   const files = page.locator(".files");
   for (const [name, label, href] of [
     ["review.txt", "Step · Review inputs", `#roadmaps/${root.id}/${step.id}`],
@@ -1288,20 +1310,23 @@ test("a roadmap with a dozen sub-roadmaps keeps its header short and every view 
       }).length + Number(document.documentElement.scrollHeight > innerHeight),
   );
   expect(scrollers).toBe(1);
-  // Every view is reachable: those past the row are under More, which names the view it holds.
+  // Every view is reachable: the eight tabs fit this window's row, with no More menu, and a tab
+  // that holds several views lists them on a second row.
   const views = page.getByRole("navigation", { name: "Roadmap views" });
-  await views.getByRole("button", { name: "More views" }).click();
-  await page
-    .getByRole("dialog", { name: "More views" })
-    .getByRole("link", { name: "History", exact: true })
-    .click();
+  await expect(views.getByRole("link")).toHaveCount(8);
+  await expect(views.getByRole("button")).toHaveCount(0);
+  await views.getByRole("link", { name: "History", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`#roadmaps/${parent.id}/history$`));
+  await views.getByRole("link", { name: "Decisions", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`#roadmaps/${parent.id}/questions$`));
   await expect(
-    views.getByRole("button", { name: "More views, History current" }),
-  ).toHaveText("More · History");
-  // A full-size window has every view and sub-roadmap on its row, as before.
+    page
+      .getByRole("navigation", { name: "Decisions views" })
+      .getByRole("link"),
+  ).toHaveText(["Questions and decisions", "Risks", "Discussions"]);
+  // A full-size window has every tab and sub-roadmap on its row, as before.
   await page.setViewportSize({ width: 1920, height: 1080 });
-  await expect(views.getByRole("link")).toHaveCount(12);
+  await expect(views.getByRole("link")).toHaveCount(8);
   await expect(views.getByRole("button")).toHaveCount(0);
   await expect(more).toHaveCount(0);
   await expect(chips).toHaveCount(10);
@@ -1431,8 +1456,9 @@ test("a roadmap's questions are answered and its decisions recorded", async ({
   const { id } = await created.json();
   await page.goto(`/#roadmaps/${id}/questions`);
   const detail = page.getByRole("region", { name: "Questions and decisions" });
+  // The view sits under the Decisions tab, on its second row; both count what is open.
   const tab = page
-    .getByRole("navigation", { name: "Roadmap views" })
+    .getByRole("navigation", { name: "Decisions views" })
     .getByRole("link", { name: /^Questions and decisions/ });
   await detail
     .getByRole("textbox", { name: "New question" })
@@ -1440,6 +1466,11 @@ test("a roadmap's questions are answered and its decisions recorded", async ({
   await detail.getByRole("button", { name: "Add question" }).click();
   // The view counts it as open, and the status board asks for it under Needs you.
   await expect(tab).toHaveAccessibleName("Questions and decisions, 1 open");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Roadmap views" })
+      .getByRole("link", { name: /^Decisions/ }),
+  ).toHaveAccessibleName("Decisions, 1 open");
   await page
     .getByRole("navigation", { name: "Roadmap views" })
     .getByRole("link", { name: "Status", exact: true })
@@ -1516,7 +1547,7 @@ test("a roadmap's risks are raised on a step and mitigated", async ({
   await page.goto(`/#roadmaps/${id}/risks`);
   const detail = page.getByRole("region", { name: "Risks" });
   const tab = page
-    .getByRole("navigation", { name: "Roadmap views" })
+    .getByRole("navigation", { name: "Decisions views" })
     .getByRole("link", { name: /^Risks/ });
   await detail
     .getByRole("textbox", { name: "New risk", exact: true })

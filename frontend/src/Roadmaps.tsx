@@ -371,6 +371,29 @@ const VIEWS = [
   { id: "history", label: "History" },
 ] as const;
 type View = (typeof VIEWS)[number]["id"];
+/**
+ * The tabs the views sit under. A tab with more than one view opens on its first and lists them on
+ * a second row, each still at its own address, so every old address opens where it did.
+ */
+const VIEW_GROUPS: readonly {
+  id: string;
+  label: string;
+  views: readonly View[];
+}[] = [
+  { id: "status", label: "Status", views: ["status"] },
+  { id: "outline", label: "Outline", views: ["outline"] },
+  { id: "notes", label: "Notes", views: ["notes", "material"] },
+  { id: "deliverables", label: "Deliverables", views: ["deliverables"] },
+  { id: "execution", label: "Execution", views: ["execution", "chats"] },
+  {
+    id: "decisions",
+    label: "Decisions",
+    views: ["questions", "risks", "discussions"],
+  },
+  { id: "todos", label: "To-do", views: ["todos"] },
+  { id: "history", label: "History", views: ["history"] },
+];
+type ViewGroup = (typeof VIEW_GROUPS)[number];
 const viewAddress = (roadmapId: string, view: View) =>
   "#roadmaps/" + roadmapId + (view === "status" ? "" : "/" + view);
 // Each list on the status board shows this many, then says how many more there are.
@@ -555,9 +578,9 @@ export function RoadmapDetail({
   const viewsRow = useRef<HTMLElement>(null);
   const viewsFit = useFitted(
     viewsRow,
-    VIEWS.length,
+    VIEW_GROUPS.length,
     176,
-    `${loaded}:${(road?.questions ?? []).length}`,
+    `${loaded}:${(road?.questions ?? []).length}:${(road?.risks ?? []).length}`,
   );
   // Another view closes the structure editor, keeping its draft. On Outline, opening a step opens
   // its details in the right panel.
@@ -678,7 +701,15 @@ export function RoadmapDetail({
     v.id === "questions" ? openQuestions : v.id === "risks" ? openRiskCount : 0;
   const viewName = (v: (typeof VIEWS)[number]) =>
     viewCount(v) > 0 ? `${v.label}, ${viewCount(v)} open` : undefined;
-  const hiddenCurrent = VIEWS.slice(viewsFit).find((v) => v.id === view);
+  const viewOf = (v: View) => VIEWS.find((known) => known.id === v)!;
+  const groupCount = (g: ViewGroup) =>
+    g.views.reduce((sum, v) => sum + viewCount(viewOf(v)), 0);
+  const groupName = (g: ViewGroup) =>
+    groupCount(g) > 0 ? `${g.label}, ${groupCount(g)} open` : undefined;
+  const currentGroup = VIEW_GROUPS.find((g) => g.views.includes(view))!;
+  const hiddenCurrent = VIEW_GROUPS.slice(viewsFit).find(
+    (g) => g === currentGroup,
+  );
   /** A work item's row. Material names the step it is on, which its page attaches work to. */
   const renderWorkItem = (item: RoadmapWorkItem, onStepPage = false) => (
     <div className="line roadmap-work-item" key={item.id}>
@@ -1643,31 +1674,33 @@ export function RoadmapDetail({
           </div>
         )}
         <nav className="roadmap-views" aria-label="Roadmap views" ref={viewsRow}>
-          {VIEWS.map((v, n) => (
+          {VIEW_GROUPS.map((g, n) => (
             <a
-              key={v.id}
-              href={viewAddress(id, v.id)}
+              key={g.id}
+              href={viewAddress(id, g.views[0])}
               data-fit=""
               className={n < viewsFit ? undefined : "fit-hidden"}
               aria-hidden={n < viewsFit ? undefined : true}
               tabIndex={n < viewsFit ? undefined : -1}
-              aria-current={v.id === view && n < viewsFit ? "page" : undefined}
+              aria-current={
+                g === currentGroup && n < viewsFit ? "page" : undefined
+              }
               // A count would read as a number run into the name, so the name says it in words.
-              aria-label={viewName(v)}
+              aria-label={groupName(g)}
             >
-              {v.label}
-              {viewCount(v) > 0 && (
-                <span className="count">{viewCount(v)}</span>
+              {g.label}
+              {groupCount(g) > 0 && (
+                <span className="count">{groupCount(g)}</span>
               )}
             </a>
           ))}
-          {viewsFit < VIEWS.length && (
+          {viewsFit < VIEW_GROUPS.length && (
             <Popover
               label="More views"
               button={hiddenCurrent ? `More · ${hiddenCurrent.label}` : "More"}
               buttonLabel={
                 hiddenCurrent
-                  ? `More views, ${viewName(hiddenCurrent) ?? hiddenCurrent.label} current`
+                  ? `More views, ${groupName(hiddenCurrent) ?? hiddenCurrent.label} current`
                   : "More views"
               }
               className="roadmap-views-more"
@@ -1676,17 +1709,17 @@ export function RoadmapDetail({
             >
               {(close) => (
                 <ul className="popover-links">
-                  {VIEWS.slice(viewsFit).map((v) => (
-                    <li key={v.id}>
+                  {VIEW_GROUPS.slice(viewsFit).map((g) => (
+                    <li key={g.id}>
                       <a
-                        href={viewAddress(id, v.id)}
-                        aria-current={v.id === view ? "page" : undefined}
-                        aria-label={viewName(v)}
+                        href={viewAddress(id, g.views[0])}
+                        aria-current={g === currentGroup ? "page" : undefined}
+                        aria-label={groupName(g)}
                         onClick={close}
                       >
-                        {v.label}
-                        {viewCount(v) > 0 && (
-                          <span className="count">{viewCount(v)}</span>
+                        {g.label}
+                        {groupCount(g) > 0 && (
+                          <span className="count">{groupCount(g)}</span>
                         )}
                       </a>
                     </li>
@@ -1696,6 +1729,27 @@ export function RoadmapDetail({
             </Popover>
           )}
         </nav>
+        {/* The views a tab holds, when it holds more than one. The structure editor takes the page. */}
+        {!editor && currentGroup.views.length > 1 && (
+          <nav
+            className="roadmap-subviews"
+            aria-label={currentGroup.label + " views"}
+          >
+            {currentGroup.views.map(viewOf).map((v) => (
+              <a
+                key={v.id}
+                href={viewAddress(id, v.id)}
+                aria-current={v.id === view ? "page" : undefined}
+                aria-label={viewName(v)}
+              >
+                {v.label}
+                {viewCount(v) > 0 && (
+                  <span className="count">{viewCount(v)}</span>
+                )}
+              </a>
+            ))}
+          </nav>
+        )}
       </header>
       <ErrorMessage error={action.error} />
       <StaleProposals records={roadmapRecords} />

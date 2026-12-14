@@ -237,11 +237,17 @@ it("lists the chats on the roadmap, its work items and sub-roadmaps, working one
   ).toBeVisible();
   expect(links[0]).toHaveAttribute("aria-current", "true");
   expect(within(pane).queryByRole("button", { name: /^Edit chat/ })).toBeNull();
+  // Chats sits under the Execution tab, on its second row.
   expect(
     within(screen.getByRole("navigation", { name: "Roadmap views" })).getByRole(
       "link",
-      { name: "Chats" },
+      { name: "Execution" },
     ),
+  ).toHaveAttribute("aria-current", "page");
+  expect(
+    within(
+      screen.getByRole("navigation", { name: "Execution views" }),
+    ).getByRole("link", { name: "Chats" }),
   ).toHaveAttribute("aria-current", "page");
 });
 
