@@ -1203,8 +1203,13 @@
   font-weight: 600;
   color: var(--muted);
 }
-.live-waits {
+/* One line while closed, so the box is no taller than its heading; the open list gets room under it. */
+.live-page > .live-waits {
   margin-top: 14px;
+  padding: 2px 14px;
+}
+.live-page > .live-waits:has(.dependency-list) {
+  padding-bottom: 10px;
 }
 /* A heading that opens the list under it: the size of "Needs you", not a page title. */
 .live-waits h2 {
@@ -1450,10 +1455,12 @@
   padding: 0;
   list-style: none;
 }
-/* One line each: the kind, then the title, then where it is from, each cut where it runs out. */
+/* One line each: the kind, then the title, then where it is from, each cut where it runs out. The
+   title takes what it needs up to a little over half the row, so a long one leaves where it is
+   from some room. */
 .live-needs li {
   display: grid;
-  grid-template-columns: 11.5rem minmax(0, auto) minmax(0, 1fr);
+  grid-template-columns: 11.5rem fit-content(55%) minmax(0, 1fr);
   align-items: baseline;
   gap: 2px 10px;
   min-width: 0;
@@ -1468,6 +1475,10 @@
 .live-needs li a {
   font-weight: 600;
   max-width: 100%;
+}
+/* A title with nothing after it has the rest of the row. */
+.live-needs li a:last-child {
+  grid-column: 2 / -1;
 }
 .live-needs-kind {
   color: var(--muted);
