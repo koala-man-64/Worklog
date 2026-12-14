@@ -1,4 +1,4 @@
-import { DiagramLinks } from "./Diagrams";
+import { createDiagram, DiagramLinks } from "./Diagrams";
 import { RecordReminders } from "./RecordReminders";
 import {
   Fragment,
@@ -627,6 +627,28 @@ export function RoadmapDetail({
     return ids;
   };
   const selected = step ? active.find((s) => s.id === step) : undefined;
+  const diagramTarget = selected
+    ? `roadmaps/${id}/${selected.id}`
+    : `roadmaps/${id}`;
+  const createDiagramButton = (
+    <button
+      type="button"
+      disabled={road.archived || action.isPending}
+      onClick={() =>
+        action.mutate(() =>
+          createDiagram({
+            // Roadmap and step names can exceed the diagram title limit.
+            title: Array.from((selected ?? road).title)
+              .slice(0, 250)
+              .join(""),
+            refs: [diagramTarget],
+          }),
+        )
+      }
+    >
+      Create diagram
+    </button>
+  );
   // The records whose plan edits the page-wide line reports: the roadmap and every step.
   const roadmapRecords = [road.id, ...road.steps.map((s) => s.id)];
   // A step opened by link shows in the outline: expand its collapsed ancestors once.
@@ -986,6 +1008,7 @@ export function RoadmapDetail({
             >
               Edit step
             </button>
+            {createDiagramButton}
             {!road.archived && hasStepEditDraft(selected.id) && (
               <span className="badge">Unsaved draft</span>
             )}
@@ -1078,7 +1101,7 @@ export function RoadmapDetail({
         disabled={road.archived || selected.retired}
       />
       <StepRisks roadmapId={id} stepId={selected.id} risks={road.risks} />
-      <DiagramLinks target={`roadmaps/${id}/${selected.id}`} />
+      <DiagramLinks target={diagramTarget} />
       <StepDeliverables roadmapId={id} stepId={selected.id} />
       <DependenciesPanel
         key={selected.id}
@@ -1171,7 +1194,7 @@ export function RoadmapDetail({
       </section>
       <RoadmapPinnedNotes roadmapId={id} />
       <RoadmapDeliverablesSummary roadmapId={id} />
-      <DiagramLinks target={`roadmaps/${id}`} />
+      <DiagramLinks target={diagramTarget} />
       <RecordReminders
         targetType="roadmap"
         targetId={id}
@@ -1420,6 +1443,7 @@ export function RoadmapDetail({
             >
               {editing ? "Close editor" : "Edit structure"}
             </button>
+            {!step && !editor && createDiagramButton}
             {/* Live sits beside the view, the one place a roadmap shows it. */}
             <button
               aria-pressed={showLive}

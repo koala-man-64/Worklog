@@ -1,6 +1,56 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 
+test("create and reopen diagrams linked only to the originating roadmap or step", async ({
+  page,
+}) => {
+  const title = "Diagram roadmap " + Date.now();
+  const step = "Trace the order";
+  await page.goto("/#roadmaps");
+  await page.getByLabel("Roadmap title", { exact: true }).fill(title);
+  await page
+    .getByRole("button", { name: "Create roadmap", exact: true })
+    .click();
+  await page.getByRole("link", { name: title, exact: true }).first().click();
+  await page.getByRole("button", { name: "Edit structure" }).click();
+  await page.getByRole("button", { name: "Add step", exact: true }).click();
+  await page.getByLabel("Step 1 title", { exact: true }).fill(step);
+  await page.getByRole("button", { name: "Save new version" }).click();
+  await expect(page.getByText(step, { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Status", exact: true }).click();
+  const status = page.getByRole("region", { name: "Status" });
+  await expect(status.getByRole("link", { name: step })).toBeVisible();
+
+  async function createAndReopen(name: string) {
+    const source = page.url();
+    const target = new URL(source).hash.slice(1);
+    await page
+      .getByRole("button", { name: "Create diagram", exact: true })
+      .click();
+    await expect(page.locator(".diagram-actions strong")).toHaveText(name);
+    const diagram = page.url();
+    const id = new URL(diagram).hash.split("/")[1];
+    const saved = await page.request.get("/api/v1/diagrams/" + id);
+    expect((await saved.json()).document.refs).toEqual([target]);
+
+    await page.goto(source);
+    const link = page.locator(".diagram-links a");
+    await expect(link).toHaveText([name]);
+    await link.click();
+    await expect(page).toHaveURL(diagram);
+    await expect(
+      page
+        .locator(".diagram-canvas")
+        .getByRole("button", { name: "Edit", exact: true }),
+    ).toBeVisible();
+    await page.goto(source);
+  }
+
+  await createAndReopen(title);
+  await status.getByRole("link", { name: step }).click();
+  await createAndReopen(step);
+});
+
 test("export a diagram as PNG", async ({ page }) => {
   await page.goto("/#diagrams");
   await page.getByLabel("Diagram name").fill("PNG " + Date.now());
