@@ -75,6 +75,8 @@ test("repositories connect work, named agent reports, chat badges and human run 
   await page.getByRole("textbox", { name: "New work item" }).fill(workName);
   await linkRepository(page, "New work repositories", repoName);
   await page.getByRole("button", { name: "Add work", exact: true }).click();
+  // The repository filter is in the Filters menu.
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Find repository filter" })
     .fill(repoName);

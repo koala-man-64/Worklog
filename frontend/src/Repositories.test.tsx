@@ -92,7 +92,7 @@ beforeEach(() => {
   setDataContext("repo-test-" + crypto.randomUUID());
 });
 
-it("creates a repository by keyboard and archives its acknowledged revision", async () => {
+it("creates a repository by keyboard, and recovers an archived one at its acknowledged revision", async () => {
   let items: Repository[] = [];
   const writes: { path: string; body: unknown }[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -100,9 +100,13 @@ it("creates a repository by keyboard and archives its acknowledged revision", as
     if (init?.method === "POST") {
       const body = JSON.parse(String(init.body));
       writes.push({ path, body });
-      if (path.endsWith("/archive")) items = [];
+      if (path.endsWith("/recover")) items = [];
       else items = [repo];
       return json(repo);
+    }
+    if (path.includes("archived=true")) {
+      const archived = [{ ...repo, archived: true }];
+      return json({ items: archived, total: 1 });
     }
     return json({ items, total: items.length });
   });
@@ -120,10 +124,13 @@ it("creates a repository by keyboard and archives its acknowledged revision", as
     "href",
     "#repositories/repo-1",
   );
-  await userEvent.click(screen.getByRole("button", { name: "Archive" }));
+  // Archive is on the repository's own page; a row in the archive keeps Recover.
+  expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
+  await userEvent.click(screen.getByRole("checkbox", { name: "Show archive" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Recover" }));
   await waitFor(() =>
     expect(writes.at(-1)).toEqual({
-      path: "/api/v1/repositories/repo-1/archive",
+      path: "/api/v1/repositories/repo-1/recover",
       body: { revision: 1 },
     }),
   );

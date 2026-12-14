@@ -102,19 +102,22 @@
   width: 11rem;
   min-width: 0;
 }
-/* The repository filter's search and choice sit together. */
-.work-filters-find > div:first-child {
-  display: flex;
-  flex-wrap: wrap;
+.work-filters-find > input {
+  width: 14rem;
+}
+/* In the Filters menu the repository filter's search sits over its choice, and every control
+   takes the menu's width. */
+.work-filters-menu {
+  width: 16rem;
+  justify-items: stretch;
+}
+.work-filters-menu > div:first-child {
+  display: grid;
   gap: 4px;
-  min-width: 0;
 }
-.work-filters-find > div:first-child > input {
-  width: 10rem;
-  min-width: 0;
-}
-.work-filters-find > div:first-child > select {
-  width: 9rem;
+.work-filters-menu select,
+.work-filters-menu input:not([type="checkbox"]) {
+  width: 100%;
   min-width: 0;
 }
 .work-filters .status-toggles {

@@ -244,6 +244,8 @@ function AgentTable({
   onToggle: (id: string) => void;
 }) {
   const id = useId();
+  // A column of zeros says nothing: it shows once an agent in the table has a proposal waiting.
+  const showWaiting = agents.some((agent) => agent.waitingProposals > 0);
   return (
     <table className="agents-table" aria-label={label}>
       <thead>
@@ -251,7 +253,7 @@ function AgentTable({
           <th scope="col">Agent</th>
           <th scope="col">Working on</th>
           <th scope="col">Last activity</th>
-          <th scope="col">Waiting proposals</th>
+          {showWaiting && <th scope="col">Waiting proposals</th>}
         </tr>
       </thead>
       <tbody>
@@ -298,17 +300,19 @@ function AgentTable({
                     <span className="muted">No activity yet</span>
                   )}
                 </td>
-                <td className="agents-waiting">
-                  {agent.waitingProposals ? (
-                    <a href="#review">{agent.waitingProposals}</a>
-                  ) : (
-                    <span className="muted">0</span>
-                  )}
-                </td>
+                {showWaiting && (
+                  <td className="agents-waiting">
+                    {agent.waitingProposals ? (
+                      <a href="#review">{agent.waitingProposals}</a>
+                    ) : (
+                      <span className="muted">0</span>
+                    )}
+                  </td>
+                )}
               </tr>
               {opened && (
                 <tr className="agents-card-row">
-                  <td colSpan={4} id={card}>
+                  <td colSpan={showWaiting ? 4 : 3} id={card}>
                     <AgentCard agent={agent} />
                   </td>
                 </tr>
