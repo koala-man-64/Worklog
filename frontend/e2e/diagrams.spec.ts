@@ -1,4 +1,21 @@
+import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
+
+test("export a diagram as PNG", async ({ page }) => {
+  await page.goto("/#diagrams");
+  await page.getByLabel("Diagram name").fill("PNG " + Date.now());
+  await page.getByRole("button", { name: "New diagram" }).click();
+  const canvas = page.locator(".diagram-canvas");
+  await canvas.getByRole("button", { name: "Edit", exact: true }).click();
+  await canvas.getByRole("button", { name: "+ Card" }).click();
+  const downloading = page.waitForEvent("download");
+  await canvas.getByLabel("Export").selectOption("png");
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("diagram.png");
+  const png = await readFile(await download.path());
+  expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+});
+
 test("author, trace and restore a diagram", async ({ page }) => {
   const title = "Map " + Date.now();
   await page.goto("/#diagrams");
