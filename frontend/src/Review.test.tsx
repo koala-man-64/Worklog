@@ -1613,6 +1613,9 @@ it("keeps a list's status and page in the address and goes back to it from a pro
   await userEvent.click(await screen.findByRole("link", { name: "Shipped" }));
   unmount();
   renderWithClient(<Review selectedId="Shipped" />);
+  // The list's filter stays with the list: beside a proposal it would read as that proposal's status.
+  await screen.findByRole("button", { name: "Proposal list" });
+  expect(screen.queryByRole("combobox", { name: "Proposal status" })).toBeNull();
   await userEvent.click(await screen.findByRole("button", { name: "Proposal list" }));
   expect(location.hash).toBe("#review/approved/50");
 });

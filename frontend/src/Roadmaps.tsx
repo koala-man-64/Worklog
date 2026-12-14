@@ -299,9 +299,6 @@ export function Roadmaps({
     <div className="bounded-screen">
       <header>
         <h1>Roadmaps</h1>
-        <p className="lede">
-          Plans broken into steps, with every saved version kept.
-        </p>
       </header>
       <ErrorMessage error={roads.error || old.error || action.error} />
       <div className="split roadmaps-split">

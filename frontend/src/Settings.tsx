@@ -51,9 +51,6 @@ export function Settings() {
     <>
       <header>
         <h1>Settings</h1>
-        <p className="lede">
-          Preferences, backups and agent access for this machine.
-        </p>
       </header>
       <ErrorMessage error={action.error} />
       {localStore

@@ -108,9 +108,6 @@ export function Review({ selectedId, page }: { selectedId?: string; page?: strin
     <>
       <header>
         <h1>Review</h1>
-        <p className="lede">
-          Inspect agent suggestions before they change your work.
-        </p>
       </header>
       {settings.data?.requireProposalApproval === false && (
         <p className="warning">
@@ -118,31 +115,32 @@ export function Review({ selectedId, page }: { selectedId?: string; page?: strin
           it. Turn approval back on in <a href="#settings">Settings</a>.
         </p>
       )}
-      <div className="toolbar">
-        <label>
-          Proposal status
-          <select
-            value={status}
-            onChange={(e) => {
-              if (selected) location.hash = listHash(e.target.value, 0);
-              else showList(e.target.value, 0);
-            }}
-          >
-            {[
-              "submitted",
-              "draft",
-              "approved",
-              "rejected",
-              "withdrawn",
-              "",
-            ].map((s) => (
-              <option value={s} key={s}>
-                {s || "All proposals"}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      {/* The filter is the list's: beside an open proposal it would read as that proposal's
+          status, and "Proposal list" already goes back to the list. */}
+      {!selected && (
+        <div className="toolbar">
+          <label>
+            Proposal status
+            <select
+              value={status}
+              onChange={(e) => showList(e.target.value, 0)}
+            >
+              {[
+                "submitted",
+                "draft",
+                "approved",
+                "rejected",
+                "withdrawn",
+                "",
+              ].map((s) => (
+                <option value={s} key={s}>
+                  {s || "All proposals"}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       {!selected && <ErrorMessage error={proposals.error} />}
       {selected ? (
         <ProposalDetail

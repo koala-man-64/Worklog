@@ -106,10 +106,6 @@ function PeopleList() {
     <>
       <header>
         <h1>People</h1>
-        <p className="lede">
-          The people you work with, how to reach them, and the work, roadmaps
-          and repositories they are tied to.
-        </p>
       </header>
       <form
         className="quick-add"

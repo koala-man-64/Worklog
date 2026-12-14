@@ -107,11 +107,6 @@ function AgentList() {
     <div className="bounded-screen">
       <header>
         <h1>Agents</h1>
-        <p className="lede">
-          Who is working now, most recently active first. Open a row for the
-          repositories and roadmaps its runs, reports, messages and
-          responsibilities tie it to.
-        </p>
       </header>
       <ErrorMessage error={current.error} />
       <ErrorMessage error={idle.error} />

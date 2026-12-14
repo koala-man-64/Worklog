@@ -77,10 +77,6 @@ export function Usage() {
     <>
       <header>
         <h1>Usage</h1>
-        <p className="lede">
-          Which pages and features you and your agents use, and which nothing
-          uses.
-        </p>
       </header>
       <div className="toolbar">
         <div className="window-toggles" role="group" aria-label="Days shown">

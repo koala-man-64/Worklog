@@ -335,11 +335,6 @@ export function Chats({ selected }: { selected?: string }) {
     <div className="bounded-screen">
       <header>
         <h1>Chats</h1>
-        <p className="lede">
-          Reported repository context and observed transcript activity. Every
-          message sent between you and your agents, read from the transcripts on
-          this machine.
-        </p>
       </header>
       <ErrorMessage error={list.error} />
       <div className="split chats-split">

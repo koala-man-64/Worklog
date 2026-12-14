@@ -450,9 +450,6 @@ export function Discussions({
     <div className="bounded-screen">
       <header>
         <h1>Discussions</h1>
-        <p className="lede">
-          Durable messages across work, roadmaps, agent chats, and repositories.
-        </p>
       </header>
       {body}
     </div>

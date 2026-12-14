@@ -67,11 +67,6 @@ export function Resources({
     <div className="bounded-screen">
       <header>
         <h1>Resources</h1>
-        <p className="lede">
-          Reference pages you write for yourself and your agents. Agents read
-          them with <code>worklog agent resources</code> and change them only
-          through proposals.
-        </p>
       </header>
       <ErrorMessage error={list.error} />
       <div className="split resources-split">

@@ -268,8 +268,7 @@ export default function App() {
       <div className="workspace">
         <div className="topbar">
           <span>
-            {page === "today" && id ? id : (session.data?.today ?? "Worklog")}{" "}
-            <span className="muted">/ {page}</span>
+            {page === "today" && id ? id : (session.data?.today ?? "Worklog")}
           </span>
           <label className="search">
             <Icon name="search" size={15} />
