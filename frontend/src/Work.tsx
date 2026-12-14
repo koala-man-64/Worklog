@@ -26,6 +26,7 @@ import {
   StatusSelect,
 } from "./ui/Status";
 import { Pager } from "./ui/Pager";
+import { Popover } from "./ui/Popover";
 import type { Answer, Detail, ItemListed } from "./apiTypes";
 import {
   RepositoryBadges,
@@ -171,6 +172,11 @@ function WorkList() {
     rank.mutate({ id: item.id, rank: target, revision: item.revision });
   };
   const busy = action.isPending || rank.isPending || seeking || list.isFetching;
+  const filterCount =
+    Number(repositoryId !== "") +
+    Number(personId !== "") +
+    Number(view !== "all") +
+    Number(archived);
   // A sheet: one row per item, one column per fact. From 900px wide it fills the window,
   // and its header row and its rank and title columns stay put while the rows scroll under them.
   return (
@@ -183,16 +189,9 @@ function WorkList() {
         error={list.error || action.error || rank.error || seekError}
       />
       <div className="work-grid">
-        {/* Two groups that wrap as wholes: where and who, then which work and in what state. */}
+        {/* The search and the states stay in view; where, who and which work are one menu away. */}
         <div className="toolbar work-filters">
           <div className="work-filters-find">
-            <RepositoryFilter
-              value={repositoryId}
-              onChange={(id) => {
-                setRepositoryId(id);
-                setOffset(0);
-              }}
-            />
             <input
               aria-label="Filter work by text"
               placeholder="Find in work…"
@@ -202,45 +201,87 @@ function WorkList() {
                 setOffset(0);
               }}
             />
-            <select
-              aria-label="Filter by person"
-              value={personId}
-              onChange={(e) => {
-                setPersonId(e.target.value);
-                setOffset(0);
-              }}
+            <Popover
+              label="Filter work"
+              button={
+                <>
+                  Filters
+                  {filterCount > 0 && (
+                    <span className="count">{filterCount}</span>
+                  )}
+                </>
+              }
+              buttonLabel={
+                filterCount > 0 ? `Filters, ${filterCount} on` : "Filters"
+              }
+              buttonClassName="quiet outline-filters-trigger"
             >
-              <option value="">All people</option>
-              {people.data?.items?.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="work-filters-state">
-            <select
-              aria-label="Work view"
-              value={view}
-              onChange={(e) => {
-                setView(e.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="all">All work</option>
-              <option value="backlog">Unscheduled backlog</option>
-            </select>
-            <label>
-              <input
-                type="checkbox"
-                checked={archived}
-                onChange={(e) => {
-                  setArchived(e.target.checked);
+              {() => (
+                <div className="outline-filters work-filters-menu">
+                  <RepositoryFilter
+                    value={repositoryId}
+                    onChange={(id) => {
+                      setRepositoryId(id);
+                      setOffset(0);
+                    }}
+                  />
+                  <select
+                    aria-label="Filter by person"
+                    value={personId}
+                    onChange={(e) => {
+                      setPersonId(e.target.value);
+                      setOffset(0);
+                    }}
+                  >
+                    <option value="">All people</option>
+                    {people.data?.items?.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Work view"
+                    value={view}
+                    onChange={(e) => {
+                      setView(e.target.value);
+                      setOffset(0);
+                    }}
+                  >
+                    <option value="all">All work</option>
+                    <option value="backlog">Unscheduled backlog</option>
+                  </select>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={archived}
+                      onChange={(e) => {
+                        setArchived(e.target.checked);
+                        setOffset(0);
+                      }}
+                    />{" "}
+                    Show archive
+                  </label>
+                </div>
+              )}
+            </Popover>
+            {filterCount > 0 && (
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => {
+                  setRepositoryId("");
+                  setPersonId("");
+                  setView("all");
+                  setArchived(false);
                   setOffset(0);
                 }}
-              />{" "}
-              Show archive
-            </label>
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+          <div className="work-filters-state">
             <div
               className="status-toggles"
               role="group"

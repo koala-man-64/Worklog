@@ -364,7 +364,13 @@ it("hides People when nobody on the page is linked, and keeps Recover in the arc
     "Repositories",
     "Order",
   ]);
+  // The archive, the repository, the person and the backlog are in the Filters menu, which counts
+  // the ones that are on.
+  await userEvent.click(screen.getByRole("button", { name: "Filters" }));
   await userEvent.click(screen.getByRole("checkbox", { name: "Show archive" }));
+  expect(
+    screen.getByRole("button", { name: "Filters, 1 on" }),
+  ).toBeInTheDocument();
   // Nothing archived has a stack rank to move, so Recover takes the Order column's place.
   expect(heads()).toEqual([
     "Rank",
