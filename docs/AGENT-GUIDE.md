@@ -152,4 +152,40 @@ See `docs/AGENT-REFERENCE.md` for:
 
 ### Architecture diagrams
 
-Use `worklog agent --as NAME diagrams list` to find a map. Inspect stable IDs and placement coordinates, preview edits, then apply the batch against the revision you read. Writes are direct and versioned. See AGENT-REFERENCE.md for the document format, targeted changes, layout checks and exports.
+**Keep the diagram clean and easy to read.** Give the main flow one direction, usually left to right. Align cards, space them evenly and leave room for short labels. Draw only the connections needed to explain the flow. Prefer straight lines between facing sides. Move cards to reduce crossings and bends before adding waypoints. Check the preview at reading size and make sure no line runs through a card or label.
+
+**Create and link a map.** First look for an existing diagram with `worklog agent --as NAME diagrams list --target roadmaps/ROADMAP_ID`. Use Worklog IDs in paths without a leading hash. Replace the placeholders in this `map.json` with real IDs. The example links the whole diagram to a roadmap and one of its steps.
+
+```json
+{
+  "title": "Order storage",
+  "refs": ["roadmaps/ROADMAP_ID", "roadmaps/ROADMAP_ID/STEP_ID"],
+  "components": [{"id":"api","title":"Orders API"},{"id":"db","title":"Storage"}],
+  "placements": [
+    {"id":"a","component":"api","x":40,"y":80,"w":400,"h":180},
+    {"id":"b","component":"db","x":640,"y":80,"w":400,"h":180}
+  ],
+  "edges": [{"id":"save","start":"a","end":"b","label":"Save order"}]
+}
+```
+
+```powershell
+worklog agent --as NAME diagrams preview --file map.json --output map.png
+worklog agent --as NAME diagrams create --file map.json --request-id diagram-new-CHAT_ID
+```
+
+**Edit and link a card.** Run `worklog agent --as NAME diagrams show ID` to read the latest revision, stable IDs and links. Find the repository ID with `worklog agent --as NAME repositories list --q orders`. This `edits.json` links the API card to its repository and leaves the map links intact.
+
+```json
+{"components":{"api":{"refs":["repositories/REPO_ID"]}}}
+```
+
+Each supplied `refs` list replaces that object's links. Include every path you want to keep. Use the revision you read in place of `1` and a fresh request ID for each write. Check the preview before applying, then verify the diagram appears for each target.
+
+```powershell
+worklog agent --as NAME diagrams preview ID --file edits.json --output edited.png
+worklog agent --as NAME diagrams apply ID --file edits.json --revision 1 --request-id diagram-link-CHAT_ID
+worklog agent --as NAME diagrams list --target repositories/REPO_ID
+```
+
+Diagram writes are direct and versioned. See `docs/AGENT-REFERENCE.md` for layout checks, history and exports.
