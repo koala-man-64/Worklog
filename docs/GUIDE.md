@@ -499,7 +499,7 @@ Plans broken into steps, with every saved version kept.
     - "Edit structure", "Live panel", "Nesting", and "Archive" or "Recover". "Nesting" holds "Nested under", "Add sub-roadmap", "Sub-roadmap order" when two or more active sub-roadmaps exist, and the archived sub-roadmaps.
     - The progress bar.
     - The active sub-roadmaps on one line; those past it are under a button that counts them, such as +5.
-    - Its views, each at its own address: "Status", "Outline", "To-do", "Notes", "Deliverables", "Execution", "Questions and decisions" with how many are open, "Chats", "Discussions", "Material" and "History". Views past the line are under "More", which names the view you are on when it is one of them. Live shows in the panel beside them; an old address for the roadmap's "Live" view opens the roadmap with the panel showing.
+    - Its tabs: "Status", "Outline", "Notes", "Deliverables", "Execution", "Decisions" with how many questions and risks are open, "To-do" and "History". A tab that holds several views lists them on a second row: "Notes" holds "Notes" and "Material"; "Execution" holds "Execution" and "Chats"; "Decisions" holds "Questions and decisions", "Risks" and "Discussions". Every view keeps its own address. Tabs past the line are under "More", which names the tab you are on when it is one of them. Live shows in the panel beside them; an old address for the roadmap's "Live" view opens the roadmap with the panel showing.
   - **"Status"**, which the roadmap opens on:
     - "Open blockers": each unresolved blocker recorded on a step or phase.
     - "Needs you": the open questions, the blocked steps, and the proposals waiting on Review that would change the roadmap.
