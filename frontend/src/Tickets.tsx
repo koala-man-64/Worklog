@@ -254,9 +254,6 @@ function TicketList() {
     <>
       <header>
         <h1>Tickets</h1>
-        <p className="lede">
-          Issues you and your agents file, work on and close, kept as history.
-        </p>
       </header>
       <NewTicket />
       <div className="toolbar ticket-filters">

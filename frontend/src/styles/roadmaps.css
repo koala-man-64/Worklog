@@ -2795,9 +2795,12 @@ button.note-tag-chip.is-clickable:hover {
 .roadmap-todos-detail-head h2 {
   margin: 0;
 }
+/* One column no wider than its panel, so a form's field shrinks instead of pushing its button
+   out of a narrow list pane. */
 .roadmap-todos-list-body,
 .roadmap-todos-detail-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 12px;
 }
@@ -2814,6 +2817,7 @@ button.note-tag-chip.is-clickable:hover {
 .roadmap-todo-add-item,
 .roadmap-todo-item-edit {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 .roadmap-todo-create > label,

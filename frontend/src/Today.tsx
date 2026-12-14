@@ -343,7 +343,6 @@ export function Today({
       <header className="day-header">
         <div>
           <h1>{date === today ? "Today" : weekday}</h1>
-          <p className="lede">Plan the day and record what you worked on.</p>
         </div>
         <label className="date-label">
           Working day

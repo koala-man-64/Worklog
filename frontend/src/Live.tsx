@@ -1008,7 +1008,6 @@ export function Live({
         <header className="live-heading">
           <div>
             <h1>Live</h1>
-            <p className="live-kicker">Coordination, in motion</p>
           </div>
           <span className={`live-beacon${paused ? " is-paused" : ""}`}>
             {paused ? "Paused" : "Updating"}
@@ -1098,12 +1097,16 @@ export function Live({
         />
       )}
 
-      <LiveDependencyWaits
-        roadmapId={pinnedRoadmapId}
-        roadmapIds={pinnedRoadmapId ? undefined : selectedRoadmapIds}
-        paused={paused}
-        refreshMs={LIVE_REFRESH_MS}
-      />
+      {/* The waits answer sooner than the snapshot, whose "Needs you" lands above them: they hold
+          back until it has, so the page fills from the top and nothing moves under the reader. */}
+      {(snapshot || query.error) && (
+        <LiveDependencyWaits
+          roadmapId={pinnedRoadmapId}
+          roadmapIds={pinnedRoadmapId ? undefined : selectedRoadmapIds}
+          paused={paused}
+          refreshMs={LIVE_REFRESH_MS}
+        />
+      )}
       <ErrorMessage error={query.error} />
       {!snapshot && query.isPending && <p className="live-loading">Reading current activity...</p>}
       {snapshot && view && (

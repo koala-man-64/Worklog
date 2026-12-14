@@ -176,9 +176,6 @@ function WorkList() {
     <div className="bounded-screen work-screen">
       <header>
         <h1>Work</h1>
-        <p className="lede">
-          Capture work once and keep each item’s next action current.
-        </p>
       </header>
       <CreateItem />
       <ErrorMessage

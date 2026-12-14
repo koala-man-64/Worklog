@@ -102,11 +102,6 @@ export function Reminders({ selected }: { selected?: string }) {
     <div className="bounded-screen">
       <header>
         <h1>Reminders</h1>
-        <p className="lede">
-          What to come back to, on a day or at a time on it. Due reminders show
-          on Today and beside Reminders in the sidebar. Your agents set them for
-          you with <code>worklog agent reminders</code>.
-        </p>
       </header>
       <ErrorMessage error={list.error} />
       <div className="split reminders-split">

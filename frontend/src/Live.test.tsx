@@ -830,4 +830,14 @@ describe("Live", () => {
     expect(within(toolbar).getByRole("searchbox", { name: "Filter live view" })).toBeInTheDocument();
     expect(within(toolbar).queryByRole("checkbox")).toBeNull();
   });
+
+  it("holds the agent waits back until the live picture has loaded, so nothing lands above them", () => {
+    mocks.useData.mockReturnValue({ data: undefined, error: null, isPending: true });
+    const { rerender } = render(<Live />);
+    expect(screen.getByText("Reading current activity...")).toBeInTheDocument();
+    expect(lastRead("/dependencies/waits")).toBeUndefined();
+    mocks.useData.mockReturnValue({ data: snapshot, error: null, isPending: false });
+    rerender(<Live />);
+    expect(lastRead("/dependencies/waits")?.[1]).toBe(15_000);
+  });
 });

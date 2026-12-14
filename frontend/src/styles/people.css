@@ -12,8 +12,10 @@
 .person-contact a {
   color: var(--teal);
 }
-/* A person's title, team and counts wrap rather than lose the counts to an ellipsis. */
+/* A person's title, team and counts wrap rather than lose the counts to an ellipsis, across the
+   row's whole width: the cap narrow windows put on one-line row details would wrap them early. */
 .person-row small {
+  max-width: none;
   white-space: normal;
   overflow-wrap: anywhere;
 }

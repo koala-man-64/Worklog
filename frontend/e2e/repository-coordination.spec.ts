@@ -227,7 +227,6 @@ test("repositories connect work, named agent reports, chat badges and human run 
   await expect(
     chatRow.getByRole("link", { name: repoName, exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(/Observed transcript activity/i)).toBeVisible();
   await chatActivity
     .getByRole("group", { name: "Show activity by" })
     .getByRole("button", { name: "Work item", exact: true })

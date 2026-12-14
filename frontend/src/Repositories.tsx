@@ -54,9 +54,6 @@ function RepositoryList() {
     <>
       <header>
         <h1>Repositories</h1>
-        <p className="lede">
-          Shared repositories, linked work and agent-reported activity.
-        </p>
       </header>
       <form
         className="quick-add"
