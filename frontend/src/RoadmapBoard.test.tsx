@@ -328,6 +328,44 @@ it("marks Active steps in the outline beside the progress the person set", async
   expect(within(pack).queryByText("Active")).toBeNull();
 });
 
+it("takes a stalled step out of Now and lists it under Needs you, and marks it in the outline", async () => {
+  // Lex was marked doing twelve days ago and nothing has moved it since.
+  const since = new Date(Date.now() - 12.5 * 86_400_000).toISOString();
+  served = aRoadmap({
+    id: ROADMAP,
+    title: "Compiler",
+    steps: plan.map((s) => (s.id === id(3) ? { ...s, stalledSince: since } : s)),
+  });
+  const view = render(page());
+  const needs = await section("Needs you");
+  // The blocked step and the stalled one.
+  await waitFor(() => expect(needs).toHaveTextContent("Needs you 2"));
+  const stalled = within(needs).getByRole("heading", {
+    level: 4,
+    name: "Stalled steps",
+  }).nextElementSibling as HTMLElement;
+  expect(titles(stalled)).toEqual(["Lex"]);
+  expect(within(stalled).getByText("Stalled 12 days")).toHaveAttribute(
+    "title",
+    expect.stringMatching(/^Stalled: marked Doing, but neither its progress/),
+  );
+  expect(titles(await section("Now"))).not.toContain("Lex");
+  view.unmount();
+
+  render(page("outline"));
+  const progress = await screen.findByRole("combobox", {
+    name: "Progress for Lex",
+  });
+  const row = progress.closest("li") as HTMLElement;
+  expect(within(row).getByText("Stalled 12 days")).toBeVisible();
+  // The stored status stands: Stalled is a doubt about it, not a status.
+  expect(progress).toHaveValue("doing");
+  const pack = (
+    await screen.findByRole("combobox", { name: "Progress for Pack" })
+  ).closest("li") as HTMLElement;
+  expect(within(pack).queryByText(/^Stalled/)).toBeNull();
+});
+
 it("lists what waits on the person: open questions, blocked steps and proposals", async () => {
   served = {
     ...served,

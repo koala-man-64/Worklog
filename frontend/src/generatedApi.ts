@@ -8833,6 +8833,8 @@ export interface components {
             workClass: string;
             /** Repositoryids */
             repositoryIds: string[];
+            /** Stalledsince */
+            stalledSince: string | null;
             blockerSummary: components["schemas"]["BlockerSummary"];
         };
         /** OutputNamed */
@@ -11665,6 +11667,8 @@ export interface components {
             attachmentCount: number;
             /** Agentactive */
             agentActive: boolean;
+            /** Stalledsince */
+            stalledSince: string | null;
             blockerSummary: components["schemas"]["BlockerSummary"];
         };
         /**
@@ -12407,6 +12411,8 @@ export interface components {
             repositoryIds: string[];
             /** Agentactive */
             agentActive: boolean;
+            /** Stalledsince */
+            stalledSince: string | null;
             blockerSummary: components["schemas"]["BlockerSummary"];
             /** Notes */
             notes: components["schemas"]["Note"][];

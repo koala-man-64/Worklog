@@ -46,6 +46,7 @@
     "revision": 2,
     "roadmapId": "<id5>",
     "siblings": [],
+    "stalledSince": null,
     "status": "open",
     "title": "Child",
     "workClass": "critical_path"

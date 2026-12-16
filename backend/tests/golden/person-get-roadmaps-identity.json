@@ -132,6 +132,7 @@
         "repositoryIds": [],
         "retired": false,
         "revision": 1,
+        "stalledSince": null,
         "status": "open",
         "title": "Parent",
         "workClass": ""
@@ -155,6 +156,7 @@
         ],
         "retired": false,
         "revision": 2,
+        "stalledSince": null,
         "status": "open",
         "title": "Child",
         "workClass": "critical_path"

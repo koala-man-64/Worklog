@@ -58,6 +58,7 @@ export const aStep = (fields: Fields<Step>): Step => ({
   noteCount: 0,
   attachmentCount: 0,
   agentActive: false,
+  stalledSince: null,
   ...fields,
 });
 

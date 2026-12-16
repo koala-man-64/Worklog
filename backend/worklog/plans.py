@@ -7,6 +7,7 @@ import uuid
 from bisect import bisect_left
 
 from . import blockers
+from .agent_activity import mark_steps
 from .common import AppError, event, now, read_events, require_revision, uid
 from .record_kinds import derive_step_statuses
 from .repository_links import (
@@ -669,6 +670,7 @@ class PlanService:
                         stack.extend(children.get(cur, []))
                 all_steps = [step for step in all_steps if step["id"] in subtree]
             counts = step_leaf_counts(all_steps)
+            mark_steps(conn, all_steps)  # for stalledSince, before the Doing leaves' places are pruned
             visible = prune_step_tree(all_steps, include_done=include_done, include_parked=include_parked)
             truncated = len(visible) > limit
             shown = visible[:limit]
@@ -681,6 +683,7 @@ class PlanService:
                 "position": step["position"],
                 "workClass": step["workClass"],
                 "repositoryIds": step["repositoryIds"],
+                "stalledSince": step["stalledSince"],
                 "blockerSummary": summaries.get(step["id"], blockers.empty_summary()),
             } for step in shown]
             return {"id": roadmap["id"], "title": roadmap["title"], "archived": roadmap["archived"],
