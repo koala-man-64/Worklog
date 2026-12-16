@@ -594,7 +594,9 @@ The repositories you and your agents work in.
 
 - **The list:**
   - "Repository name", "Repository remote URL", "Add repository", "Find repositories" and "Show archive".
-  - Rows note "Registered by", "unreviewed", "Same remote as" or "Merged into", with "Confirm" and "Edit" for agent registrations.
+  - It reads as an index. Repositories sit under a heading for where their remote lives, such as `github.com/team`, with a count; the largest group comes first and "No remote" last. Within a group they run by dependency tier, lowest first, then by name.
+  - Each row is the name, its "Tier" and checkout slot use, and the first lines of its description, or "No description yet." Nothing is set from the list: slots and policy are on the repository's "Operations" tab.
+  - A row notes "Same remote as" or "Merged into". One an agent registered shows "Registered by" and "unreviewed" with "Confirm" and "Edit" until you review it.
   - At the bottom, "Open agent runs" and "Reported activity across repositories".
 - **A repository's page:**
   - The name, with "Reminders", "Edit details" to open the "Repository name" and "Remote URL" fields, plus "Archive repository" or "Recover repository". Under it are three tabs.
