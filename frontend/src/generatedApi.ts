@@ -10389,6 +10389,13 @@ export interface components {
             /** Updatedat */
             updatedAt: string;
             document: components["schemas"]["Document"];
+            /**
+             * Reftitles
+             * @default {}
+             */
+            refTitles: {
+                [key: string]: string;
+            };
         };
         /**
          * RecordChange

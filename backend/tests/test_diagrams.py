@@ -39,11 +39,38 @@ def test_diagram_lifecycle(tmp_path):
             == 422
         )
         assert c.get("/api/v1/search?q=Gateway").json()["items"][0]["routeType"] == "diagrams"
-        assert write("POST", "/restore", 2, version=1).json()["title"] == "System map"
-        assert len(c.get(one + "/history").json()) == 3
-        assert write("POST", "/archive", 3).json()["archived"]
+        # A read names each linked record, on the diagram or on one of its components.
+        road = c.post(
+            "/api/v1/roadmaps",
+            json={"title": "Order pipeline"},
+            headers={"Idempotency-Key": str(uuid.uuid4())},
+        ).json()["id"]
+        ticket = c.post(
+            "/api/v1/tickets",
+            json={"title": "Retry storm"},
+            headers={"Idempotency-Key": str(uuid.uuid4())},
+        ).json()
+        linked = {
+            "refs": [f"roadmaps/{road}"],
+            "components": {"api": {"title": "API", "refs": [f"tickets/{ticket['id']}"]}},
+            "placements": {"p": {"component": "api", "x": 0, "y": 0, "w": 400, "h": 200}},
+        }
+        assert write("PATCH", "", 2, changes=linked).status_code == 200
+        titles = {
+            f"roadmaps/{road}": "Order pipeline",
+            f"tickets/{ticket['id']}": f"{ticket['key']} Retry storm",
+        }
+        assert c.get(one).json()["refTitles"] == titles
+        assert c.get(path).json()[0]["refTitles"] == titles
+        assert c.get(one + "/history").json()[0]["revision"] == 3
+        unlinked = {"refs": [], "components": {"api": None}, "placements": {"p": None}}
+        assert write("PATCH", "", 3, changes=unlinked).status_code == 200
+        assert c.get(one).json()["refTitles"] == {}
+        assert write("POST", "/restore", 4, version=1).json()["title"] == "System map"
+        assert len(c.get(one + "/history").json()) == 5
+        assert write("POST", "/archive", 5).json()["archived"]
         assert not c.get(path).json()
-        assert write("POST", "/recover", 4).json()["revision"] == 5
+        assert write("POST", "/recover", 6).json()["revision"] == 7
 
 
 def test_patch_integrity():

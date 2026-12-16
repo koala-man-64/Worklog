@@ -21,13 +21,19 @@ test("create and reopen diagrams linked only to the originating roadmap or step"
   const status = page.getByRole("region", { name: "Status" });
   await expect(status.getByRole("link", { name: step })).toBeVisible();
 
-  async function createAndReopen(name: string) {
+  async function createAndReopen(name: string, kind: string) {
     const source = page.url();
     const target = new URL(source).hash.slice(1);
     await page
       .getByRole("button", { name: "Create diagram", exact: true })
       .click();
-    await expect(page.locator(".diagram-actions strong")).toHaveText(name);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+    // The page names the record the diagram is linked to, and links back to it.
+    await expect(
+      page
+        .locator(".diagram-refs")
+        .getByRole("link", { name: kind + " · " + name }),
+    ).toHaveAttribute("href", "#" + target);
     const diagram = page.url();
     const id = new URL(diagram).hash.split("/")[1];
     const saved = await page.request.get("/api/v1/diagrams/" + id);
@@ -46,9 +52,9 @@ test("create and reopen diagrams linked only to the originating roadmap or step"
     await page.goto(source);
   }
 
-  await createAndReopen(title);
+  await createAndReopen(title, "Roadmap");
   await status.getByRole("link", { name: step }).click();
-  await createAndReopen(step);
+  await createAndReopen(step, "Step");
 });
 
 test("export a diagram as PNG", async ({ page }) => {
@@ -76,7 +82,7 @@ test("author, trace and restore a diagram", async ({ page }) => {
     canvas.getByRole("button", { name, exact: true }).click();
   await click("Edit");
   await click("+ Card");
-  const input = canvas.getByLabel("title", { exact: true });
+  const input = canvas.getByLabel("Title", { exact: true });
   await input.fill("Gateway");
   await input.blur();
   await click("Save");
@@ -84,8 +90,8 @@ test("author, trace and restore a diagram", async ({ page }) => {
   await click("+ Card");
   await input.fill("Database");
   await input.blur();
-  await canvas.getByLabel("x", { exact: true }).fill("1200");
-  await canvas.getByLabel("x", { exact: true }).blur();
+  await canvas.getByLabel("X", { exact: true }).fill("1200");
+  await canvas.getByLabel("X", { exact: true }).blur();
   await click("Fit");
   await click("Connect to…");
   await canvas.locator("g[data-group=placements]").first().click();
@@ -96,6 +102,9 @@ test("author, trace and restore a diagram", async ({ page }) => {
   await click("Gateway");
   await expect(canvas.getByRole("button", { name: "Database" })).toBeVisible();
   await page.getByRole("button", { name: "History", exact: true }).click();
-  await page.getByRole("button", { name: "Restore v2" }).click();
+  // The heading follows each save without redrawing the canvas.
+  await expect(page.locator(".diagram-saved")).toContainText("Revision 3");
+  await page.getByRole("button", { name: "Restore revision 2" }).click();
+  await expect(page.locator(".diagram-saved")).toContainText("Revision 4");
   await expect(canvas.locator("g[data-group=placements]")).toHaveCount(1);
 });
