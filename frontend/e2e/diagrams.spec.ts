@@ -108,3 +108,49 @@ test("author, trace and restore a diagram", async ({ page }) => {
   await expect(page.locator(".diagram-saved")).toContainText("Revision 4");
   await expect(canvas.locator("g[data-group=placements]")).toHaveCount(1);
 });
+
+test("link a diagram to a record by searching, then unlink it", async ({
+  page,
+}) => {
+  const repo = "diagram-link-" + Date.now();
+  await page.goto("/#repositories");
+  await page.getByLabel("Repository name").fill(repo);
+  await page.getByRole("button", { name: "Add repository" }).click();
+  await expect(page.getByRole("link", { name: repo })).toBeVisible();
+
+  await page.goto("/#diagrams");
+  await page.getByLabel("Diagram name").fill("Linked " + Date.now());
+  await page.getByRole("button", { name: "New diagram" }).click();
+  const canvas = page.locator(".diagram-canvas");
+  await canvas.getByRole("button", { name: "Edit", exact: true }).click();
+  await canvas.getByRole("button", { name: "Link a record…" }).click();
+  const search = page.getByRole("dialog", { name: "Link a record" });
+  // The search takes what is typed as soon as it opens.
+  await expect(search.getByLabel("Find a record to link")).toBeFocused();
+  await page.keyboard.type(repo);
+  const match = search.getByRole("button", { name: repo });
+  await expect(match).toBeVisible();
+  await expect(search.getByRole("listitem")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(search).toBeHidden();
+
+  // The editor names the record at once; the page does once the link is saved.
+  const name = "Repository · " + repo;
+  await expect(canvas.getByRole("link", { name })).toBeVisible();
+  await canvas.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(canvas).toContainText("Saved revision 2");
+  await expect(
+    page.locator(".diagram-refs").getByRole("link", { name }),
+  ).toHaveAttribute("href", /^#repositories\//);
+
+  // A linked record is not offered again.
+  await canvas.getByRole("button", { name: "Link a record…" }).click();
+  await search.getByLabel("Find a record to link").fill(repo);
+  await expect(search).toContainText("Every match is already linked.");
+  await search.getByRole("button", { name: "Close record search" }).click();
+
+  await canvas.getByRole("button", { name: "Remove link to " + name }).click();
+  await canvas.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(canvas).toContainText("Saved revision 3");
+  await expect(page.locator(".diagram-refs")).toHaveCount(0);
+});

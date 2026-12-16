@@ -593,7 +593,6 @@ const words = {
   event: "Event",
   url: "Source link",
   manifest: "Manifest link",
-  refs: "Linked Worklog records · one address per line",
   label: "Label",
   start: "Starts at",
   end: "Ends at",
@@ -641,6 +640,9 @@ export function mount(host, initial, config = {}) {
         display +
         ";letter-spacing:-.03em;margin:4px 0 10px;overflow-wrap:anywhere}",
       "p{margin:0 0 10px;overflow-wrap:anywhere}",
+      ".link{display:flex;align-items:center;gap:8px}",
+      ".link a{flex:1;min-width:0;margin:4px 0}",
+      "aside .link button{width:auto;flex-shrink:0}",
       "a{display:block;color:var(--teal);text-underline-offset:3px;margin:7px 0;overflow-wrap:anywhere}",
       ".stage{flex:1;min-width:0;touch-action:none;overflow:hidden;cursor:grab;outline:none;position:relative}",
       ".stage:focus-visible{box-shadow:inset 0 0 0 2px var(--teal)}",
@@ -729,7 +731,9 @@ export function mount(host, initial, config = {}) {
     }
     return result;
   }
-  function draw() {
+  // A redraw the person did not ask for, as when the page around the canvas changes size, leaves
+  // the line under it alone: it may be saying what a save just did.
+  function draw(quiet = false) {
     const viewport = {
       x: x - stage.clientWidth / zoom / 2,
       y: y - stage.clientHeight / zoom / 2,
@@ -849,7 +853,7 @@ export function mount(host, initial, config = {}) {
       }
     } else side.querySelector(".mini")?.remove();
     pct.textContent = Math.round(zoom * 100) + "%";
-    if (!saving)
+    if (!saving && !quiet)
       note(
         connect
           ? "Select a destination card"
@@ -1024,7 +1028,30 @@ export function mount(host, initial, config = {}) {
         );
     });
   }
+  const refName = (ref) =>
+    // Worklog names the record; an export knows only its address.
+    config.refLabel?.(ref) ||
+    ref.slice(0, ref.indexOf("/")) + " · " + ref.slice(-8);
+  // The records the diagram or a card is linked to: each by name with its Remove, then the search
+  // that Worklog opens to link another.
+  function linked(obj) {
+    html(side, "small", "Linked Worklog records");
+    for (const ref of obj.refs) {
+      const row = html(side, "div", null, { className: "link" });
+      html(row, "a", refName(ref), { href: "#" + ref });
+      button(row, "Remove", () =>
+        change(() => (obj.refs = obj.refs.filter((r) => r !== ref))),
+      ).ariaLabel = "Remove link to " + refName(ref);
+    }
+    if (config.pickRef)
+      button(side, "Link a record…", async () => {
+        const ref = await config.pickRef(obj.refs);
+        if (ref && !obj.refs.includes(ref))
+          change(() => (obj.refs = [...obj.refs, ref]));
+      });
+  }
   function field(obj, k, values) {
+    if (k === "refs") return linked(obj);
     const label = html(side, "label", words[k]);
     const v = obj[k];
     if (values) {
@@ -1041,20 +1068,14 @@ export function mount(host, initial, config = {}) {
     }
     const input = html(
       label,
-      ["description", "refs", "via", "source", "output"].includes(k)
+      ["description", "via", "source", "output"].includes(k)
         ? "textarea"
         : "input",
     );
     if (typeof v === "boolean") {
       input.type = "checkbox";
       input.checked = v;
-    } else
-      input.value =
-        k === "refs"
-          ? v.join("\n")
-          : k === "via"
-            ? JSON.stringify(v)
-            : (v ?? "");
+    } else input.value = k === "via" ? JSON.stringify(v) : (v ?? "");
     input.onchange = () => {
       let next = input.value;
       if (typeof v === "number") {
@@ -1063,11 +1084,6 @@ export function mount(host, initial, config = {}) {
           return note("Enter an integer, dimensions at least 40", true);
       }
       if (typeof v === "boolean") next = input.checked;
-      if (k === "refs")
-        next = next
-          .split(/\s+/)
-          .filter(Boolean)
-          .map((s) => s.replace(/^.*#/, ""));
       if (k === "via") {
         try {
           next = JSON.parse(next);
@@ -1206,14 +1222,9 @@ export function mount(host, initial, config = {}) {
 
   function refs(obj) {
     for (const ref of obj.refs)
-      html(
-        side,
-        "a",
-        // Worklog names the record; an export knows only its address.
-        config.refLabel?.(ref) ||
-          ref.slice(0, ref.indexOf("/")) + " · " + ref.slice(-8) + " ↗",
-        { href: (config.offline ? "http://127.0.0.1:8877/" : "") + "#" + ref },
-      );
+      html(side, "a", refName(ref) + (config.refLabel ? "" : " ↗"), {
+        href: (config.offline ? "http://127.0.0.1:8877/" : "") + "#" + ref,
+      });
   }
   function openView(v) {
     hidden = new Set(v.hidden);
@@ -1539,12 +1550,12 @@ export function mount(host, initial, config = {}) {
     }
   };
   window.addEventListener("beforeunload", warn);
-  const observer = new ResizeObserver(() => draw());
+  const observer = new ResizeObserver(() => draw(true));
   observer.observe(stage);
   // The canvas follows the theme when Settings or the system changes it.
   const restyle = () => {
     skin();
-    draw();
+    draw(true);
   };
   const system = matchMedia("(prefers-color-scheme: dark)");
   system.addEventListener("change", restyle);
