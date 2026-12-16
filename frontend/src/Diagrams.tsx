@@ -1,9 +1,21 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { sessionStore } from "./storage";
 import { request, contextStorageKey } from "./api";
 import type { components } from "./generatedApi";
 import { mount, thumbnail } from "../diagram.js";
 import source from "../diagram.js?raw";
+import {
+  exactDiscussionDate,
+  formatDiscussionDate,
+} from "./discussionFormatting";
+import { Icon } from "./icons";
+import { Empty, ErrorMessage } from "./ui/Messages";
 import "./styles/diagrams.css";
 
 type Diagram = components["schemas"]["Record"];
@@ -17,6 +29,54 @@ export async function createDiagram(
   location.hash = "diagrams/" + d.id;
 }
 
+/** A copy's title, kept inside the 250 characters a diagram's title may have. */
+const copyTitle = (title: string) =>
+  Array.from(title).slice(0, 245).join("") + " copy";
+
+const KINDS: Record<string, string> = {
+  roadmaps: "Roadmap",
+  repositories: "Repository",
+  tickets: "Ticket",
+};
+/** How a link to a Worklog record reads: its kind, then its title. */
+function refLabel(ref: string, titles: Diagram["refTitles"] | undefined) {
+  const parts = ref.split("/");
+  const kind = parts.length === 3 ? "Step" : (KINDS[parts[0]] ?? "Record");
+  const title = titles?.[ref];
+  return title ? kind + " · " + title : kind;
+}
+
+/** The records a whole diagram is linked to, each by name. */
+function LinkedRecords({
+  refs,
+  titles,
+}: {
+  refs: string[] | undefined;
+  titles: Diagram["refTitles"] | undefined;
+}) {
+  if (!refs?.length) return null;
+  return (
+    <p className="diagram-refs muted">
+      Linked to{" "}
+      {refs.map((ref, i) => (
+        <span key={ref}>
+          {i > 0 && ", "}
+          <a href={"#" + ref}>{refLabel(ref, titles)}</a>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function Updated({ at }: { at: string }) {
+  return (
+    <time dateTime={at} title={exactDiscussionDate(at)}>
+      {formatDiscussionDate(at)}
+    </time>
+  );
+}
+
+/** A record's page lists the diagrams linked to it, or to one of their cards. */
 export function DiagramLinks({ target }: { target: string }) {
   const [links, setLinks] = useState<Diagram[]>([]);
   useEffect(() => {
@@ -32,33 +92,55 @@ export function DiagramLinks({ target }: { target: string }) {
   }, [target]);
   if (!links.length) return null;
   return (
-    <div className="diagram-links">
-      <strong>Diagrams</strong>
-      {links.map((d) => (
-        <span key={d.id}>
-          {d.document.refs?.includes(target) && (
-            <a href={"#diagrams/" + d.id}>{d.title}</a>
-          )}
-          {d.document.components
-            ?.filter((c) => c.refs?.includes(target))
+    <section className="diagram-links" aria-label="Diagrams">
+      <h3>Diagrams</h3>
+      <ul>
+        {links.flatMap((d) => [
+          ...(d.document.refs?.includes(target)
+            ? [
+                <li key={d.id}>
+                  <a href={"#diagrams/" + d.id}>{d.title}</a>
+                </li>,
+              ]
+            : []),
+          ...(d.document.components ?? [])
+            .filter((c) => c.refs?.includes(target))
             .map((c) => (
-              <a key={c.id} href={"#diagrams/" + d.id + "/" + c.id}>
-                {d.title} · {c.title}
-              </a>
-            ))}
-        </span>
-      ))}
-    </div>
+              <li key={d.id + c.id}>
+                <a href={"#diagrams/" + d.id + "/" + c.id}>
+                  {d.title} · {c.title}
+                </a>
+              </li>
+            )),
+        ])}
+      </ul>
+    </section>
   );
 }
+
+// The canvas reads the theme as it draws; a list of previews draws again when the system's changes.
+const dark = () => window.matchMedia("(prefers-color-scheme: dark)");
+function useSystemScheme() {
+  return useSyncExternalStore(
+    (changed) => {
+      dark().addEventListener("change", changed);
+      return () => dark().removeEventListener("change", changed);
+    },
+    () => dark().matches,
+  );
+}
+
 function Canvas({
   record,
   focus,
   onSaved,
+  titles,
 }: {
   record: Diagram;
   focus?: string;
-  onSaved: (r: number) => void;
+  onSaved: () => void;
+  /** The latest names of the linked records, read whenever the canvas lists a link. */
+  titles: { current: Diagram["refTitles"] };
 }) {
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -88,6 +170,7 @@ function Canvas({
         ),
       source,
       focus,
+      refLabel: (ref) => refLabel(ref, titles.current),
       save: record.archived
         ? undefined
         : async (document: unknown) => {
@@ -98,114 +181,235 @@ function Canvas({
             );
             sessionStore.remove(draftKey);
             rev = saved.revision;
-            onSaved(rev);
+            onSaved();
             return rev;
           },
     });
-  }, [record, focus, onSaved]);
+  }, [record, focus, onSaved, titles]);
   return <div ref={el} className="diagram-canvas" />;
 }
+
 export function Diagrams({ id, focus }: { id?: string; focus?: string }) {
-  const [rows, setRows] = useState<Diagram[]>([]);
-  const [archive, setArchive] = useState(false);
-  const [query, setQuery] = useState("");
-  const [error, setError] = useState("");
-  const [title, setTitle] = useState("");
-  const [history, setHistory] = useState<Version[]>([]);
-  const [revision, setRevision] = useState(0);
-  const [reload, setReload] = useState(0);
+  return id ? <DiagramPage id={id} focus={focus} /> : <DiagramLibrary />;
+}
+
+/** One pending state and error for a page's writes. */
+function useRun() {
+  const [error, setError] = useState<unknown>(null);
   const [pending, setPending] = useState(false);
-  const file = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    let current = true;
-    const load = id
-      ? request<Diagram>("/diagrams/" + id).then((row) => [row])
-      : request<Diagram[]>("/diagrams?archived=" + archive);
-    load
-      .then((items) => {
-        if (current) {
-          setRows(items);
-          setRevision(items[0]?.revision || 0);
-        }
-      })
-      .catch((e) => {
-        if (current) setError(e.message);
-      });
-    return () => {
-      current = false;
-    };
-  }, [id, archive, reload]);
   async function run(fn: () => Promise<void>) {
     setPending(true);
-    setError("");
+    setError(null);
     try {
       await fn();
     } catch (e) {
-      setError(String(e));
+      setError(e);
     } finally {
       setPending(false);
     }
   }
-  const row = rows[0];
-  const errorBox = error && <p role="alert">{error}</p>;
-  if (id)
-    return (
-      <section className="diagram-page">
-        <div className="diagram-actions">
-          <a href="#diagrams">← Diagrams</a>
-          <strong>{row?.title}</strong>
-          <span>v{revision}</span>
-          <button
-            disabled={pending}
-            onClick={() =>
-              run(async () =>
-                setHistory(
-                  history.length
-                    ? []
-                    : await request<Version[]>("/diagrams/" + id + "/history"),
-                ),
-              )
-            }
-          >
-            History
-          </button>
-        </div>
-        {errorBox}
-        {history.length > 0 && (
-          <div className="diagram-history">
-            {history.map((v) => (
-              <p key={v.revision}>
-                v{v.revision} · {v.summary} · {v.author} ·{" "}
-                {new Date(v.createdAt).toLocaleString()}{" "}
-                {v.revision !== revision && !row?.archived && (
+  return { error, setError, pending, run };
+}
+
+/**
+ * One diagram: headed and acted on as any Worklog record, with the canvas filling the rest of the
+ * window. The canvas keeps its own copy while it is edited, so the record it was opened with
+ * changes only when a restore, an archive or a recover asks for it again; a save updates what
+ * the heading shows without redrawing the canvas.
+ */
+function DiagramPage({ id, focus }: { id: string; focus?: string }) {
+  const [opened, setOpened] = useState<Diagram>();
+  const [shown, setShown] = useState<Diagram>();
+  const [history, setHistory] = useState<Version[] | null>(null);
+  const [reload, setReload] = useState(0);
+  const { error, setError, pending, run } = useRun();
+  const titles = useRef<Diagram["refTitles"]>({});
+  useEffect(() => {
+    let current = true;
+    request<Diagram>("/diagrams/" + id)
+      .then((row) => {
+        if (!current) return;
+        titles.current = row.refTitles;
+        setOpened(row);
+        setShown(row);
+      })
+      .catch((e) => {
+        if (current) setError(e);
+      });
+    return () => {
+      current = false;
+    };
+  }, [id, reload, setError]);
+  const onSaved = useCallback(() => {
+    request<Diagram>("/diagrams/" + id)
+      .then((row) => {
+        titles.current = row.refTitles;
+        setShown(row);
+        setHistory(null);
+      })
+      .catch(setError);
+  }, [id, setError]);
+  const again = () => {
+    setHistory(null);
+    setReload((n) => n + 1);
+  };
+  return (
+    <div className="bounded-screen diagram-page">
+      <a className="back" href="#diagrams">
+        <Icon name="back" />
+        All diagrams
+      </a>
+      <header className="title-row">
+        <h1>{shown?.title ?? "Diagram"}</h1>
+        {shown && (
+          <div className="toolbar">
+            <span className="muted diagram-saved">
+              Revision {shown.revision} · saved <Updated at={shown.updatedAt} />
+            </span>
+            <button
+              type="button"
+              aria-expanded={history !== null}
+              disabled={pending}
+              onClick={() =>
+                run(async () =>
+                  setHistory(
+                    history
+                      ? null
+                      : await request<Version[]>(
+                          "/diagrams/" + id + "/history",
+                        ),
+                  ),
+                )
+              }
+            >
+              History
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                run(() =>
+                  createDiagram({
+                    ...shown.document,
+                    title: copyTitle(shown.title),
+                  }),
+                )
+              }
+            >
+              Duplicate
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                run(async () => {
+                  await request(
+                    `/diagrams/${id}/${shown.archived ? "recover" : "archive"}`,
+                    "POST",
+                    { revision: shown.revision },
+                  );
+                  again();
+                })
+              }
+            >
+              {shown.archived ? "Recover" : "Archive"}
+            </button>
+          </div>
+        )}
+      </header>
+      <ErrorMessage error={error} />
+      {shown?.archived && (
+        <p className="warning">
+          Archived: this diagram is out of the list. Recover it to change it.
+        </p>
+      )}
+      <LinkedRecords refs={shown?.document.refs} titles={shown?.refTitles} />
+      {history && shown && (
+        <ol className="diagram-history" aria-label="Revisions">
+          {history.map((v) => (
+            <li key={v.revision}>
+              <span>
+                <strong>Revision {v.revision}</strong> · {v.summary} ·{" "}
+                {v.author} · <Updated at={v.createdAt} />
+              </span>
+              {v.revision === shown.revision ? (
+                <span className="muted">Current</span>
+              ) : (
+                !shown.archived && (
                   <button
+                    type="button"
                     disabled={pending}
+                    aria-label={"Restore revision " + v.revision}
                     onClick={() =>
                       run(async () => {
                         await request("/diagrams/" + id + "/restore", "POST", {
-                          revision,
+                          revision: shown.revision,
                           version: v.revision,
                         });
-                        setHistory([]);
-                        setReload((n) => n + 1);
+                        again();
                       })
                     }
                   >
-                    Restore v{v.revision}
+                    Restore
                   </button>
-                )}
-              </p>
-            ))}
-          </div>
-        )}
-        {row && <Canvas record={row} focus={focus} onSaved={setRevision} />}
-      </section>
-    );
+                )
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {opened ? (
+        <Canvas
+          record={opened}
+          focus={focus}
+          onSaved={onSaved}
+          titles={titles}
+        />
+      ) : (
+        !error && <p>Loading diagram…</p>
+      )}
+    </div>
+  );
+}
+
+/** Every diagram, as cards with a preview: name one to start it, or import a diagram file. */
+function DiagramLibrary() {
+  const [rows, setRows] = useState<Diagram[]>();
+  const [archive, setArchive] = useState(false);
+  const [query, setQuery] = useState("");
+  const [title, setTitle] = useState("");
+  const [reload, setReload] = useState(0);
+  const { error, setError, pending, run } = useRun();
+  const file = useRef<HTMLInputElement>(null);
+  useSystemScheme();
+  useEffect(() => {
+    let current = true;
+    request<Diagram[]>("/diagrams?archived=" + archive)
+      .then((items) => {
+        if (current) setRows(items);
+      })
+      .catch((e) => {
+        if (current) setError(e);
+      });
+    return () => {
+      current = false;
+    };
+  }, [archive, reload, setError]);
+  const found = (rows ?? []).filter((d) =>
+    (d.title + " " + d.document.description)
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
   return (
-    <section className="diagram-page">
-      <h1>Diagrams</h1>
+    <>
+      <header>
+        <h1>Diagrams</h1>
+        <p className="lede">
+          Maps of your systems: what each part does and what it depends on.
+        </p>
+      </header>
       <form
-        className="diagram-actions"
+        className="quick-add"
         onSubmit={(e) => {
           e.preventDefault();
           if (title.trim())
@@ -214,11 +418,14 @@ export function Diagrams({ id, focus }: { id?: string; focus?: string }) {
       >
         <input
           aria-label="Diagram name"
-          placeholder="Name your diagram"
+          placeholder="Name a new diagram…"
+          maxLength={250}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <button disabled={pending || !title.trim()}>New diagram</button>
+        <button className="primary" disabled={pending || !title.trim()}>
+          New diagram
+        </button>
         <input
           type="file"
           ref={file}
@@ -238,10 +445,13 @@ export function Diagrams({ id, focus }: { id?: string; focus?: string }) {
         >
           Import JSON
         </button>
+      </form>
+      <ErrorMessage error={error} />
+      <div className="toolbar">
         <input
           type="search"
-          aria-label="Search diagrams"
-          placeholder="Search diagrams"
+          aria-label="Find diagrams"
+          placeholder="Find diagrams…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -251,46 +461,65 @@ export function Diagrams({ id, focus }: { id?: string; focus?: string }) {
             checked={archive}
             onChange={(e) => setArchive(e.target.checked)}
           />{" "}
-          Archived
+          Show archive
         </label>
-      </form>
-      {errorBox}
+      </div>
+      {!rows ? (
+        !error && <p>Loading diagrams…</p>
+      ) : !found.length ? (
+        <Empty>
+          {query.trim()
+            ? "No diagram matches those words."
+            : archive
+              ? "No archived diagrams."
+              : "No diagrams yet. Name one above, or choose Create diagram on a roadmap or step."}
+        </Empty>
+      ) : null}
       <div className="diagram-grid">
-        {rows
-          .filter((d) =>
-            (d.title + " " + d.document.description)
-              .toLowerCase()
-              .includes(query.toLowerCase()),
-          )
-          .map((d) => (
-            <article key={d.id}>
-              <a href={"#diagrams/" + d.id}>
-                <div
-                  className="diagram-thumb"
+        {found.map((d) => (
+          <article className="diagram-card" key={d.id}>
+            {/* The title below is the link a keyboard and a screen reader use. */}
+            <a
+              className="diagram-thumb"
+              href={"#diagrams/" + d.id}
+              tabIndex={-1}
+              aria-hidden="true"
+            >
+              {d.document.components?.length ? (
+                <span
                   ref={(el) => {
                     if (el) thumbnail(el, d.document);
                   }}
                 />
-                <h2>{d.title}</h2>
-              </a>
-              <p>{d.document.description}</p>
-              {d.document.refs?.map((ref) => (
-                <a key={ref} href={"#" + ref}>
-                  {ref.split("/").length === 3 ? "Step" : "Roadmap"} ↗{" "}
-                </a>
-              ))}
-              <p>
-                {d.document.components?.length} components ·{" "}
-                {new Date(d.updatedAt).toLocaleString()}
-              </p>
-              <div className="diagram-actions">
+              ) : (
+                <span className="muted">No cards yet</span>
+              )}
+            </a>
+            <a className="item-title" href={"#diagrams/" + d.id}>
+              {d.title}
+            </a>
+            {d.document.description && (
+              <p className="diagram-about">{d.document.description}</p>
+            )}
+            <LinkedRecords refs={d.document.refs} titles={d.refTitles} />
+            <div className="diagram-card-foot">
+              <small>
+                {d.document.components?.length ?? 0}{" "}
+                {d.document.components?.length === 1
+                  ? "component"
+                  : "components"}{" "}
+                · <Updated at={d.updatedAt} />
+              </small>
+              <span>
                 <button
+                  type="button"
+                  className="quiet"
                   disabled={pending}
                   onClick={() =>
                     run(() =>
                       createDiagram({
                         ...d.document,
-                        title: d.title + " copy",
+                        title: copyTitle(d.title),
                       }),
                     )
                   }
@@ -298,13 +527,13 @@ export function Diagrams({ id, focus }: { id?: string; focus?: string }) {
                   Duplicate
                 </button>
                 <button
+                  type="button"
+                  className="quiet"
                   disabled={pending}
                   onClick={() =>
                     run(async () => {
                       await request(
-                        "/diagrams/" +
-                          d.id +
-                          (d.archived ? "/recover" : "/archive"),
+                        `/diagrams/${d.id}/${d.archived ? "recover" : "archive"}`,
                         "POST",
                         { revision: d.revision },
                       );
@@ -314,10 +543,11 @@ export function Diagrams({ id, focus }: { id?: string; focus?: string }) {
                 >
                   {d.archived ? "Recover" : "Archive"}
                 </button>
-              </div>
-            </article>
-          ))}
+              </span>
+            </div>
+          </article>
+        ))}
       </div>
-    </section>
+    </>
   );
 }

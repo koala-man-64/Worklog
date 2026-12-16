@@ -1,13 +1,77 @@
 // This module also runs verbatim in offline exports and the CLI's isolated browser.
 const ns = "http://www.w3.org/2000/svg";
-const palette = {
-  flow: "#83a9cb",
-  database: "#69bcff",
-  queue: "#73dbc4",
-  proposed: "#ffb36b",
-  "source-only": "#c5aaff",
-  trace: "#7493b1",
+// Worklog's light and dark colours, copied from src/styles/base.css so that an export draws as the
+// app does with no style sheet beside it. src/diagramTheme.test.ts keeps the two the same.
+export const themes = {
+  light: {
+    paper: "#fffefa",
+    paper2: "#f2f1ea",
+    bg: "#f7f6f1",
+    ink: "#282e2b",
+    muted: "#62685f",
+    line: "#dedfd6",
+    edge: "#80867c",
+    teal: "#27675d",
+    wash: "#e8eee8",
+    danger: "#a83b2e",
+    amber: "#a1430a",
+    doing: "#d97706",
+    waiting: "#4a72b0",
+    waitingInk: "#1e3f73",
+    active: "#7c3aed",
+    activeInk: "#4c1d95",
+    parked: "#9aa29c",
+    done: "#27675d",
+  },
+  dark: {
+    paper: "#252a27",
+    paper2: "#2c322e",
+    bg: "#1d221f",
+    ink: "#e6e9df",
+    muted: "#a2afa4",
+    line: "#424b43",
+    edge: "#7d887f",
+    teal: "#9bcbb8",
+    wash: "#2f4339",
+    danger: "#ffad9d",
+    amber: "#f5b75a",
+    doing: "#f59e0b",
+    waiting: "#7ea4e0",
+    waitingInk: "#bcd2f7",
+    active: "#a78bfa",
+    activeInk: "#ddd6fe",
+    parked: "#68736c",
+    done: "#52a38c",
+  },
 };
+// The theme chosen in Worklog's Settings, or the system's where none is: an export has only the latter.
+function scheme() {
+  const chosen = document.documentElement.dataset.theme;
+  return chosen === "dark" ||
+    (chosen !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
+    ? "dark"
+    : "light";
+}
+const kinds = ["flow", "database", "queue", "proposed", "source-only", "trace"];
+// A connection's line, and its label in a colour that stays readable as small text.
+const strokes = (t) => ({
+  flow: t.edge,
+  database: t.waiting,
+  queue: t.done,
+  proposed: t.doing,
+  "source-only": t.active,
+  trace: t.muted,
+});
+const inks = (t) => ({
+  flow: t.muted,
+  database: t.waitingInk,
+  queue: t.teal,
+  proposed: t.amber,
+  "source-only": t.activeInk,
+  trace: t.muted,
+});
+const body = '"Segoe UI", Tahoma, sans-serif',
+  display = 'Georgia, "Times New Roman", serif';
 function element(parent, tag, attrs = {}, label) {
   const el = document.createElementNS(ns, tag);
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
@@ -68,13 +132,9 @@ function rect(parent, p, fill, stroke = "none", rx = 12) {
     "stroke-width": 2,
   });
 }
-const ink = "#f0f6ff",
-  muted = "#abbfd3",
-  accent = "#74dfcb",
-  bg = "#0b1522";
 let measure;
-function lines(s, width, size, bold = false) {
-  measure.font = (bold ? "600 " : "") + size + "px Segoe UI, Arial, sans-serif";
+function lines(s, width, size, bold = false, serif = false) {
+  measure.font = (bold ? "600 " : "") + size + "px " + (serif ? display : body);
   const out = [];
   for (const part of s.split("\n")) {
     let line = "";
@@ -98,7 +158,7 @@ function lines(s, width, size, bold = false) {
   }
   return out;
 }
-function text(g, x, y, s, size, color = ink, bold = false, cls = "") {
+function text(g, x, y, s, size, color, bold = false, serif = false) {
   return element(
     g,
     "text",
@@ -108,7 +168,7 @@ function text(g, x, y, s, size, color = ink, bold = false, cls = "") {
       "font-size": size,
       fill: color,
       "font-weight": bold ? 600 : 400,
-      class: cls,
+      ...(serif ? { "font-family": display } : {}),
     },
     s,
   );
@@ -123,19 +183,24 @@ function picture(doc, options = {}) {
     simple = false,
     edit = false,
   } = options;
+  const t = themes[scheme()],
+    { ink, muted, bg } = t,
+    accent = t.teal,
+    stroke = strokes(t),
+    labelInk = inks(t);
   const issues = [],
     labels = [],
     items = [...doc.sections, ...doc.placements, ...doc.annotations];
   const box = options.box || bounds(items);
   const svg = element(null, "svg", {
     xmlns: ns,
-    "font-family": "Segoe UI, Arial, sans-serif",
+    "font-family": body,
     viewBox: [box.x, box.y, box.w, box.h].join(" "),
     width: box.w,
     height: box.h,
   });
   const defs = element(svg, "defs");
-  for (const [kind, color] of Object.entries(palette)) {
+  for (const [kind, color] of Object.entries(stroke)) {
     const marker = element(defs, "marker", {
       id: "arr-" + kind,
       markerWidth: 8,
@@ -159,24 +224,25 @@ function picture(doc, options = {}) {
     if (!options.box || intersects(area, box))
       issues.push({ kind, id, other, x: area.x, y: area.y });
   };
-  function block(g, p, s, top, size, color, bold, limit, cls = "") {
+  function block(g, p, s, top, size, color, bold, limit, serif = false) {
     let y = top;
     if (!s) return y;
-    for (const line of lines(s, p.w - 40, size, bold)) {
+    for (const line of lines(s, p.w - 40, size, bold, serif)) {
       y += size + 5;
       if (y > limit) {
         report("clipped text", p.id, line.slice(0, 50), p);
         break;
       }
-      text(g, p.x + 20, p.y + y, line, size, color, bold, cls);
+      text(g, p.x + 20, p.y + y, line, size, color, bold, serif);
     }
     return y;
   }
   for (const p of doc.sections) {
     if (hidden.has(p.id)) continue;
     const g = group("sections", p);
-    rect(g, p, "#101f31", "#263d54", 19);
-    block(g, p, p.title, 14, 26, ink, true, p.h - 8);
+    rect(g, p, t.paper2, t.line, 14);
+    // A section is headed as a Worklog page is: in the display face, at regular weight.
+    block(g, p, p.title, 14, 26, ink, false, p.h - 8, true);
     if (!simple) block(g, p, p.description, 54, 15, muted, false, p.h - 8);
   }
   const visible = (p) =>
@@ -194,7 +260,7 @@ function picture(doc, options = {}) {
     if (e.kind === "trace" && !active && !edit) continue;
     const g = group("edges", e),
       pts = points(e, places);
-    const color = active ? accent : palette[e.kind];
+    const color = active ? accent : stroke[e.kind];
     if (trace && !active) g.setAttribute("opacity", ".18");
     const path = pts.map((pair) => pair.join(",")).join(" ");
     element(g, "polyline", {
@@ -253,14 +319,21 @@ function picture(doc, options = {}) {
     }
     if (!longest) report("ambiguous path", e.id, "", a);
     if (e.label && mid && !simple) {
-      measure.font = "14px Segoe UI, Arial, sans-serif";
+      measure.font = "14px " + body;
       const w = measure.measureText(e.label).width + 16;
       const r = { id: e.id, x: mid[0] - w / 2, y: mid[1] - 14, w, h: 26 };
       for (const p of [...labels, ...doc.placements])
         if (intersects(p, r)) report("label overlap", e.id, p.id, r);
       labels.push(r);
       rect(g, r, bg);
-      text(g, r.x + 8, r.y + 18, e.label, 14, color);
+      text(
+        g,
+        r.x + 8,
+        r.y + 18,
+        e.label,
+        14,
+        active ? accent : labelInk[e.kind],
+      );
     }
   }
   const cards = [...doc.placements, ...doc.annotations];
@@ -281,16 +354,17 @@ function picture(doc, options = {}) {
     )
       report("outside section", p.id, p.section, p);
     const state = c?.status || "";
-    const color =
+    // The card's edge takes its state's colour, and the state's line of text the readable one.
+    const [color, tone] =
       state === "Proposed"
-        ? palette.proposed
+        ? [t.doing, t.amber]
         : state === "Built only"
-          ? palette["source-only"]
+          ? [t.active, t.activeInk]
           : /Stopped|Paused|Missing/.test(state)
-            ? "#a2afc0"
+            ? [t.parked, muted]
             : c?.kind === "Storage"
-              ? "#8cbcff"
-              : accent;
+              ? [t.waiting, t.waitingInk]
+              : [t.done, t.teal];
     const direction = options.related?.get(p.component);
     if (
       c &&
@@ -302,13 +376,11 @@ function picture(doc, options = {}) {
       p.component && trace === p.component
         ? ink
         : direction === "up"
-          ? "#65baff"
+          ? t.waiting
           : direction === "down"
-            ? accent
-            : c
-              ? "#365069"
-              : "#304963";
-    rect(g, p, c ? "#192c41" : "#13253a", border);
+            ? t.done
+            : t.line;
+    rect(g, p, c ? t.paper : t.wash, border, 7);
     if (c) {
       element(g, "path", {
         d: "M" + (p.x + 1) + " " + (p.y + 16) + "v" + (p.h - 32),
@@ -328,7 +400,7 @@ function picture(doc, options = {}) {
             .join("  /  ") || c.kind,
           y + 6,
           23,
-          color,
+          tone,
           true,
           p.h - 10,
         );
@@ -352,7 +424,7 @@ function picture(doc, options = {}) {
         }
       }
       if (!simple) {
-        y = block(g, p, meta, y + 3, 13, color, true, p.h - 10);
+        y = block(g, p, meta, y + 3, 13, tone, true, p.h - 10);
         y = block(g, p, c.description, y + 6, 15, muted, false, p.h - 10);
         y = block(
           g,
@@ -360,7 +432,7 @@ function picture(doc, options = {}) {
           [c.source, c.output].filter(Boolean).join(" → "),
           y + 4,
           14,
-          "#bcd8f3",
+          ink,
           false,
           p.h - 10,
         );
@@ -370,7 +442,7 @@ function picture(doc, options = {}) {
           c.event,
           y + 2,
           13,
-          c.event.includes("Retry") ? "#ff998f" : muted,
+          c.event.includes("Retry") ? t.danger : muted,
           false,
           p.h - 10,
         );
@@ -382,7 +454,7 @@ function picture(doc, options = {}) {
         p.title,
         8,
         simple ? 23 : 18,
-        "#95bfe6",
+        t.teal,
         true,
         p.h - 10,
       );
@@ -403,16 +475,13 @@ function picture(doc, options = {}) {
     const [type, key] = selected,
       p = doc[type].find((v) => v.id === key);
     if (p?.w) {
-      rect(svg, p, "none", "#ffe091", 12).setAttribute(
-        "pointer-events",
-        "none",
-      );
+      rect(svg, p, "none", t.doing, 7).setAttribute("pointer-events", "none");
       element(svg, "rect", {
         x: p.x + p.w - 9,
         y: p.y + p.h - 9,
         width: 18,
         height: 18,
-        fill: "#ffe091",
+        fill: t.doing,
         cursor: "nwse-resize",
         "data-resize": "yes",
       });
@@ -422,7 +491,7 @@ function picture(doc, options = {}) {
           cx: x,
           cy: y,
           r: 8,
-          fill: "#ffe091",
+          fill: t.doing,
           "data-point": i,
         });
     }
@@ -501,16 +570,87 @@ function exportFile(doc, fmt, source) {
 }
 export function thumbnail(host, doc) {
   const { svg } = picture(doc);
-  svg.style.cssText = "width:100%;height:100%;background:#0b1522";
+  svg.style.cssText = "width:100%;height:100%";
   host.replaceChildren(svg);
 }
+// What the editor calls each field and each kind of object.
+const words = {
+  title: "Title",
+  kind: "Kind",
+  description: "Description",
+  section: "Section",
+  x: "X",
+  y: "Y",
+  w: "Width",
+  h: "Height",
+  source: "From",
+  output: "To",
+  repo: "Repository",
+  status: "Status",
+  trigger: "Trigger",
+  workload: "Workload",
+  cron: "Schedule",
+  event: "Event",
+  url: "Source link",
+  manifest: "Manifest link",
+  refs: "Linked Worklog records · one address per line",
+  label: "Label",
+  start: "Starts at",
+  end: "Ends at",
+  outPort: "Leaves from",
+  inPort: "Arrives at",
+  via: "Waypoints · [[x,y], …]",
+};
+const names = {
+  placements: "Card",
+  sections: "Section",
+  annotations: "Note",
+  views: "View",
+  edges: "Connection",
+};
 export function mount(host, initial, config = {}) {
   const root = host.shadowRoot || host.attachShadow({ mode: "open" });
   root.replaceChildren();
   html(
     root,
     "style",
-    "*{box-sizing:border-box} :host{display:block;min-height:430px;height:100%;background:#0b1522;color:#e0ecfb;font:14px Segoe UI,Arial,sans-serif;color-scheme:dark} .wrap{height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:12px} .bar{display:flex;gap:6px;align-items:center;padding:9px;flex-wrap:wrap;border-bottom:1px solid #314459;background:#122338} .main{display:flex;flex:1;min-height:0;position:relative} aside{width:280px;padding:14px;overflow:auto;flex-shrink:0;background:#102034;border-right:1px solid #24384e} button,input,textarea,select{padding:7px 10px;background:#1a2f46;border-radius:7px;color:inherit;border:1px solid #38516b;max-width:100%;font:inherit} button,select{cursor:pointer} button:hover{border-color:#74dfcb;background:#254359} button.primary{background:#78e2ce;color:#0a2934;font-weight:600} button:disabled{opacity:.5;cursor:auto} aside button,aside select,aside input:not([type=checkbox]),textarea{width:100%;margin:3px 0;text-align:left} textarea{min-height:74px} label,small,summary{display:block;margin:8px 0 3px;color:#a7c0d9;font-size:13px} summary{cursor:pointer} h3{font-size:18px;margin:10px 0;overflow-wrap:anywhere} p{line-height:1.5;color:#bfd2e5;overflow-wrap:anywhere} a{display:block;color:#83dfd3;margin:7px 0;overflow-wrap:anywhere} .stage{flex:1;min-width:0;touch-action:none;overflow:hidden;cursor:grab;outline:none;position:relative} .stage:focus-visible{box-shadow:inset 0 0 0 2px #85e5d1} .stage>svg:not(.mini){display:block;width:100%;height:100%;user-select:none} .mini{position:absolute;right:14px;bottom:14px;width:144px;height:92px;background:#122438eb;border:1px solid #486078;border-radius:8px;cursor:crosshair} .note{padding:5px 12px;color:#9fbdd8;background:#102034} .note.error{color:#ffb598} @media(max-width:700px){aside{position:absolute;inset:0 auto 0 0;z-index:2;width:min(88%,290px)}.mini{width:90px;height:60px}.bar{padding:5px;gap:4px}.bar button{padding:6px}}",
+    // Worklog's controls, as base.css draws them: the colours come from the theme set on .wrap.
+    [
+      "*{box-sizing:border-box}",
+      ":host{display:block;min-height:430px;height:100%}",
+      ".wrap{height:100%;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:14px/1.5 " +
+        body +
+        "}",
+      ".bar{display:flex;gap:6px;align-items:center;padding:8px 10px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--paper)}",
+      ".main{display:flex;flex:1;min-height:0;position:relative}",
+      "aside{width:280px;padding:14px;overflow:auto;flex-shrink:0;background:var(--paper);border-right:1px solid var(--line);scrollbar-color:var(--edge) var(--paper)}",
+      "button,input,textarea,select{font:inherit;color:var(--ink);border-radius:5px;max-width:100%}",
+      "button{padding:4px 11px;min-height:30px;background:var(--paper);border:1px solid var(--line);cursor:pointer}",
+      "input,textarea,select{padding:5px 9px;background:var(--paper);border:1px solid var(--edge)}",
+      "select{cursor:pointer}",
+      "button:hover{border-color:var(--teal);background:var(--wash)}",
+      "button.primary{background:var(--teal);border-color:var(--teal);color:var(--bg)}",
+      "button:disabled{opacity:.45;cursor:not-allowed}",
+      ":focus-visible{outline:2px solid var(--teal);outline-offset:1px}",
+      "aside button,aside select,aside input:not([type=checkbox]),textarea{width:100%;margin:3px 0;text-align:left}",
+      "input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;margin:0 6px;vertical-align:middle}",
+      "textarea{min-height:74px;resize:vertical}",
+      "label,small,summary{display:block;margin:8px 0 3px;color:var(--muted);font-size:12px}",
+      "summary{cursor:pointer}",
+      "h3{font:400 22px/1.2 " +
+        display +
+        ";letter-spacing:-.03em;margin:4px 0 10px;overflow-wrap:anywhere}",
+      "p{margin:0 0 10px;overflow-wrap:anywhere}",
+      "a{display:block;color:var(--teal);text-underline-offset:3px;margin:7px 0;overflow-wrap:anywhere}",
+      ".stage{flex:1;min-width:0;touch-action:none;overflow:hidden;cursor:grab;outline:none;position:relative}",
+      ".stage:focus-visible{box-shadow:inset 0 0 0 2px var(--teal)}",
+      ".stage>svg:not(.mini){display:block;width:100%;height:100%;user-select:none}",
+      ".stage>button{position:absolute;font-size:15px;line-height:1.3;font-weight:600;border-color:var(--teal);box-shadow:0 4px 18px #0003}",
+      ".mini{position:absolute;right:14px;bottom:14px;width:144px;height:92px;background:var(--paper);border:1px solid var(--edge);border-radius:5px;cursor:crosshair}",
+      ".note{padding:5px 12px;color:var(--muted);font-size:12px;background:var(--paper);border-top:1px solid var(--line)}",
+      ".note.error{color:var(--danger)}",
+      "@media(max-width:700px){aside{position:absolute;inset:0 auto 0 0;z-index:2;width:min(88%,290px)}.mini{width:90px;height:60px}.bar{padding:5px;gap:4px}.bar button{padding:4px 6px}}",
+    ].join(""),
   );
   const wrap = html(root, "div", null, { className: "wrap" }),
     bar = html(wrap, "div", null, { className: "bar" }),
@@ -519,6 +659,14 @@ export function mount(host, initial, config = {}) {
     side = html(main, "aside"),
     stage = html(main, "div", null, { className: "stage", tabIndex: 0 }),
     status = html(wrap, "div", null, { className: "note" });
+  let t;
+  function skin() {
+    const name = scheme();
+    t = themes[name];
+    wrap.style.colorScheme = name;
+    for (const [k, v] of Object.entries(t)) wrap.style.setProperty("--" + k, v);
+  }
+  skin();
   let doc = structuredClone(initial),
     edit = false,
     sel = null,
@@ -603,7 +751,7 @@ export function mount(host, initial, config = {}) {
     svg.setAttribute("viewBox", Object.values(viewport).join(" "));
     for (const p of doc.placements)
       if (multi.has(p.id))
-        rect(svg, p, "none", accent).setAttribute("pointer-events", "none");
+        rect(svg, p, "none", t.teal, 7).setAttribute("pointer-events", "none");
     if (pointer?.move) {
       const p = selected();
       if (p?.w)
@@ -613,8 +761,8 @@ export function mount(host, initial, config = {}) {
               svg,
               "line",
               axis === "x"
-                ? { x1: p.x, x2: p.x, y1: -100000, y2: 100000, stroke: accent }
-                : { y1: p.y, y2: p.y, x1: -100000, x2: 100000, stroke: accent },
+                ? { x1: p.x, x2: p.x, y1: -100000, y2: 100000, stroke: t.teal }
+                : { y1: p.y, y2: p.y, x1: -100000, x2: 100000, stroke: t.teal },
             );
     }
     const b = all();
@@ -624,8 +772,8 @@ export function mount(host, initial, config = {}) {
       preserveAspectRatio: "none",
     });
     for (const p of doc.placements)
-      rect(mini, p, p.component === trace ? accent : "#577896");
-    rect(mini, viewport, "#72dcca28", accent, 0).setAttribute(
+      rect(mini, p, p.component === trace ? t.teal : t.edge);
+    rect(mini, viewport, t.teal + "28", t.teal, 0).setAttribute(
       "stroke-width",
       b.w / 110,
     );
@@ -679,7 +827,7 @@ export function mount(host, initial, config = {}) {
         tile.setAttribute("aria-label", "Open " + v.title);
         tile.onpointerdown = (e) => e.stopPropagation();
         tile.style.cssText =
-          "position:absolute;left:" +
+          "left:" +
           left +
           "px;top:" +
           top +
@@ -687,7 +835,7 @@ export function mount(host, initial, config = {}) {
           w +
           "px;height:" +
           h +
-          "px;font-size:15px;line-height:1.3;font-weight:600;border-color:#548799;background:#13324a;box-shadow:0 6px 30px #06101ec9;color:#e0fff9";
+          "px";
       }
     }
     if (b.w > viewport.w || b.h > viewport.h) {
@@ -877,20 +1025,12 @@ export function mount(host, initial, config = {}) {
     });
   }
   function field(obj, k, values) {
-    const label = html(
-      side,
-      "label",
-      k === "refs"
-        ? "Worklog paths · one per line"
-        : k === "via"
-          ? "Waypoints · [[x,y], …]"
-          : k,
-    );
+    const label = html(side, "label", words[k]);
     const v = obj[k];
     if (values) {
       select(
         label,
-        "Choose " + k,
+        "Choose " + words[k].toLowerCase(),
         values,
         (s) => {
           if (s || k === "section") change(() => (obj[k] = s || null));
@@ -970,7 +1110,7 @@ export function mount(host, initial, config = {}) {
           v.title || v.label || v.id,
         ]);
         if (entries.length)
-          select(side, "Edit " + type, entries, (id) => {
+          select(side, "Edit a " + names[type].toLowerCase(), entries, (id) => {
             if (id) {
               sel = [type, id];
               refresh();
@@ -984,7 +1124,8 @@ export function mount(host, initial, config = {}) {
       sel = null;
       refresh();
     });
-    html(side, "small", type + " · " + p.id).style.overflowWrap = "anywhere";
+    html(side, "small", names[type] + " · " + p.id).style.overflowWrap =
+      "anywhere";
     const options = (values) => values.map((v) => [v, v]);
     if (type === "placements") {
       const c = component(p);
@@ -1029,7 +1170,7 @@ export function mount(host, initial, config = {}) {
         field(c, k);
     } else if (type === "edges") {
       field(p, "label");
-      field(p, "kind", options(Object.keys(palette)));
+      field(p, "kind", options(kinds));
       for (const k of ["start", "end"])
         field(
           p,
@@ -1068,7 +1209,9 @@ export function mount(host, initial, config = {}) {
       html(
         side,
         "a",
-        ref.slice(0, ref.indexOf("/")) + " · " + ref.slice(-8) + " ↗",
+        // Worklog names the record; an export knows only its address.
+        config.refLabel?.(ref) ||
+          ref.slice(0, ref.indexOf("/")) + " · " + ref.slice(-8) + " ↗",
         { href: (config.offline ? "http://127.0.0.1:8877/" : "") + "#" + ref },
       );
   }
@@ -1081,9 +1224,7 @@ export function mount(host, initial, config = {}) {
   function layerOptions() {
     return [
       ...doc.sections.map((s) => [s.id, s.title]),
-      ...Object.keys(palette)
-        .filter((k) => k !== "trace")
-        .map((k) => [":" + k, k]),
+      ...kinds.filter((k) => k !== "trace").map((k) => [":" + k, k]),
     ];
   }
   function panel() {
@@ -1120,9 +1261,10 @@ export function mount(host, initial, config = {}) {
       }
       return;
     }
-    html(side, "h3", doc.title);
+    // In Worklog the page names the diagram and what it is linked to; an export has no page.
+    if (config.offline) html(side, "h3", doc.title);
     if (doc.description) html(side, "p", doc.description);
-    refs(doc);
+    if (config.offline) refs(doc);
     for (const v of doc.views) button(side, v.title, () => openView(v));
     const layers = html(side, "details");
     html(layers, "summary", "Layers and sections");
@@ -1144,14 +1286,19 @@ export function mount(host, initial, config = {}) {
       placeholder: "Find a component…",
       value: filter.q || "",
     });
-    for (const k of ["repo", "status", "trigger", "kind"]) {
+    for (const [k, every] of [
+      ["repo", "All repositories"],
+      ["status", "All statuses"],
+      ["trigger", "All triggers"],
+      ["kind", "All kinds"],
+    ]) {
       const values = [
         ...new Set(doc.components.map((c) => c[k]).filter(Boolean)),
       ].sort();
       if (values.length)
         select(
           side,
-          "All · " + k,
+          every,
           values.map((v) => [v, v]),
           (v) => {
             filter[k] = v;
@@ -1394,6 +1541,18 @@ export function mount(host, initial, config = {}) {
   window.addEventListener("beforeunload", warn);
   const observer = new ResizeObserver(() => draw());
   observer.observe(stage);
+  // The canvas follows the theme when Settings or the system changes it.
+  const restyle = () => {
+    skin();
+    draw();
+  };
+  const system = matchMedia("(prefers-color-scheme: dark)");
+  system.addEventListener("change", restyle);
+  const chosen = new MutationObserver(restyle);
+  chosen.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
   side.hidden = host.clientWidth < 700;
   toolbar();
   panel();
@@ -1402,6 +1561,8 @@ export function mount(host, initial, config = {}) {
   return () => {
     if (dirty) config.stash?.(doc);
     observer.disconnect();
+    chosen.disconnect();
+    system.removeEventListener("change", restyle);
     window.removeEventListener("beforeunload", warn);
     root.replaceChildren();
   };

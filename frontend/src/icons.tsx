@@ -33,6 +33,14 @@ const shapes = {
       <path d="M6 7v4a3 3 0 0 0 3 3h6a3 3 0 0 1 3 3" />
     </>
   ),
+  diagrams: (
+    <>
+      <rect x="8.5" y="3.5" width="7" height="5" rx="1" />
+      <rect x="3" y="15.5" width="7" height="5" rx="1" />
+      <rect x="14" y="15.5" width="7" height="5" rx="1" />
+      <path d="M12 8.5V12M6.5 15.5V12h11v3.5" />
+    </>
+  ),
   people: (
     <>
       <circle cx="9" cy="8" r="3.5" />

@@ -21,7 +21,7 @@ export const sections: Section[] = [
   {
     label: "Directory",
     destinations: [
-      { route: "diagrams", icon: "roadmaps", label: "Diagrams" },
+      { route: "diagrams", icon: "diagrams", label: "Diagrams" },
       { route: "repositories", icon: "work", label: "Repositories" },
       { route: "pull-requests", icon: "review", label: "Pull requests" },
       { route: "people", icon: "people", label: "People" },

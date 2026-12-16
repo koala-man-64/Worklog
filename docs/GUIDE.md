@@ -561,7 +561,7 @@ Plans broken into steps, with every saved version kept.
 
 On a roadmap or in a step’s details, choose **Create diagram**. Worklog opens a new diagram named after that roadmap or step and links it back automatically. Choose **Edit** to add cards or rename the diagram in **Map settings**. Reopen it under **Diagrams** on the roadmap’s **Status** page or in the original step’s details.
 
-Open **Directory → Diagrams** to search by title or description. Start with [Map a system and trace a dependency](#map-a-system-and-trace-a-dependency) for a three-card example.
+Open **Directory → Diagrams** to see every diagram as a card with a preview, and **Find diagrams…** to narrow them by title or description. A diagram's page names the records the whole map is linked to, beside **Linked to**, and follows your light or dark theme, as its SVG, PNG and HTML exports do. Start with [Map a system and trace a dependency](#map-a-system-and-trace-a-dependency) for a three-card example.
 
 **Explore a large map**
 
@@ -573,14 +573,14 @@ Open **Directory → Diagrams** to search by title or description. Start with [M
 
 - In **Edit**, use **+ Section** to group cards and **+ Note** to explain a decision. Shift-click cards to use **Align / distribute**. Use **Place same component again** when one service belongs in two places. Both cards share its details.
 - Pan and zoom to the area you want to revisit. Choose **+ View**, give it a title, choose **Visible layers** and **Save**. The view appears in **Explore**.
-- Copy a roadmap, step, repository or ticket address from Worklog. In **Edit**, open **Map settings** to link the whole map, or select a card to link just that component. Paste one address per line under **Worklog paths** and **Save**. The linked record now has a **Diagrams** link back to the map or card.
+- Copy a roadmap, step, repository or ticket address from Worklog. In **Edit**, open **Map settings** to link the whole map, or select a card to link just that component. Paste one address per line under **Linked Worklog records** and **Save**. The linked record now has a **Diagrams** link back to the map or card, and the diagram shows the record by its title.
 
 **Keep or recover changes**
 
 - **Undo** and **Redo** work while editing. Choose **Save** before closing the tab. If you reload with a draft, you can continue editing or choose **Discard draft** to return to the saved version.
 - If another tab or an agent saved first, export your draft as JSON before discarding it. Reopen the latest version and apply the changes you still need.
 - **History** shows who saved each revision and when. **Restore** makes an older version current by adding a revision. Earlier versions remain available.
-- On the list, choose **Duplicate** to experiment on a copy. **Archive** hides a diagram from the active list. Select **Archived**, then **Recover** to bring it back.
+- On the list or on the diagram's page, choose **Duplicate** to experiment on a copy. **Archive** hides a diagram from the active list. Select **Show archive**, then **Recover** to bring it back.
 
 **Choose an export**
 

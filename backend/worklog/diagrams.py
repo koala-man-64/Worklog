@@ -158,6 +158,8 @@ class Receipt(Model):
 
 class Record(Receipt):
     document: Document
+    # What each Worklog path in the document names, so a page shows a link by its record's title.
+    refTitles: dict[str, str] = {}
 
 
 class Version(Model):
@@ -181,11 +183,40 @@ def record(row: sqlite3.Row) -> dict:
     )
 
 
-def get(c: sqlite3.Connection, identity: str) -> dict:
+def fetch(c: sqlite3.Connection, identity: str) -> sqlite3.Row:
     row = c.execute("SELECT d.*,v.document" + JOIN + "WHERE d.id=?", (identity,)).fetchone()
     if not row:
         raise AppError(404, "not_found", "Diagram not found")
-    return record(row)
+    return row
+
+
+def get(c: sqlite3.Connection, identity: str) -> dict:
+    return record(fetch(c, identity))
+
+
+def ref_titles(c: sqlite3.Connection, doc: dict) -> dict[str, str]:
+    """The title of each record the diagram or one of its components links to."""
+    titles = {}
+    for ref in {*doc["refs"], *(r for item in doc["components"] for r in item["refs"])}:
+        kind, target, *step = ref.split("/")
+        if kind == "tickets":
+            row = c.execute("SELECT number,title FROM tickets WHERE id=?", (target,)).fetchone()
+            title = row and f"T-{row['number']} {row['title']}"
+        elif kind == "repositories":
+            row = c.execute("SELECT name FROM repositories WHERE id=?", (target,)).fetchone()
+            title = row and row["name"]
+        else:
+            table, identity = ("steps", step[0]) if step else ("roadmaps", target)
+            row = c.execute(f"SELECT title FROM {table} WHERE id=?", (identity,)).fetchone()
+            title = row and row["title"]
+        if title:
+            titles[ref] = title[:300]
+    return titles
+
+
+def read(c: sqlite3.Connection, row: sqlite3.Row) -> Record:
+    data = record(row)
+    return Record(**data, refTitles=ref_titles(c, data["document"]))
 
 
 def save(c: sqlite3.Connection, actor: dict, identity: str, verb: str, body: Write) -> dict:
@@ -283,7 +314,7 @@ def install_diagram_routes(app: FastAPI, db: Database, mutate: Callable) -> None
     def diagrams(archived: bool = False, target: str = "", q: str = "") -> list[Record]:
         return db.snapshot(
             lambda c: [
-                Record(**record(r))
+                read(c, r)
                 for r in c.execute(
                     "SELECT d.*,v.document"
                     + JOIN
@@ -295,7 +326,7 @@ def install_diagram_routes(app: FastAPI, db: Database, mutate: Callable) -> None
 
     @app.get("/api/v1/diagrams/{identity}")
     def diagram(identity: str) -> Record:
-        return db.snapshot(lambda c: Record(**get(c, identity)))
+        return db.snapshot(lambda c: read(c, fetch(c, identity)))
 
     @app.get("/api/v1/diagrams/{identity}/history")
     def versions(identity: str) -> list[Version]:

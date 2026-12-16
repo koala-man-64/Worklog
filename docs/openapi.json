@@ -33003,6 +33003,18 @@
           },
           "document": {
             "$ref": "#/components/schemas/Document"
+          },
+          "refTitles": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 10000
+            },
+            "propertyNames": {
+              "maxLength": 10000
+            },
+            "type": "object",
+            "title": "Reftitles",
+            "default": {}
           }
         },
         "additionalProperties": false,

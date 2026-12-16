@@ -1,44 +1,120 @@
+/* Diagrams: the rules only its pages use. The canvas draws itself (frontend/diagram.js), in
+   Worklog's colours, since the same module runs in an exported file with no style sheet. */
 .diagram-page {
   min-width: 0;
-  width: 100%;
 }
-.diagram-page .diagram-canvas {
-  height: calc(100dvh - 146px);
-  min-height: 520px;
-  border-radius: 12px;
-  overflow: hidden;
+/* The canvas takes what the window has left under the heading; a short or narrow window, where
+   the page scrolls instead, gives it most of the height. */
+.diagram-canvas {
+  flex: 1;
+  min-height: 430px;
+  height: 72dvh;
 }
-.diagram-actions,
-.diagram-links {
+@media (min-width: 900px) and (min-height: 560px) {
+  .diagram-canvas {
+    height: auto;
+  }
+}
+.diagram-page > .warning,
+.diagram-refs {
+  margin: 0 0 10px;
+}
+.diagram-saved {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.diagram-history {
+  flex-shrink: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.diagram-history li {
   display: flex;
-  align-items: center;
-  gap: 12px;
   flex-wrap: wrap;
-  margin: 0 0 14px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 40px;
+  padding: 4px 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
-.diagram-links a {
-  margin-right: 12px;
+.diagram-history li + li {
+  border-top: 1px solid var(--line);
 }
-.diagram-actions input:not([type="checkbox"]) {
-  width: min(230px, 100%);
+.diagram-history button {
+  min-height: 30px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+/* On a record's page: the diagrams linked to it, as one of its sections. */
+.diagram-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.diagram-links h3 {
+  margin-bottom: 8px;
 }
 .diagram-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
 }
-.diagram-grid article {
-  padding: 16px;
-  border-radius: 14px;
-  border: 1px solid #8295ae66;
+.diagram-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
   overflow-wrap: anywhere;
 }
-.diagram-thumb {
-  height: 206px;
-  overflow: hidden;
-  border-radius: 10px;
+.diagram-card p {
+  margin: 0;
 }
-.diagram-history {
-  max-height: 210px;
-  overflow: auto;
+.diagram-about {
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.diagram-thumb {
+  display: grid;
+  place-items: center;
+  height: 160px;
+  margin-bottom: 4px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  text-decoration: none;
+}
+.diagram-thumb > span:not(.muted) {
+  width: 100%;
+  height: 100%;
+}
+.diagram-thumb:hover {
+  border-color: var(--teal);
+}
+.diagram-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-top: auto;
 }
