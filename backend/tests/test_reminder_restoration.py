@@ -126,7 +126,7 @@ def test_the_upgrade_from_v51_starts_with_an_empty_table(tmp_path):
     assert (version, signature) == (migrations.SCHEMA_VERSION, sealed.current())
     assert after.pop("reminders") == []
     assert after.pop("roadmap_risks") == []
-    for table in ("diagrams", "diagram_versions", "diagram_refs"):
+    for table in ("diagrams", "diagram_versions", "diagram_refs", "repository_sections"):
         assert after.pop(table) == []
     assert after == before
     recovery.validate_database(database)

@@ -213,6 +213,7 @@ it("merges a flagged duplicate into the record that holds its remote only after 
     return json({ items: [], total: 0 });
   });
   show(<Repositories selected="repo-2" />);
+  await openTab("Operations");
   // A flagged duplicate opens the merge with the record that holds its remote chosen.
   expect(
     await screen.findByRole("combobox", { name: "Merge into" }),
@@ -259,7 +260,15 @@ it("shows a merged record read-only, naming the record that answers for it", asy
   expect(screen.getByText(/now answers for its remote/)).toBeVisible();
   expect(screen.queryByRole("button", { name: /repository$/ })).toBeNull();
   expect(screen.queryByRole("textbox", { name: "Repository name" })).toBeNull();
+  // Its article is read as it was left, and its operations keep only what it depended on.
+  expect(screen.getByText("Shared API")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^(Edit|Write) / })).toBeNull();
+  await openTab("Operations");
+  expect(
+    await screen.findByRole("heading", { name: "Dependencies" }),
+  ).toBeVisible();
   expect(screen.queryByText("Merge into another repository")).toBeNull();
+  await openTab("Article");
   // Its files went to the record that answers for it.
   expect(screen.queryByRole("heading", { name: "Files" })).toBeNull();
 });
@@ -278,6 +287,16 @@ const runbook: Attachment = {
   createdAt: "2026-11-04T10:00:00+00:00",
 };
 const repoFiles = "/api/v1/attachments?ownerType=repository&ownerId=repo-1";
+/** A repository's page opens on its article; running it and its activity are a tab away. */
+async function openTab(name: string) {
+  await userEvent.click(await screen.findByRole("tab", { name }));
+}
+/** Linked work is a fold under the article, named with how many it holds. */
+async function linkedWork() {
+  const toggle = await screen.findByRole("button", { name: "Linked work 1" });
+  await userEvent.click(toggle);
+  return toggle.closest("section")!;
+}
 /** Files is a fold on a repository's page: closed until asked for. */
 async function filesSection() {
   const heading = await screen.findByRole("heading", {
@@ -746,9 +765,7 @@ it("links work to a repository from its page and unlinks it, each on the item's 
     return json({ items: [], total: 0 });
   });
   show(<Repositories selected={repo.id} />);
-  const section = (
-    await screen.findByRole("heading", { name: "Linked work" })
-  ).closest("section")!;
+  const section = await linkedWork();
   await userEvent.click(
     await within(section).findByRole("button", { name: "Unlink Ship API" }),
   );
@@ -789,6 +806,7 @@ it("keeps an archived repository's work links removable but takes no new ones", 
     return json({ items: [], total: 0 });
   });
   show(<Repositories selected={repo.id} />);
+  await linkedWork();
   expect(
     await screen.findByRole("button", { name: "Unlink Ship API" }),
   ).toBeEnabled();
@@ -1195,6 +1213,7 @@ it("shows repository slot summary badges on the list and manages policy, base lo
   listView.unmount();
 
   show(<Repositories selected={repo.id} />);
+  await openTab("Operations");
   const section = await screen.findByRole("region", {
     name: "Checkout slots and queue",
   });
@@ -1246,4 +1265,168 @@ it("shows repository slot summary badges on the list and manages policy, base lo
       reason: "Rescued from Worklog UI",
     },
   });
+});
+
+it("opens a repository on its article: summary, sections and facts, with the rest a tab away", async () => {
+  const paths: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const path = String(input);
+    paths.push(path);
+    if (path.endsWith("/repositories/repo-1"))
+      return json({
+        ...repo,
+        tier: 2,
+        upstreamIds: ["repo-7"],
+        downstreamIds: [],
+        registeredBy: { kind: "agent", label: "Builder", agentId: "agent-1" },
+        people: [],
+        sections: [
+          {
+            section: "guardrails",
+            body: "No business logic in the **facade**.",
+            verifiedAt: "2026-12-01T15:00:00+00:00",
+          },
+        ],
+      });
+    if (path.endsWith("/repositories/repo-7"))
+      return json({ ...repo, id: "repo-7", name: "Contracts" });
+    if (path.endsWith("/repositories/repo-1/slots"))
+      return json({
+        policy: {
+          configured: true,
+          defaultBranch: "main",
+          baseCheckoutPath: "C:/src/service",
+        },
+        slots: [],
+      });
+    if (path.endsWith("/repositories/repo-1/queue"))
+      return json({
+        doing: [{ id: "s1", roadmapId: "r1", roadmapTitle: "Decomposition" }],
+        queued: [
+          { id: "s2", roadmapId: "r1", roadmapTitle: "Decomposition" },
+          { id: "s3", roadmapId: "r2", roadmapTitle: "Scanner" },
+        ],
+        blocked: [],
+      });
+    return json({ items: [], total: 0 });
+  });
+  show(<Repositories selected={repo.id} />);
+  expect(await screen.findByRole("tab", { name: "Article" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(screen.getByText("Shared API")).toBeVisible();
+  // A written section is read, with the day it was last checked; the others say what they are for.
+  const guardrails = screen
+    .getByRole("heading", { name: "Guardrails", level: 2 })
+    .closest("section")!;
+  expect(within(guardrails).getByText("facade")).toBeVisible();
+  expect(within(guardrails).getByText(/^Checked .*2026/)).toBeVisible();
+  for (const name of ["What lives here", "Build and ship", "Gotchas"])
+    expect(
+      within(
+        screen.getByRole("heading", { name, level: 2 }).closest("section")!,
+      ).getByText(/Not written yet/),
+    ).toBeVisible();
+  const facts = within(
+    screen.getByRole("complementary", { name: "Repository facts" }),
+  );
+  expect(
+    facts.getByRole("link", { name: "https://github.com/a/service" }),
+  ).toBeVisible();
+  expect(facts.getByText("2")).toBeVisible();
+  expect(await facts.findByRole("link", { name: "Contracts" })).toHaveAttribute(
+    "href",
+    "#repositories/repo-7",
+  );
+  expect(await facts.findByText("main")).toBeVisible();
+  expect(facts.getByText("C:/src/service")).toBeVisible();
+  expect(facts.getByRole("link", { name: "Builder" })).toHaveAttribute(
+    "href",
+    "#agents/agent-1",
+  );
+  // The roadmaps with open steps here, most steps first.
+  const roadmaps = within(
+    (await screen.findByRole("heading", { name: "Roadmaps 2" })).closest(
+      "section",
+    )!,
+  ).getAllByRole("listitem");
+  expect(roadmaps.map((row) => row.textContent)).toEqual([
+    "Decomposition 2 open steps",
+    "Scanner 1 open step",
+  ]);
+  // Nothing of the other tabs is read until one opens.
+  expect(paths.some((path) => path.includes("/participations"))).toBe(false);
+  expect(paths.some((path) => path.includes("/dispatch-queue"))).toBe(false);
+  expect(screen.queryByRole("heading", { name: "Execution queue" })).toBeNull();
+  await openTab("Activity");
+  await waitFor(() =>
+    expect(paths.some((path) => path.includes("/participations"))).toBe(true),
+  );
+});
+
+it("writes a section, and confirms one that is still true, on the repository's revision", async () => {
+  const writes: unknown[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const path = String(input);
+    if (init?.method === "PATCH") {
+      writes.push(JSON.parse(String(init.body)));
+      return json({ ...repo, revision: repo.revision + writes.length });
+    }
+    if (path.endsWith("/repositories/repo-1"))
+      return json({
+        ...repo,
+        people: [],
+        sections: [
+          {
+            section: "delivery",
+            body: "CI builds; main deploys.",
+            verifiedAt: "2026-12-01T15:00:00+00:00",
+          },
+        ],
+      });
+    return json({ items: [], total: 0 });
+  });
+  show(<Repositories selected={repo.id} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Build and ship is still true" }),
+  );
+  await waitFor(() =>
+    expect(writes).toEqual([
+      { revision: 1, sections: { delivery: "CI builds; main deploys." } },
+    ]),
+  );
+  // An unwritten section opens its editor only when asked.
+  expect(screen.queryByRole("textbox", { name: "Gotchas" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Write Gotchas" }));
+  const field = screen.getByRole("textbox", { name: "Gotchas" });
+  // The caret is in the field it opened, ready to type.
+  expect(field).toHaveFocus();
+  await userEvent.keyboard("Tests need a free port.");
+  await userEvent.click(
+    within(field.closest("section")!).getByRole("button", { name: "Save now" }),
+  );
+  await waitFor(() => expect(writes).toHaveLength(2));
+  expect(writes[1]).toMatchObject({
+    sections: { gotchas: "Tests need a free port." },
+  });
+});
+
+it("opens the tab its address names, and names the tab pressed in the address", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) =>
+    String(input).endsWith("/repositories/repo-1")
+      ? json({ ...repo, people: [], sections: [] })
+      : json({ items: [], total: 0 }),
+  );
+  show(<Repositories selected={repo.id} view="operations" />);
+  expect(
+    await screen.findByRole("tab", { name: "Operations" }),
+  ).toHaveAttribute("aria-selected", "true");
+  expect(
+    await screen.findByRole("heading", { name: "Execution policy" }),
+  ).toBeVisible();
+  await openTab("Activity");
+  expect(location.hash).toBe("#repositories/repo-1/activity");
+  await openTab("Article");
+  expect(location.hash).toBe("#repositories/repo-1");
 });

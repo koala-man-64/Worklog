@@ -10791,7 +10791,8 @@ export interface components {
         };
         /**
          * RepositoryDetail
-         * @description A repository as its own read returns it: with its discussion and the people tied to it.
+         * @description A repository as its own read returns it: with its discussion, the people tied to it and the
+         *     reference sections that have text, in their fixed order.
          */
         RepositoryDetail: {
             /** Id */
@@ -10832,6 +10833,8 @@ export interface components {
             slotSummary: components["schemas"]["RepositorySlotSummary"];
             /** People */
             people: components["schemas"]["RecordPerson"][];
+            /** Sections */
+            sections: components["schemas"]["RepositorySection"][];
         };
         /**
          * RepositoryEnsure
@@ -10937,6 +10940,21 @@ export interface components {
             remoteIdentity: string;
             repository: components["schemas"]["DiscussedRepository"] | null;
         };
+        /**
+         * RepositorySection
+         * @description One reference section of a repository (v55), and when its text was last saved or confirmed.
+         */
+        RepositorySection: {
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "contents" | "delivery" | "guardrails" | "gotchas";
+            /** Body */
+            body: string;
+            /** Verifiedat */
+            verifiedAt: string;
+        };
         /** RepositorySlot */
         RepositorySlot: {
             /** Slotindex */
@@ -11012,6 +11030,10 @@ export interface components {
             tier?: number | null;
             /** Upstreamids */
             upstreamIds?: string[] | null;
+            /** Sections */
+            sections?: {
+                [key: string]: string;
+            } | null;
         };
         /**
          * RequestListed

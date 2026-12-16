@@ -322,7 +322,7 @@ export default function App() {
           ) : page === "roadmaps" ? (
             <Roadmaps key={id ?? "list"} selected={id} step={sub} chat={part} />
           ) : page === "repositories" ? (
-            <Repositories key={id ?? "list"} selected={id} />
+            <Repositories key={id ?? "list"} selected={id} view={sub} />
           ) : page === "pull-requests" ? (
             <PullRequests />
           ) : page === "people" ? (

@@ -814,10 +814,20 @@ class DiscussedRepository(Repository):
     slotSummary: RepositorySlotSummary
 
 
+class RepositorySection(Answer):
+    """One reference section of a repository (v55), and when its text was last saved or confirmed."""
+
+    section: Literal["contents", "delivery", "guardrails", "gotchas"]
+    body: str
+    verifiedAt: str
+
+
 class RepositoryDetail(DiscussedRepository):
-    """A repository as its own read returns it: with its discussion and the people tied to it."""
+    """A repository as its own read returns it: with its discussion, the people tied to it and the
+    reference sections that have text, in their fixed order."""
 
     people: list[RecordPerson]
+    sections: list[RepositorySection]
 
 
 class WorkItemRecord(Answer):
