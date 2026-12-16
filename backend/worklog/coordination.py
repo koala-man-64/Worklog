@@ -97,6 +97,37 @@ def repository_record(row: Any) -> dict:
             "revision": row["revision"], "createdAt": row["created_at"], "updatedAt": row["updated_at"]}
 
 
+# A repository's reference sections, in the order its page shows them (v55).
+REPOSITORY_SECTIONS = ("contents", "delivery", "guardrails", "gotchas")
+SECTION_LIMIT = 20000
+
+
+def repository_sections(c: sqlite3.Connection, identity: str) -> list[dict]:
+    """The sections of a repository that have text, in their fixed order."""
+    rows = {row["section"]: row for row in
+            c.execute("SELECT section,body,verified_at FROM repository_sections WHERE repository_id=?", (identity,))}
+    return [{"section": key, "body": rows[key]["body"], "verifiedAt": rows[key]["verified_at"]}
+            for key in REPOSITORY_SECTIONS if key in rows]
+
+
+def _section_texts(value: Any) -> dict[str, str]:
+    if not isinstance(value, dict) or any(key not in REPOSITORY_SECTIONS for key in value):
+        raise AppError(422, "validation", "sections names " + ", ".join(REPOSITORY_SECTIONS), {"sections": "invalid"})
+    return {key: text(body, "sections." + key, limit=SECTION_LIMIT) for key, body in value.items()}
+
+
+def _write_sections(c: sqlite3.Connection, identity: str, sections: dict[str, str]) -> None:
+    """Each section named takes its text and counts as checked now; empty text removes it."""
+    stamp = now()
+    for key, body in sections.items():
+        if body.strip():
+            c.execute("INSERT INTO repository_sections(repository_id,section,body,verified_at) VALUES(?,?,?,?) "
+                      "ON CONFLICT(repository_id,section) DO UPDATE SET body=excluded.body,verified_at=excluded.verified_at",
+                      (identity, key, body, stamp))
+        else:
+            c.execute("DELETE FROM repository_sections WHERE repository_id=? AND section=?", (identity, key))
+
+
 def with_discussion(c: sqlite3.Connection, record: dict) -> dict:
     """A repository record as the API returns it, with its own discussion's id (v22), slot summary (v34),
     and direct catalog dependencies (v35). A merged one, whose discussion is tagged with the survivor now,
@@ -393,6 +424,10 @@ def repository_apply(c: sqlite3.Connection, actor: dict, action: str, p: dict) -
         description = text(values["description"], "description", limit=10000)
         wip_cap = _int_bound(values["wipCap"], "wipCap", 1, 100)
         tier = _int_bound(values["tier"], "tier", 1, 9)
+        # Only an update carries sections; a change to them is in the record's history with the rest.
+        sections = _section_texts(p["sections"]) if before and p.get("sections") else None
+        if sections and before:
+            before = {**before, "sections": repository_sections(c, before["id"])}
         key = repository_identity(url)
         old_key = before["remoteIdentity"] if before else None
         if before is None:
@@ -418,8 +453,11 @@ def repository_apply(c: sqlite3.Connection, actor: dict, action: str, p: dict) -
                 _hand_over(c, actor, identity, old_key)
             if name != before["name"]:
                 DiscussionService(None).retitle_repository_discussion(c, actor, identity, name)
+            if sections:
+                _write_sections(c, identity, sections)
     result = repository_record(_get(c, "repositories", identity))
-    event(c, actor, action, identity, before, result)
+    changed = {**result, "sections": repository_sections(c, identity)} if before and "sections" in before else result
+    event(c, actor, action, identity, before, changed)
     shown = with_discussion(c, result)
     return {**shown, "created": True} if action == "repository.create" else shown
 

@@ -6,6 +6,10 @@ from pydantic import Field, StrictInt
 
 from .models import Command, Expected, Revision
 
+# A repository's reference sections (v55): what lives in it, how it builds and ships, its standing
+# rules, and what has caught people out. Its description is the summary above them.
+RepositorySectionKey = Literal["contents", "delivery", "guardrails", "gotchas"]
+
 
 class RepositoryCreate(Command):
     name: str
@@ -23,6 +27,9 @@ class RepositoryUpdate(Expected):
     wipCap: Annotated[StrictInt, Field(ge=1, le=100)] | None = None
     tier: Annotated[StrictInt, Field(ge=1, le=9)] | None = None
     upstreamIds: list[str] | None = Field(default=None, max_length=100)
+    # Each section named takes this text and counts as checked now, changed or not; empty text
+    # removes the section. Sections left out stay as they are.
+    sections: dict[RepositorySectionKey, Annotated[str, Field(max_length=20000)]] | None = None
 
 
 class RepositoryQueueReorder(Command):

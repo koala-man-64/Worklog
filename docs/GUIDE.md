@@ -261,7 +261,7 @@ Agents can report, resolve and reopen blockers directly (with every change recor
 
 Keep phases, milestones and end-to-end readiness gates on the roadmap's "Outline" for planning, and run execution from its "Execution" view, where active leaf steps group into "Repository lanes" (one stream per repository).
 
-1. **Configure each repository stream.** Open **Repositories**, choose a repository, and under "Execution policy" set:
+1. **Configure each repository stream.** Open **Repositories**, choose a repository, open its "Operations" tab, and under "Execution policy" set:
    - "Dependency tier" (for example, Tier 1 for foundation/contracts, Tier 2 for services, Tier 3 for edge/UI)
    - "Upstream repositories" (the upstream libraries or contracts this repository consumes)
 
@@ -349,7 +349,7 @@ The map shows the connections you or an agent recorded. It cannot tell you wheth
   - An archived repository takes no new files until you recover it. You can still download, archive and recover the ones it has.
   - Agents you give a credential can read these files, as they can your other records, and propose attaching new ones.
 - **Merge duplicates.**
-  - On the duplicate's page, find the record to keep under "Merge into another repository", and press "Confirm merge".
+  - On the duplicate's page, open "Operations", find the record to keep under "Merge into another repository", and press "Confirm merge".
   - Its work and chat links, people, tickets, files and agent reports move to the record you keep. The duplicate is archived as "Merged into" that record.
   - Merging can't be undone.
 
@@ -597,13 +597,18 @@ The repositories you and your agents work in.
   - Rows note "Registered by", "unreviewed", "Same remote as" or "Merged into", with "Confirm" and "Edit" for agent registrations.
   - At the bottom, "Open agent runs" and "Reported activity across repositories".
 - **A repository's page:**
-  - The name and the remote URL, with "Reminders", "Edit details" to open the "Repository name" and "Remote URL" fields, the "Description" shown rendered with "Edit", plus "Archive repository" or "Recover repository".
-  - "Merge into another repository" and "Linked work" ("Link work item").
-  - "Checkout slots & queue" has checkout-slot settings and the repository's WIP cap. Each has its own save button.
-  - "Execution policy" (dependency tier and upstream repository dependencies) and "Execution queue" (the repository's active, queued and blocked roadmap steps, reorderable in priority order).
-  - "People" ("Tie person"): who is tied to it, with their role. It is folded to one line with its count until you press it.
-  - "Files" ("Attach a file"), with archived files under "Archived supporting records". It is folded too.
-  - "Participants" and "Recent updates": who works there, on which branch, checkout or worktree, and what they reported.
+  - The name, with "Reminders", "Edit details" to open the "Repository name" and "Remote URL" fields, plus "Archive repository" or "Recover repository". Under it are three tabs.
+  - **"Article"**, which the page opens on, is the reference for the repository:
+    - The "Description" is its summary, shown rendered with "Edit".
+    - Four sections follow: "What lives here", "Build and ship", "Guardrails" and "Gotchas". One nobody has written says "Not written yet" and what belongs in it; "Write" opens its field. A written one shows the day it was last "Checked": saving its text sets that day, and "Still true" sets it without changing the text. Clearing a section's text removes it.
+    - Beside the text, a box lists what Worklog holds about the repository: its remote, tier, what it depends on and what requires it, its default branch and base checkout, its checkout slots and WIP cap, and who registered it.
+    - "Roadmaps" lists the roadmaps with open steps in the repository, most steps first.
+    - "Linked work" ("Link work item"), "People" ("Tie person") and "Files" ("Attach a file", with archived files under "Archived supporting records") are each folded to one line, with a count where the page knows it, until you press it.
+  - **"Operations"** runs the repository:
+    - "Checkout slots & queue" has checkout-slot settings and the repository's WIP cap. Each has its own save button.
+    - "Execution policy" (dependency tier and upstream repository dependencies), the repository's dependencies and "Merge into another repository".
+    - "Execution queue": the repository's active, queued and blocked roadmap steps, reorderable in priority order.
+  - **"Activity"** has "Participants" and "Recent updates": who works there, on which branch, checkout or worktree, and what they reported.
 - **Reports are advisory.** They reserve nothing, and show "Stale report" after two hours without news.
 
 ### Pull requests

@@ -115,6 +115,7 @@ test("a phase blocker holds ready work until resolved from Step details", async 
   ).toHaveAttribute("href", `#roadmaps/${plan.id}/${held}`);
 
   await page.goto(`/#repositories/${repo.id}`);
+  await page.getByRole("tab", { name: "Operations", exact: true }).click();
   const reason = page.getByRole("link", {
     name: "1 open blocker",
     exact: true,

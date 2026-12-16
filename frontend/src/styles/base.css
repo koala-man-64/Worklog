@@ -913,9 +913,102 @@ button.rank:hover {
   color: inherit;
   font-weight: 500;
 }
-/* A repository's remote under its name: a long address wraps rather than widen the page. */
-.repository-remote {
+/* A repository's article: its text takes the room and its facts sit beside it, or under it in
+   a narrow window. */
+.repository-tabs {
+  container-type: inline-size;
+}
+.repository-article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  gap: 8px 32px;
+  align-items: start;
+}
+@container (max-width: 760px) {
+  .repository-article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.repository-article-text > .draft:first-child {
+  margin-top: 0;
+}
+.repository-section {
+  margin-top: 26px;
+}
+.repository-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+}
+.repository-section-head h2 {
+  margin: 0;
+}
+.repository-section-head span {
+  font-size: 12px;
+}
+.repository-section-head .quiet {
+  font-size: 12px;
+}
+/* The heading above names the section; the field's own name stays for assistive technology. */
+.repository-section .field-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.repository-section .draft {
+  margin: 8px 0 0;
+}
+/* A section's "Edit" keeps to the corner of its text instead of taking a line above it. */
+.repository-section .field-heading {
+  float: right;
+  margin: 0 0 4px 12px;
+}
+.repository-section .draft::after {
+  content: "";
+  display: block;
+  clear: both;
+}
+.repository-facts {
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  padding: 4px 14px;
+}
+.repository-facts dl {
+  margin: 0;
+}
+.repository-facts dl > div {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.repository-facts dl > div:last-child {
+  border-bottom: 0;
+}
+.repository-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+/* A long address or path wraps rather than widen the box. */
+.repository-facts dd {
+  margin: 2px 0 0;
   overflow-wrap: anywhere;
+}
+.repository-roadmaps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.repository-roadmaps li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
 }
 .item-title {
   font-size: 16px;

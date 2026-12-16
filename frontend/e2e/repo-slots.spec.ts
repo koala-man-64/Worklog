@@ -12,6 +12,8 @@ test("sets and inherits the WIP cap alongside checkout-slot settings", async ({
     .getByRole("textbox", { name: "Find repositories", exact: true })
     .fill(repoName);
   await page.getByRole("link", { name: repoName, exact: true }).click();
+  // The page opens on the repository's article; running it is a tab away.
+  await page.getByRole("tab", { name: "Operations", exact: true }).click();
 
   const slots = page.getByRole("region", { name: "Checkout slots and queue" });
   const wipCap = slots.getByRole("spinbutton", {
@@ -134,6 +136,7 @@ test("sets a repository's checkout slot count from its row in the list", async (
 
   // The repository's own page reads the same policy.
   await row.getByRole("link", { name: repoName, exact: true }).click();
+  await page.getByRole("tab", { name: "Operations", exact: true }).click();
   await expect(
     page.getByRole("spinbutton", { name: "Max active slots", exact: true }),
   ).toHaveValue("0");
@@ -221,6 +224,7 @@ test("repository checkout slots enforce cap, show queue, and promote on force re
 
   // Open repository detail: see both active slots, queued waiter, and force-release Slot 1.
   await row.getByRole("link", { name: repoName, exact: true }).click();
+  await page.getByRole("tab", { name: "Operations", exact: true }).click();
   const slotsSection = page.getByRole("region", {
     name: "Checkout slots and queue",
   });

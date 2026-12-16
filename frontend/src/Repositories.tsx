@@ -15,6 +15,8 @@ import { Empty, ErrorMessage } from "./ui/Messages";
 import { statusLabel } from "./ui/Status";
 import { Pager } from "./ui/Pager";
 import { Coordination, OpenRuns } from "./Coordination";
+import { RepositoryArticle } from "./RepositoryArticle";
+import { Tabs } from "./ui/Tabs";
 import { LinkPicker } from "./LinkPicker";
 import { RepositoryName, RepositoryPicker } from "./RepositoryControls";
 import {
@@ -32,9 +34,16 @@ import type {
   RepositoryRegistration,
 } from "./apiTypes";
 
-export function Repositories({ selected }: { selected?: string }) {
+export function Repositories({
+  selected,
+  view,
+}: {
+  selected?: string;
+  /** The tab of a repository's page its address names: "operations" or "activity". */
+  view?: string;
+}) {
   return selected ? (
-    <RepositoryDetail key={selected} id={selected} />
+    <RepositoryDetail key={selected} id={selected} view={view} />
   ) : (
     <RepositoryList />
   );
@@ -368,10 +377,19 @@ function MergeConfirm({
 }
 // A link lives on the work item, so linking from here replaces the item's own set under
 // the revision it was read at: a change made elsewhere meanwhile is refused, not lost.
-function LinkedWork({ repo }: { repo: Repository }) {
+const linkedWorkPath = (id: string, offset: number) =>
+  `/work-items?repositoryId=${encodeURIComponent(id)}&limit=50&offset=${offset}`;
+function LinkedWork({
+  repo,
+  heading = true,
+}: {
+  repo: Repository;
+  /** False inside a fold, which names the section. */
+  heading?: boolean;
+}) {
   const [offset, setOffset] = useState(0);
   const work = useData<Answer<"/api/v1/work-items">>(
-    `/work-items?repositoryId=${encodeURIComponent(repo.id)}&limit=50&offset=${offset}`,
+    linkedWorkPath(repo.id, offset),
   );
   const action = useWrites();
   const relink = (item: Item, repositoryIds: string[]) =>
@@ -380,7 +398,7 @@ function LinkedWork({ repo }: { repo: Repository }) {
     );
   return (
     <section>
-      <h2>Linked work</h2>
+      {heading && <h2>Linked work</h2>}
       <ErrorMessage error={work.error || action.error} />
       {work.isPending ? (
         <p>Loading linked work…</p>
@@ -482,12 +500,19 @@ function RepositoryFiles({
     </section>
   );
 }
-function RepositoryDetail({ id }: { id: string }) {
+function RepositoryDetail({ id, view }: { id: string; view?: string }) {
   const query = useData<RepositoryDetail>("/repositories/" + id);
   const action = useWrites();
-  // The heading shows the name and the line under it the remote; "Edit details" opens their fields.
+  // The heading shows the name and the facts beside the article the remote; "Edit details" opens
+  // their fields.
   const [editing, setEditing] = useState(false);
-  const folds = useCollapsed(contextStorageKey("record-open", "repository"));
+  // The tab showing follows the address when it changes, and a press at once.
+  const [tab, setTab] = useState(view);
+  const [named, setNamed] = useState(view);
+  if (view !== named) {
+    setNamed(view);
+    setTab(view);
+  }
   const repo = query.data;
   if (!repo)
     return (
@@ -542,50 +567,87 @@ function RepositoryDetail({ id }: { id: string }) {
             </p>
           )}
           {repo.duplicateOf && <SameRemote id={repo.duplicateOf} />}
-          <Registrant repo={repo} />
+          {/* Who registered a reviewed record is among its facts. */}
+          {!repo.reviewed && <Registrant repo={repo} />}
           <ErrorMessage error={action.error} />
-          {!editing && !!repo.url && (
-            <p className="muted repository-remote">{repo.url}</p>
-          )}
           {(
             [
-              ["name", "Repository name", false],
-              ["url", "Remote URL", false],
-              ["description", "Description", true],
+              ["name", "Repository name"],
+              ["url", "Remote URL"],
             ] as const
           )
             .filter(
-              ([field, , multiline]) =>
-                multiline ||
-                editing ||
-                hasUnsavedDraft(`repository-${field}-${id}`),
+              ([field]) =>
+                editing || hasUnsavedDraft(`repository-${field}-${id}`),
             )
-            .map(([field, label, multiline]) => (
-            <DraftField
-              key={field}
-              readFirst={multiline}
-              draftKey={`repository-${field}-${id}`}
-              label={label}
-              initial={repo[field]}
-              revision={repo.revision}
-              multiline={multiline}
-              maxLength={
-                field === "name" ? 200 : field === "url" ? 2000 : 10000
-              }
-              save={(value, revision) =>
-                commands.updateRepository(id, { revision, [field]: value })
-              }
-            />
-          ))}
-          <MergeInto source={repo} />
+            .map(([field, label]) => (
+              <DraftField
+                key={field}
+                draftKey={`repository-${field}-${id}`}
+                label={label}
+                initial={repo[field]}
+                revision={repo.revision}
+                multiline={false}
+                maxLength={field === "name" ? 200 : 2000}
+                save={(value, revision) =>
+                  commands.updateRepository(id, { revision, [field]: value })
+                }
+              />
+            ))}
         </>
       )}
-      <LinkedWork repo={repo} />
-      <DependenciesPanel
-        target={{ type: "repository", id: repo.id }}
-        disabled={repo.archived || !!repo.mergedInto}
+      {/* The article is what the page is for; running the repository and what agents report in
+          it are a tab away, and read their data only once opened. The address names the tab, so
+          a reload or a link lands on it. */}
+      <Tabs
+        label="Repository views"
+        className="repository-tabs"
+        selected={tab}
+        onSelect={(next) => {
+          setTab(next);
+          location.hash =
+            "repositories/" + id + (next === "article" ? "" : "/" + next);
+        }}
+        tabs={[
+          {
+            id: "article",
+            label: "Article",
+            panel: () => <RepositoryReference repo={repo} />,
+          },
+          {
+            id: "operations",
+            label: "Operations",
+            panel: () => <RepositoryOperations repo={repo} />,
+          },
+          {
+            id: "activity",
+            label: "Activity",
+            panel: () => <Coordination repositoryId={id} />,
+          },
+        ]}
       />
-      {!repo.mergedInto && <RepositoryExecution repo={repo} />}
+    </>
+  );
+}
+
+// The article, then what Worklog holds beside it: the work, people, files and diagrams tied to
+// the repository.
+function RepositoryReference({ repo }: { repo: RepositoryDetail }) {
+  const folds = useCollapsed(contextStorageKey("record-open", "repository"));
+  // The first page of linked work, which the fold's own list reads too: its total is the count.
+  const work = useData<Answer<"/api/v1/work-items">>(linkedWorkPath(repo.id, 0));
+  return (
+    <>
+      <RepositoryArticle repo={repo} />
+      <Fold
+        id="work"
+        label="Linked work"
+        count={work.data?.total}
+        folds={folds}
+        level={2}
+      >
+        <LinkedWork repo={repo} heading={false} />
+      </Fold>
       {/* A merge moves every tie and file to the record that answers for this one. An archived
           record keeps its ties, and their roles, but takes no new one until it is recovered. */}
       {!repo.mergedInto && (
@@ -613,16 +675,25 @@ function RepositoryDetail({ id }: { id: string }) {
       {!repo.mergedInto && (
         <DiagramLinks target={`repositories/${repo.id}`} />
       )}
-      <Coordination repositoryId={id} />
     </>
   );
 }
 
-function RepositoryExecution({ repo }: { repo: RepositoryDetail }) {
+// Running the repository: its checkout slots and policy, what it depends on, and its queue,
+// which is the long part and so comes last.
+function RepositoryOperations({ repo }: { repo: RepositoryDetail }) {
   const { data: queue, error } = useData<RepositoryQueue>(
     `/repositories/${repo.id}/queue`,
     30_000,
+    { enabled: !repo.mergedInto },
   );
+  const dependencies = (
+    <DependenciesPanel
+      target={{ type: "repository", id: repo.id }}
+      disabled={repo.archived || !!repo.mergedInto}
+    />
+  );
+  if (repo.mergedInto) return dependencies;
   return (
     <>
       <RepositorySlotsSection
@@ -633,6 +704,8 @@ function RepositoryExecution({ repo }: { repo: RepositoryDetail }) {
         wipError={error}
       />
       <RepositoryExecutionPolicy repo={repo} />
+      {dependencies}
+      <MergeInto source={repo} />
       <RepositoryQueueSection repo={repo} queue={queue} />
     </>
   );
