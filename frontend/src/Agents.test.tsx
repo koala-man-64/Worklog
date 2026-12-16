@@ -273,7 +273,6 @@ const page = <T,>(items: T[]) => ({
 const inactive = {
   days: 7,
   activeCount: 1,
-  activeLimit: 200,
   items: [{ id: "eligible", agentId: "agent-1", label: "Builder" }],
 };
 /**

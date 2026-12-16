@@ -54,7 +54,7 @@ const catalog: AvatarCatalog = {
 };
 
 const emptyCleanup = () =>
-  Response.json({ days: 7, activeCount: 0, activeLimit: 200, items: [] });
+  Response.json({ days: 7, activeCount: 0, items: [] });
 
 beforeEach(() => {
   vi.restoreAllMocks();
@@ -520,7 +520,6 @@ it("confirms the previewed inactive credentials and reports what was revoked", a
       return Response.json({
         days: 7,
         activeCount: posted.length ? 1 : 2,
-        activeLimit: 200,
         items: posted.length ? [] : [first, second],
       });
     }
@@ -550,7 +549,7 @@ it("confirms the previewed inactive credentials and reports what was revoked", a
   const result = await screen.findByText(/Revoked 1 of 2 selected credentials/);
   expect(result).toHaveAttribute("role", "status");
   expect(result).toHaveTextContent(
-    "Cleanup left 1 of 200 self-registration slots in use. Some selected credentials were no longer eligible.",
+    "Active self-registered credentials now: 1. Some selected credentials were no longer eligible.",
   );
   expect(posted).toEqual([{ days: 7, credentialIds: [first.id, second.id] }]);
 });

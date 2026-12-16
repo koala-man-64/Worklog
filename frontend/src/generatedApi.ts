@@ -7654,8 +7654,6 @@ export interface components {
             days: number;
             /** Activecount */
             activeCount: number;
-            /** Activelimit */
-            activeLimit: number;
             /** Items */
             items: components["schemas"]["InactiveCredential"][];
         };

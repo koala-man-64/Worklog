@@ -87,7 +87,6 @@ from .recovery import (
     write_export,
 )
 from .registration import (
-    ACTIVE_LIMIT,
     INACTIVE_DAYS,
     MAX_INACTIVE_DAYS,
     InactiveRevocation,
@@ -1111,7 +1110,7 @@ def create_app(data_dir: str | Path | None = None, *, testing: bool = False,
     @app.get("/api/v1/credentials/inactive", dependencies=[Depends(person_only)], response_model=out.InactiveCredentials)
     def credential_inactive(days: int = Query(INACTIVE_DAYS, ge=1, le=MAX_INACTIVE_DAYS)) -> dict:
         return db.snapshot(lambda c: {
-            "days": days, "activeCount": active_registered_count(c), "activeLimit": ACTIVE_LIMIT,
+            "days": days, "activeCount": active_registered_count(c),
             "items": inactive_credentials(c, days),
         })
 
