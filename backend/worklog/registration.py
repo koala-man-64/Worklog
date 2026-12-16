@@ -127,11 +127,13 @@ def active_registered_count(c: sqlite3.Connection) -> int:
     return c.execute(f"SELECT count(*) FROM ({_ACTIVE_REGISTERED})").fetchone()[0]
 
 
-def inactive_credentials(c: sqlite3.Connection, days: int) -> list[dict]:
+def inactive_credentials(c: sqlite3.Connection, days: int, *, automatic: bool = False) -> list[dict]:
     """Active self-registrations without recent activity or work to protect.
 
     Activity follows the identity across credentials, but a replacement token issued in
     Settings is protected in its own right, just as it is excluded from the registration cap.
+    Only a person reviewing the list may close a stale run. Automation also gives a run
+    that just ended the full inactivity window.
     """
     cutoff = (datetime.fromisoformat(now()) - timedelta(days=days)).isoformat()
     rows = c.execute(f"""
@@ -140,7 +142,9 @@ def inactive_credentials(c: sqlite3.Connection, days: int) -> list[dict]:
             JOIN credentials cr ON cr.id=cc.credential_id
             WHERE julianday(cr.created_at)>julianday(:cutoff)
             UNION
-            SELECT agent_id FROM agent_runs WHERE julianday(created_at)>julianday(:cutoff)
+            SELECT agent_id FROM agent_runs
+            WHERE julianday(created_at)>julianday(:cutoff)
+               OR (:automatic AND (ended_at IS NULL OR julianday(ended_at)>julianday(:cutoff)))
             UNION
             SELECT r.agent_id FROM participations p JOIN agent_runs r ON r.id=p.run_id
             WHERE julianday(p.last_seen_at)>julianday(:cutoff)
@@ -174,9 +178,15 @@ def inactive_credentials(c: sqlite3.Connection, days: int) -> list[dict]:
         SELECT * FROM ({_ACTIVE_REGISTERED}) candidate
         WHERE NOT EXISTS (SELECT 1 FROM protected WHERE agent_id=candidate.agentId)
         ORDER BY label COLLATE NOCASE,id
-    """, {"cutoff": cutoff}).fetchall()
+    """, {"cutoff": cutoff, "automatic": automatic}).fetchall()
     descendants = active_registrations(c, (row["agentId"] for row in rows))
     return [dict(row) for row in rows if not descendants[row["agentId"]]]
+
+
+def _revoke_inactive_credential(c: sqlite3.Connection, actor: dict, credential_id: str, reason: str) -> None:
+    c.execute("UPDATE credentials SET revoked=1 WHERE id=?", (credential_id,))
+    close_credential_runs(c, actor, credential_id)
+    event(c, actor, "credential.revoke", credential_id, None, {"revoked": True, "reason": reason})
 
 
 def revoke_inactive(c: sqlite3.Connection, actor: dict, days: int, confirmed_ids: list[str]) -> dict:
@@ -184,11 +194,17 @@ def revoke_inactive(c: sqlite3.Connection, actor: dict, days: int, confirmed_ids
     confirmed = set(confirmed_ids)
     revoked = [row for row in inactive_credentials(c, days) if row["id"] in confirmed]
     for row in revoked:
-        credential_id = row["id"]
-        c.execute("UPDATE credentials SET revoked=1 WHERE id=?", (credential_id,))
-        close_credential_runs(c, actor, credential_id)
-        event(c, actor, "credential.revoke", credential_id, None, {"revoked": True, "reason": "inactive_cleanup"})
+        _revoke_inactive_credential(c, actor, row["id"], "inactive_cleanup")
     return {"revoked": revoked, "activeCount": active_registered_count(c)}
+
+
+def _retire_inactive(c: sqlite3.Connection, sponsor_id: str) -> None:
+    """Check eligibility under the registration write lock, before enforcing the active cap."""
+    system = {"id": "worklog", "label": "Worklog", "kind": "system"}
+    for row in inactive_credentials(c, INACTIVE_DAYS, automatic=True):
+        # The registering identity is active now, even before its new child exists.
+        if row["agentId"] != sponsor_id:
+            _revoke_inactive_credential(c, system, row["id"], "automatic_inactive_cleanup")
 
 
 def revoke_registered(c: sqlite3.Connection, actor: dict, credential_id: str) -> int:
@@ -270,6 +286,7 @@ def register(c: sqlite3.Connection, actor: dict, p: dict) -> dict:
     label = text(p["label"], "label", required=True, limit=200)
     if label.casefold() == "you":
         raise AppError(422, "validation", "Choose another label; You names the person in discussions", {"label": "invalid"})
+    _retire_inactive(c, sponsor["id"])
     if active_registered_count(c) >= ACTIVE_LIMIT:
         raise AppError(429, "agent_limit", f"{ACTIVE_LIMIT} registered agents are already active; retire or revoke unused ones first")
     if _added_today(c) >= DAILY_LIMIT:
