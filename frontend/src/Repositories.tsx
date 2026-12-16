@@ -19,11 +19,9 @@ import { RepositoryArticle } from "./RepositoryArticle";
 import { Tabs } from "./ui/Tabs";
 import { LinkPicker } from "./LinkPicker";
 import { RepositoryName, RepositoryPicker } from "./RepositoryControls";
-import {
-  RepositorySlotsSection,
-  SlotCountControl,
-  SlotSummaryPills,
-} from "./RepositorySlots";
+import { RepositorySlotsSection, SlotSummaryPills } from "./RepositorySlots";
+import { repositoryGroups } from "./repositoryGroups";
+import { excerpt } from "./ui/excerpt";
 import { workClassLabel } from "./RoadmapExecution";
 import type {
   Answer,
@@ -59,7 +57,7 @@ function RepositoryList() {
   const [existing, setExisting] = useState<Repository | null>(null);
   const action = useWrites();
   const list = useData<Answer<"/api/v1/repositories">>(
-    `/repositories?archived=${archived}&limit=50&offset=${offset}&q=${encodeURIComponent(q)}`,
+    `/repositories?archived=${archived}&limit=200&offset=${offset}&q=${encodeURIComponent(q)}`,
   );
   return (
     <>
@@ -148,66 +146,71 @@ function RepositoryList() {
             : "No repositories registered. Add one to connect work and reported activity."}
         </Empty>
       ) : null}
-      <div className="work-list">
-        {(list.data?.items ?? []).map((repo) => (
-          <article className="work-row" key={repo.id}>
-            <div>
-              <a className="item-title" href={"#repositories/" + repo.id}>
-                {repo.name}
-              </a>
-              {!repo.mergedInto && (
-                <>
-                  <SlotSummaryPills summary={repo.slotSummary} />
-                  {(repo.tier != null || repo.wipCap != null) && (
-                    <span className="exec-pills">
+      {/* An index: repositories under where their remote lives, foundations first. Each row says
+          what the repository is; running it is on its own page. */}
+      {repositoryGroups(list.data?.items ?? []).map((group) => (
+        <section
+          className="repository-group"
+          key={group.key}
+          aria-labelledby={"repository-group-" + group.key}
+        >
+          <h2 id={"repository-group-" + group.key}>
+            {group.label}{" "}
+            <span className="count">{group.repositories.length}</span>
+          </h2>
+          <div className="work-list">
+            {group.repositories.map((repo) => (
+              <article className="work-row repository-row" key={repo.id}>
+                <div>
+                  <a className="item-title" href={"#repositories/" + repo.id}>
+                    {repo.name}
+                  </a>
+                  {!repo.mergedInto && (
+                    <>
                       {repo.tier != null && (
-                        <span className="exec-pill">Tier {repo.tier}</span>
+                        <span className="exec-pills">
+                          <span className="exec-pill">Tier {repo.tier}</span>
+                        </span>
                       )}
-                      {repo.wipCap != null && (
-                        <span className="exec-pill">WIP cap {repo.wipCap}</span>
-                      )}
-                    </span>
+                      <SlotSummaryPills summary={repo.slotSummary} />
+                    </>
                   )}
-                </>
-              )}
-              <small>{repo.url || "No remote URL"}</small>
-              {repo.mergedInto ? (
-                <MergedInto id={repo.mergedInto} />
-              ) : (
-                repo.duplicateOf && <SameRemote id={repo.duplicateOf} />
-              )}
-              <Registrant repo={repo} edit />
-              <p>{repo.description}</p>
-            </div>
-            {!repo.mergedInto && !repo.archived && repo.slotSummary && (
-              <SlotCountControl
-                key={`${repo.id}:${repo.slotSummary.revision}`}
-                repo={repo}
-                summary={repo.slotSummary}
-              />
-            )}
-            {/* Archive is on the repository's own page, as it is for work and roadmaps; the
-                archive keeps Recover on each row. */}
-            {!repo.mergedInto && repo.archived && (
-              <button
-                disabled={action.isPending}
-                onClick={() =>
-                  action.mutate(() =>
-                    commands.setRepositoryArchived(repo.id, false, {
-                      revision: repo.revision,
-                    }),
-                  )
-                }
-              >
-                Recover
-              </button>
-            )}
-          </article>
-        ))}
-      </div>
+                  {repo.mergedInto ? (
+                    <MergedInto id={repo.mergedInto} />
+                  ) : (
+                    repo.duplicateOf && <SameRemote id={repo.duplicateOf} />
+                  )}
+                  {/* Who registered a reviewed record is on its page. */}
+                  {!repo.reviewed && <Registrant repo={repo} edit />}
+                  <p className={repo.description ? undefined : "muted"}>
+                    {excerpt(repo.description, 220) || "No description yet."}
+                  </p>
+                </div>
+                {/* Archive is on the repository's own page, as it is for work and roadmaps; the
+                    archive keeps Recover on each row. */}
+                {!repo.mergedInto && repo.archived && (
+                  <button
+                    disabled={action.isPending}
+                    onClick={() =>
+                      action.mutate(() =>
+                        commands.setRepositoryArchived(repo.id, false, {
+                          revision: repo.revision,
+                        }),
+                      )
+                    }
+                  >
+                    Recover
+                  </button>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      ))}
       <Pager
         offset={offset}
         total={list.data?.total ?? 0}
+        limit={200}
         onChange={setOffset}
         label="repositories"
       />

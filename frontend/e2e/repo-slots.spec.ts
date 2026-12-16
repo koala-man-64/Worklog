@@ -77,7 +77,7 @@ test("sets and inherits the WIP cap alongside checkout-slot settings", async ({
   await expect(slots).toContainText("Effective WIP cap 0");
 });
 
-test("sets a repository's checkout slot count from its row in the list", async ({
+test("lists a repository in the index under where its remote lives, and sets its slots on its page", async ({
   page,
   baseURL,
 }) => {
@@ -107,39 +107,22 @@ test("sets a repository's checkout slot count from its row in the list", async (
   await page
     .getByRole("textbox", { name: "Find repositories", exact: true })
     .fill(repoName);
-  const row = page.locator("article").filter({
+  const group = page.getByRole("region", {
+    name: "github.com/example",
+  });
+  const row = group.locator("article").filter({
     has: page.getByRole("link", { name: repoName, exact: true }),
   });
   await expect(row).toContainText("Slots 0/2");
-  const slots = row.getByRole("spinbutton", {
-    name: `Checkout slots for ${repoName}`,
-    exact: true,
-  });
-  const set = row.getByRole("button", {
-    name: `Set checkout slots for ${repoName}`,
-    exact: true,
-  });
-  await expect(slots).toHaveValue("2");
-  await expect(set).toBeDisabled();
-  await slots.fill("33");
-  await expect(set).toBeDisabled();
+  await expect(row).toContainText("No description yet.");
+  // The index sets nothing: the count is on the repository's own page.
+  await expect(group.getByRole("spinbutton")).toHaveCount(0);
 
-  await slots.fill("4");
-  await set.click();
-  await expect(row).toContainText("Slots 0/4");
-  await expect(set).toBeDisabled();
-
-  // 0 freezes the repository; Enter sets it too.
-  await slots.fill("0");
-  await slots.press("Enter");
-  await expect(row).toContainText("Frozen (0/0)");
-
-  // The repository's own page reads the same policy.
   await row.getByRole("link", { name: repoName, exact: true }).click();
   await page.getByRole("tab", { name: "Operations", exact: true }).click();
   await expect(
     page.getByRole("spinbutton", { name: "Max active slots", exact: true }),
-  ).toHaveValue("0");
+  ).toHaveValue("2");
 });
 
 test("repository checkout slots enforce cap, show queue, and promote on force release", async ({

@@ -939,8 +939,8 @@ it("shows immutable update context names and paths instead of the repository's c
   expect(screen.getByText("old-branch")).toBeVisible();
 });
 
-it("sets a repository's checkout slot count from its list row, with the revision its summary carries", async () => {
-  let summary = {
+it("lists repositories as an index: grouped by where their remote lives, foundations first, each with a line on what it is", async () => {
+  const summary = {
     maxActiveLeases: 2,
     activeCount: 1,
     queuedCount: 0,
@@ -948,107 +948,71 @@ it("sets a repository's checkout slot count from its list row, with the revision
     rescuedCount: 0,
     baseReadonly: false,
     configured: true,
-    revision: 3,
+    revision: 1,
   };
-  const archivedRepo = {
+  const entry = (id: string, name: string, url: string, more = {}) => ({
     ...repo,
-    id: "repo-2",
-    name: "Old service",
-    archived: true,
+    id,
+    name,
+    url,
+    remoteIdentity: url
+      .replace(/^https:\/\//, "")
+      .replace(/\.git$/, "")
+      .toLowerCase(),
     slotSummary: summary,
-  };
-  const writes: { path: string; method: string; body: unknown }[] = [];
-  let refuse = false;
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-    const path = String(input);
-    const method = init?.method ?? "GET";
-    if (method !== "GET") {
-      const body = JSON.parse(String(init?.body));
-      writes.push({ path, method, body });
-      if (refuse)
-        return json(
-          {
-            error: {
-              code: "conflict",
-              message: "This record changed. Reload and review your draft.",
-            },
-          },
-          409,
-        );
-      summary = {
-        ...summary,
-        maxActiveLeases: body.maxActiveLeases,
-        revision: summary.revision + 1,
-      };
-      return json({});
-    }
-    if (path.includes("/repositories?"))
-      return json({
-        items: [{ ...repo, slotSummary: summary }, archivedRepo],
-        total: 2,
-      });
-    return json({ items: [], total: 0 });
+    ...more,
   });
-
-  show(<Repositories />);
-  const slots = await screen.findByRole("spinbutton", {
-    name: "Checkout slots for Service",
-  });
-  const set = screen.getByRole("button", {
-    name: "Set checkout slots for Service",
-  });
-  // An archived repository takes no checkouts, so its row has no control.
-  expect(
-    screen.queryByRole("spinbutton", {
-      name: "Checkout slots for Old service",
+  const azure = "https://dev.azure.com/acme/AdaptiveAllocation/_git/";
+  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    json({
+      items: [
+        entry("r1", "helper", "https://github.com/Koala/helper.git", {
+          description: "",
+          registeredBy: { kind: "agent", label: "Builder", agentId: "a1" },
+          reviewed: false,
+        }),
+        entry("r2", "ui", azure + "ui", { tier: 4 }),
+        entry("r3", "contracts", azure + "contracts", {
+          tier: 1,
+          description:
+            "Shared **contracts** for the family.\n\nSecond paragraph.",
+        }),
+        entry("r4", "scratch", azure + "scratch"),
+        { ...entry("r5", "notes", ""), remoteIdentity: "" },
+      ],
+      total: 5,
     }),
-  ).not.toBeInTheDocument();
-  expect(slots).toHaveValue(2);
-  expect(set).toBeDisabled();
-
-  await userEvent.clear(slots);
-  expect(set).toBeDisabled();
-  await userEvent.type(slots, "33");
-  expect(set).toBeDisabled();
-  await userEvent.clear(slots);
-  await userEvent.type(slots, "4{Enter}");
-  await waitFor(() =>
-    expect(writes).toEqual([
-      {
-        path: "/api/v1/repositories/repo-1/slot-policy",
-        method: "PATCH",
-        body: { revision: 3, maxActiveLeases: 4 },
-      },
-    ]),
   );
-  // The refreshed row carries the new count and revision; its draft follows them.
-  await waitFor(() =>
-    expect(
-      screen.getByRole("spinbutton", { name: "Checkout slots for Service" }),
-    ).toHaveValue(4),
-  );
+  show(<Repositories />);
+  const groups = await screen.findAllByRole("region");
   expect(
-    screen.getByRole("button", { name: "Set checkout slots for Service" }),
-  ).toBeDisabled();
-
-  // Freezing is a count of 0; a row read before another change is refused, not overwritten.
-  refuse = true;
-  const refreshed = screen.getByRole("spinbutton", {
-    name: "Checkout slots for Service",
-  });
-  await userEvent.clear(refreshed);
-  await userEvent.type(refreshed, "0");
-  await userEvent.click(
-    screen.getByRole("button", { name: "Set checkout slots for Service" }),
-  );
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "This record changed. Reload and review your draft.",
-  );
-  expect(writes.at(-1)).toEqual({
-    path: "/api/v1/repositories/repo-1/slot-policy",
-    method: "PATCH",
-    body: { revision: 4, maxActiveLeases: 0 },
-  });
+    groups.map((group) => within(group).getByRole("heading").textContent),
+  ).toEqual([
+    "dev.azure.com/acme/AdaptiveAllocation 3",
+    "github.com/Koala 1",
+    "No remote 1",
+  ]);
+  // By tier, then the untiered ones.
+  expect(
+    within(groups[0])
+      .getAllByRole("article")
+      .map((row) => within(row).getAllByRole("link")[0].textContent),
+  ).toEqual(["contracts", "ui", "scratch"]);
+  const contracts = within(groups[0]).getAllByRole("article")[0];
+  expect(within(contracts).getByText("Tier 1")).toBeVisible();
+  expect(within(contracts).getByText("Slots 1/2")).toBeVisible();
+  // The description reads as plain text, on one line.
+  expect(
+    within(contracts).getByText(
+      "Shared contracts for the family. Second paragraph.",
+    ),
+  ).toBeVisible();
+  // One an agent registered still waits here for the person; one with nothing written says so.
+  const helper = within(groups[1]).getByRole("article");
+  expect(within(helper).getByRole("button", { name: "Confirm" })).toBeEnabled();
+  expect(within(helper).getByText("No description yet.")).toBeVisible();
+  // Running a repository is on its own page: the index sets nothing.
+  expect(screen.queryByRole("spinbutton")).toBeNull();
 });
 
 it("shows repository slot summary badges on the list and manages policy, base lock, force release, and rescue on detail", async () => {
