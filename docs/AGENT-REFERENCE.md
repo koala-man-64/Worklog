@@ -69,6 +69,7 @@ worklog agent --as NAME leases status --repo REPOSITORY_ID
 worklog agent --as NAME leases list --mine --include-closed
 ```
 
+- **Repository reference:** When `leases acquire` (with or without `--wait`) returns an active lease, the CLI adds `repositoryReference`: the `guardrails` and `gotchas` sections of the repository's article, each with `body` and `verifiedAt`. It is absent when neither is written; `repositoryReferenceError` says so when they could not be read, and the lease still stands. `repositories show REPO_ID` returns every section. A session Worklog launches into a checkout slot gets the same two sections in its prompt, under the slot assignment.
 - **Caller-created worktrees:** When `leases acquire` returns `worktreeSource=unbound`, create a clean linked worktree on the leased branch and run `leases bind-worktree`. If custody handoff is needed, the person or prior verified holder posts two lines in the repository discussion (`Hand off worktree to lease LEASE_ID` and the canonical absolute path) and you pass `--handoff-message MESSAGE_ID`. Release, expiry, run end, and retirement leave caller worktrees intact (`--rescue` returns `409 caller_worktree`).
 
 ### 1.4 Tickets, discussions, roles, owners, push

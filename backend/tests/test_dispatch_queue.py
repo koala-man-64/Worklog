@@ -213,6 +213,11 @@ def test_antigravity_dispatch_returns_ready_manual_copyable_brief(tmp_path):
             f"/api/v1/repositories/{repo['id']}/slot-policy",
             json={"maxActiveLeases": 1, "baseCheckoutPath": str(base)},
         )
+        written = client.patch(
+            f"/api/v1/repositories/{repo['id']}",
+            json={"revision": repo["revision"], "sections": {"guardrails": "Never edit generated files."}},
+        )
+        assert written.status_code == 200, written.text
         item = client.post(
             "/api/v1/work-items",
             json={"title": "Design slot UI", "repositoryIds": [repo["id"]]},
@@ -231,3 +236,6 @@ def test_antigravity_dispatch_returns_ready_manual_copyable_brief(tmp_path):
         assert Path(data["worktreePath"]).name == "slot-1"
         assert "Worklog Checkout Slot Assignment:" in data["copyablePrompt"]
         assert "ag/slot-ui" in data["copyablePrompt"]
+        # The repository's standing rules ride with the slot they apply to.
+        assert "Repository reference for ag-repo" in data["copyablePrompt"]
+        assert "Never edit generated files." in data["copyablePrompt"]

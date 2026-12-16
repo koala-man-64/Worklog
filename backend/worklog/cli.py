@@ -2271,6 +2271,20 @@ def _lease_wait_timeout(value: str) -> float:
     return result
 
 
+def _with_repository_reference(client: AgentClient, lease: dict) -> dict:
+    """A granted lease with the repository's Guardrails and Gotchas beside it, so the agent has the
+    standing rules before its first edit. The lease stands whether or not they can be read."""
+    if lease.get("state") != "active" or not lease.get("repositoryId"):
+        return lease
+    try:
+        sections = client.request("GET", f"/repositories/{lease['repositoryId']}").get("sections") or []
+    except AgentRequestError as exc:
+        return {**lease, "repositoryReferenceError": f"Could not read the repository's reference: {exc}"}
+    reference = {s["section"]: {"body": s["body"], "verifiedAt": s["verifiedAt"]}
+                 for s in sections if s["section"] in {"guardrails", "gotchas"}}
+    return {**lease, "repositoryReference": reference} if reference else lease
+
+
 def _wait_for_lease(client: AgentClient, lease_id: str, timeout: float, *, branch: str | None = None) -> dict:
     """Poll POST /leases/{id}/poll with adaptive backoff (2s -> 5s -> 10s +/-10%) until granted or terminal."""
     deadline = time.monotonic() + timeout
@@ -2342,8 +2356,8 @@ def lease_command(client: AgentClient, args: argparse.Namespace) -> Any:
             payload["provider"] = args.provider
         lease = client.request("POST", "/leases/acquire", payload, request_id=args.request_id)
         if args.wait and lease.get("state") in {"queued", "offered"}:
-            return _wait_for_lease(client, lease["id"], args.timeout, branch=args.branch)
-        return lease
+            lease = _wait_for_lease(client, lease["id"], args.timeout, branch=args.branch)
+        return _with_repository_reference(client, lease)
     if action == "renew":
         payload = {"revision": args.revision}
         if args.ttl is not None:
