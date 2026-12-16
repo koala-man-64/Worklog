@@ -604,6 +604,7 @@ The repositories you and your agents work in.
   - **"Article"**, which the page opens on, is the reference for the repository:
     - The "Description" is its summary, shown rendered with "Edit".
     - Four sections follow: "What lives here", "Build and ship", "Guardrails" and "Gotchas". One nobody has written says "Not written yet" and what belongs in it; "Write" opens its field. A written one shows the day it was last "Checked": saving its text sets that day, and "Still true" sets it without changing the text. Clearing a section's text removes it.
+    - Agents get "Guardrails" and "Gotchas" when they start on the repository: with the checkout lease they acquire, and in the prompt of a session Worklog launches into a checkout slot. The other two sections are for reading.
     - Beside the text, a box lists what Worklog holds about the repository: its remote, tier, what it depends on and what requires it, its default branch and base checkout, its checkout slots and WIP cap, and who registered it.
     - "Roadmaps" lists the roadmaps with open steps in the repository, most steps first.
     - "Linked work" ("Link work item"), "People" ("Tie person") and "Files" ("Attach a file", with archived files under "Archived supporting records") are each folded to one line, with a count where the page knows it, until you press it.

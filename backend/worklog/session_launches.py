@@ -43,6 +43,7 @@ from .session_context import (
     build_step_advisories,
     cli_attach_command,
     compose_background_prompt,
+    repository_reference_block,
     step_context,
 )
 from .session_identities import (
@@ -175,6 +176,7 @@ def _slot_header(
     branch: str,
     lease_id: str,
     revision: int,
+    reference: str = "",
 ) -> str:
     slot_desc = f"{slot_index}/{max_slots}" if slot_index is not None else f"?/{max_slots}"
     lines = [
@@ -193,7 +195,8 @@ def _slot_header(
     lines.append(
         f"- Release after pushing PR: worklog agent --as NAME leases release {lease_id} --revision {revision} --request-id lease-rel-{lease_id[:8]}"
     )
-    return "\n".join(lines)
+    # The repository's standing rules and known traps go with the checkout they apply to.
+    return "\n".join(lines) + (f"\n\n{reference}" if reference else "")
 
 
 def _antigravity_brief(
@@ -835,6 +838,10 @@ class SessionLauncher:
             return rid
         return None
 
+    def _repository_reference(self, repository_id: str, repository_name: str) -> str:
+        with self.db.read() as c:
+            return repository_reference_block(c, repository_id, repository_name)
+
     def _resolve_target(self, c: sqlite3.Connection, target_kind: str, target_id: str) -> dict[str, Any]:
         if target_kind == "step":
             ctx = step_context(c, target_id, require_active=True)
@@ -1095,6 +1102,7 @@ class SessionLauncher:
                 branch=branch,
                 lease_id=lease["id"],
                 revision=int(lease["revision"]),
+                reference=repository_reference_block(c, dq["repository_id"], repo_name),
             )
             copyable_prompt = _antigravity_brief(
                 target_id,
@@ -1658,6 +1666,7 @@ class SessionLauncher:
                 branch=activated["branch"],
                 lease_id=activated["id"],
                 revision=activated["revision"],
+                reference=self._repository_reference(dq["repository_id"], activated["repositoryName"]),
             )
             bridge_result: dict[str, str] | None = None
             fallback_reason = ""
@@ -2297,6 +2306,7 @@ class SessionLauncher:
                 branch=activated["branch"],
                 lease_id=activated["id"],
                 revision=activated["revision"],
+                reference=self._repository_reference(repo_id, activated["repositoryName"]),
             )
 
             if launch_mode == "background":

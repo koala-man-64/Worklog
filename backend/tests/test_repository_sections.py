@@ -6,7 +6,7 @@ from test_coordination import client as client
 from test_reminder_restoration import worked
 from test_repo_execution_schema import to_v54
 from test_sealed_schemas import contents
-from worklog import migrations, recovery
+from worklog import cli, migrations, recovery, session_context
 from worklog.db import Database
 
 
@@ -87,6 +87,57 @@ def test_a_merged_record_keeps_its_sections_and_the_survivor_its_own(client):
         "revision": source["revision"], "intoId": survivor["id"], "intoRevision": survivor["revision"]})
     assert [s["body"] for s in read(client, source["id"])["sections"]] == ["The old layout."]
     assert [s["body"] for s in read(client, survivor["id"])["sections"]] == ["The kept layout."]
+
+
+def test_a_launched_sessions_prompt_carries_the_guardrails_and_gotchas_and_nothing_else(client):
+    made = repo(client)
+    db = client.app.state.db
+    with db.read() as c:
+        assert session_context.repository_reference_block(c, made["id"], "Service") == ""
+    ok(patch(client, made, sections={"contents": "The API.", "guardrails": "No business logic here.",
+                                     "gotchas": "x" * (session_context.MAX_REFERENCE_CHARS + 50)}))
+    with db.read() as c:
+        block = session_context.repository_reference_block(c, made["id"], "Service")
+        checked = c.execute("SELECT verified_at FROM repository_sections WHERE section='guardrails'").fetchone()[0][:10]
+    assert block.startswith("Repository reference for Service (from its Worklog article; follow it):")
+    assert f"Guardrails (checked {checked}):\nNo business logic here." in block
+    assert "The API." not in block
+    # A long section is cut, and says where the rest is.
+    assert "x" * session_context.MAX_REFERENCE_CHARS + "...\n" in block
+    assert "x" * (session_context.MAX_REFERENCE_CHARS + 1) not in block
+    assert f"repositories show {made['id']}" in block
+
+
+class Reads:
+    """An agent client that answers a repository's read, or refuses it."""
+
+    def __init__(self, sections=None, error=None):
+        self.sections, self.error, self.asked = sections, error, []
+
+    def request(self, method, route):
+        self.asked.append((method, route))
+        if self.error:
+            raise self.error
+        return {"sections": self.sections}
+
+
+def test_a_granted_lease_comes_with_the_repositorys_guardrails_and_gotchas():
+    sections = [{"section": "contents", "body": "The API.", "verifiedAt": "2026-12-16T00:00:00Z"},
+                {"section": "guardrails", "body": "No business logic here.", "verifiedAt": "2026-12-16T00:00:00Z"}]
+    lease = {"id": "l1", "state": "active", "repositoryId": "r1"}
+    reads = Reads(sections)
+    assert cli._with_repository_reference(reads, lease) == {**lease, "repositoryReference": {
+        "guardrails": {"body": "No business logic here.", "verifiedAt": "2026-12-16T00:00:00Z"}}}
+    assert reads.asked == [("GET", "/repositories/r1")]
+    # Nothing written adds nothing; a lease still waiting asks nothing.
+    assert cli._with_repository_reference(Reads([sections[0]]), lease) == lease
+    queued = Reads(sections)
+    assert cli._with_repository_reference(queued, {**lease, "state": "queued"}) == {**lease, "state": "queued"}
+    assert queued.asked == []
+    # The lease stands when the reference cannot be read, and the answer says so.
+    failed = cli._with_repository_reference(Reads(error=cli.AgentRequestError("Worklog is not reachable")), lease)
+    assert failed["state"] == "active" and "repositoryReference" not in failed
+    assert "Could not read" in failed["repositoryReferenceError"]
 
 
 def test_the_upgrade_from_v54_adds_an_empty_table_and_changes_no_record(tmp_path):
