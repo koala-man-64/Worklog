@@ -124,3 +124,16 @@
   padding: 0;
   border: 0;
 }
+.diagram-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.diagram-link-actions > .link-search {
+  flex-basis: 100%;
+}
+.diagram-links > p {
+  margin: 0 0 12px;
+}

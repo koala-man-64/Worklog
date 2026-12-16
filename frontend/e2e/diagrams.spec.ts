@@ -112,7 +112,7 @@ test("author, trace and restore a diagram", async ({ page }) => {
 test("link a diagram to a record by searching, then unlink it", async ({
   page,
 }) => {
-  const repo = "diagram-link-" + Date.now();
+  const repo = "diagram-link-" + crypto.randomUUID();
   await page.goto("/#repositories");
   await page.getByLabel("Repository name").fill(repo);
   await page.getByRole("button", { name: "Add repository" }).click();
@@ -153,4 +153,42 @@ test("link a diagram to a record by searching, then unlink it", async ({
   await canvas.getByRole("button", { name: "Save", exact: true }).click();
   await expect(canvas).toContainText("Saved revision 3");
   await expect(page.locator(".diagram-refs")).toHaveCount(0);
+});
+
+test("start and link diagrams from a repository's page", async ({ page }) => {
+  const repo = "diagram-repo-" + crypto.randomUUID();
+  const other = "Existing map " + crypto.randomUUID();
+  await page.goto("/#diagrams");
+  await page.getByLabel("Diagram name").fill(other);
+  await page.getByRole("button", { name: "New diagram" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(other);
+
+  await page.goto("/#repositories");
+  await page.getByLabel("Repository name").fill(repo);
+  await page.getByRole("button", { name: "Add repository" }).click();
+  await page.getByRole("link", { name: repo }).click();
+  await page.getByRole("button", { name: "Diagrams" }).click();
+  const section = page.getByRole("region", { name: "Diagrams" });
+  await expect(section).toContainText("No diagram is linked yet.");
+  const source = page.url();
+
+  // A new diagram takes the repository's name and its link.
+  await section.getByRole("button", { name: "Create diagram" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(repo);
+  await expect(
+    page
+      .locator(".diagram-refs")
+      .getByRole("link", { name: "Repository · " + repo }),
+  ).toHaveAttribute("href", "#" + new URL(source).hash.slice(1));
+
+  // One that exists is found by name and linked without opening it.
+  await page.goto(source);
+  await expect(section.getByRole("link")).toHaveText([repo]);
+  await section.getByRole("button", { name: "Link a diagram" }).click();
+  await page.keyboard.type(other);
+  await expect(
+    section.getByRole("list", { name: "Diagram matches" }).getByRole("button"),
+  ).toHaveText([other]);
+  await page.keyboard.press("Enter");
+  await expect(section.getByRole("link")).toHaveText([other, repo]);
 });

@@ -573,6 +573,7 @@ Open **Directory → Diagrams** to see every diagram as a card with a preview, a
 
 - In **Edit**, use **+ Section** to group cards and **+ Note** to explain a decision. Shift-click cards to use **Align / distribute**. Use **Place same component again** when one service belongs in two places. Both cards share its details.
 - Pan and zoom to the area you want to revisit. Choose **+ View**, give it a title, choose **Visible layers** and **Save**. The view appears in **Explore**.
+- From a repository's page, open **Diagrams** and choose **Create diagram** for a new map linked to the repository, or **Link a diagram** to find one that exists.
 - In **Edit**, open **Map settings** to link the whole map, or select a card to link just that component. Under **Linked Worklog records**, choose **Link a record…** and type to find a roadmap, step, ticket or repository; press **Enter** for the first match. **Remove** beside a record unlinks it. Choose **Save**. The linked record now has a **Diagrams** link back to the map or card, and the diagram shows the record by its title.
 
 **Keep or recover changes**

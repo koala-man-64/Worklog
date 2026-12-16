@@ -104,6 +104,14 @@ export function DiagramLinkDialog({
   const settled =
     q === typed.trim() &&
     !sources.some((s) => s.isPlaceholderData || s.isPending);
+  // Enter pressed before the matches for what was typed arrived picks the first once they do.
+  const entered = useRef(false);
+  const first = settled ? offered[0] : undefined;
+  useEffect(() => {
+    if (!entered.current || !settled) return;
+    entered.current = false;
+    if (first) onPick(first);
+  });
   return (
     <dialog
       ref={dialog}
@@ -132,11 +140,15 @@ export function DiagramLinkDialog({
           placeholder="Find a roadmap, step, ticket or repository…"
           ref={box}
           value={typed}
-          onChange={(e) => setTyped(e.target.value)}
+          onChange={(e) => {
+            entered.current = false;
+            setTyped(e.target.value);
+          }}
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
             e.preventDefault();
             if (settled && offered[0]) onPick(offered[0]);
+            else if (!settled) entered.current = true;
           }}
         />
         {failed ? (

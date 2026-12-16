@@ -16,6 +16,7 @@ import {
 } from "./discussionFormatting";
 import { DiagramLinkDialog, type LinkChoice } from "./DiagramLinkDialog";
 import { Icon } from "./icons";
+import { LinkPicker } from "./LinkPicker";
 import { Empty, ErrorMessage } from "./ui/Messages";
 import "./styles/diagrams.css";
 
@@ -77,9 +78,24 @@ function Updated({ at }: { at: string }) {
   );
 }
 
-/** A record's page lists the diagrams linked to it, or to one of their cards. */
-export function DiagramLinks({ target }: { target: string }) {
+/**
+ * A record's page lists the diagrams linked to it, or to one of their cards. Given the record's
+ * name, it also starts a diagram linked to the record and links one that exists already.
+ */
+export function DiagramLinks({
+  target,
+  start,
+  heading = true,
+}: {
+  target: string;
+  /** False inside a section that carries the heading itself. */
+  heading?: boolean;
+  /** The record's name, for a page that links diagrams itself; `locked` while it takes no new link. */
+  start?: { title: string; locked?: boolean };
+}) {
   const [links, setLinks] = useState<Diagram[]>([]);
+  const [reload, setReload] = useState(0);
+  const { error, pending, run } = useRun();
   useEffect(() => {
     let current = true;
     request<Diagram[]>("/diagrams?target=" + encodeURIComponent(target))
@@ -90,31 +106,74 @@ export function DiagramLinks({ target }: { target: string }) {
     return () => {
       current = false;
     };
-  }, [target]);
-  if (!links.length) return null;
+  }, [target, reload]);
+  if (!links.length && !start) return null;
   return (
     <section className="diagram-links" aria-label="Diagrams">
-      <h3>Diagrams</h3>
-      <ul>
-        {links.flatMap((d) => [
-          ...(d.document.refs?.includes(target)
-            ? [
-                <li key={d.id}>
-                  <a href={"#diagrams/" + d.id}>{d.title}</a>
-                </li>,
-              ]
-            : []),
-          ...(d.document.components ?? [])
-            .filter((c) => c.refs?.includes(target))
-            .map((c) => (
-              <li key={d.id + c.id}>
-                <a href={"#diagrams/" + d.id + "/" + c.id}>
-                  {d.title} · {c.title}
-                </a>
-              </li>
-            )),
-        ])}
-      </ul>
+      {heading && <h3>Diagrams</h3>}
+      <ErrorMessage error={error} />
+      {links.length ? (
+        <ul>
+          {links.flatMap((d) => [
+            ...(d.document.refs?.includes(target)
+              ? [
+                  <li key={d.id}>
+                    <a href={"#diagrams/" + d.id}>{d.title}</a>
+                  </li>,
+                ]
+              : []),
+            ...(d.document.components ?? [])
+              .filter((c) => c.refs?.includes(target))
+              .map((c) => (
+                <li key={d.id + c.id}>
+                  <a href={"#diagrams/" + d.id + "/" + c.id}>
+                    {d.title} · {c.title}
+                  </a>
+                </li>
+              )),
+          ])}
+        </ul>
+      ) : (
+        <p className="muted">No diagram is linked yet.</p>
+      )}
+      {start && (
+        <div className="diagram-link-actions">
+          <button
+            type="button"
+            disabled={start.locked || pending}
+            onClick={() =>
+              void run(() =>
+                createDiagram({
+                  title: Array.from(start.title).slice(0, 250).join(""),
+                  refs: [target],
+                }),
+              )
+            }
+          >
+            Create diagram
+          </button>
+          <LinkPicker<Diagram>
+            action="Link a diagram"
+            label="Diagram"
+            placeholder="Find a diagram…"
+            path={(q) => "/diagrams?q=" + encodeURIComponent(q)}
+            linked={(d) => !!d.document.refs?.includes(target)}
+            option={(d) => d.title}
+            none="No diagrams yet."
+            disabled={start.locked || pending}
+            onPick={(d) =>
+              void run(async () => {
+                await request<Receipt>("/diagrams/" + d.id, "PATCH", {
+                  changes: { refs: [...(d.document.refs ?? []), target] },
+                  revision: d.revision,
+                  summary: "Linked to " + start.title.slice(0, 250),
+                });
+                setReload((n) => n + 1);
+              })
+            }
+          />
+        </div>
+      )}
     </section>
   );
 }

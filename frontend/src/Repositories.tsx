@@ -676,7 +676,13 @@ function RepositoryReference({ repo }: { repo: RepositoryDetail }) {
         </Fold>
       )}
       {!repo.mergedInto && (
-        <DiagramLinks target={`repositories/${repo.id}`} />
+        <Fold id="diagrams" label="Diagrams" folds={folds} level={2}>
+          <DiagramLinks
+            target={`repositories/${repo.id}`}
+            start={{ title: repo.name, locked: repo.archived }}
+            heading={false}
+          />
+        </Fold>
       )}
     </>
   );
