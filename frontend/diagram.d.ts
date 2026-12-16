@@ -9,6 +9,8 @@ export function mount(
     focus?: string;
     /** How a link to a Worklog record reads; without it a link shows the record's address. */
     refLabel?: (ref: string) => string;
+    /** Asks for a record to link, given those linked already; answers its path, or null for none. */
+    pickRef?: (linked: string[]) => Promise<string | null>;
     save?: (document: unknown) => Promise<number>;
   },
 ): () => void;

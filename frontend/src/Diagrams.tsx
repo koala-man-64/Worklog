@@ -14,6 +14,7 @@ import {
   exactDiscussionDate,
   formatDiscussionDate,
 } from "./discussionFormatting";
+import { DiagramLinkDialog, type LinkChoice } from "./DiagramLinkDialog";
 import { Icon } from "./icons";
 import { Empty, ErrorMessage } from "./ui/Messages";
 import "./styles/diagrams.css";
@@ -134,11 +135,13 @@ function Canvas({
   record,
   focus,
   onSaved,
+  pickRef,
   titles,
 }: {
   record: Diagram;
   focus?: string;
   onSaved: () => void;
+  pickRef: (linked: string[]) => Promise<string | null>;
   /** The latest names of the linked records, read whenever the canvas lists a link. */
   titles: { current: Diagram["refTitles"] };
 }) {
@@ -171,6 +174,7 @@ function Canvas({
       source,
       focus,
       refLabel: (ref) => refLabel(ref, titles.current),
+      pickRef,
       save: record.archived
         ? undefined
         : async (document: unknown) => {
@@ -185,7 +189,7 @@ function Canvas({
             return rev;
           },
     });
-  }, [record, focus, onSaved, titles]);
+  }, [record, focus, onSaved, pickRef, titles]);
   return <div ref={el} className="diagram-canvas" />;
 }
 
@@ -249,6 +253,26 @@ function DiagramPage({ id, focus }: { id: string; focus?: string }) {
       })
       .catch(setError);
   }, [id, setError]);
+  // The editor asks for a record to link; the search that answers it is Worklog's own.
+  const [picking, setPicking] = useState<string[] | null>(null);
+  const answer = useRef<((ref: string | null) => void) | null>(null);
+  const pickRef = useCallback(
+    (linked: string[]) =>
+      new Promise<string | null>((resolve) => {
+        answer.current = resolve;
+        setPicking(linked);
+      }),
+    [],
+  );
+  const picked = useCallback((choice: LinkChoice | null) => {
+    // The editor shows the new link by name before the save that records it.
+    if (choice)
+      titles.current = { ...titles.current, [choice.ref]: choice.title };
+    answer.current?.(choice?.ref ?? null);
+    answer.current = null;
+    setPicking(null);
+  }, []);
+  const closePicker = useCallback(() => picked(null), [picked]);
   const again = () => {
     setHistory(null);
     setReload((n) => n + 1);
@@ -358,11 +382,19 @@ function DiagramPage({ id, focus }: { id: string; focus?: string }) {
           ))}
         </ol>
       )}
+      {picking && (
+        <DiagramLinkDialog
+          linked={picking}
+          onPick={picked}
+          onClose={closePicker}
+        />
+      )}
       {opened ? (
         <Canvas
           record={opened}
           focus={focus}
           onSaved={onSaved}
+          pickRef={pickRef}
           titles={titles}
         />
       ) : (

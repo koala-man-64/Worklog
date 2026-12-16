@@ -118,3 +118,9 @@
   gap: 4px 8px;
   margin-top: auto;
 }
+/* The search for a record to link: the dialog is its frame. */
+.diagram-link-dialog .link-search {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
