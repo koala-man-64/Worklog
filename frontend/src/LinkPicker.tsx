@@ -9,8 +9,8 @@ import {
 } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getDataContext, request } from "./api";
-/** What a picker reads: any list route's items, of the kind of record it picks from. */
-type Page<T> = { items: T[]; total: number };
+/** What a picker reads: any list route's items, of the kind of record it picks from, or a bare list. */
+type Page<T> = { items: T[]; total: number } | T[];
 
 type LinkPickerProps<T extends { id: string }> = {
   /** The button's text, such as "Link repository". */
@@ -138,10 +138,15 @@ function LinkSearch<T extends { id: string }>({
     queryFn: () => request<Page<T>>(source),
     placeholderData: keepPreviousData,
   });
-  const all = query.data?.items ?? [];
+  const all = Array.isArray(query.data)
+    ? query.data
+    : (query.data?.items ?? []);
   const items = filter ? all.filter((record) => filter(record, q.trim())) : all;
   const offered = items.filter((record) => !linked(record));
-  const total = filter ? items.length : (query.data?.total ?? 0);
+  const total =
+    filter || Array.isArray(query.data)
+      ? items.length
+      : (query.data?.total ?? 0);
   return (
     <div
       className={"link-search" + (floating ? " floating" : "")}
