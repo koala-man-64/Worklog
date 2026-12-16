@@ -998,6 +998,10 @@ class RoadmapStep(PlanStep):
     # and an agent reported work within two hours on it, on a work item on it, or on a step under it
     # that shows Active. Never for a retired step. Worked out on each read and never stored.
     agentActive: bool
+    # When it last moved, for a step that reads as stalled (agent_activity): no step under it, stored
+    # Doing, not Active, and neither its status nor an agent's report on its work has changed for
+    # seven days. None otherwise. Worked out on each read and never stored.
+    stalledSince: str | None
     blockerSummary: BlockerSummary
 
 
@@ -1073,6 +1077,10 @@ class Step(PlanStep):
     its notes and files, and the tracked chats on it."""
 
     agentActive: bool
+    # When it last moved, for a step that reads as stalled (agent_activity): no step under it, stored
+    # Doing, not Active, and neither its status nor an agent's report on its work has changed for
+    # seven days. None otherwise. Worked out on each read and never stored.
+    stalledSince: str | None
     blockerSummary: BlockerSummary
     notes: list[Note]
     attachments: list[Attachment]
@@ -1273,6 +1281,10 @@ class OutlineStep(Answer):
     position: int
     workClass: str
     repositoryIds: list[str]
+    # When it last moved, for a step that reads as stalled (agent_activity): no step under it, stored
+    # Doing, not Active, and neither its status nor an agent's report on its work has changed for
+    # seven days. None otherwise. Worked out on each read and never stored.
+    stalledSince: str | None
     blockerSummary: BlockerSummary
 
 

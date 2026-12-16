@@ -37,6 +37,7 @@ import {
   ActiveBadge,
   ITEM_STATUSES,
   type ShownStatus,
+  StalledBadge,
   STEP_STATUSES,
   shownStatus,
   StatusSelect,
@@ -926,6 +927,7 @@ export function RoadmapDetail({
                 </a>
                 {(closed ||
                   s.agentActive ||
+                  Boolean(s.stalledSince) ||
                   items > 0 ||
                   placed.length > 0 ||
                   openDependencies > 0 ||
@@ -935,6 +937,7 @@ export function RoadmapDetail({
                   Boolean(s.workClass)) && (
                   <span className="step-meta">
                     <ActiveBadge active={s.agentActive} />
+                    <StalledBadge since={s.stalledSince} />
                     {closed && (
                       <small>
                         ({kids} sub-step{kids === 1 ? "" : "s"} hidden)
@@ -1027,6 +1030,7 @@ export function RoadmapDetail({
                 )
               }
             />
+            <StalledBadge since={selected.stalledSince} />
           </div>
           <div className="toolbar step-actions">
             <button
@@ -2198,9 +2202,13 @@ function StatusBoard({
   for (const phase of phases) place(phase, phase);
   const leaves = ordered.filter((s) => !tree.has(s.id));
   // Now holds the steps in progress, Active ones (an agent at work) among them; Next the open
-  // steps nobody is on.
-  const doing = leaves.filter((s) =>
-    ["doing", "active"].includes(shownStatus(s)),
+  // steps nobody is on. A step marked Doing that nothing has moved for a week is not in progress:
+  // it waits on someone to say what became of it, the longest-stalled first.
+  const stalled = leaves
+    .filter((s) => s.stalledSince)
+    .sort((a, b) => (a.stalledSince ?? "").localeCompare(b.stalledSince ?? ""));
+  const doing = leaves.filter(
+    (s) => !s.stalledSince && ["doing", "active"].includes(shownStatus(s)),
   );
   const next = leaves.filter(
     (s) => shownStatus(s) === "open" && applicableBlockers(blockerSummary(s)) === 0,
@@ -2215,7 +2223,8 @@ function StatusBoard({
     const s = byId.get(d.id);
     return s ? [{ step: s, at: d.doneAt }] : [];
   });
-  const needs = questions.length + blocked.length + waiting.length;
+  const needs =
+    questions.length + blocked.length + stalled.length + waiting.length;
   const dependencyBlocked = ordered.filter((s) => (openByStep[s.id] ?? 0) > 0);
   const dependencyCount = Object.values(openByStep).reduce((total, count) => total + count, 0);
   const outline = viewAddress(id, "outline");
@@ -2287,6 +2296,19 @@ function StatusBoard({
               {blocked.slice(0, BOARD_ROWS).map((s) => stepRow(s))}
             </ul>
             {more(blocked.length - BOARD_ROWS, "blocked", outline)}
+          </>
+        )}
+        {stalled.length > 0 && (
+          <>
+            <h4>Stalled steps</h4>
+            <ul className="board-list">
+              {stalled
+                .slice(0, BOARD_ROWS)
+                .map((s) =>
+                  stepRow(s, <StalledBadge since={s.stalledSince} />),
+                )}
+            </ul>
+            {more(stalled.length - BOARD_ROWS, "stalled", outline)}
           </>
         )}
         {waiting.length > 0 && (

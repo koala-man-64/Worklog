@@ -22,6 +22,7 @@
         "parentId": null,
         "position": 0,
         "repositoryIds": [],
+        "stalledSince": null,
         "status": "open",
         "title": "Parent",
         "workClass": ""
@@ -38,6 +39,7 @@
         "repositoryIds": [
           "<id4>"
         ],
+        "stalledSince": null,
         "status": "open",
         "title": "Child",
         "workClass": "critical_path"

@@ -28559,6 +28559,17 @@
             "type": "array",
             "title": "Repositoryids"
           },
+          "stalledSince": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stalledsince"
+          },
           "blockerSummary": {
             "$ref": "#/components/schemas/BlockerSummary"
           }
@@ -28573,6 +28584,7 @@
           "position",
           "workClass",
           "repositoryIds",
+          "stalledSince",
           "blockerSummary"
         ],
         "title": "OutlineStep",
@@ -36747,6 +36759,17 @@
             "type": "boolean",
             "title": "Agentactive"
           },
+          "stalledSince": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stalledsince"
+          },
           "blockerSummary": {
             "$ref": "#/components/schemas/BlockerSummary"
           }
@@ -36768,6 +36791,7 @@
           "noteCount",
           "attachmentCount",
           "agentActive",
+          "stalledSince",
           "blockerSummary"
         ],
         "title": "RoadmapStep",
@@ -39151,6 +39175,17 @@
             "type": "boolean",
             "title": "Agentactive"
           },
+          "stalledSince": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stalledsince"
+          },
           "blockerSummary": {
             "$ref": "#/components/schemas/BlockerSummary"
           },
@@ -39209,6 +39244,7 @@
           "workClass",
           "repositoryIds",
           "agentActive",
+          "stalledSince",
           "blockerSummary",
           "notes",
           "attachments",

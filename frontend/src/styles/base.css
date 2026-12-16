@@ -1129,6 +1129,21 @@ button.rank:hover {
   outline-width: 1px;
   outline-offset: 1px;
 }
+/* Beside a step marked Doing that nothing has moved for a week: quieter than a status, since it is a
+   doubt about one. */
+.stalled-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px dashed var(--status-doing-border);
+  border-radius: 999px;
+  color: var(--status-doing-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+  vertical-align: middle;
+}
 /* A status menu with the Active badge under it, where a column is too narrow for both in a row. */
 .status-stack {
   display: flex;

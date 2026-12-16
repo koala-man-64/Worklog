@@ -52,6 +52,25 @@ export function ActiveBadge({ active }: { active?: boolean }) {
     </span>
   );
 }
+export const STALLED_TITLE =
+  "Stalled: marked Doing, but neither its progress nor an agent's report on its work has changed for a week. Worklog works this out. Set it back to Open, mark it Done, or take it up again.";
+/**
+ * The Stalled badge beside a step stored Doing that nothing has moved for a week (`stalledSince`,
+ * when it last moved), with how long that has been; nothing for any other step.
+ */
+export function StalledBadge({ since }: { since?: string | null }) {
+  if (!since) return null;
+  const moved = new Date(since);
+  const days = Math.floor((Date.now() - moved.getTime()) / 86_400_000);
+  return (
+    <span
+      className="stalled-badge"
+      title={`${STALLED_TITLE} Last moved ${moved.toLocaleDateString()}.`}
+    >
+      Stalled {days} days
+    </span>
+  );
+}
 /** A status menu over `options`: ITEM_STATUSES for work, STATUSES for tickets, STEP_STATUSES for steps. */
 export function StatusSelect<S extends string>({
   value,
