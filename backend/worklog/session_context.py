@@ -17,6 +17,10 @@ from .transcripts import TranscriptReader
 
 MAX_DESCRIPTION_CHARS = 1500
 MAX_HANDOFF_MESSAGE_CHARS = 600
+# The sections of a repository's article an agent must have before it changes the repository, and
+# how much of each a prompt carries; the article holds the rest.
+REFERENCE_SECTIONS = (("guardrails", "Guardrails"), ("gotchas", "Gotchas"))
+MAX_REFERENCE_CHARS = 3000
 HANDOFF_RECENT_TURNS = 6
 
 
@@ -32,6 +36,32 @@ def cli_attach_command(provider: str, session_id: str | None) -> str | None:
     if provider == "codex":
         return f"codex resume {clean}"
     return None
+
+
+def repository_reference(conn: sqlite3.Connection, repository_id: str) -> dict[str, dict[str, str]]:
+    """A repository's standing rules and known traps, as its article holds them: each written
+    section's text and the day it was last checked."""
+    rows = {row["section"]: row for row in conn.execute(
+        "SELECT section,body,verified_at FROM repository_sections WHERE repository_id=?", (repository_id,))}
+    return {key: {"body": rows[key]["body"], "verifiedAt": rows[key]["verified_at"]}
+            for key, _ in REFERENCE_SECTIONS if key in rows}
+
+
+def repository_reference_block(conn: sqlite3.Connection, repository_id: str, repository_name: str) -> str:
+    """The reference as a block of a launched session's prompt; empty when nothing is written."""
+    reference = repository_reference(conn, repository_id)
+    if not reference:
+        return ""
+    lines = [f"Repository reference for {repository_name} (from its Worklog article; follow it):"]
+    for key, label in REFERENCE_SECTIONS:
+        if key not in reference:
+            continue
+        body = reference[key]["body"].strip()
+        if len(body) > MAX_REFERENCE_CHARS:
+            body = (body[:MAX_REFERENCE_CHARS].rstrip()
+                    + f"...\n(cut; read it whole: worklog agent --as NAME repositories show {repository_id})")
+        lines.extend(["", f"{label} (checked {reference[key]['verifiedAt'][:10]}):", body])
+    return "\n".join(lines)
 
 
 def step_context(conn: sqlite3.Connection, step_id: str, *, require_active: bool = False) -> dict[str, Any]:
