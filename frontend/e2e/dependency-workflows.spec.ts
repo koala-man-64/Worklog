@@ -133,6 +133,7 @@ test("confirms a delivery condition alongside a repo catalog link and reflects a
   });
 
   await page.goto(`/#repositories/${consumer.id}`);
+  await page.getByRole("tab", { name: "Operations", exact: true }).click();
   await expect(
     linkRow(panel(page), publisherName).locator(".dependency-state"),
   ).toHaveText(/linked/i);

@@ -138,7 +138,7 @@ A proposal JSON file contains `{title, rationale, operations, supersedesId?}`. U
 | Action | Required fields | Optional fields |
 |---|---|---|
 | `repository.create` | `name` | `description`, `id`, `tier`, `upstreamIds`, `url`, `wipCap` |
-| `repository.update` | `id`, `revision` | `description`, `name`, `tier`, `upstreamIds`, `url`, `wipCap` |
+| `repository.update` | `id`, `revision` | `description`, `name`, `sections`, `tier`, `upstreamIds`, `url`, `wipCap` |
 | `repository.archive` | `id`, `revision` | - |
 | `repository.recover` | `id`, `revision` | - |
 | `dependency.create` | `dependent`, `prerequisite` | `condition`, `context`, `id` |

@@ -34415,6 +34415,13 @@
             },
             "type": "array",
             "title": "People"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/RepositorySection"
+            },
+            "type": "array",
+            "title": "Sections"
           }
         },
         "additionalProperties": false,
@@ -34439,10 +34446,11 @@
           "upstreamIds",
           "downstreamIds",
           "slotSummary",
-          "people"
+          "people",
+          "sections"
         ],
         "title": "RepositoryDetail",
-        "description": "A repository as its own read returns it: with its discussion and the people tied to it."
+        "description": "A repository as its own read returns it: with its discussion, the people tied to it and the\nreference sections that have text, in their fixed order."
       },
       "RepositoryEnsure": {
         "properties": {
@@ -34757,6 +34765,37 @@
         "title": "RepositoryResolution",
         "description": "What registering an address would do: link to the record holding its remote, or add one."
       },
+      "RepositorySection": {
+        "properties": {
+          "section": {
+            "type": "string",
+            "enum": [
+              "contents",
+              "delivery",
+              "guardrails",
+              "gotchas"
+            ],
+            "title": "Section"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "verifiedAt": {
+            "type": "string",
+            "title": "Verifiedat"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "section",
+          "body",
+          "verifiedAt"
+        ],
+        "title": "RepositorySection",
+        "description": "One reference section of a repository (v55), and when its text was last saved or confirmed."
+      },
       "RepositorySlot": {
         "properties": {
           "slotIndex": {
@@ -35003,6 +35042,29 @@
               }
             ],
             "title": "Upstreamids"
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string",
+                  "maxLength": 20000
+                },
+                "propertyNames": {
+                  "enum": [
+                    "contents",
+                    "delivery",
+                    "guardrails",
+                    "gotchas"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sections"
           }
         },
         "additionalProperties": false,

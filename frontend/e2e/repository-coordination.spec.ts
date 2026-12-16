@@ -160,7 +160,8 @@ test("repositories connect work, named agent reports, chat badges and human run 
     text: "Waiting for contract review",
   });
 
-  await page.goto("/" + repoHref);
+  // What agents report in a repository is on its "Activity" tab, which the address can name.
+  await page.goto("/" + repoHref + "/activity");
   await expect(
     page.getByRole("heading", { name: reviewerName, exact: true }),
   ).toBeVisible();
@@ -181,6 +182,9 @@ test("repositories connect work, named agent reports, chat badges and human run 
   await expect(
     page.getByRole("textbox", { name: "Activity of API reviewer" }),
   ).toHaveCount(0);
+  // The work linked to the repository is under its article.
+  await page.getByRole("tab", { name: "Article", exact: true }).click();
+  await page.getByRole("button", { name: "Linked work 1", exact: true }).click();
   await expect(
     page.getByRole("link", { name: workName, exact: true }),
   ).toBeVisible();
@@ -310,6 +314,7 @@ test("a person merges a moved repository's record and its old remote follows", a
   });
 
   await page.goto("/#repositories/" + old.id);
+  await page.getByRole("tab", { name: "Operations", exact: true }).click();
   await page.getByText("Merge into another repository").click();
   await page
     .getByRole("textbox", { name: "Find a repository to merge into" })
@@ -328,6 +333,7 @@ test("a person merges a moved repository's record and its old remote follows", a
   // The survivor now holds the work, and the merged record names it.
   await expect(page).toHaveURL(new RegExp(`#repositories/${moved.id}$`));
   await expect(page.getByRole("heading", { name: newName })).toBeVisible();
+  await page.getByRole("button", { name: "Linked work 1", exact: true }).click();
   await expect(
     page.getByRole("link", { name: work.title, exact: true }),
   ).toBeVisible();
@@ -447,9 +453,11 @@ test("a person links work and repositories from either side and from Today", asy
 
   // From the repository's page, link the work; the item shows the link.
   await page.goto("/#repositories/" + repository.id);
+  // Linked work is a fold under the article: counted, closed until asked for, then left open.
   const linkedWork = page
-    .getByRole("heading", { name: "Linked work", exact: true })
+    .getByRole("heading", { name: /^Linked work/ })
     .locator("xpath=..");
+  await page.getByRole("button", { name: "Linked work 0", exact: true }).click();
   await expect(
     linkedWork.getByText("No work linked to this repository."),
   ).toBeVisible();

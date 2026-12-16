@@ -17,6 +17,7 @@ from .coordination import (
     repository_merge,
     repository_record,
     repository_resolution,
+    repository_sections,
     with_discussion,
 )
 from .db import Database
@@ -48,7 +49,8 @@ def install_coordination_routes(app: FastAPI, db: Database, mutate: Callable) ->
     def repository(identity: str) -> dict:
         # As on a work item or roadmap, the people tied to it come with the record.
         return read(lambda c: {**with_discussion(c, repository_record(_get(c, "repositories", identity))),
-                               "people": people_on(c, "repository", [identity])[identity]})
+                               "people": people_on(c, "repository", [identity])[identity],
+                               "sections": repository_sections(c, identity)})
 
     @app.post("/api/v1/repositories", response_model=out.EnsuredRepository)
     def repository_create(request: Request, body: m.RepositoryCreate) -> dict:

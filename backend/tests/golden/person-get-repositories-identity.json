@@ -31,6 +31,7 @@
     "remoteIdentity": "github.com/example/worklog",
     "reviewed": true,
     "revision": 1,
+    "sections": [],
     "slotSummary": {
       "activeCount": 1,
       "baseReadonly": false,

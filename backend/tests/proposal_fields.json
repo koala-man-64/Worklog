@@ -23,6 +23,7 @@
       "id",
       "name",
       "revision",
+      "sections",
       "tier",
       "upstreamIds",
       "url",
