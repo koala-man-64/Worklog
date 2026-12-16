@@ -319,7 +319,7 @@ Browser/startup-only codes: `host` (400), `content_length` (400), `origin` (403)
 | A participation | description 2,000 characters; 40 contexts |
 | An update | 4,000 characters |
 | A discussion | 30 tags; 100 notified recipients per message |
-| Registered identities | 200 active; 200 registered or continued per day |
+| Registered identities | 200 active and 200 registered or continued per day. Each new registration first retires eligible self-registrations inactive for seven days. Open runs and runs ended in the last seven days are protected. |
 | Agent names / Request IDs | Names 1-64 chars; Request IDs 8-200 printable ASCII chars |
 | Stale report / working chat | Participation stale after 2h; chat working while turn open within 15m |
 | HTTP timeout | 30 seconds per request |

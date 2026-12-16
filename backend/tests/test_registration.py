@@ -280,6 +280,74 @@ def cleanup_agent(agent_http, sponsor_token, label):
     return response.json(), token
 
 
+def test_registration_reclaims_a_slot_after_seven_days_and_keeps_history(client, agent_http, monkeypatch):
+    monkeypatch.setattr(registration, "ACTIVE_LIMIT", 2)
+    monkeypatch.setattr(registration, "now", lambda: CLEANUP_TIME)
+    sponsor = issue(client)
+    idle, idle_token = cleanup_agent(agent_http, sponsor["token"], "Never used")
+    recent, recent_token = cleanup_agent(agent_http, sponsor["token"], "Almost seven days")
+    with client.app.state.db.transaction() as c:
+        c.execute("UPDATE credentials SET created_at=? WHERE id=?", ("2026-11-09T00:00:00+00:00", idle["id"]))
+        c.execute("UPDATE credentials SET created_at=? WHERE id=?", ("2026-11-09T00:00:01+00:00", recent["id"]))
+
+    # A retry at capacity is still a read of the original registration.
+    retry, _ = register(agent_http, sponsor["token"], token=idle_token)
+    assert retry.json() == idle
+    new, new_token = cleanup_agent(agent_http, sponsor["token"], "New agent")
+    assert agent_http.get("/api/v1/context", headers=bearer(idle_token)).status_code == 401
+    for token in (recent_token, new_token):
+        assert agent_http.get("/api/v1/context", headers=bearer(token)).status_code == 200
+    assert register(agent_http, sponsor["token"], token=new_token)[0].json() == new
+    assert register(agent_http, sponsor["token"])[0].status_code == 429
+    assert credential_count(client) == 4
+    history = client.get("/api/v1/history", params={"entityId": idle["id"], "payloads": "true"}).json()["items"]
+    assert [e["kind"] for e in history] == ["credential.revoke", "credential.register"]
+    assert history[0]["actorKind"] == "system"
+    assert history[0]["after"] == {"revoked": True, "reason": "automatic_inactive_cleanup"}
+
+
+def test_daily_limit_rolls_back_automatic_cleanup(client, agent_http, monkeypatch):
+    monkeypatch.setattr(registration, "DAILY_LIMIT", 1)
+    monkeypatch.setattr(registration, "now", lambda: CLEANUP_TIME)
+    sponsor = issue(client)
+    idle, idle_token = cleanup_agent(agent_http, sponsor["token"], "Idle")
+    with client.app.state.db.transaction() as c:
+        c.execute("UPDATE credentials SET created_at=? WHERE id=?", (OLD, idle["id"]))
+
+    refused, _ = register(agent_http, sponsor["token"])
+    assert refused.status_code == 429 and "today" in refused.json()["error"]["message"]
+    assert agent_http.get("/api/v1/context", headers=bearer(idle_token)).status_code == 200
+    history = client.get("/api/v1/history", params={"entityId": idle["id"]}).json()["items"]
+    assert [e["kind"] for e in history] == ["credential.register"]
+
+
+def test_automatic_cleanup_spares_open_runs_and_the_registering_identity(client, agent_http, monkeypatch):
+    monkeypatch.setattr(registration, "now", lambda: CLEANUP_TIME)
+    monkeypatch.setattr("worklog.coordination.now", lambda: CLEANUP_TIME)
+    sponsor = issue(client)
+    parent, parent_token = cleanup_agent(agent_http, sponsor["token"], "Registering agent")
+    working, working_token = cleanup_agent(agent_http, sponsor["token"], "Long run")
+    idle, _ = cleanup_agent(agent_http, sponsor["token"], "Idle")
+    with client.app.state.db.transaction() as c:
+        c.execute("UPDATE credentials SET created_at=?", (OLD,))
+    preview = client.get("/api/v1/credentials/inactive").json()
+    assert {row["id"] for row in preview["items"]} == {parent["id"], working["id"], idle["id"]}
+    run = write(agent_http, "POST", "/agent-runs", {"clientRunKey": "long", "displayName": "Still working"},
+                headers=bearer(working_token)).raise_for_status().json()
+    with client.app.state.db.transaction() as c:
+        c.execute("UPDATE agent_runs SET created_at=?,updated_at=? WHERE id=?", (OLD, OLD, run["id"]))
+
+    # Even below the cap, each fresh registration checks current state. A second pass is harmless.
+    cleanup_agent(agent_http, parent_token, "First child")
+    assert client.get(f"/api/v1/agent-runs/{run['id']}").json()["endedAt"] is None
+    write(agent_http, "POST", f"/agent-runs/{run['id']}/end", {"revision": run["revision"]},
+          headers=bearer(working_token)).raise_for_status()
+    cleanup_agent(agent_http, parent_token, "Second child")
+    assert agent_http.get("/api/v1/context", headers=bearer(working_token)).status_code == 200
+    history = client.get("/api/v1/history", params={"entityId": idle["id"]}).json()["items"]
+    assert [e["kind"] for e in history].count("credential.revoke") == 1
+
+
 def test_inactive_preview_protects_current_activity_and_commitments(client, agent_http, monkeypatch):
     monkeypatch.setattr(registration, "now", lambda: CLEANUP_TIME)
     sponsor = issue(client)
@@ -342,6 +410,12 @@ def test_inactive_preview_protects_current_activity_and_commitments(client, agen
                  headers=bearer(holder_token)).status_code == 403
     assert replacement["agentId"] == rotated["agentId"]
     assert replacement["id"] not in {row["id"] for row in result["items"]}
+
+    # The parent is protected by its active child for the whole pass, even as the child retires.
+    cleanup_agent(agent_http, sponsor["token"], "Trigger cleanup")
+    with client.app.state.db.read() as c:
+        revoked = {row[0] for row in c.execute("SELECT id FROM credentials WHERE revoked=1")}
+    assert revoked == {rotated["id"], child["id"], disabled["id"]}
 
 
 def test_inactive_revocation_only_applies_to_confirmed_still_eligible_credentials(client, agent_http, monkeypatch):
