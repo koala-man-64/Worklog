@@ -3673,7 +3673,6 @@ class InactiveCredential(Answer):
 class InactiveCredentials(Answer):
     days: int
     activeCount: int
-    activeLimit: int
     items: list[InactiveCredential]
 
 

@@ -24942,10 +24942,6 @@
             "type": "integer",
             "title": "Activecount"
           },
-          "activeLimit": {
-            "type": "integer",
-            "title": "Activelimit"
-          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/InactiveCredential"
@@ -24959,7 +24955,6 @@
         "required": [
           "days",
           "activeCount",
-          "activeLimit",
           "items"
         ],
         "title": "InactiveCredentials"
@@ -25000,7 +24995,6 @@
               "type": "string"
             },
             "type": "array",
-            "maxItems": 200,
             "minItems": 1,
             "title": "Credentialids"
           }

@@ -553,7 +553,7 @@ function InactiveCleanup({ disabled }: { disabled: boolean }) {
       {data && (
         <p>
           {data.items.length} eligible for inactive cleanup.{" "}
-          {data.activeCount} of {data.activeLimit} self-registration slots in use.
+          Active self-registered credentials: {data.activeCount}.
         </p>
       )}
       {result && <p role="status">{result}</p>}
@@ -595,7 +595,7 @@ function InactiveCleanup({ disabled }: { disabled: boolean }) {
                 if (!answer) return;
                 const skipped = preview.items.length - answer.revoked.length;
                 setResult(
-                  `Revoked ${answer.revoked.length} of ${preview.items.length} selected credentials. Cleanup left ${answer.activeCount} of ${preview.activeLimit} self-registration slots in use.` +
+                  `Revoked ${answer.revoked.length} of ${preview.items.length} selected credentials. Active self-registered credentials now: ${answer.activeCount}.` +
                     (skipped ? " Some selected credentials were no longer eligible." : ""),
                 );
                 setPreview(null);

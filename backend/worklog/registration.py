@@ -44,8 +44,8 @@ from .leases import transfer_continued_leases
 from .models import Command
 
 # Stop a registration loop. Credentials issued in Settings neither count nor are refused. A
-# continuation counts toward the daily limit too: each one adds a credential.
-ACTIVE_LIMIT = 200
+# continuation counts toward the daily limit too: each one adds a credential. Nothing caps how
+# many identities are active at once: each registration retires the inactive ones first.
 DAILY_LIMIT = 200
 INACTIVE_DAYS = 7
 MAX_INACTIVE_DAYS = 36500
@@ -55,7 +55,7 @@ DISTINCT_TOKEN_CHARACTERS = 10
 
 class InactiveRevocation(Command):
     days: StrictInt = Field(default=INACTIVE_DAYS, ge=1, le=MAX_INACTIVE_DAYS)
-    credentialIds: list[str] = Field(min_length=1, max_length=ACTIVE_LIMIT)
+    credentialIds: list[str] = Field(min_length=1)
 
 
 class AgentRegistration(Command):
@@ -131,7 +131,7 @@ def inactive_credentials(c: sqlite3.Connection, days: int, *, automatic: bool = 
     """Active self-registrations without recent activity or work to protect.
 
     Activity follows the identity across credentials, but a replacement token issued in
-    Settings is protected in its own right, just as it is excluded from the registration cap.
+    Settings is protected in its own right, just as it does not count toward the daily limit.
     Only a person reviewing the list may close a stale run. Automation also gives a run
     that just ended the full inactivity window.
     """
@@ -199,7 +199,8 @@ def revoke_inactive(c: sqlite3.Connection, actor: dict, days: int, confirmed_ids
 
 
 def _retire_inactive(c: sqlite3.Connection, sponsor_id: str) -> None:
-    """Check eligibility under the registration write lock, before enforcing the active cap."""
+    """Check eligibility under the registration write lock. This is all that bounds how many
+    self-registrations stay active, so every new registration runs it."""
     system = {"id": "worklog", "label": "Worklog", "kind": "system"}
     for row in inactive_credentials(c, INACTIVE_DAYS, automatic=True):
         # The registering identity is active now, even before its new child exists.
@@ -287,8 +288,6 @@ def register(c: sqlite3.Connection, actor: dict, p: dict) -> dict:
     if label.casefold() == "you":
         raise AppError(422, "validation", "Choose another label; You names the person in discussions", {"label": "invalid"})
     _retire_inactive(c, sponsor["id"])
-    if active_registered_count(c) >= ACTIVE_LIMIT:
-        raise AppError(429, "agent_limit", f"{ACTIVE_LIMIT} registered agents are already active; retire or revoke unused ones first")
     if _added_today(c) >= DAILY_LIMIT:
         raise AppError(429, "agent_limit", f"Agents registered {DAILY_LIMIT} identities today; registering resumes tomorrow")
     identity = uid()

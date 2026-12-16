@@ -174,24 +174,6 @@ def test_registration_needs_an_active_agent_credential_and_a_valid_request(clien
     assert register(agent_http, sponsor["token"])[0].status_code == 401
 
 
-def test_active_registration_limit_stops_registration_loops(client, agent_http, monkeypatch):
-    monkeypatch.setattr(registration, "ACTIVE_LIMIT", 2)
-    # Credentials issued in Settings never count against agents.
-    sponsor = issue(client)
-    issue(client, "Another issued credential")
-    first, token = register(agent_http, sponsor["token"])
-    assert first.status_code == 200, first.text
-    assert register(agent_http, sponsor["token"])[0].status_code == 200
-    count = credential_count(client)
-    refused, _ = register(agent_http, sponsor["token"])
-    assert refused.status_code == 429 and refused.json()["error"]["code"] == "agent_limit"
-    assert credential_count(client) == count
-    # The person is never refused, and a retired agent frees its place.
-    issue(client, "Issued anyway")
-    assert agent_http.post("/api/v1/agent-registrations/retire", headers=bearer(token)).status_code == 200
-    assert register(agent_http, sponsor["token"])[0].status_code == 200
-
-
 def test_registered_agent_retires_itself_but_settings_credentials_cannot(client, agent_http):
     sponsor = issue(client)
     registered, token = register(agent_http, sponsor["token"])
@@ -261,13 +243,28 @@ def test_retiring_also_retires_what_the_agent_registered(client, agent_http):
 
 def test_daily_registration_limit_bounds_register_and_retire_loops(client, agent_http, monkeypatch):
     monkeypatch.setattr(registration, "DAILY_LIMIT", 3)
+    # Credentials issued in Settings never count against agents.
     sponsor = issue(client)
+    issue(client, "Another issued credential")
     for _ in range(3):
         response, token = register(agent_http, sponsor["token"])
         assert response.status_code == 200, response.text
         assert agent_http.post("/api/v1/agent-registrations/retire", headers=bearer(token)).status_code == 200
+    count = credential_count(client)
     refused, _ = register(agent_http, sponsor["token"])
-    assert refused.status_code == 429 and "today" in refused.json()["error"]["message"]
+    assert refused.status_code == 429 and refused.json()["error"]["code"] == "agent_limit"
+    assert "today" in refused.json()["error"]["message"]
+    assert credential_count(client) == count
+    # The person is never refused.
+    issue(client, "Issued anyway")
+
+
+def test_no_limit_on_how_many_registered_identities_are_active(client, agent_http):
+    sponsor = issue(client)
+    tokens = [register(agent_http, sponsor["token"])[1] for _ in range(5)]
+    for token in tokens:
+        assert agent_http.get("/api/v1/context", headers=bearer(token)).status_code == 200
+    assert client.get("/api/v1/credentials/inactive").json() == {"days": 7, "activeCount": 5, "items": []}
 
 
 OLD = "2026-11-01T00:00:00+00:00"
@@ -280,8 +277,7 @@ def cleanup_agent(agent_http, sponsor_token, label):
     return response.json(), token
 
 
-def test_registration_reclaims_a_slot_after_seven_days_and_keeps_history(client, agent_http, monkeypatch):
-    monkeypatch.setattr(registration, "ACTIVE_LIMIT", 2)
+def test_registration_retires_identities_inactive_for_seven_days_and_keeps_history(client, agent_http, monkeypatch):
     monkeypatch.setattr(registration, "now", lambda: CLEANUP_TIME)
     sponsor = issue(client)
     idle, idle_token = cleanup_agent(agent_http, sponsor["token"], "Never used")
@@ -290,7 +286,7 @@ def test_registration_reclaims_a_slot_after_seven_days_and_keeps_history(client,
         c.execute("UPDATE credentials SET created_at=? WHERE id=?", ("2026-11-09T00:00:00+00:00", idle["id"]))
         c.execute("UPDATE credentials SET created_at=? WHERE id=?", ("2026-11-09T00:00:01+00:00", recent["id"]))
 
-    # A retry at capacity is still a read of the original registration.
+    # A retry is a read of the original registration and retires nothing.
     retry, _ = register(agent_http, sponsor["token"], token=idle_token)
     assert retry.json() == idle
     new, new_token = cleanup_agent(agent_http, sponsor["token"], "New agent")
@@ -298,7 +294,6 @@ def test_registration_reclaims_a_slot_after_seven_days_and_keeps_history(client,
     for token in (recent_token, new_token):
         assert agent_http.get("/api/v1/context", headers=bearer(token)).status_code == 200
     assert register(agent_http, sponsor["token"], token=new_token)[0].json() == new
-    assert register(agent_http, sponsor["token"])[0].status_code == 429
     assert credential_count(client) == 4
     history = client.get("/api/v1/history", params={"entityId": idle["id"], "payloads": "true"}).json()["items"]
     assert [e["kind"] for e in history] == ["credential.revoke", "credential.register"]
@@ -337,7 +332,7 @@ def test_automatic_cleanup_spares_open_runs_and_the_registering_identity(client,
     with client.app.state.db.transaction() as c:
         c.execute("UPDATE agent_runs SET created_at=?,updated_at=? WHERE id=?", (OLD, OLD, run["id"]))
 
-    # Even below the cap, each fresh registration checks current state. A second pass is harmless.
+    # Each fresh registration checks current state. A second pass is harmless.
     cleanup_agent(agent_http, parent_token, "First child")
     assert client.get(f"/api/v1/agent-runs/{run['id']}").json()["endedAt"] is None
     write(agent_http, "POST", f"/agent-runs/{run['id']}/end", {"revision": run["revision"]},
@@ -401,7 +396,7 @@ def test_inactive_preview_protects_current_activity_and_commitments(client, agen
     preview = client.get("/api/v1/credentials/inactive")
     assert preview.status_code == 200, preview.text
     result = preview.json()
-    assert (result["days"], result["activeCount"], result["activeLimit"]) == (7, 11, 200)
+    assert (result["days"], result["activeCount"]) == (7, 11) and "activeLimit" not in result
     assert {row["id"] for row in result["items"]} == {child["id"], disabled["id"]}
     assert client.get("/api/v1/credentials/inactive?days=30").json()["items"] == []
     assert client.get("/api/v1/credentials/inactive?days=0").status_code == 422
