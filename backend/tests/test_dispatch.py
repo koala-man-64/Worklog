@@ -235,7 +235,7 @@ def test_the_catalog_list_says_what_is_happening_in_each_repository(client):
     """A row of the list carries its repository's live writers and Doing steps, counted as its own queue
     counts them, so the list can say what is happening without a read for every row."""
     busy = _repo(client, "list-busy")
-    quiet = _repo(client, "list-quiet")
+    _repo(client, "list-quiet")
     doing, waiting = str(uuid.uuid4()), str(uuid.uuid4())
     _roadmap(client, steps=[
         {"id": doing, "title": "Under way", "position": 0, "repositoryIds": [busy["id"]]},

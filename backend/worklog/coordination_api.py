@@ -21,8 +21,8 @@ from .coordination import (
     with_discussion,
 )
 from .db import Database
-from .dispatch import _active_writers_by_repo, _doing_counts_by_repo
 from .discussions import communication_actor
+from .dispatch import _active_writers_by_repo, _doing_counts_by_repo
 from .models import Expected
 from .records import people_on
 from .registry import OVERLAP_LIMIT, AgentRegistry
