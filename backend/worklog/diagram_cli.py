@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from urllib.parse import urlencode
 
-from .diagrams import Document, changed
+from .diagrams import Document, changed, palette
 
 
 def parser(actions: Any) -> None:
@@ -27,6 +27,7 @@ def parser(actions: Any) -> None:
         "validate",
         "preview",
         "export",
+        "palette",
     ):
         p = group.add_parser(name)
         if name == "list":
@@ -106,6 +107,8 @@ def render(doc: dict, box: dict | None, fmt: str, path: Path | None) -> list:
 
 def command(client: Any, args: argparse.Namespace) -> dict:
     verb = args.verb
+    if verb == "palette":
+        return palette()
     route = "/diagrams"
     identity = getattr(args, "diagram", None)
     if identity:

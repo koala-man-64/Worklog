@@ -16,3 +16,22 @@ export function mount(
 ): () => void;
 export function thumbnail(host: HTMLElement, doc: unknown): void;
 export const themes: Record<"light" | "dark", Record<string, string>>;
+export const palette: Record<
+  "light" | "dark",
+  Record<string, { fill: string; stroke: string; ink: string; badge: string }>
+>;
+export const catalog: {
+  shapes: string[];
+  colors: string[];
+  lineStyles: string[];
+  routings: string[];
+  directions: string[];
+  categories: Array<{ id: string; label: string }>;
+  icons: Array<{
+    id: string;
+    label: string;
+    category: string;
+    tags: string;
+    accent: string;
+  }>;
+};
