@@ -229,8 +229,25 @@ test("style shapes, colors, AI and cloud icons, and connection styles", async ({
   await canvas.getByRole("button", { name: "GCP", exact: true }).click();
   await canvas.getByRole("button", { name: "Icon: BigQuery", exact: true }).click();
 
+  // Third node: AWS Lambda using AWS category tab and AWS swatch, plus multi-term search check.
+  await click("+ Card");
+  await titleInput.fill("Worker");
+  await titleInput.blur();
+  await canvas.getByLabel("X", { exact: true }).fill("1160");
+  await canvas.getByLabel("X", { exact: true }).blur();
+  await canvas.getByRole("button", { name: "Color: AWS", exact: true }).click();
+  await click("Choose icon");
+  await canvas.getByRole("button", { name: "AWS", exact: true }).click();
+  await canvas.getByRole("button", { name: "Icon: AWS Lambda", exact: true }).click();
+  await canvas.getByRole("button", { name: "All", exact: true }).click();
+  await canvas.getByLabel("Filter icons").fill("azure blob");
+  await expect(
+    canvas.getByRole("button", { name: "Icon: Blob Storage", exact: true }),
+  ).toBeVisible();
+
   // Connect second card back to first, then style as curved dashed bidirectional Azure line.
   await click("Fit");
+  await canvas.locator("g[data-group=placements]").nth(1).click();
   await click("Connect to…");
   await canvas.locator("g[data-group=placements]").first().click();
   await canvas.getByLabel("Line style", { exact: true }).selectOption("dashed");
@@ -257,6 +274,10 @@ test("style shapes, colors, AI and cloud icons, and connection styles", async ({
     color: "gcp",
     icon: "gcp-bigquery",
   });
+  expect(byTitle.Worker).toMatchObject({
+    color: "aws",
+    icon: "aws-lambda",
+  });
   expect(saved.document.edges[0]).toMatchObject({
     color: "azure",
     lineStyle: "dashed",
@@ -267,7 +288,7 @@ test("style shapes, colors, AI and cloud icons, and connection styles", async ({
   await page.reload();
   await expect(canvas.locator("g[data-group=placements] polygon")).toHaveCount(1);
   await expect(canvas.locator("g[data-group=placements] ellipse")).toHaveCount(1);
-  await expect(canvas.locator("svg[viewBox='0 0 24 24']")).toHaveCount(2);
+  await expect(canvas.locator("svg[viewBox='0 0 24 24']")).toHaveCount(3);
   const edge = canvas.locator("g[data-group=edges] path[marker-end]");
   await expect(edge).toHaveAttribute("marker-start", /^url\(#arr-start-/);
   await expect(edge).toHaveAttribute("marker-end", /^url\(#arr-end-/);

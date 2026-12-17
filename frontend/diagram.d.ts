@@ -26,5 +26,12 @@ export const catalog: {
   lineStyles: string[];
   routings: string[];
   directions: string[];
-  icons: Array<{ id: string; label: string; category: string; tags: string }>;
+  categories: Array<{ id: string; label: string }>;
+  icons: Array<{
+    id: string;
+    label: string;
+    category: string;
+    tags: string;
+    accent: string;
+  }>;
 };
