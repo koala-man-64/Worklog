@@ -97,8 +97,8 @@ def repository_record(row: Any) -> dict:
             "revision": row["revision"], "createdAt": row["created_at"], "updatedAt": row["updated_at"]}
 
 
-# A repository's reference sections, in the order its page shows them (v55).
-REPOSITORY_SECTIONS = ("contents", "delivery", "guardrails", "gotchas")
+# A repository's reference sections, in the order its page shows them (v55, v57).
+REPOSITORY_SECTIONS = ("contents", "upstream", "downstream", "delivery", "guardrails", "gotchas")
 SECTION_LIMIT = 20000
 
 

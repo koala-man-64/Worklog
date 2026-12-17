@@ -26,7 +26,10 @@ SearchType = Literal["item", "step", "roadmap", "note", "attachment", "link", "c
                      "decision", "risk", "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource", "reminder", "diagram",
                      "repository"]
 # A repository's reference sections in the order its article shows them, as SQL sorts them.
-_SECTION_ORDER = "CASE section WHEN 'contents' THEN 0 WHEN 'delivery' THEN 1 WHEN 'guardrails' THEN 2 ELSE 3 END"
+_SECTION_ORDER = (
+    "CASE section WHEN 'contents' THEN 0 WHEN 'upstream' THEN 1 WHEN 'downstream' THEN 2 "
+    "WHEN 'delivery' THEN 3 WHEN 'guardrails' THEN 4 ELSE 5 END"
+)
 
 
 def prefix_match(query: str) -> str | None:

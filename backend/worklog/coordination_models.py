@@ -6,9 +6,10 @@ from pydantic import Field, StrictInt
 
 from .models import Command, Expected, Revision
 
-# A repository's reference sections (v55): what lives in it, how it builds and ships, its standing
-# rules, and what has caught people out. Its description is the summary above them.
-RepositorySectionKey = Literal["contents", "delivery", "guardrails", "gotchas"]
+# A repository's reference sections (v55, v57): what lives in it, its upstream and downstream
+# dependencies, how it builds and ships, its standing rules, and what has caught people out. Its
+# description is the summary above them.
+RepositorySectionKey = Literal["contents", "upstream", "downstream", "delivery", "guardrails", "gotchas"]
 
 
 class RepositoryCreate(Command):

@@ -815,9 +815,9 @@ class DiscussedRepository(Repository):
 
 
 class RepositorySection(Answer):
-    """One reference section of a repository (v55), and when its text was last saved or confirmed."""
+    """One reference section of a repository (v55, v57), and when its text was last saved or confirmed."""
 
-    section: Literal["contents", "delivery", "guardrails", "gotchas"]
+    section: Literal["contents", "upstream", "downstream", "delivery", "guardrails", "gotchas"]
     body: str
     verifiedAt: str
 

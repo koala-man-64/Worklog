@@ -35901,6 +35901,8 @@
             "type": "string",
             "enum": [
               "contents",
+              "upstream",
+              "downstream",
               "delivery",
               "guardrails",
               "gotchas"
@@ -35924,7 +35926,7 @@
           "verifiedAt"
         ],
         "title": "RepositorySection",
-        "description": "One reference section of a repository (v55), and when its text was last saved or confirmed."
+        "description": "One reference section of a repository (v55, v57), and when its text was last saved or confirmed."
       },
       "RepositorySlot": {
         "properties": {
@@ -36183,6 +36185,8 @@
                 "propertyNames": {
                   "enum": [
                     "contents",
+                    "upstream",
+                    "downstream",
                     "delivery",
                     "guardrails",
                     "gotchas"

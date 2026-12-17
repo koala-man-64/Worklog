@@ -295,9 +295,10 @@ CREATE INDEX diagram_targets ON diagram_refs(target);
 """
 
 # v55: a repository's reference sections, the article its page opens on. One row per section that
-# has text; verified_at is when its text was last saved or confirmed still true.
+# has text; verified_at is when its text was last saved or confirmed still true. v57 adds
+# upstream and downstream dependency sections.
 REPOSITORY_SECTIONS_SCHEMA = """
-CREATE TABLE repository_sections(repository_id TEXT NOT NULL REFERENCES repositories(id),section TEXT NOT NULL CHECK(section IN('contents','delivery','guardrails','gotchas')),body TEXT NOT NULL CHECK(length(trim(body))>0),verified_at TEXT NOT NULL,PRIMARY KEY(repository_id,section));
+CREATE TABLE repository_sections(repository_id TEXT NOT NULL REFERENCES repositories(id),section TEXT NOT NULL CHECK(section IN('contents','upstream','downstream','delivery','guardrails','gotchas')),body TEXT NOT NULL CHECK(length(trim(body))>0),verified_at TEXT NOT NULL,PRIMARY KEY(repository_id,section));
 """
 
 BASELINE += REPOSITORY_SECTIONS_SCHEMA

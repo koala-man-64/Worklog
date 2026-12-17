@@ -11059,14 +11059,14 @@ export interface components {
         };
         /**
          * RepositorySection
-         * @description One reference section of a repository (v55), and when its text was last saved or confirmed.
+         * @description One reference section of a repository (v55, v57), and when its text was last saved or confirmed.
          */
         RepositorySection: {
             /**
              * Section
              * @enum {string}
              */
-            section: "contents" | "delivery" | "guardrails" | "gotchas";
+            section: "contents" | "upstream" | "downstream" | "delivery" | "guardrails" | "gotchas";
             /** Body */
             body: string;
             /** Verifiedat */
