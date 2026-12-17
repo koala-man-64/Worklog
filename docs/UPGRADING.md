@@ -31,6 +31,7 @@ Keep the path and the original SHA-256 from the backup receipt. `./scripts/Workl
 
 ## What each version changes
 
+- **Version 56** adds only derived data: an entry in the search index for each repository, so the header's search finds a repository by its name, description, remote address and the text of its article. Archived and merged repositories are found when the archive is searched. No table changes, and no record does.
 - **Version 55** adds a repository's reference sections (`repository_sections`): what lives in it, how it builds and ships, its guardrails and its gotchas, each with the time its text was last saved or confirmed. The table starts empty, and every repository keeps its description.
 - **Version 53** adds roadmap risks (`roadmap_risks`): each has a severity, a status, a mitigation and at most one step of its roadmap. The table starts empty; notes in the "Risk" category are left as they are.
 - **Version 52** restores Reminders. A database upgrading directly from v20 through v26 keeps its reminder records and search entries. For databases already upgraded to v27 through v51, the restored table starts empty.
@@ -87,6 +88,10 @@ Keep the path and the original SHA-256 from the backup receipt. `./scripts/Workl
 ## Roll back
 
 Keep the previous version and its manual backup until verification succeeds. To roll back, stop Worklog, switch to the previous version and run its setup, then use that version’s `restore` command with the pre-upgrade backup. Start and check Worklog again. Restoring returns the data to the time of the snapshot, creates a new data identity, and revokes the restored credentials.
+
+### Version 56 to 55
+
+Restore a verified v55 snapshot taken before the upgrade. Keep a verified v56 backup to preserve work written after the upgrade; in it, only the repositories' entries in the search index (`search_index` and `search_keys` rows of type `repository`) are new, and v55 does not know that type.
 
 ### Version 55 to 54
 

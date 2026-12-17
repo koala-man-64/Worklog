@@ -15,11 +15,11 @@ import sqlite3
 from .common import now, setting, today, uid
 from .schema import APPROVALS_SCHEMA, REPOSITORY_SECTIONS_SCHEMA, RISK_SCHEMA
 
-SCHEMA_VERSION = 55
+SCHEMA_VERSION = 56
 # Older versions that startup and offline restore upgrade in one transaction.
 UPGRADABLE_VERSIONS = frozenset({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
                                  24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-                                 48, 49, 50, 51, 52, 53, 54})
+                                 48, 49, 50, 51, 52, 53, 54, 55})
 
 # v46: the Azure Boards state last read for a linked work item. The table starts empty.
 BOARDS_STATES_SCHEMA = """
@@ -1236,6 +1236,10 @@ CREATE INDEX diagram_targets ON diagram_refs(target);
         execute_schema(conn, RISK_SCHEMA)
     if version < 55:
         execute_schema(conn, REPOSITORY_SECTIONS_SCHEMA)
+    if version < 56:
+        # Derived data only: each repository becomes a record the header's search finds.
+        from . import search
+        search.index_repository(conn)
     conn.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
 
 

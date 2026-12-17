@@ -3133,7 +3133,8 @@ class Transcript(TranscriptSummary):
 class SearchResult(Answer):
     id: str
     type: Literal["item", "step", "roadmap", "note", "attachment", "link", "chat", "github", "question", "decision", "risk",
-                  "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource", "reminder", "diagram"]
+                  "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource", "reminder", "diagram",
+                  "repository"]
     title: str
     snippet: str
     ownerId: str

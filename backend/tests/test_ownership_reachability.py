@@ -339,8 +339,10 @@ def test_the_v33_upgrade_changes_no_record_and_the_way_back_gives_v32s_exact_sha
     version, signature, after = contents(database)
     assert (version, signature) == (migrations.SCHEMA_VERSION, sealed.current())
     from test_leases import before_v34
+    from test_repo_execution_schema import before_v56
 
-    after = before_v34(after)
+    # v56 gives each repository an entry in the search index, set aside here on both sides.
+    after, before = before_v56(before_v34(after)), before_v56(before)
     assert after["participation_outputs"] == []
     changed = {"discussion_requests", "participation_outputs", "discussion_seen"}
     assert {t: rows for t, rows in after.items() if t not in changed} == {t: rows for t, rows in before.items() if t not in changed}

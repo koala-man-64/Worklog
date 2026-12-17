@@ -310,6 +310,8 @@ def repository_merge(c: sqlite3.Connection, actor: dict, identity: str, p: dict)
     before = repository_record(source)
     c.execute("UPDATE repositories SET archived=1,duplicate_of=NULL,merged_into=?,revision=revision+1,updated_at=? WHERE id=?",
               (survivor["id"], now(), source["id"]))
+    # Search finds the merged record in the archive only; the survivor keeps its own text.
+    search.index_repository(c, source["id"])
     # The survivor now answers for whatever pointed at the source: its duplicates and earlier merges.
     if survivor["duplicate_of"] == source["id"]:
         _point(c, actor, survivor, "duplicate_of", None)
@@ -344,6 +346,7 @@ def _register(c: sqlite3.Connection, actor: dict, name: str, url: str, descripti
                agent["label"] if agent else actor["label"], agent["id"] if agent else None, int(reviewed)))
     # Every new repository gets its own discussion, whoever registers it and however (v22).
     DiscussionService(None).open_repository_discussion(c, identity, name)
+    search.index_repository(c, identity)
     return identity
 
 
@@ -455,6 +458,8 @@ def repository_apply(c: sqlite3.Connection, actor: dict, action: str, p: dict) -
                 DiscussionService(None).retitle_repository_discussion(c, actor, identity, name)
             if sections:
                 _write_sections(c, identity, sections)
+    # Whatever changed (its text, its sections, whether it is archived), search holds the record as it is now.
+    search.index_repository(c, identity)
     result = repository_record(_get(c, "repositories", identity))
     changed = {**result, "sections": repository_sections(c, identity)} if before and "sections" in before else result
     event(c, actor, action, identity, before, changed)

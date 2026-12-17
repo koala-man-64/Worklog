@@ -96,8 +96,9 @@ The box at the top of every page ("Search your work…") searches:
 - GitHub references, roadmaps and steps, questions and decisions
 - people, discussions, tickets and ticket comments
 - resources
+- repositories: each one's name, description, remote address and the text of its article. A repository whose name holds the words you typed comes first, ahead of its discussion.
 
-Tick "Search archived records" to search the archive instead. The row of buttons under it narrows the results to one kind of record: "Work", "Roadmaps", "Tickets", "Discussions", "Chats", "Files and links" or "People and reminders"; "All" shows every kind. The choice is part of the address, so Back from a result returns to it. Snippets read as plain text. Agent proposals are not searched: find them on Review.
+Tick "Search archived records" to search the archive instead. The row of buttons under it narrows the results to one kind of record: "Work", "Roadmaps", "Tickets", "Discussions", "Chats", "Files and links", "Repositories" or "People and reminders"; "All" shows every kind. The choice is part of the address, so Back from a result returns to it. Snippets read as plain text. Agent proposals are not searched: find them on Review.
 
 Results open as a page of their own: the address holds the search (`#search/<words>`), its page of results and whether the archive is searched. Back from a result returns to the same results, a results page can be reloaded or bookmarked, and the sidebar marks no page while results show. Clearing the box returns you to the page you were on.
 

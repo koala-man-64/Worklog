@@ -12059,7 +12059,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "risk" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder" | "diagram";
+            type: "item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "risk" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder" | "diagram" | "repository";
             /** Title */
             title: string;
             /** Snippet */
@@ -17432,7 +17432,7 @@ export interface operations {
                 archived?: boolean;
                 limit?: number;
                 offset?: number;
-                type?: ("item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "risk" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder" | "diagram")[];
+                type?: ("item" | "step" | "roadmap" | "note" | "attachment" | "link" | "chat" | "github" | "question" | "decision" | "risk" | "person" | "ticket" | "ticket_comment" | "discussion" | "discussion_message" | "resource" | "reminder" | "diagram" | "repository")[];
             };
             header?: never;
             path?: never;

@@ -13,6 +13,7 @@ import pytest
 import sealed
 from fastapi.testclient import TestClient
 from test_ownership_reachability import before_v33
+from test_repo_execution_schema import before_v56
 from test_sealed_schemas import contents
 from worklog import migrations, recovery
 from worklog.app import create_app
@@ -119,10 +120,11 @@ def test_the_upgrade_links_each_label_that_names_one_repository_and_changes_no_r
     # to v30, which the upgrade also runs, drop the plan import, task, reminder, release, ties and
     # chat message tables, empty here.
     assert chats(database) == before
-    assert {table: rows for table, rows in after.items() if table != "chat_repositories"} == \
+    # v56 also gives each repository an entry in the search index.
+    assert before_v56({table: rows for table, rows in after.items() if table != "chat_repositories"}) == before_v56(
         {table: rows for table, rows in records.items()
          if table not in ("chat_repositories", "plan_imports", "tasks", "reminders", "releases", "release_contents",
-                          "release_checks", "agent_links", "chat_messages", "chat_message_deliveries", "chat_confirmations")}
+                          "release_checks", "agent_links", "chat_messages", "chat_message_deliveries", "chat_confirmations")})
     # The link a chat had before keeps its row, its time included.
     assert len(earlier) == 1 and earlier <= set(after["chat_repositories"])
     snapshot, = (tmp_path / "data" / "backups").glob("worklog-pre-migration-*.sqlite3")

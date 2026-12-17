@@ -23,7 +23,10 @@ CHUNK = 500
 MAX_TERMS = 30
 # Every kind of record the index holds, which global search can be narrowed to.
 SearchType = Literal["item", "step", "roadmap", "note", "attachment", "link", "chat", "github", "question",
-                     "decision", "risk", "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource", "reminder", "diagram"]
+                     "decision", "risk", "person", "ticket", "ticket_comment", "discussion", "discussion_message", "resource", "reminder", "diagram",
+                     "repository"]
+# A repository's reference sections in the order its article shows them, as SQL sorts them.
+_SECTION_ORDER = "CASE section WHEN 'contents' THEN 0 WHEN 'delivery' THEN 1 WHEN 'guardrails' THEN 2 ELSE 3 END"
 
 
 def prefix_match(query: str) -> str | None:
@@ -114,12 +117,26 @@ def index_plans(c: sqlite3.Connection, roadmap_id: str | None = None) -> None:
             replace=False)
 
 
+def index_repository(c: sqlite3.Connection, identity: str | None = None) -> None:
+    """Index one repository again, or every repository (v56): its name, then its description, its
+    address and its article's sections. An archived or merged record is found only in the archive."""
+    rows = c.execute("SELECT id,name,description,url,archived FROM repositories" + (" WHERE id=?" if identity else ""),
+                     (identity,) if identity else ()).fetchall()
+    for repository, name, description, url, archived in rows:
+        sections = [row[0] for row in c.execute(
+            f"SELECT body FROM repository_sections WHERE repository_id=? ORDER BY {_SECTION_ORDER}", (repository,))]
+        put(c, repository, "repository", name, "\n\n".join(part for part in (description, url, *sections) if part),
+            repository, bool(archived))
+
+
 def global_search(c: sqlite3.Connection, query: str, archived: bool = False, limit: int = 50, offset: int = 0,
                   types: Sequence[str] = ()) -> dict:
     """Every kind of record the header's search box finds, each with the page it opens on.
 
     A result is archived when it is, when the record it hangs off is, or when its step is retired.
     `types` narrows the results to those kinds of record, as a picker of one kind needs.
+    A repository the words name comes first: its discussion and every message in it carry its
+    name too, and are shorter, so by rank alone they would bury it.
     """
     match = prefix_match(query)
     if match is None:
@@ -150,7 +167,8 @@ def global_search(c: sqlite3.Connection, query: str, archived: bool = False, lim
             WHEN rr.id IS NOT NULL THEN rr.roadmap_id
             ELSE st.roadmap_id END
         LEFT JOIN people p ON p.id=CASE WHEN s.type='person' THEN s.entity_id END
-        LEFT JOIN repositories rp ON a.owner_type='repository' AND rp.id=a.owner_id
+        LEFT JOIN repositories rp ON rp.id=CASE WHEN s.type='repository' THEN s.entity_id
+            WHEN a.owner_type='repository' THEN a.owner_id END
         LEFT JOIN resources res ON a.owner_type='resource' AND res.id=a.owner_id
         LEFT JOIN discussions ds ON s.type IN ('discussion','discussion_message') AND ds.id=s.owner_id
         LEFT JOIN tickets tk ON s.type IN ('ticket','ticket_comment') AND tk.id=s.owner_id
@@ -163,7 +181,9 @@ def global_search(c: sqlite3.Connection, query: str, archived: bool = False, lim
     arguments = (match, int(archived), *kinds)
     rows = c.execute("""SELECT s.entity_id,s.type,s.title,s.body,s.owner_id,
                      CASE WHEN s.type='diagram' THEN 'diagrams' WHEN s.type='reminder' THEN 'reminders' WHEN s.type='resource' OR res.id IS NOT NULL THEN 'resources' WHEN ds.id IS NOT NULL THEN 'discussions' WHEN tk.id IS NOT NULL THEN 'tickets' WHEN w.id IS NOT NULL THEN 'work' WHEN p.id IS NOT NULL THEN 'people' WHEN rp.id IS NOT NULL THEN 'repositories' ELSE 'roadmaps' END AS route_type,
-                     CASE WHEN s.type IN ('resource','reminder','diagram') THEN s.entity_id ELSE coalesce(res.id,ds.id,tk.id,w.id,p.id,rp.id,rm.id) END AS route_id """ + source + " ORDER BY rank LIMIT ? OFFSET ?", (*arguments, limit, offset)).fetchall()
+                     CASE WHEN s.type IN ('resource','reminder','diagram') THEN s.entity_id ELSE coalesce(res.id,ds.id,tk.id,w.id,p.id,rp.id,rm.id) END AS route_id """ + source + """ ORDER BY s.type='repository' AND s.rowid IN
+                     (SELECT rowid FROM search_index WHERE search_index MATCH ?) DESC,rank LIMIT ? OFFSET ?""",
+                     (*arguments, f"title : ({match})", limit, offset)).fetchall()
     total = c.execute("SELECT count(*) " + source, arguments).fetchone()[0]
     return {"items": [{"id": r[0], "type": r[1], "title": r[2], "snippet": r[3][:220], "ownerId": r[4],
                        "routeType": r["route_type"], "routeId": r["route_id"]} for r in rows], "total": total}
