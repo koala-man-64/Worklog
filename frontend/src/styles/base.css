@@ -918,6 +918,15 @@ button.rank:hover {
 .repository-tabs {
   container-type: inline-size;
 }
+/* Under the page's title a section's heading is a step down from it, not its equal. */
+.repository-tabs h2 {
+  font-size: 21px;
+  margin-bottom: 12px;
+}
+.repository-tabs .tab-panel > section + section,
+.repository-tabs .tab-panel > section + .fold {
+  margin-top: 26px;
+}
 .repository-article {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
@@ -2605,6 +2614,12 @@ code {
   margin-top: 0;
   margin-bottom: 12px;
 }
+/* The pills beside the heading keep the body's face, not the heading's. */
+.slots-section h2 .slot-pills {
+  font-family: var(--font-body);
+  letter-spacing: 0;
+  vertical-align: middle;
+}
 .slot-lock-bar {
   display: flex;
   flex-wrap: wrap;
@@ -2619,32 +2634,6 @@ code {
 }
 .slot-lock-bar code {
   overflow-wrap: anywhere;
-}
-.slot-policy-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: 10px 14px;
-  padding: 12px;
-  margin-bottom: 16px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-}
-.slot-policy-form label {
-  font-size: 12px;
-  margin: 0;
-}
-.slot-policy-form label > input:not([type="checkbox"]) {
-  margin-top: 4px;
-  margin-bottom: 0;
-}
-.slot-policy-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
 }
 .slot-cards {
   display: grid;
@@ -2829,11 +2818,134 @@ section.fold:not(.draft) > h3 {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.slot-policy-form label > small {
+/* What is happening in a repository, under its title on every tab: each count is a link to the
+   tab that lists it. */
+.repository-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+.repository-status > a {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--paper);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.repository-status > a:hover {
+  border-color: var(--field-edge);
+}
+.repository-status > a.is-zero {
+  font-weight: 400;
+  color: var(--muted);
+}
+.repository-status > a.is-warning:not(.is-zero) {
+  border-color: var(--status-doing-border);
+  background: var(--status-doing-bg);
+  color: var(--status-doing-ink);
+}
+/* A repository's settings: one form of labelled groups, with one Save under them. */
+.settings-form fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 10px 14px;
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.settings-form legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.settings-form label {
+  margin: 0;
+  font-size: 12px;
+}
+.settings-form label > input:not([type="checkbox"]),
+.settings-form label > select {
+  margin-top: 4px;
+  margin-bottom: 0;
+}
+.settings-form fieldset small {
   display: block;
   margin-top: 4px;
-  font-weight: 400;
+  font-size: 12px;
 }
-.slot-policy-form label > small code {
+.settings-form fieldset small code {
   white-space: nowrap;
+}
+.settings-form .settings-wide {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.settings-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.repository-settings > h2 {
+  margin-top: 22px;
+}
+/* One agent's report in a repository: who and when on a line, then what it says it is doing. */
+.agent-report {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.agent-report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.agent-report-head code {
+  overflow-wrap: anywhere;
+}
+.agent-report-end {
+  margin-left: auto;
+}
+.agent-report > p {
+  margin: 4px 0;
+}
+.agent-report.is-blocker {
+  border-left: 3px solid var(--status-blocked-border);
+  padding-left: 10px;
+}
+.agent-report.is-blocker .agent-report-head > strong {
+  color: var(--status-blocked-ink);
+}
+.linked-work .line > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agent-report.is-stale > p,
+.agent-report.is-released > p {
+  color: var(--muted);
+}
+.agent-report > details > summary,
+.agent-report-paths {
+  font-size: 13px;
+  color: var(--muted);
+}
+.agent-report-paths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.agent-report-paths code {
+  overflow-wrap: anywhere;
+}
+.coordination-update.is-blocker {
+  border-left: 3px solid var(--status-blocked-border);
+  padding-left: 10px;
 }

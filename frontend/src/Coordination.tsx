@@ -11,7 +11,14 @@ const REFRESH = 30_000;
 function timestamp(value: string) {
   return <time dateTime={value}>{new Date(value).toLocaleString()}</time>;
 }
-export function EndRun({ run }: { run: AgentRun }) {
+export function EndRun({
+  run,
+  short = false,
+}: {
+  run: AgentRun;
+  /** On a row that already names the run, the button says only what it does. */
+  short?: boolean;
+}) {
   const action = useWrites();
   const [confirm, setConfirm] = useState(false);
   return (
@@ -35,8 +42,12 @@ export function EndRun({ run }: { run: AgentRun }) {
           <button onClick={() => setConfirm(false)}>Cancel</button>
         </span>
       ) : (
-        <button className="quiet" onClick={() => setConfirm(true)}>
-          End run {run.displayName}
+        <button
+          className="quiet"
+          aria-label={short ? `End run ${run.displayName}` : undefined}
+          onClick={() => setConfirm(true)}
+        >
+          {short ? "End run" : `End run ${run.displayName}`}
         </button>
       )}
       <ErrorMessage error={action.error} />
@@ -253,7 +264,12 @@ export function Coordination({
 }
 function UpdateCard({ update }: { update: CoordinationUpdate }) {
   return (
-    <article className="line coordination-update">
+    <article
+      className={
+        "line coordination-update" +
+        (update.kind === "blocker" ? " is-blocker" : "")
+      }
+    >
       <p>
         <strong>
           {update.kind === "blocker"
@@ -296,7 +312,7 @@ function UpdateCard({ update }: { update: CoordinationUpdate }) {
     </article>
   );
 }
-function ParticipationHistory({ id }: { id: string }) {
+export function ParticipationHistory({ id }: { id: string }) {
   const [open, setOpen] = useState(false);
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>

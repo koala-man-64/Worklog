@@ -6,11 +6,7 @@ import { SlotSummaryPills } from "./RepositorySlots";
 import { DraftField, hasUnsavedDraft } from "./ui/DraftField";
 import { Markdown } from "./ui/Markdown";
 import { ErrorMessage } from "./ui/Messages";
-import type {
-  RepositoryDetail,
-  RepositoryQueue,
-  RepositorySlots,
-} from "./apiTypes";
+import type { RepositoryDetail, RepositorySlots } from "./apiTypes";
 
 type Section = RepositoryDetail["sections"][number];
 type SectionKey = Section["section"];
@@ -168,7 +164,7 @@ function RepositoryLinks({ ids }: { ids: string[] }) {
 
 /** The facts Worklog already holds about a repository, beside its article. */
 function Facts({ repo }: { repo: RepositoryDetail }) {
-  // Read once here; the Operations tab keeps the same answer fresh while it is open.
+  // Read once here; the Agents tab keeps the same answer fresh while it is open.
   // A merged record has no slots: the record that answers for it took them.
   const slots = useData<RepositorySlots>(
     `/repositories/${repo.id}/slots`,
@@ -227,84 +223,46 @@ function Facts({ repo }: { repo: RepositoryDetail }) {
   );
 }
 
-/** The roadmaps with open steps in this repository, most steps first. */
-function RoadmapsHere({ repo }: { repo: RepositoryDetail }) {
-  const queue = useData<RepositoryQueue>(`/repositories/${repo.id}/queue`);
-  const roadmaps = new Map<string, { title: string; steps: number }>();
-  for (const step of [
-    ...(queue.data?.doing ?? []),
-    ...(queue.data?.queued ?? []),
-    ...(queue.data?.blocked ?? []),
-  ]) {
-    const seen = roadmaps.get(step.roadmapId);
-    if (seen) seen.steps += 1;
-    else roadmaps.set(step.roadmapId, { title: step.roadmapTitle, steps: 1 });
-  }
-  if (!roadmaps.size) return <ErrorMessage error={queue.error} />;
-  return (
-    <section aria-labelledby={`repository-roadmaps-${repo.id}`}>
-      <h2 id={`repository-roadmaps-${repo.id}`}>
-        Roadmaps <span className="count">{roadmaps.size}</span>
-      </h2>
-      <ul className="repository-roadmaps">
-        {[...roadmaps]
-          .sort(([, a], [, b]) => b.steps - a.steps)
-          .map(([id, roadmap]) => (
-            <li key={id}>
-              <a href={"#roadmaps/" + id}>{roadmap.title}</a>{" "}
-              <span className="muted">
-                {roadmap.steps} open {roadmap.steps === 1 ? "step" : "steps"}
-              </span>
-            </li>
-          ))}
-      </ul>
-    </section>
-  );
-}
-
 /**
  * A repository's article: its description as the summary, the four reference sections and the
- * facts beside them, then the roadmaps working in it. A merged record's article is read only; an
- * archived one can still be corrected, as its description always could.
+ * facts beside them. A merged record's article is read only; an archived one can still be
+ * corrected, as its description always could.
  */
 export function RepositoryArticle({ repo }: { repo: RepositoryDetail }) {
   const merged = !!repo.mergedInto;
   return (
-    <>
-      <div className="repository-article">
-        <div className="repository-article-text">
-          {merged ? (
-            repo.description && <Markdown text={repo.description} />
-          ) : (
-            <DraftField
-              readFirst
-              draftKey={`repository-description-${repo.id}`}
-              label="Description"
-              initial={repo.description}
-              revision={repo.revision}
-              maxLength={10000}
-              placeholder="A paragraph on what this repository is and what it is for."
-              save={(value, revision) =>
-                commands.updateRepository(repo.id, {
-                  revision,
-                  description: value,
-                })
-              }
-            />
-          )}
-          {SECTIONS.map((spec) => (
-            <ArticleSection
-              key={spec.key}
-              repo={repo}
-              spec={spec}
-              saved={(repo.sections ?? []).find((s) => s.section === spec.key)}
-              readOnly={merged}
-            />
-          ))}
-        </div>
-        <Facts repo={repo} />
+    <div className="repository-article">
+      <div className="repository-article-text">
+        {merged ? (
+          repo.description && <Markdown text={repo.description} />
+        ) : (
+          <DraftField
+            readFirst
+            draftKey={`repository-description-${repo.id}`}
+            label="Description"
+            initial={repo.description}
+            revision={repo.revision}
+            maxLength={10000}
+            placeholder="A paragraph on what this repository is and what it is for."
+            save={(value, revision) =>
+              commands.updateRepository(repo.id, {
+                revision,
+                description: value,
+              })
+            }
+          />
+        )}
+        {SECTIONS.map((spec) => (
+          <ArticleSection
+            key={spec.key}
+            repo={repo}
+            spec={spec}
+            saved={(repo.sections ?? []).find((s) => s.section === spec.key)}
+            readOnly={merged}
+          />
+        ))}
       </div>
-      {!merged && <RoadmapsHere repo={repo} />}
-    </>
+      <Facts repo={repo} />
+    </div>
   );
 }

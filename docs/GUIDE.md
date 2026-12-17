@@ -61,7 +61,7 @@ The sidebar groups these pages into four sections, in this order:
 
 - **Diagrams use Save.** Choose **Save** to record a revision. See [Diagrams](#diagrams) for drafts and recovery.
 - **Text saves itself** about a second after you stop typing, or when you leave the field. "Save now" saves at once. Long fields have "Preview" to see the Markdown rendered, and "Edit" to return.
-- **A record opens to be read.** On a work item, ticket or repository, the description (and a ticket's resolution) shows as rendered Markdown. "Edit" opens its field and "Done" saves it and shows it rendered again. A field that is empty, or holds text not saved yet, opens ready to type in. The title stays in the page heading: "Rename" opens its field (on a repository, "Edit details" opens the name and the remote URL).
+- **A record opens to be read.** On a work item, ticket or repository, the description (and a ticket's resolution) shows as rendered Markdown. "Edit" opens its field and "Done" saves it and shows it rendered again. A field that is empty, or holds text not saved yet, opens ready to type in. The title stays in the page heading: "Rename" opens its field (a repository's name and remote URL are on its "Settings" tab).
 - **The status beside a field** reads "Unsaved draft", "Saving…" or "Saved". If a save fails, it reads "Save failed: draft kept. Retry." and your text stays.
 - **Unsaved text survives a reload** in the same browser. If the browser blocks storage, a warning asks you to keep the tab open until the text is saved.
 - **A save that failed on the network** keeps its request key, so retrying never applies it twice.
@@ -262,16 +262,17 @@ Agents can report, resolve and reopen blockers directly (with every change recor
 
 Keep phases, milestones and end-to-end readiness gates on the roadmap's "Outline" for planning, and run execution from its "Execution" view, where active leaf steps group into "Repository lanes" (one stream per repository).
 
-1. **Configure each repository stream.** Open **Repositories**, choose a repository, open its "Operations" tab, and under "Execution policy" set:
+1. **Configure each repository stream.** Open **Repositories**, choose a repository, open its "Settings" tab, and under "Order and capacity" set:
    - "Dependency tier" (for example, Tier 1 for foundation/contracts, Tier 2 for services, Tier 3 for edge/UI)
    - "Upstream repositories" (the upstream libraries or contracts this repository consumes)
+   - "WIP cap". Use 1 for serial work and a higher cap for independent work. Leave the field blank to inherit the configured checkout-slot limit. Without a configured slot policy, the inherited WIP cap is unlimited.
 
-   Press "Save execution policy". Under "Checkout slots & queue", set the "WIP cap" and press "Save WIP cap". Use 1 for serial work and a higher cap for independent work. Choose "Use default" or leave the field blank to inherit the configured checkout-slot limit. Without a configured slot policy, the inherited WIP cap is unlimited. The page shows both the saved setting and the effective cap. WIP caps count live active writers (agents with an active or offered checkout lease or a fresh participation within 2 hours), not stale static Doing steps.
+   Press "Save settings". Under the field, "In effect now" shows the effective cap. WIP caps count live active writers (agents with an active or offered checkout lease or a fresh participation within 2 hours), not stale static Doing steps.
 2. **Map leaf steps to repository streams.** Open the roadmap's "Execution" view. Under "Unassigned leaves", press "Apply suggestion" where Worklog inferred repositories from linked work items or tracked chats, or pick repositories and press "Assign". To classify work inside a stream (Stabilization, Critical path, Standard, Refactor or Readiness gate), open a step on "Outline", press "Edit step", choose its work class and linked repositories, and press "Save step".
 3. **Split multi-repo implementation leaves and mark readiness gates.** Under "Multi-repo leaves to split" (or on "Outline" with "Multi-repo leaves only"):
    - For cross-repo verification milestones (such as an end-to-end canary or golden-path gate), press "Mark as gate" so the step stays intact under "Readiness gates & phase progress" instead of being flagged to split.
    - For implementation leaves touching several repositories, press "Split by repo". Worklog drafts one single-repo child step per linked repository, leaves "Clear parent step repository links" ticked, and lets you re-home linked work items and active participations to a chosen child. The parent stays in its phase on "Outline" and rolls up child progress automatically, while each child lands in its own repository lane.
-4. **Order and run each stream's queue.** On each repository lane, use the up and down buttons under "Queued" (or under "Execution queue" on the repository's page) to sequence work inside that stream. A queue runs by work class first, so a step moves only past a neighbour of its own class; an arrow that would cross into another class is off. Pressing "Start" on a queued step warns and asks for "Confirm start" whenever the repository is already at its live WIP cap. Parked and done steps stay out of active queues unless you toggle "Show parked steps" or "Show done steps".
+4. **Order and run each stream's queue.** On each repository lane, use the up and down buttons under "Queued" (or under "Queue" on the "Work" tab of the repository's page, where "Top" also sends a step to the head of its class) to sequence work inside that stream. A queue runs by work class first, so a step moves only past a neighbour of its own class; an arrow that would cross into another class is off. Pressing "Start" on a queued step warns and asks for "Confirm start" whenever the repository is already at its live WIP cap. Parked and done steps stay out of active queues unless you toggle "Show parked steps" or "Show done steps".
 
 For a large roadmap, agents can submit batched proposals on **Review** to set repository execution policies or split multi-repo leaves, with "Execution guardrails" flagging any live WIP-cap or multi-repo leaf conflicts before you approve. Reordering repository queues always stays yours.
 
@@ -342,7 +343,7 @@ The map shows the connections you or an agent recorded. It cannot tell you wheth
 - **Confirm what agents register.**
   - Agents register the repositories they work in, so their work shows up at once. Such a repository says "Registered by" the agent and "unreviewed" until you press "Confirm" or edit it.
   - To keep registration to yourself, clear "Agents may register repositories" in Settings.
-- **Link work.** On a repository's page, "Link work item" under "Linked work" links work to it. On a work item, "Link repository" does the same from the other side.
+- **Link work.** On a repository's "Work" tab, "Link work item" under "Linked work" links work to it. On a work item, "Link repository" does the same from the other side.
 - **Tie people.** On a repository's page, "Tie person" under "People" ties someone to it with their role, such as maintainer or reviewer. On a person's page, "Tie repository" does the same.
 - **Keep documents with it.** On a repository's page, "Attach a file" under "Files" stores a copy of a design, runbook or any other file in Worklog, up to 25 MB.
   - Each file's name downloads it, and "Archive" puts it under "Archived supporting records".
@@ -350,7 +351,7 @@ The map shows the connections you or an agent recorded. It cannot tell you wheth
   - An archived repository takes no new files until you recover it. You can still download, archive and recover the ones it has.
   - Agents you give a credential can read these files, as they can your other records, and propose attaching new ones.
 - **Merge duplicates.**
-  - On the duplicate's page, open "Operations", find the record to keep under "Merge into another repository", and press "Confirm merge".
+  - On the duplicate's page, open "Settings", find the record to keep under "Merge into another repository", and press "Confirm merge".
   - Its work and chat links, people, tickets, files and agent reports move to the record you keep. The duplicate is archived as "Merged into" that record.
   - Merging can't be undone.
 
@@ -600,23 +601,34 @@ The repositories you and your agents work in.
   - Adding one names it after "Added:" under the form, with a link, since its row may land off screen. A remote that is already registered is named instead, and nothing is added.
   - "Find repositories" looks in names, remote addresses, descriptions and the text of each article. When nothing matches, the page says so and repeats what you typed.
   - It reads as an index. Repositories sit under a heading for where their remote lives, such as `github.com/team`, with a count; the largest group comes first and "No remote" last. Within a group they run by dependency tier, lowest first, then by name.
-  - Each row is the name, its "Tier" and checkout slot use, and the first lines of its description, or "No description yet." Nothing is set from the list: slots and policy are on the repository's "Operations" tab.
+  - Each row is the name, its "Tier" and checkout slot use, and the first lines of its description, or "No description yet." Nothing is set from the list: slots and policy are on the repository's "Settings" tab.
   - A row notes "Same remote as" or "Merged into". One an agent registered shows "Registered by" and "unreviewed" with "Confirm" and "Edit" until you review it.
   - At the bottom, "Open agent runs" and "Reported activity across repositories".
 - **A repository's page:**
-  - The name, with "Reminders", "Edit details" to open the "Repository name" and "Remote URL" fields, plus "Archive repository" or "Recover repository". Under it are three tabs.
+  - The name, with "Discussion" and "Reminders". An archived repository says so under its name, with "Recover repository".
+  - Under the name, a row of counts says what is happening there: checkout slots in use and agents waiting for one, the agents writing there against the WIP cap, and the steps doing, queued and blocked, then the linked work items. Each count opens the tab that lists it. Slots are left out until the repository has a slot policy or a slot in use, and a count over its cap or of blocked steps is marked.
+  - Under that are four tabs, and the address names the one that is open.
   - **"Article"**, which the page opens on, is the reference for the repository:
     - The "Description" is its summary, shown rendered with "Edit".
     - Four sections follow: "What lives here", "Build and ship", "Guardrails" and "Gotchas". One nobody has written says "Not written yet" and what belongs in it; "Write" opens its field. A written one shows the day it was last "Checked": saving its text sets that day, and "Still true" sets it without changing the text, then says "Confirmed just now" beside the day. Clearing a section's text removes it.
     - Agents get "Guardrails" and "Gotchas" when they start on the repository: with the checkout lease they acquire, and in the prompt of a session Worklog launches into a checkout slot. The other two sections are for reading.
     - Beside the text, a box lists what Worklog holds about the repository: its remote, tier, what it depends on and what requires it, its default branch and base checkout, its checkout slots and WIP cap, and who registered it.
+    - "People" ("Tie person"), "Files" ("Attach a file", with archived files under "Archived supporting records") and "Diagrams" are each folded to one line, with a count where the page knows it, until you press it.
+  - **"Work"** is the work in the repository:
     - "Roadmaps" lists the roadmaps with open steps in the repository, most steps first.
-    - "Linked work" ("Link work item"), "People" ("Tie person") and "Files" ("Attach a file", with archived files under "Archived supporting records") are each folded to one line, with a count where the page knows it, until you press it.
-  - **"Operations"** runs the repository:
-    - "Checkout slots & queue" has checkout-slot settings and the repository's WIP cap. Each has its own save button. "Force release" on a held slot and "Cancel" on a waiter in the wait queue each ask once more before they act: "Confirm force release" or "Keep lease", "Confirm cancel" or "Keep waiting".
-    - "Execution policy" (dependency tier and upstream repository dependencies), the repository's dependencies and "Merge into another repository".
-    - "Execution queue": the repository's active, queued and blocked roadmap steps. Queued steps of more than one work class sit under a heading for each class, in the order the classes run; the up and down buttons order the steps within a class.
-  - **"Activity"** has "Participants" and "Recent updates": who works there, on which branch, checkout or worktree, and what they reported.
+    - "Queue": the repository's doing, blocked and queued roadmap steps. Queued steps of more than one work class sit under a heading for each class, in the order the classes run. The up and down buttons order the steps within a class, and "Top" sends a step to the head of its class. A class of more than 10 steps shows its first 10 with "Show all".
+    - "Dependencies": what the repository waits on and what waits on it.
+    - "Linked work" lists the work items linked to it, each with "Unlink", and "Link work item".
+  - **"Agents"** is who works there:
+    - "Checkout slots" shows who holds each slot and, under "Waiting for a slot", who waits. "Force release" on a held slot and "Cancel" on a waiter each ask once more before they act: "Confirm force release" or "Keep lease", "Confirm cancel" or "Keep waiting".
+    - "Reports" has a row for each agent that says it works there: its name, whether the report is fresh, stale or released, its branch, how long ago it last reported, what it is doing and in which checkout or worktree, with "Participation history" and "End run". "Show released reports" adds the ones that ended.
+    - "Updates" lists what those agents posted, newest first. A blocker is marked.
+  - **"Settings"** holds what is set once, in one form with one "Save settings" button, which sends only what you changed. "Discard changes" puts back what is saved.
+    - "Details": "Repository name" and "Remote URL".
+    - "Order and capacity": "Dependency tier", "WIP cap" and "Upstream repositories".
+    - "Checkout slots": "Max active slots", "Lease length (minutes)", "Default branch", "Base checkout path", "Slot root path" and whether dirty expired slots are rescued. A repository with no slot policy shows the defaults and gets a policy only when you change one of them and save.
+    - Under the form: "Lock base read-only" or "Unlock base" for the base checkout, "Merge into another repository", and "Archive repository" or "Recover repository".
+  - The addresses the tabs had before, ending in `/operations` and `/activity`, open "Agents".
 - **Reports are advisory.** They reserve nothing, and show "Stale report" after two hours without news.
 
 ### Pull requests

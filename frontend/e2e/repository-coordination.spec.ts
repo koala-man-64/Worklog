@@ -167,33 +167,43 @@ test("repositories connect work, named agent reports, chat badges and human run 
     text: "Waiting for contract review",
   });
 
-  // What agents report in a repository is on its "Activity" tab, which the address can name.
+  // What agents report in a repository is on its "Agents" tab, which the address can name. The
+  // address the tab had before the tabs were regrouped still opens it.
   await page.goto("/" + repoHref + "/activity");
+  await expect(page).toHaveURL(new RegExp(repoHref + "/agents$"));
   await expect(
-    page.getByRole("heading", { name: reviewerName, exact: true }),
-  ).toBeVisible();
+    page.getByRole("tab", { name: "Agents", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  const reports = page.getByRole("region", { name: "Agent reports" });
+  await expect(reports.getByText(reviewerName, { exact: true })).toBeVisible();
+  await expect(reports.getByText(builderName, { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: builderName, exact: true }),
-  ).toBeVisible();
-  await expect(
-    page
-      .locator("article.coordination-report")
+    reports
+      .locator("article")
+      .filter({ hasText: "Reviewing shared transactions" })
       .getByText("C:/review/shared-api", { exact: true }),
   ).toBeVisible();
+  // A blocker stands out among the updates.
   await expect(
-    page.getByText("Waiting for contract review", { exact: true }),
-  ).toBeVisible();
+    page.getByRole("region", { name: "Agent updates" }).locator(".is-blocker"),
+  ).toContainText("Waiting for contract review");
   await expect(
     page.getByText("Reviewing shared transactions", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("textbox", { name: "Activity of API reviewer" }),
   ).toHaveCount(0);
-  // The work linked to the repository is under its article.
-  await page.getByRole("tab", { name: "Article", exact: true }).click();
-  await page.getByRole("button", { name: "Linked work 1", exact: true }).click();
+  // The work linked to the repository is on its Work tab, and counted under its title.
   await expect(
-    page.getByRole("link", { name: workName, exact: true }),
+    page
+      .getByRole("navigation", { name: "Repository status" })
+      .getByRole("link", { name: "1 work item", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Work", exact: true }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Linked work" })
+      .getByRole("link", { name: workName, exact: true }),
   ).toBeVisible();
 
   // The blocker predates the work association: its immutable feed target stays
@@ -321,7 +331,7 @@ test("a person merges a moved repository's record and its old remote follows", a
   });
 
   await page.goto("/#repositories/" + old.id);
-  await page.getByRole("tab", { name: "Operations", exact: true }).click();
+  await page.getByRole("tab", { name: "Settings", exact: true }).click();
   await page.getByText("Merge into another repository").click();
   await page
     .getByRole("textbox", { name: "Find a repository to merge into" })
@@ -340,9 +350,11 @@ test("a person merges a moved repository's record and its old remote follows", a
   // The survivor now holds the work, and the merged record names it.
   await expect(page).toHaveURL(new RegExp(`#repositories/${moved.id}$`));
   await expect(page.getByRole("heading", { name: newName })).toBeVisible();
-  await page.getByRole("button", { name: "Linked work 1", exact: true }).click();
+  await page.getByRole("tab", { name: "Work", exact: true }).click();
   await expect(
-    page.getByRole("link", { name: work.title, exact: true }),
+    page
+      .getByRole("region", { name: "Linked work" })
+      .getByRole("link", { name: work.title, exact: true }),
   ).toBeVisible();
   await page.goto("/#repositories/" + old.id);
   await expect(page.getByText(/now answers for its remote/)).toBeVisible();
@@ -460,11 +472,12 @@ test("a person links work and repositories from either side and from Today", asy
 
   // From the repository's page, link the work; the item shows the link.
   await page.goto("/#repositories/" + repository.id);
-  // Linked work is a fold under the article: counted, closed until asked for, then left open.
-  const linkedWork = page
-    .getByRole("heading", { name: /^Linked work/ })
-    .locator("xpath=..");
-  await page.getByRole("button", { name: "Linked work 0", exact: true }).click();
+  // Linked work is on the repository's Work tab, counted in its heading.
+  await page.getByRole("tab", { name: "Work", exact: true }).click();
+  const linkedWork = page.getByRole("region", { name: "Linked work" });
+  await expect(
+    linkedWork.getByRole("heading", { name: "Linked work 0", exact: true }),
+  ).toBeVisible();
   await expect(
     linkedWork.getByText("No work linked to this repository."),
   ).toBeVisible();
@@ -494,7 +507,7 @@ test("a person links work and repositories from either side and from Today", asy
   await expect(
     repositories.getByRole("link", { name: repoName, exact: true }),
   ).toHaveCount(0);
-  await page.goto("/#repositories/" + repository.id);
+  await page.goto("/#repositories/" + repository.id + "/work");
   await expect(
     linkedWork.getByText("No work linked to this repository."),
   ).toBeVisible();
