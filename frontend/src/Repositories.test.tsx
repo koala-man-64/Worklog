@@ -9,12 +9,13 @@ import { Coordination } from "./Coordination";
 import { RepositoryPicker } from "./RepositoryControls";
 import type {
   AgentRun,
+  Answer,
   Attachment,
   Participation,
   Repository,
 } from "./apiTypes";
 
-const repo: Repository = {
+const repo: Answer<"/api/v1/repositories">["items"][number] = {
   id: "repo-1",
   name: "Service",
   url: "https://github.com/a/service",
@@ -30,6 +31,22 @@ const repo: Repository = {
   archived: false,
   createdAt: "2026-11-01T09:00:00Z",
   updatedAt: "2026-11-01T09:00:00Z",
+  // As the list returns a row: nothing happening, and no slot policy.
+  discussionId: null,
+  upstreamIds: [],
+  downstreamIds: [],
+  slotSummary: {
+    maxActiveLeases: 2,
+    activeCount: 0,
+    queuedCount: 0,
+    dirtyCount: 0,
+    rescuedCount: 0,
+    baseReadonly: false,
+    configured: false,
+    revision: 0,
+  },
+  activeWriters: 0,
+  doingCount: 0,
 };
 const run: AgentRun = {
   id: "run-1",
@@ -112,6 +129,16 @@ it("creates a repository by keyboard, and recovers an archived one at its acknow
     return json({ items, total: items.length });
   });
   show(<Repositories />);
+  // Adding is behind a button, so the list starts at the top of the page.
+  expect(screen.queryByRole("textbox", { name: "Repository name" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Add repository" }));
+  const name = screen.getByRole("textbox", { name: "Repository name" });
+  expect(name).toHaveFocus();
+  // Escape puts the form away, and the keyboard back on the button that opened it.
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("textbox", { name: "Repository name" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Add repository" })).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
   await userEvent.type(
     screen.getByRole("textbox", { name: "Repository name" }),
     "Service",
@@ -121,9 +148,10 @@ it("creates a repository by keyboard, and recovers an archived one at its acknow
     repo.url,
   );
   await userEvent.keyboard("{Enter}");
-  // The form names what it added and links to it: the list keeps its order, so the new row
-  // may be off screen.
+  // The page names what it added and links to it: the list keeps its order, so the new row
+  // may be off screen. The form is put away.
   const added = await screen.findByText(/^Added:/);
+  expect(screen.queryByRole("form", { name: "Add a repository" })).toBeNull();
   expect(added).toHaveAttribute("role", "status");
   expect(within(added).getByRole("link", { name: "Service" })).toHaveAttribute(
     "href",
@@ -180,6 +208,7 @@ it("names the record that already holds a remote instead of adding another", asy
     await within(flagged).findByRole("link", { name: "Service" }),
   ).toHaveAttribute("href", "#repositories/repo-1");
   expect(flagged).toHaveTextContent("two records for one repository");
+  await userEvent.click(screen.getByRole("button", { name: "Add repository" }));
   await userEvent.type(
     screen.getByRole("textbox", { name: "Repository name" }),
     "Service again",
@@ -456,19 +485,29 @@ it("shows who registered a repository and lets the person confirm an agent's reg
     return json({ items: [repo, registered], total: 2 });
   });
   show(<Repositories />);
-  const row = (await screen.findByText("Parser")).closest("article")!;
-  expect(row).toHaveTextContent("Registered by Parser agent · unreviewed");
+  // What waits for the person is at the top of the page, not somewhere down the list.
+  const strip = await screen.findByRole("region", {
+    name: "Registrations to confirm",
+  });
+  expect(strip).toHaveTextContent(
+    "1 registration to confirm" + "Parser, registered by Parser agent",
+  );
   expect(
-    within(row).getByRole("link", { name: "Parser agent" }),
+    within(strip).getByRole("link", { name: "Parser agent" }),
   ).toHaveAttribute("href", "#agents/agent-7");
-  expect(within(row).getByRole("link", { name: "Edit" })).toHaveAttribute(
+  expect(within(strip).getByRole("link", { name: "Parser" })).toHaveAttribute(
     "href",
     "#repositories/repo-3",
   );
-  // The person's own registrations carry no review prompt.
-  const own = screen.getByText("Service").closest("article")!;
-  expect(within(own).queryByRole("button", { name: "Confirm" })).toBeNull();
-  await userEvent.click(within(row).getByRole("button", { name: "Confirm" }));
+  // Its row is marked; the person's own registrations are not, and are not in the strip.
+  const row = screen.getByText("Unreviewed").closest("article")!;
+  expect(within(row).getByRole("link", { name: "Parser" })).toBeVisible();
+  const own = screen.getByRole("link", { name: "Service" }).closest("article")!;
+  expect(own).not.toHaveTextContent("Unreviewed");
+  expect(screen.getAllByRole("button", { name: /^Confirm/ })).toHaveLength(1);
+  await userEvent.click(
+    within(strip).getByRole("button", { name: "Confirm Parser" }),
+  );
   await waitFor(() =>
     expect(writes).toEqual([
       { path: "/api/v1/repositories/repo-3/confirm", body: { revision: 2 } },
@@ -990,6 +1029,8 @@ it("lists repositories as an index: grouped by where their remote lives, foundat
       .replace(/\.git$/, "")
       .toLowerCase(),
     slotSummary: summary,
+    activeWriters: 0,
+    doingCount: 0,
     ...more,
   });
   const azure = "https://dev.azure.com/acme/AdaptiveAllocation/_git/";
@@ -1001,9 +1042,15 @@ it("lists repositories as an index: grouped by where their remote lives, foundat
           registeredBy: { kind: "agent", label: "Builder", agentId: "a1" },
           reviewed: false,
         }),
-        entry("r2", "ui", azure + "ui", { tier: 4 }),
+        entry("r2", "ui", azure + "ui", {
+          tier: 4,
+          slotSummary: { ...summary, maxActiveLeases: 0, activeCount: 0 },
+        }),
         entry("r3", "contracts", azure + "contracts", {
           tier: 1,
+          activeWriters: 3,
+          doingCount: 6,
+          slotSummary: { ...summary, queuedCount: 1, dirtyCount: 2 },
           description:
             "Shared **contracts** for the family.\n\nSecond paragraph.",
         }),
@@ -1014,7 +1061,9 @@ it("lists repositories as an index: grouped by where their remote lives, foundat
     }),
   );
   show(<Repositories />);
-  const groups = await screen.findAllByRole("region");
+  const groups = (await screen.findAllByRole("heading", { level: 2 })).map(
+    (heading) => heading.closest("section")!,
+  );
   expect(
     groups.map((group) => within(group).getByRole("heading").textContent),
   ).toEqual([
@@ -1030,22 +1079,49 @@ it("lists repositories as an index: grouped by where their remote lives, foundat
   ).toEqual(["contracts", "ui", "scratch"]);
   const contracts = within(groups[0]).getAllByRole("article")[0];
   expect(within(contracts).getByText("Tier 1")).toBeVisible();
-  expect(within(contracts).getByText("Slots 1/2")).toBeVisible();
+  // What is happening there now, each count a link to the tab that lists it.
+  expect(contracts).toHaveTextContent(
+    "3 agents · 6 doing · 1 waiting · 2 dirty",
+  );
+  const tab = (name: string) =>
+    within(contracts).getByRole("link", { name }).getAttribute("href");
+  expect([
+    tab("3 agents"),
+    tab("6 doing"),
+    tab("1 waiting"),
+    tab("2 dirty"),
+  ]).toEqual([
+    "#repositories/r3/agents",
+    "#repositories/r3/work",
+    "#repositories/r3/agents",
+    "#repositories/r3/agents",
+  ]);
+  // A quiet repository says nothing: no slot count, whether or not it has a slot policy.
+  const [, ui, scratch] = within(groups[0]).getAllByRole("article");
+  expect(within(scratch).getAllByRole("link")).toHaveLength(1);
+  expect(screen.queryByText(/Slots/)).toBeNull();
+  // One that allows no checkouts says so, and links to where that is set.
+  expect(within(ui).getByRole("link", { name: "frozen" })).toHaveAttribute(
+    "href",
+    "#repositories/r2/settings",
+  );
   // The description reads as plain text, on one line.
   expect(
     within(contracts).getByText(
       "Shared contracts for the family. Second paragraph.",
     ),
   ).toBeVisible();
-  // One an agent registered still waits here for the person; one with nothing written says so.
+  // One an agent registered is marked, and waits in the strip at the top; one with nothing
+  // written says so.
   const helper = within(groups[1]).getByRole("article");
-  expect(within(helper).getByRole("button", { name: "Confirm" })).toBeEnabled();
+  expect(within(helper).getByText("Unreviewed")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Confirm helper" })).toBeEnabled();
   expect(within(helper).getByText("No description yet.")).toBeVisible();
   // Running a repository is on its own page: the index sets nothing.
   expect(screen.queryByRole("spinbutton")).toBeNull();
 });
 
-it("shows repository slot summary badges on the list and manages policy, base lock, force release, and rescue on detail", async () => {
+it("manages a repository's slots: policy, base lock, force release and rescue", async () => {
   const slotSummary = {
     maxActiveLeases: 2,
     activeCount: 2,
@@ -1198,13 +1274,6 @@ it("shows repository slot summary badges on the list and manages policy, base lo
     if (path.endsWith("/repositories/repo-1/slots")) return json(slotsPayload);
     return json({ items: [], total: 0 });
   });
-
-  const listView = show(<Repositories />);
-  expect(await screen.findByText("Slots 2/2")).toBeVisible();
-  expect(screen.getByText("+1 queued")).toBeVisible();
-  expect(screen.getByText("1 dirty")).toBeVisible();
-  expect(screen.getByText("Base locked")).toBeVisible();
-  listView.unmount();
 
   show(<Repositories selected={repo.id} />);
   await openTab("Agents");

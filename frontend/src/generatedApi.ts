@@ -8107,6 +8107,65 @@ export interface components {
             /** Chattitle */
             chatTitle: string | null;
         };
+        /** ListedRepositories */
+        ListedRepositories: {
+            /** Items */
+            items: components["schemas"]["ListedRepository"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /**
+         * ListedRepository
+         * @description A repository as the catalog list returns it: with what is happening in it now, so a row can say so
+         *     without a read of its queue. `activeWriters` counts as a WIP cap does (agents with a fresh report or an
+         *     offered or active lease); `doingCount` is its leaf steps in Doing on roadmaps that are not archived.
+         */
+        ListedRepository: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+            /** Remoteidentity */
+            remoteIdentity: string;
+            /** Duplicateof */
+            duplicateOf: string | null;
+            /** Mergedinto */
+            mergedInto: string | null;
+            /** Description */
+            description: string;
+            /** Wipcap */
+            wipCap: number | null;
+            /** Tier */
+            tier: number | null;
+            /** Archived */
+            archived: boolean;
+            registeredBy: components["schemas"]["RegisteredBy"] | null;
+            /** Reviewed */
+            reviewed: boolean;
+            /** Revision */
+            revision: number;
+            /** Createdat */
+            createdAt: string;
+            /** Updatedat */
+            updatedAt: string;
+            /** Discussionid */
+            discussionId: string | null;
+            /** Upstreamids */
+            upstreamIds: string[];
+            /** Downstreamids */
+            downstreamIds: string[];
+            slotSummary: components["schemas"]["RepositorySlotSummary"];
+            /** Activewriters */
+            activeWriters: number;
+            /** Doingcount */
+            doingCount: number;
+        };
         /** LiveAgentChat */
         LiveAgentChat: {
             /** Id */
@@ -19735,7 +19794,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Repositories"];
+                    "application/json": components["schemas"]["ListedRepositories"];
                 };
             };
             /** @description Validation Error */

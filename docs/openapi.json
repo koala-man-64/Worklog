@@ -8666,7 +8666,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Repositories"
+                  "$ref": "#/components/schemas/ListedRepositories"
                 }
               }
             }
@@ -27006,6 +27006,199 @@
         ],
         "title": "ListedGithubReference",
         "description": "A GitHub reference as its owner lists it, with the title of the chat that made it."
+      },
+      "ListedRepositories": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ListedRepository"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ListedRepositories"
+      },
+      "ListedRepository": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "remoteIdentity": {
+            "type": "string",
+            "title": "Remoteidentity"
+          },
+          "duplicateOf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicateof"
+          },
+          "mergedInto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mergedinto"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "wipCap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wipcap"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "registeredBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RegisteredBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reviewed": {
+            "type": "boolean",
+            "title": "Reviewed"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          },
+          "createdAt": {
+            "type": "string",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "title": "Updatedat"
+          },
+          "discussionId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discussionid"
+          },
+          "upstreamIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Upstreamids"
+          },
+          "downstreamIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Downstreamids"
+          },
+          "slotSummary": {
+            "$ref": "#/components/schemas/RepositorySlotSummary"
+          },
+          "activeWriters": {
+            "type": "integer",
+            "title": "Activewriters"
+          },
+          "doingCount": {
+            "type": "integer",
+            "title": "Doingcount"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "url",
+          "remoteIdentity",
+          "duplicateOf",
+          "mergedInto",
+          "description",
+          "wipCap",
+          "tier",
+          "archived",
+          "registeredBy",
+          "reviewed",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "discussionId",
+          "upstreamIds",
+          "downstreamIds",
+          "slotSummary",
+          "activeWriters",
+          "doingCount"
+        ],
+        "title": "ListedRepository",
+        "description": "A repository as the catalog list returns it: with what is happening in it now, so a row can say so\nwithout a read of its queue. `activeWriters` counts as a WIP cap does (agents with a fresh report or an\noffered or active lease); `doingCount` is its leaf steps in Doing on roadmaps that are not archived."
       },
       "LiveAgentChat": {
         "properties": {

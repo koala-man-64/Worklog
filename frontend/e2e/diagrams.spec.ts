@@ -114,6 +114,7 @@ test("link a diagram to a record by searching, then unlink it", async ({
 }) => {
   const repo = "diagram-link-" + crypto.randomUUID();
   await page.goto("/#repositories");
+  await page.getByRole("button", { name: "Add repository" }).click();
   await page.getByLabel("Repository name").fill(repo);
   await page.getByRole("button", { name: "Add repository" }).click();
   await expect(
@@ -166,6 +167,7 @@ test("start and link diagrams from a repository's page", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(other);
 
   await page.goto("/#repositories");
+  await page.getByRole("button", { name: "Add repository" }).click();
   await page.getByLabel("Repository name").fill(repo);
   await page.getByRole("button", { name: "Add repository" }).click();
   await page.getByRole("status").getByRole("link", { name: repo }).click();

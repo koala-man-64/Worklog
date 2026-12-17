@@ -108,11 +108,23 @@ export function OpenRuns() {
       ) : !query.error && !query.data?.items.length ? (
         <Empty>No open agent runs.</Empty>
       ) : null}
+      {/* Enough to tell a run left open from one at work: whose it is, when it began and where
+          it reports. */}
       {(query.data?.items ?? []).map((run) => (
-        <article className="line" key={run.id}>
-          <strong>{run.displayName}</strong>{" "}
-          <small>{run.provider || "Provider unspecified"}</small>{" "}
-          <EndRun run={run} />
+        <article className="line open-run" key={run.id}>
+          <strong>
+            {run.agentId ? (
+              <a href={"#agents/" + run.agentId}>{run.displayName}</a>
+            ) : (
+              run.displayName
+            )}
+          </strong>
+          <small>
+            {run.provider || "Provider unspecified"} · Started{" "}
+            {timestamp(run.createdAt)}
+          </small>
+          <RunRepositories runId={run.id} />
+          <EndRun run={run} short />
         </article>
       ))}
       <Pager
@@ -122,6 +134,25 @@ export function OpenRuns() {
         label="runs"
       />
     </section>
+  );
+}
+/** The repositories a run's open reports name. A run reports in none until it starts one. */
+function RunRepositories({ runId }: { runId: string }) {
+  const reports = useData<Answer<"/api/v1/participations">>(
+    `/participations?runId=${encodeURIComponent(runId)}&limit=${PAGE}`,
+  );
+  if (!reports.data) return null;
+  const ids = [
+    ...new Set(
+      reports.data.items.flatMap((report) =>
+        report.contexts.flatMap((context) => context.repositoryId ?? []),
+      ),
+    ),
+  ];
+  return ids.length ? (
+    <RepositoryBadges ids={ids} />
+  ) : (
+    <small className="muted">No open report</small>
   );
 }
 export function Coordination({

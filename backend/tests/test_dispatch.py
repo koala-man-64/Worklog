@@ -229,3 +229,33 @@ def test_dispatch_scale_120_steps_remains_lean_and_bounded_queries(client):
     sample_card = disp["repoLanes"][0]["queued"][0]
     assert "description" not in sample_card
     assert "outcome" not in sample_card
+
+
+def test_the_catalog_list_says_what_is_happening_in_each_repository(client):
+    """A row of the list carries its repository's live writers and Doing steps, counted as its own queue
+    counts them, so the list can say what is happening without a read for every row."""
+    busy = _repo(client, "list-busy")
+    _repo(client, "list-quiet")
+    doing, waiting = str(uuid.uuid4()), str(uuid.uuid4())
+    _roadmap(client, steps=[
+        {"id": doing, "title": "Under way", "position": 0, "repositoryIds": [busy["id"]]},
+        {"id": waiting, "title": "Not started", "position": 1, "repositoryIds": [busy["id"]]},
+    ])
+    step = ok(read(client, f"/steps/{doing}"))
+    ok(write(client, "PATCH", f"/steps/{doing}/progress", {"revision": step["revision"], "status": "doing"}))
+    sponsor = _credential(client, "List sponsor")
+    _writer(client, sponsor, "First writer", busy["id"])
+    stale = _writer(client, sponsor, "Gone quiet", busy["id"])
+    old = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
+    with client.app.state.db.transaction() as c:
+        c.execute("UPDATE participations SET last_seen_at=? WHERE id=?", (old, stale["id"]))
+
+    rows = {row["name"]: row for row in ok(read(client, "/repositories?q=list-"))["items"]}
+    assert (rows["list-busy"]["activeWriters"], rows["list-busy"]["doingCount"]) == (1, 1)
+    assert (rows["list-quiet"]["activeWriters"], rows["list-quiet"]["doingCount"]) == (0, 0)
+    # The same numbers its own queue gives.
+    queue = ok(read(client, f"/repositories/{busy['id']}/queue"))
+    assert (queue["activeWriters"], queue["doingCount"]) == (1, 1)
+    # An agent reads the list with the same counts, and the record's own read does not carry them.
+    assert ok(read(client, "/repositories?q=list-busy", sponsor))["items"][0]["activeWriters"] == 1
+    assert "activeWriters" not in ok(read(client, f"/repositories/{busy['id']}"))

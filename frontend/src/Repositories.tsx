@@ -1,10 +1,6 @@
-import {
-  DiagramLinks,
-  countDiagramLinks,
-  type Diagram,
-} from "./Diagrams";
+import { DiagramLinks, countDiagramLinks, type Diagram } from "./Diagrams";
 import { ReminderButton } from "./RecordReminders";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { contextStorageKey } from "./api";
 import { useCollapsed, useData, useWrites } from "./hooks";
 import { Fold } from "./ui/Fold";
@@ -14,14 +10,12 @@ import { PeopleLinks } from "./sections/PeopleLinks";
 import { RecoverRecords } from "./sections/RecoverRecords";
 import { AddedLine, Empty, ErrorMessage } from "./ui/Messages";
 import { Pager } from "./ui/Pager";
-import { Coordination, OpenRuns } from "./Coordination";
 import { RepositoryAgents } from "./RepositoryAgents";
 import { RepositoryArticle } from "./RepositoryArticle";
 import { RepositorySettings } from "./RepositorySettings";
 import { RepositoryWork, linkedWorkPath } from "./RepositoryWork";
 import { Tabs } from "./ui/Tabs";
 import { RepositoryName } from "./RepositoryControls";
-import { SlotSummaryPills } from "./RepositorySlots";
 import { repositoryGroups } from "./repositoryGroups";
 import { excerpt } from "./ui/excerpt";
 import type {
@@ -46,14 +40,17 @@ export function Repositories({
     <RepositoryList />
   );
 }
+type ListedRepository = Answer<"/api/v1/repositories">["items"][number];
+const plural = (n: number, one: string, many = one + "s") =>
+  `${n} ${n === 1 ? one : many}`;
+/** One an agent registered for itself, which waits for the person to confirm it. */
+const awaitsConfirmation = (repo: Repository) =>
+  !repo.reviewed && !repo.mergedInto && repo.registeredBy?.kind === "agent";
 function RepositoryList() {
   const [archived, setArchived] = useState(false);
   const [offset, setOffset] = useState(0);
   const [q, setQ] = useState("");
-  const [showRuns, setShowRuns] = useState(false);
-  const [showActivity, setShowActivity] = useState(false);
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
+  const [adding, setAdding] = useState(false);
   const [existing, setExisting] = useState<Repository | null>(null);
   const [added, setAdded] = useState<{ title: string; href: string } | null>(
     null,
@@ -62,64 +59,52 @@ function RepositoryList() {
   const list = useData<Answer<"/api/v1/repositories">>(
     `/repositories?archived=${archived}&limit=200&offset=${offset}&q=${encodeURIComponent(q)}`,
   );
+  const items = list.data?.items ?? [];
+  // Closing the form puts the keyboard back on the button that opened it.
+  const addButton = useRef<HTMLButtonElement>(null);
+  const wasAdding = useRef(false);
+  useEffect(() => {
+    if (wasAdding.current && !adding) addButton.current?.focus();
+    wasAdding.current = adding;
+  }, [adding]);
   return (
     <>
-      <header>
+      <header className="title-row">
         <h1>Repositories</h1>
+        {!adding && (
+          <button
+            ref={addButton}
+            className="primary"
+            onClick={() => {
+              setExisting(null);
+              setAdded(null);
+              setAdding(true);
+            }}
+          >
+            Add repository
+          </button>
+        )}
       </header>
-      <form
-        className="quick-add"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setExisting(null);
-          action.mutate(
-            () =>
-              commands.registerRepository({
-                name: name.trim(),
-                url: url.trim(),
-                description: "",
-              }),
-            {
-              onSuccess: (result) => {
-                const registration = result as RepositoryRegistration;
-                const fresh = registration.created !== false;
-                setExisting(fresh ? null : registration);
-                // The list keeps its order, so the new row may be off screen: name it here.
-                setAdded(
-                  fresh
-                    ? {
-                        title: registration.name,
-                        href: "#repositories/" + registration.id,
-                      }
-                    : null,
-                );
-                setName("");
-                setUrl("");
-              },
-            },
-          );
-        }}
-      >
-        <input
-          aria-label="Repository name"
-          placeholder="Repository name…"
-          required
-          maxLength={200}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+      {adding && (
+        <AddRepository
+          onCancel={() => setAdding(false)}
+          onDone={(registration) => {
+            const fresh = registration.created !== false;
+            setExisting(fresh ? null : registration);
+            // The list keeps its order, so the new row may be off screen: name it here.
+            setAdded(
+              fresh
+                ? {
+                    title: registration.name,
+                    href: "#repositories/" + registration.id,
+                  }
+                : null,
+            );
+            setAdding(false);
+          }}
         />
-        <input
-          aria-label="Repository remote URL"
-          placeholder="Remote URL (optional)…"
-          maxLength={2000}
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-        <button className="primary" disabled={!name.trim() || action.isPending}>
-          Add repository
-        </button>
-        <AddedLine added={added} />
-      </form>
+      )}
+      <AddedLine added={added} />
       {existing && (
         <p className="warning" role="status">
           That remote is already registered as{" "}
@@ -127,6 +112,7 @@ function RepositoryList() {
         </p>
       )}
       <ErrorMessage error={action.error || list.error} />
+      <ToConfirm repositories={items.filter(awaitsConfirmation)} />
       <div className="toolbar">
         <input
           aria-label="Find repositories"
@@ -151,7 +137,7 @@ function RepositoryList() {
       </div>
       {list.isPending ? (
         <p>Loading repositories…</p>
-      ) : !list.error && !list.data?.items.length ? (
+      ) : !list.error && !items.length ? (
         <Empty>
           {q.trim()
             ? `No ${archived ? "archived " : ""}repositories match “${q.trim()}”. Find looks in names, addresses, descriptions and articles.`
@@ -160,9 +146,9 @@ function RepositoryList() {
               : "No repositories registered. Add one to connect work and reported activity."}
         </Empty>
       ) : null}
-      {/* An index: repositories under where their remote lives, foundations first. Each row says
-          what the repository is; running it is on its own page. */}
-      {repositoryGroups(list.data?.items ?? []).map((group) => (
+      {/* An index: repositories under where their remote lives, foundations first. A row is one
+          line: the name, its tier, what is happening there now, and what it is. */}
+      {repositoryGroups(items).map((group) => (
         <section
           className="repository-group"
           key={group.key}
@@ -172,34 +158,39 @@ function RepositoryList() {
             {group.label}{" "}
             <span className="count">{group.repositories.length}</span>
           </h2>
-          <div className="work-list">
+          <div className="repository-rows">
             {group.repositories.map((repo) => (
-              <article className="work-row repository-row" key={repo.id}>
-                <div>
+              <article className="repository-row" key={repo.id}>
+                <span className="repository-row-name">
                   <a className="item-title" href={"#repositories/" + repo.id}>
                     {repo.name}
                   </a>
-                  {!repo.mergedInto && (
-                    <>
-                      {repo.tier != null && (
-                        <span className="exec-pills">
-                          <span className="exec-pill">Tier {repo.tier}</span>
-                        </span>
-                      )}
-                      <SlotSummaryPills summary={repo.slotSummary} />
-                    </>
+                  {awaitsConfirmation(repo) && (
+                    <span className="badge">Unreviewed</span>
                   )}
-                  {repo.mergedInto ? (
-                    <MergedInto id={repo.mergedInto} />
-                  ) : (
-                    repo.duplicateOf && <SameRemote id={repo.duplicateOf} />
+                </span>
+                <span className="repository-row-tier">
+                  {!repo.mergedInto && repo.tier != null && (
+                    <span className="exec-pill">Tier {repo.tier}</span>
                   )}
-                  {/* Who registered a reviewed record is on its page. */}
-                  {!repo.reviewed && <Registrant repo={repo} edit />}
-                  <p className={repo.description ? undefined : "muted"}>
+                </span>
+                <span className="repository-row-now">
+                  {!repo.mergedInto && !repo.archived && <Now repo={repo} />}
+                </span>
+                {repo.mergedInto ? (
+                  <MergedInto id={repo.mergedInto} />
+                ) : repo.duplicateOf ? (
+                  <SameRemote id={repo.duplicateOf} />
+                ) : (
+                  <p
+                    className={
+                      "repository-row-about" +
+                      (repo.description ? "" : " muted")
+                    }
+                  >
                     {excerpt(repo.description, 220) || "No description yet."}
                   </p>
-                </div>
+                )}
                 {/* Archive is on the repository's own page, as it is for work and roadmaps; the
                     archive keeps Recover on each row. */}
                 {!repo.mergedInto && repo.archived && (
@@ -228,34 +219,157 @@ function RepositoryList() {
         onChange={setOffset}
         label="repositories"
       />
-      <details onToggle={(e) => setShowRuns(e.currentTarget.open)}>
-        <summary>Open agent runs</summary>
-        {showRuns && <OpenRuns />}
-      </details>
-      <details onToggle={(e) => setShowActivity(e.currentTarget.open)}>
-        <summary>Reported activity across repositories</summary>
-        {showActivity && <Coordination />}
-      </details>
     </>
   );
 }
-// What an agent registered for itself waits for the person, who confirms it here or edits it.
-function Registrant({ repo, edit }: { repo: Repository; edit?: boolean }) {
+/** What is happening in a repository now, each count a link to the tab that lists it. A quiet
+ *  repository says nothing: a column of "idle" would bury the rows that have something. */
+function Now({ repo }: { repo: ListedRepository }) {
+  const slots = repo.slotSummary;
+  const page = "#repositories/" + repo.id;
+  const parts = [
+    repo.activeWriters > 0 && {
+      text: plural(repo.activeWriters, "agent"),
+      href: page + "/agents",
+    },
+    repo.doingCount > 0 && {
+      text: `${repo.doingCount} doing`,
+      href: page + "/work",
+    },
+    slots.queuedCount > 0 && {
+      text: `${slots.queuedCount} waiting`,
+      title: "Waiting for a checkout slot",
+      href: page + "/agents",
+    },
+    slots.dirtyCount > 0 && {
+      text: `${slots.dirtyCount} dirty`,
+      title: plural(slots.dirtyCount, "slot") + " left with uncommitted work",
+      href: page + "/agents",
+      warning: true,
+    },
+    slots.configured &&
+      slots.maxActiveLeases === 0 && {
+        text: "frozen",
+        title: "No checkout slots are allowed",
+        href: page + "/settings",
+        warning: true,
+      },
+  ].filter((part) => !!part);
+  return (
+    <>
+      {parts.map((part, index) => (
+        <span key={part.text}>
+          {index > 0 && " · "}
+          <a
+            className={part.warning ? "is-warning" : undefined}
+            href={part.href}
+            title={part.title}
+          >
+            {part.text}
+          </a>
+        </span>
+      ))}
+    </>
+  );
+}
+function AddRepository({
+  onDone,
+  onCancel,
+}: {
+  onDone: (registration: RepositoryRegistration) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [url, setUrl] = useState("");
   const action = useWrites();
+  return (
+    <form
+      className="quick-add"
+      aria-label="Add a repository"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onCancel();
+      }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        action.mutate(
+          () =>
+            commands.registerRepository({
+              name: name.trim(),
+              url: url.trim(),
+              description: "",
+            }),
+          { onSuccess: (result) => onDone(result as RepositoryRegistration) },
+        );
+      }}
+    >
+      <input
+        aria-label="Repository name"
+        placeholder="Repository name…"
+        required
+        autoFocus
+        maxLength={200}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <input
+        aria-label="Repository remote URL"
+        placeholder="Remote URL (optional)…"
+        maxLength={2000}
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+      />
+      <button className="primary" disabled={!name.trim() || action.isPending}>
+        Add repository
+      </button>
+      <button type="button" onClick={onCancel}>
+        Cancel
+      </button>
+      <ErrorMessage error={action.error} />
+    </form>
+  );
+}
+/** What agents registered for themselves, at the top of the list until the person confirms each. */
+function ToConfirm({ repositories }: { repositories: Repository[] }) {
+  if (!repositories.length) return null;
+  return (
+    <section className="to-confirm" aria-label="Registrations to confirm">
+      <strong>{plural(repositories.length, "registration")} to confirm</strong>
+      <ul>
+        {repositories.map((repo) => (
+          <li key={repo.id}>
+            <a href={"#repositories/" + repo.id}>{repo.name}</a>, registered by{" "}
+            <RegisteredBy repo={repo} />{" "}
+            <ConfirmRegistration repo={repo} named />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+// What an agent registered for itself waits for the person, who confirms it or edits it.
+function RegisteredBy({ repo }: { repo: Repository }) {
   const by = repo.registeredBy;
-  if (by?.kind !== "agent") return null;
-  const agent = by.agentId ? (
+  if (!by) return null;
+  return by.agentId ? (
     <a href={"#agents/" + by.agentId}>{by.label}</a>
   ) : (
     by.label
   );
-  if (repo.reviewed || repo.mergedInto)
-    return <small>Registered by {agent}</small>;
+}
+function ConfirmRegistration({
+  repo,
+  named = false,
+}: {
+  repo: Repository;
+  /** Among several registrations, the button says which one it confirms. */
+  named?: boolean;
+}) {
+  const action = useWrites();
   return (
-    <div className="warning">
-      Registered by {agent} · unreviewed{" "}
+    <>
       <button
         disabled={action.isPending}
+        aria-label={named ? "Confirm " + repo.name : undefined}
         onClick={() =>
           action.mutate(() =>
             commands.confirmRepository(repo.id, { revision: repo.revision }),
@@ -264,12 +378,22 @@ function Registrant({ repo, edit }: { repo: Repository; edit?: boolean }) {
       >
         Confirm
       </button>
-      {edit && (
-        <a className="button" href={"#repositories/" + repo.id}>
-          Edit
-        </a>
-      )}
       <ErrorMessage error={action.error} />
+    </>
+  );
+}
+function Registrant({ repo }: { repo: Repository }) {
+  if (repo.registeredBy?.kind !== "agent") return null;
+  if (repo.reviewed || repo.mergedInto)
+    return (
+      <small>
+        Registered by <RegisteredBy repo={repo} />
+      </small>
+    );
+  return (
+    <div className="warning">
+      Registered by <RegisteredBy repo={repo} /> · unreviewed{" "}
+      <ConfirmRegistration repo={repo} />
     </div>
   );
 }

@@ -133,6 +133,17 @@
 .agents-idle-toggle {
   margin: 14px 4px 10px;
 }
+/* Under the agents: every open run, and what the runs report, each read when opened. */
+.agents-more {
+  margin: 10px 4px 0;
+}
+.agents-more > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.open-run > small {
+  white-space: nowrap;
+}
 @media (max-width: 760px) {
   /* A phone stacks each row: who, then what it is on, then when and its waiting proposals. */
   .agents-table thead {

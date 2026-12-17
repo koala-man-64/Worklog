@@ -335,13 +335,13 @@ The map shows the connections you or an agent recorded. It cannot tell you wheth
 
 ### Register, confirm and merge repositories
 
-- **Add one.** On **Repositories**, enter a "Repository name" and optional remote URL (`https://…`, `ssh://git@host/path` or `git@host:path`), then press "Add repository".
+- **Add one.** On **Repositories**, press "Add repository", then enter a "Repository name" and optional remote URL (`https://…`, `ssh://git@host/path` or `git@host:path`), and press "Add repository" in the form, or Enter. "Cancel" or Escape puts the form away.
 - **One record per remote.**
   - Every address of a remote names the same repository: HTTPS or SSH, with or without `.git`, in any letter case, and Azure DevOps' `dev.azure.com`, `visualstudio.com` and SSH forms.
   - Adding a remote that is already registered says "That remote is already registered as" and links to that record.
   - An HTTPS address never keeps a user name.
 - **Confirm what agents register.**
-  - Agents register the repositories they work in, so their work shows up at once. Such a repository says "Registered by" the agent and "unreviewed" until you press "Confirm" or edit it.
+  - Agents register the repositories they work in, so their work shows up at once. A strip at the top of **Repositories** counts the registrations waiting for you and names each with the agent that made it and "Confirm". Until then its row is marked "Unreviewed", and its own page says "Registered by" the agent and "unreviewed", with "Confirm" there too.
   - To keep registration to yourself, clear "Agents may register repositories" in Settings.
 - **Link work.** On a repository's "Work" tab, "Link work item" under "Linked work" links work to it. On a work item, "Link repository" does the same from the other side.
 - **Tie people.** On a repository's page, "Tie person" under "People" ties someone to it with their role, such as maintainer or reviewer. On a person's page, "Tie repository" does the same.
@@ -433,7 +433,7 @@ To stop reviewing, clear "Require my approval for agent proposals" in Settings. 
 
 ### End a run, rotate or revoke a credential
 
-- **End a run.** An agent that stops without ending its run leaves it open. On **Repositories**, open "Open agent runs" and press "End run" for it, then "Confirm end run". This also releases what the run reported.
+- **End a run.** An agent that stops without ending its run leaves it open. On **Agents**, open "Open agent runs" under the agents. Each run says when it started and which repositories it reports in, or "No open report". Press "End run" for it, then "Confirm end run". This also releases what the run reported.
 - **Rotate a token.** In **Settings**, "Rotate token" issues a new token that keeps the agent's identity, and ends the runs of the old token.
 - **Revoke a credential.** "Revoke" ends a credential's access and its runs. When agents registered identities from it, the button reads "Revoke with" their number, and revoking takes them too.
 
@@ -597,13 +597,15 @@ Exports cover the whole diagram. Hiding layers or zooming in does not remove pri
 The repositories you and your agents work in.
 
 - **The list:**
-  - "Repository name", "Repository remote URL", "Add repository", "Find repositories" and "Show archive".
-  - Adding one names it after "Added:" under the form, with a link, since its row may land off screen. A remote that is already registered is named instead, and nothing is added.
+  - "Add repository" beside the title opens a form for the "Repository name" and "Repository remote URL". Under them, "Find repositories" and "Show archive".
+  - Adding one names it after "Added:" under the title, with a link, since its row may land off screen. A remote that is already registered is named instead, and nothing is added.
+  - When agents have registered repositories you have not confirmed, a strip above the list counts them and names each, with "Confirm".
   - "Find repositories" looks in names, remote addresses, descriptions and the text of each article. When nothing matches, the page says so and repeats what you typed.
   - It reads as an index. Repositories sit under a heading for where their remote lives, such as `github.com/team`, with a count; the largest group comes first and "No remote" last. Within a group they run by dependency tier, lowest first, then by name.
-  - Each row is the name, its "Tier" and checkout slot use, and the first lines of its description, or "No description yet." Nothing is set from the list: slots and policy are on the repository's "Settings" tab.
-  - A row notes "Same remote as" or "Merged into". One an agent registered shows "Registered by" and "unreviewed" with "Confirm" and "Edit" until you review it.
-  - At the bottom, "Open agent runs" and "Reported activity across repositories".
+  - Each row is one line: the name, its "Tier", what is happening there now, and the start of its description, or "No description yet." Nothing is set from the list: slots and policy are on the repository's "Settings" tab.
+  - What is happening now is the agents writing there, the steps doing, the agents waiting for a checkout slot, slots left dirty, and "frozen" when no slots are allowed. Each opens the tab that lists it. A repository where nothing is happening leaves it empty.
+  - A row notes "Same remote as" or "Merged into" in place of the description. One an agent registered is marked "Unreviewed" until you confirm it.
+  - Every open agent run, and what agents report across repositories, are on **Agents**.
 - **A repository's page:**
   - The name, with "Discussion" and "Reminders". An archived repository says so under its name, with "Recover repository".
   - Under the name, a row of counts says what is happening there: checkout slots in use and agents waiting for one, the agents writing there against the WIP cap, and the steps doing, queued and blocked, then the linked work items. Each count opens the tab that lists it. Slots are left out until the repository has a slot policy or a slot in use, and a count over its cap or of blocked steps is marked.
@@ -697,6 +699,7 @@ Every agent identity, once you issue its credential or an agent registers it, in
   - "No current reports"
   - "Credential revoked"
 - **"Find agents"** keeps the agents, active and idle alike, whose name holds your words.
+- **Under the agents**, two lines open on demand. "Open agent runs" lists every run that has not ended, newest first: its name, which opens its agent's page, the provider, when it started, the repositories its open reports name or "No open report", and "End run". "Reported activity across repositories" lists the reports and updates of every repository together.
 - **A row opens its card** beneath it, with the agent's providers, runs and messages. Under "Repositories" and "Roadmaps", the card names the records the agent's runs, reports, messages, roles and leases tie it to, current ones first and marked "Current", each saying why, such as "Reported work" or "Discussion". A card names the first eight of each; its page lists them all. Below them come "Working now" and "Responsibilities", and "Open full record" opens the agent's page. The same row closes it. Coming back, as from an agent's page, finds the list as you left it, with that agent's card open.
 - **An agent's page:**
   - "Working now" and "Responsibilities".
