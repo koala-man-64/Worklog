@@ -559,8 +559,8 @@ test("a person keeps a document with a repository, and search opens the reposito
   const files = page.locator("section").filter({
     has: page.getByRole("heading", { name: "Files", level: 2 }),
   });
-  // Files is a fold: closed until asked for, then left open in this browser.
-  await files.getByRole("button", { name: "Files", exact: true }).click();
+  // Files is a fold: counted, closed until asked for, then left open in this browser.
+  await files.getByRole("button", { name: "Files 0", exact: true }).click();
   await expect(
     files.getByText("No files attached to this repository."),
   ).toBeVisible();
@@ -571,6 +571,9 @@ test("a person keeps a document with a repository, and search opens the reposito
   });
   const link = files.getByRole("link", { name: file, exact: true });
   await expect(link).toBeVisible();
+  await expect(
+    files.getByRole("button", { name: "Files 1", exact: true }),
+  ).toBeVisible();
   // Its name downloads what was attached.
   const download = await page.request.get((await link.getAttribute("href"))!);
   expect(download.ok()).toBeTruthy();

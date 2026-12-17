@@ -169,7 +169,8 @@ test("start and link diagrams from a repository's page", async ({ page }) => {
   await page.getByLabel("Repository name").fill(repo);
   await page.getByRole("button", { name: "Add repository" }).click();
   await page.getByRole("status").getByRole("link", { name: repo }).click();
-  await page.getByRole("button", { name: "Diagrams" }).click();
+  // The fold counts the diagrams linked to the repository before it is opened.
+  await page.getByRole("button", { name: "Diagrams 0", exact: true }).click();
   const section = page.getByRole("region", { name: "Diagrams" });
   await expect(section).toContainText("No diagram is linked yet.");
   const source = page.url();
@@ -186,6 +187,9 @@ test("start and link diagrams from a repository's page", async ({ page }) => {
   // One that exists is found by name and linked without opening it.
   await page.goto(source);
   await expect(section.getByRole("link")).toHaveText([repo]);
+  await expect(
+    page.getByRole("button", { name: "Diagrams 1", exact: true }),
+  ).toBeVisible();
   await section.getByRole("button", { name: "Link a diagram" }).click();
   await page.keyboard.type(other);
   await expect(
@@ -193,6 +197,9 @@ test("start and link diagrams from a repository's page", async ({ page }) => {
   ).toHaveText([other]);
   await page.keyboard.press("Enter");
   await expect(section.getByRole("link")).toHaveText([other, repo]);
+  await expect(
+    page.getByRole("button", { name: "Diagrams 2", exact: true }),
+  ).toBeVisible();
 });
 
 test("style shapes, colors, AI and cloud icons, and connection styles", async ({

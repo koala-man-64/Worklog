@@ -67,7 +67,7 @@ export function DraftField({
     preview && !(rendersFirst && draft.state.startsWith("Conflict"));
   const reading = rendersFirst && rendered;
   return (
-    <section className="draft">
+    <section className={"draft" + (reading ? " is-reading" : "")}>
       {/* The label, the save state and the field's own buttons share one row above it. */}
       <div className="field-heading">
         {reading ? (

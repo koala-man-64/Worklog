@@ -923,8 +923,8 @@ button.rank:hover {
   font-size: 21px;
   margin-bottom: 12px;
 }
-.repository-tabs .tab-panel > section + section,
-.repository-tabs .tab-panel > section + .fold {
+/* A fold keeps its own rhythm: a rule above it and one line closed. */
+.repository-tabs .tab-panel > section + section:not(.fold) {
   margin-top: 26px;
 }
 .repository-article {
@@ -937,11 +937,17 @@ button.rank:hover {
   .repository-article {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Under the text there is nothing to stay beside. */
+  .repository-article > .repository-facts {
+    position: static;
+    max-height: none;
+  }
 }
 .repository-article-text > .draft:first-child {
   margin-top: 0;
 }
 .repository-section {
+  position: relative;
   margin-top: 26px;
 }
 .repository-section-head {
@@ -974,17 +980,37 @@ button.rank:hover {
 .repository-section .draft {
   margin: 8px 0 0;
 }
-/* A section's "Edit" keeps to the corner of its text instead of taking a line above it. */
+/* While a section is edited, its save state and buttons keep to the corner of its field. */
 .repository-section .field-heading {
   float: right;
   margin: 0 0 4px 12px;
+}
+/* While it is read, its one button, "Edit", ends the heading's line, after "Still true": a
+   section has one line of controls, not two. */
+.repository-section .draft.is-reading > .field-heading {
+  float: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 24px;
+  margin: 0;
+  align-items: flex-end;
+}
+.repository-section:has(> .draft.is-reading) > .repository-section-head {
+  padding-right: 44px;
 }
 .repository-section .draft::after {
   content: "";
   display: block;
   clear: both;
 }
+/* Beside the text the facts stay in view while the article scrolls; a box taller than the window
+   scrolls in itself. */
 .repository-facts {
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
   margin-bottom: 20px;
   border: 1px solid var(--line);
   border-radius: 6px;
