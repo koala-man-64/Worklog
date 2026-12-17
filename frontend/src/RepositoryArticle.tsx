@@ -35,6 +35,29 @@ export const SECTIONS: { key: SectionKey; label: string; hint: string }[] = [
   },
 ];
 
+/**
+ * Where a repository's host lists its pull requests, for the hosts whose address says so. The
+ * identity is the remote as Worklog compares it, so an SSH remote reads the same as an HTTPS one.
+ */
+export function pullRequestsUrl(repo: {
+  url: string;
+  remoteIdentity?: string | null;
+}): string | null {
+  const identity = repo.remoteIdentity ?? "";
+  const parts = identity.split("/");
+  if (parts[0] === "github.com" && parts.length === 3 && parts[1] && parts[2])
+    return `https://${identity}/pulls`;
+  const azure = "https://dev.azure.com/";
+  const url = repo.url.endsWith("/") ? repo.url.slice(0, -1) : repo.url;
+  if (
+    url.startsWith(azure) &&
+    url.includes("/_git/") &&
+    !url.split("/_git/")[1].includes("/")
+  )
+    return url + "/pullrequests";
+  return null;
+}
+
 const checkedOn = (stamp: string) =>
   new Date(stamp).toLocaleDateString(undefined, {
     year: "numeric",
@@ -184,6 +207,15 @@ function Facts({ repo }: { repo: RepositoryDetail }) {
       ) : (
         repo.url
       ),
+    ]);
+  const pulls = pullRequestsUrl(repo);
+  if (pulls)
+    rows.push([
+      "Pull requests",
+      <a href={pulls} target="_blank" rel="noreferrer">
+        Open on{" "}
+        {pulls.startsWith("https://github.com/") ? "GitHub" : "Azure DevOps"}
+      </a>,
     ]);
   if (repo.tier != null) rows.push(["Tier", repo.tier]);
   if (repo.upstreamIds?.length)

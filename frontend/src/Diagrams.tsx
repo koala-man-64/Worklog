@@ -20,7 +20,19 @@ import { LinkPicker } from "./LinkPicker";
 import { Empty, ErrorMessage } from "./ui/Messages";
 import "./styles/diagrams.css";
 
-type Diagram = components["schemas"]["Record"];
+export type Diagram = components["schemas"]["Record"];
+
+/** How many links a record's page lists under "Diagrams": each diagram and each card naming it. */
+export function countDiagramLinks(diagrams: Diagram[], target: string) {
+  return diagrams.reduce(
+    (count, d) =>
+      count +
+      (d.document.refs?.includes(target) ? 1 : 0) +
+      (d.document.components ?? []).filter((c) => c.refs?.includes(target))
+        .length,
+    0,
+  );
+}
 type Version = components["schemas"]["Version"];
 type Receipt = components["schemas"]["Receipt"];
 
@@ -86,8 +98,11 @@ export function DiagramLinks({
   target,
   start,
   heading = true,
+  onChanged,
 }: {
   target: string;
+  /** Called after a link is made here, for a page that counts them. */
+  onChanged?: () => void;
   /** False inside a section that carries the heading itself. */
   heading?: boolean;
   /** The record's name, for a page that links diagrams itself; `locked` while it takes no new link. */
@@ -169,6 +184,7 @@ export function DiagramLinks({
                   summary: "Linked to " + start.title.slice(0, 250),
                 });
                 setReload((n) => n + 1);
+                onChanged?.();
               })
             }
           />

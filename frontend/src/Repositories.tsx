@@ -1,4 +1,8 @@
-import { DiagramLinks } from "./Diagrams";
+import {
+  DiagramLinks,
+  countDiagramLinks,
+  type Diagram,
+} from "./Diagrams";
 import { ReminderButton } from "./RecordReminders";
 import { useEffect, useState } from "react";
 import { contextStorageKey } from "./api";
@@ -292,6 +296,8 @@ function MergedInto({ id }: { id: string }) {
     </p>
   );
 }
+const repositoryFilesPath = (id: string) =>
+  `/attachments?ownerType=repository&ownerId=${encodeURIComponent(id)}`;
 // Documents kept with the repository, such as designs and runbooks. As with links, only an
 // active record takes new ones; an archived record's files can still be archived and recovered.
 function RepositoryFiles({
@@ -302,7 +308,7 @@ function RepositoryFiles({
   /** False inside a fold, which names the section. */
   heading?: boolean;
 }) {
-  const owner = `/attachments?ownerType=repository&ownerId=${encodeURIComponent(repo.id)}`;
+  const owner = repositoryFilesPath(repo.id);
   const active = useData<Answer<"/api/v1/attachments">>(owner);
   const archived = useData<Answer<"/api/v1/attachments">>(
     owner + "&archived=true",
@@ -314,7 +320,7 @@ function RepositoryFiles({
       {active.isPending ? (
         <p>Loading files…</p>
       ) : !active.error && !active.data?.items.length ? (
-        <Empty>No files attached to this repository.</Empty>
+        <p className="muted">No files attached to this repository.</p>
       ) : null}
       <Files
         ownerType="repository"
@@ -567,6 +573,20 @@ function StatusStrip({
 // repository. Its work is on the Work tab.
 function RepositoryReference({ repo }: { repo: RepositoryDetail }) {
   const folds = useCollapsed(contextStorageKey("record-open", "repository"));
+  const kept = !repo.mergedInto;
+  // Each fold says how many it holds before it is opened. The files are the answer the fold
+  // itself reads, so opening it asks nothing more.
+  const files = useData<Answer<"/api/v1/attachments">>(
+    repositoryFilesPath(repo.id),
+    undefined,
+    { enabled: kept },
+  );
+  const target = `repositories/${repo.id}`;
+  const diagrams = useData<Diagram[]>(
+    "/diagrams?target=" + encodeURIComponent(target),
+    undefined,
+    { enabled: kept },
+  );
   return (
     <>
       <RepositoryArticle repo={repo} />
@@ -590,16 +610,33 @@ function RepositoryReference({ repo }: { repo: RepositoryDetail }) {
         </Fold>
       )}
       {!repo.mergedInto && (
-        <Fold id="files" label="Files" folds={folds} level={2}>
+        <Fold
+          id="files"
+          label="Files"
+          count={files.data?.items ? files.data.items.length : undefined}
+          folds={folds}
+          level={2}
+        >
           <RepositoryFiles repo={repo} heading={false} />
         </Fold>
       )}
       {!repo.mergedInto && (
-        <Fold id="diagrams" label="Diagrams" folds={folds} level={2}>
+        <Fold
+          id="diagrams"
+          label="Diagrams"
+          count={
+            Array.isArray(diagrams.data)
+              ? countDiagramLinks(diagrams.data, target)
+              : undefined
+          }
+          folds={folds}
+          level={2}
+        >
           <DiagramLinks
-            target={`repositories/${repo.id}`}
+            target={target}
             start={{ title: repo.name, locked: repo.archived }}
             heading={false}
+            onChanged={() => void diagrams.refetch()}
           />
         </Fold>
       )}

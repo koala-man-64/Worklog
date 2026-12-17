@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { setDataContext } from "./api";
 import { Repositories } from "./Repositories";
+import { pullRequestsUrl } from "./RepositoryArticle";
 import { Coordination } from "./Coordination";
 import { RepositoryPicker } from "./RepositoryControls";
 import type {
@@ -290,7 +291,7 @@ it("shows a merged record read-only, naming the record that answers for it", asy
   expect(screen.queryByRole("region", { name: "Queue" })).toBeNull();
   await openTab("Article");
   // Its files went to the record that answers for it.
-  expect(screen.queryByRole("heading", { name: "Files" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: /^Files/ })).toBeNull();
 });
 
 const runbook: Attachment = {
@@ -318,10 +319,10 @@ async function linkedWork() {
   await within(section).findByRole("heading", { name: "Linked work 1" });
   return section;
 }
-/** Files is a fold on a repository's page: closed until asked for. */
-async function filesSection() {
+/** Files is a fold on a repository's page: counted, and closed until asked for. */
+async function filesSection(count = 0) {
   const heading = await screen.findByRole("heading", {
-    name: "Files",
+    name: "Files " + count,
     level: 2,
   });
   expect(within(heading).getByRole("button")).toHaveAttribute(
@@ -368,6 +369,10 @@ it("attaches a file to a repository, offers it for download and recovers an arch
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes[0].path).toBe(repoFiles + "&name=runbook.md");
   expect(writes[0].body).toBeInstanceOf(File);
+  // The fold's count follows what it holds.
+  expect(
+    await screen.findByRole("heading", { name: "Files 1", level: 2 }),
+  ).toBeVisible();
   expect(
     await within(section).findByRole("link", { name: "runbook.md" }),
   ).toHaveAttribute("href", "/api/v1/attachments/file-1?download=1");
@@ -409,7 +414,8 @@ it("keeps an archived repository's files and their archive, but takes no new one
     return json({ items: [], total: 0 });
   });
   show(<Repositories selected={repo.id} />);
-  const section = await filesSection();
+  // The count is of the files in use; the archived one is not in it.
+  const section = await filesSection(1);
   expect(
     await within(section).findByRole("link", { name: "runbook.md" }),
   ).toHaveAttribute("href", "/api/v1/attachments/file-1?download=1");
@@ -1425,6 +1431,21 @@ it("opens a repository on its article: summary, sections and facts, with the res
       });
     if (path.endsWith("/repositories/repo-7"))
       return json({ ...repo, id: "repo-7", name: "Contracts" });
+    if (path === "/api/v1/diagrams?target=repositories%2Frepo-1")
+      return json([
+        {
+          id: "d1",
+          title: "Service map",
+          document: {
+            refs: ["repositories/repo-1"],
+            components: [
+              { id: "c1", title: "API", refs: ["repositories/repo-1"] },
+              { id: "c2", title: "Queue", refs: [] },
+            ],
+          },
+        },
+        { id: "d2", title: "Elsewhere", document: { refs: [] } },
+      ]);
     if (path.endsWith("/repositories/repo-1/slots"))
       return json({
         policy: {
@@ -1483,6 +1504,18 @@ it("opens a repository on its article: summary, sections and facts, with the res
     .closest("section")!;
   expect(within(guardrails).getByText("facade")).toBeVisible();
   expect(within(guardrails).getByText(/^Checked .*2026/)).toBeVisible();
+  // While it is read, its field says so, which puts "Edit" on the heading's line with
+  // "Still true".
+  expect(guardrails.querySelector(".draft")).toHaveClass("is-reading");
+  await userEvent.click(
+    within(guardrails).getByRole("button", { name: "Edit Guardrails" }),
+  );
+  expect(guardrails.querySelector(".draft")).not.toHaveClass("is-reading");
+  await userEvent.click(
+    within(guardrails).getByRole("button", {
+      name: "Done editing Guardrails",
+    }),
+  );
   for (const name of ["What lives here", "Build and ship", "Gotchas"])
     expect(
       within(
@@ -1496,6 +1529,10 @@ it("opens a repository on its article: summary, sections and facts, with the res
     facts.getByRole("link", { name: "https://github.com/a/service" }),
   ).toBeVisible();
   expect(facts.getByText("2")).toBeVisible();
+  expect(facts.getByRole("link", { name: "Open on GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/a/service/pulls",
+  );
   expect(await facts.findByRole("link", { name: "Contracts" })).toHaveAttribute(
     "href",
     "#repositories/repo-7",
@@ -1506,6 +1543,12 @@ it("opens a repository on its article: summary, sections and facts, with the res
     "href",
     "#agents/agent-1",
   );
+  // Each fold says how many it holds while it is closed: here a diagram and one of its cards.
+  expect(
+    await screen.findByRole("button", { name: "Diagrams 2" }),
+  ).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByRole("button", { name: "Files 0" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "People 0" })).toBeVisible();
   // Nothing of the other tabs is drawn or read until one opens.
   expect(screen.queryByRole("heading", { name: /^Roadmaps/ })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Queue" })).toBeNull();
@@ -2015,4 +2058,26 @@ it("archives from Settings, and recovers an archived repository from the notice 
       body: { revision: 2 },
     }),
   );
+});
+
+it("finds where a remote lists its pull requests, only for hosts whose address says so", () => {
+  const at = (url: string, remoteIdentity: string | null = null) =>
+    pullRequestsUrl({ url, remoteIdentity });
+  expect(at("https://github.com/a/service", "github.com/a/service")).toBe(
+    "https://github.com/a/service/pulls",
+  );
+  // An SSH remote has the same identity as its HTTPS address.
+  expect(at("git@github.com:a/service.git", "github.com/a/service")).toBe(
+    "https://github.com/a/service/pulls",
+  );
+  expect(at("https://dev.azure.com/org/project/_git/service/")).toBe(
+    "https://dev.azure.com/org/project/_git/service/pullrequests",
+  );
+  // An organisation is not a repository, and another host's layout is not guessed.
+  expect(at("https://github.com/a", "github.com/a")).toBeNull();
+  expect(at("https://dev.azure.com/org/project")).toBeNull();
+  expect(
+    at("https://git.example.com/a/service", "git.example.com/a/service"),
+  ).toBeNull();
+  expect(at("")).toBeNull();
 });
