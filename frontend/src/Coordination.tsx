@@ -231,7 +231,7 @@ export function Coordination({
       />
       <h2>Recent updates</h2>
       <p className="muted">
-        Updates, blockers and handoffs retain the context reported when posted.
+        Updates and blockers retain the context reported when posted.
       </p>
       <ErrorMessage error={feed.error} />
       {feed.isPending ? (

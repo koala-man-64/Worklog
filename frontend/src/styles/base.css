@@ -2807,3 +2807,29 @@ section.fold:not(.draft) > h3 {
 .reminder-popover .reminder-section {
   margin: 0;
 }
+/* A repository's queue under its work classes: the server runs it by class first, so each class
+   is a list of its own and the arrows stop at its edges. */
+.exec-queue-note {
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+.exec-queue-class + .exec-queue-class {
+  margin-top: 12px;
+}
+.exec-queue-class > h4 {
+  margin: 0 0 6px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+/* The question a slot action asks before it is sent, with its two answers. */
+.ask-first {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.slot-policy-form label > small {
+  display: block;
+  margin-top: 4px;
+}

@@ -270,7 +270,7 @@ Keep phases, milestones and end-to-end readiness gates on the roadmap's "Outline
 3. **Split multi-repo implementation leaves and mark readiness gates.** Under "Multi-repo leaves to split" (or on "Outline" with "Multi-repo leaves only"):
    - For cross-repo verification milestones (such as an end-to-end canary or golden-path gate), press "Mark as gate" so the step stays intact under "Readiness gates & phase progress" instead of being flagged to split.
    - For implementation leaves touching several repositories, press "Split by repo". Worklog drafts one single-repo child step per linked repository, leaves "Clear parent step repository links" ticked, and lets you re-home linked work items and active participations to a chosen child. The parent stays in its phase on "Outline" and rolls up child progress automatically, while each child lands in its own repository lane.
-4. **Order and run each stream's queue.** On each repository lane, use the up and down buttons under "Queued" (or under "Execution queue" on the repository's page) to sequence work inside that stream. Pressing "Start" on a queued step warns and asks for "Confirm start" whenever the repository is already at its live WIP cap. Parked and done steps stay out of active queues unless you toggle "Show parked steps" or "Show done steps".
+4. **Order and run each stream's queue.** On each repository lane, use the up and down buttons under "Queued" (or under "Execution queue" on the repository's page) to sequence work inside that stream. A queue runs by work class first, so a step moves only past a neighbour of its own class; an arrow that would cross into another class is off. Pressing "Start" on a queued step warns and asks for "Confirm start" whenever the repository is already at its live WIP cap. Parked and done steps stay out of active queues unless you toggle "Show parked steps" or "Show done steps".
 
 For a large roadmap, agents can submit batched proposals on **Review** to set repository execution policies or split multi-repo leaves, with "Execution guardrails" flagging any live WIP-cap or multi-repo leaf conflicts before you approve. Reordering repository queues always stays yours.
 
@@ -595,6 +595,8 @@ The repositories you and your agents work in.
 
 - **The list:**
   - "Repository name", "Repository remote URL", "Add repository", "Find repositories" and "Show archive".
+  - Adding one names it after "Added:" under the form, with a link, since its row may land off screen. A remote that is already registered is named instead, and nothing is added.
+  - "Find repositories" looks in names, remote addresses, descriptions and the text of each article. When nothing matches, the page says so and repeats what you typed.
   - It reads as an index. Repositories sit under a heading for where their remote lives, such as `github.com/team`, with a count; the largest group comes first and "No remote" last. Within a group they run by dependency tier, lowest first, then by name.
   - Each row is the name, its "Tier" and checkout slot use, and the first lines of its description, or "No description yet." Nothing is set from the list: slots and policy are on the repository's "Operations" tab.
   - A row notes "Same remote as" or "Merged into". One an agent registered shows "Registered by" and "unreviewed" with "Confirm" and "Edit" until you review it.
@@ -603,15 +605,15 @@ The repositories you and your agents work in.
   - The name, with "Reminders", "Edit details" to open the "Repository name" and "Remote URL" fields, plus "Archive repository" or "Recover repository". Under it are three tabs.
   - **"Article"**, which the page opens on, is the reference for the repository:
     - The "Description" is its summary, shown rendered with "Edit".
-    - Four sections follow: "What lives here", "Build and ship", "Guardrails" and "Gotchas". One nobody has written says "Not written yet" and what belongs in it; "Write" opens its field. A written one shows the day it was last "Checked": saving its text sets that day, and "Still true" sets it without changing the text. Clearing a section's text removes it.
+    - Four sections follow: "What lives here", "Build and ship", "Guardrails" and "Gotchas". One nobody has written says "Not written yet" and what belongs in it; "Write" opens its field. A written one shows the day it was last "Checked": saving its text sets that day, and "Still true" sets it without changing the text, then says "Confirmed just now" beside the day. Clearing a section's text removes it.
     - Agents get "Guardrails" and "Gotchas" when they start on the repository: with the checkout lease they acquire, and in the prompt of a session Worklog launches into a checkout slot. The other two sections are for reading.
     - Beside the text, a box lists what Worklog holds about the repository: its remote, tier, what it depends on and what requires it, its default branch and base checkout, its checkout slots and WIP cap, and who registered it.
     - "Roadmaps" lists the roadmaps with open steps in the repository, most steps first.
     - "Linked work" ("Link work item"), "People" ("Tie person") and "Files" ("Attach a file", with archived files under "Archived supporting records") are each folded to one line, with a count where the page knows it, until you press it.
   - **"Operations"** runs the repository:
-    - "Checkout slots & queue" has checkout-slot settings and the repository's WIP cap. Each has its own save button.
+    - "Checkout slots & queue" has checkout-slot settings and the repository's WIP cap. Each has its own save button. "Force release" on a held slot and "Cancel" on a waiter in the wait queue each ask once more before they act: "Confirm force release" or "Keep lease", "Confirm cancel" or "Keep waiting".
     - "Execution policy" (dependency tier and upstream repository dependencies), the repository's dependencies and "Merge into another repository".
-    - "Execution queue": the repository's active, queued and blocked roadmap steps, reorderable in priority order.
+    - "Execution queue": the repository's active, queued and blocked roadmap steps. Queued steps of more than one work class sit under a heading for each class, in the order the classes run; the up and down buttons order the steps within a class.
   - **"Activity"** has "Participants" and "Recent updates": who works there, on which branch, checkout or worktree, and what they reported.
 - **Reports are advisory.** They reserve nothing, and show "Stale report" after two hours without news.
 

@@ -4,6 +4,7 @@ import { DependencyCount } from "./Dependencies";
 import { applicableBlockers, BlockerReasonLink } from "./StepBlockers";
 import { useData, useWrites } from "./hooks";
 import { RepositoryPicker } from "./RepositoryControls";
+import { canMove } from "./queueOrder";
 import { Empty, ErrorMessage } from "./ui/Messages";
 import { STEP_STATUSES, StatusSelect } from "./ui/Status";
 import type {
@@ -697,10 +698,11 @@ function RepoLaneCard({
     lane.effectiveWipCap !== null &&
     lane.activeWriters >= lane.effectiveWipCap;
 
-  const reorderQueue = (index: number, delta: number) => {
+  // The lane runs by work class first, so a step moves only past one of its own class.
+  const reorderQueue = (index: number, delta: -1 | 1) => {
+    if (!canMove(lane.queued, index, delta)) return;
     const ids = lane.queued.map((s) => s.id);
     const swap = index + delta;
-    if (swap < 0 || swap >= ids.length) return;
     [ids[index], ids[swap]] = [ids[swap], ids[index]];
     action.mutate(() =>
       commands.reorderRepositoryQueue(lane.repositoryId, { stepIds: ids }),
@@ -774,7 +776,10 @@ function RepoLaneCard({
                 type="button"
                 className="quiet"
                 aria-label={`Move ${step.title} up in ${lane.repositoryName} queue`}
-                disabled={options.queueIndex === 0 || action.isPending}
+                disabled={
+                  !canMove(lane.queued, options.queueIndex, -1) ||
+                  action.isPending
+                }
                 onClick={() => reorderQueue(options.queueIndex!, -1)}
               >
                 ↑
@@ -784,7 +789,7 @@ function RepoLaneCard({
                 className="quiet"
                 aria-label={`Move ${step.title} down in ${lane.repositoryName} queue`}
                 disabled={
-                  options.queueIndex === lane.queued.length - 1 ||
+                  !canMove(lane.queued, options.queueIndex, 1) ||
                   action.isPending
                 }
                 onClick={() => reorderQueue(options.queueIndex!, 1)}
