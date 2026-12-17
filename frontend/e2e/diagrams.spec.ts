@@ -116,7 +116,9 @@ test("link a diagram to a record by searching, then unlink it", async ({
   await page.goto("/#repositories");
   await page.getByLabel("Repository name").fill(repo);
   await page.getByRole("button", { name: "Add repository" }).click();
-  await expect(page.getByRole("link", { name: repo })).toBeVisible();
+  await expect(
+    page.getByRole("status").getByRole("link", { name: repo }),
+  ).toBeVisible();
 
   await page.goto("/#diagrams");
   await page.getByLabel("Diagram name").fill("Linked " + Date.now());
@@ -166,7 +168,7 @@ test("start and link diagrams from a repository's page", async ({ page }) => {
   await page.goto("/#repositories");
   await page.getByLabel("Repository name").fill(repo);
   await page.getByRole("button", { name: "Add repository" }).click();
-  await page.getByRole("link", { name: repo }).click();
+  await page.getByRole("status").getByRole("link", { name: repo }).click();
   await page.getByRole("button", { name: "Diagrams" }).click();
   const section = page.getByRole("region", { name: "Diagrams" });
   await expect(section).toContainText("No diagram is linked yet.");

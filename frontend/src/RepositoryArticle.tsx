@@ -69,6 +69,9 @@ function ArticleSection({
   }, [writing, draftKey]);
   const action = useWrites();
   const body = saved?.body ?? "";
+  // The text "Still true" last confirmed. The day beside it may not change, so the section says
+  // so itself, until the text is edited.
+  const [confirmedBody, setConfirmedBody] = useState<string | null>(null);
   return (
     <section
       className="repository-section"
@@ -79,6 +82,10 @@ function ArticleSection({
         {saved && (
           <span className="muted">
             Checked {checkedOn(saved.verifiedAt)}
+            {/* Mounted while empty, so the confirmation is announced when it arrives. */}
+            <span role="status">
+              {confirmedBody === saved.body ? " · Confirmed just now" : ""}
+            </span>
             {!readOnly && (
               <>
                 {" "}
@@ -87,11 +94,13 @@ function ArticleSection({
                   aria-label={`${spec.label} is still true`}
                   disabled={action.isPending}
                   onClick={() =>
-                    action.mutate(() =>
-                      commands.updateRepository(repo.id, {
-                        revision: repo.revision,
-                        sections: { [spec.key]: saved.body },
-                      }),
+                    action.mutate(
+                      () =>
+                        commands.updateRepository(repo.id, {
+                          revision: repo.revision,
+                          sections: { [spec.key]: saved.body },
+                        }),
+                      { onSuccess: () => setConfirmedBody(saved.body) },
                     )
                   }
                 >

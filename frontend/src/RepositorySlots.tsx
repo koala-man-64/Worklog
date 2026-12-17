@@ -112,6 +112,7 @@ function SlotPolicyForm({
     policy.baseCheckoutPath,
   );
   const [slotRootPath, setSlotRootPath] = useState(policy.slotRootPath);
+  const slotRootHelpId = useId();
   const [defaultBranch, setDefaultBranch] = useState(policy.defaultBranch);
   const [autoRescueDirty, setAutoRescueDirty] = useState(
     policy.autoRescueDirty,
@@ -180,7 +181,7 @@ function SlotPolicyForm({
         Base checkout path
         <input
           aria-label="Base checkout path"
-          placeholder="C:\\Projects\\my-repo"
+          placeholder={"C:\\Projects\\my-repo"}
           value={baseCheckoutPath}
           maxLength={2000}
           disabled={repo.archived || action.isPending}
@@ -191,12 +192,17 @@ function SlotPolicyForm({
         Slot root path (optional)
         <input
           aria-label="Slot root path"
-          placeholder="Default: <base-parent>\\.worklog-slots"
+          aria-describedby={slotRootHelpId}
           value={slotRootPath}
           maxLength={2000}
           disabled={repo.archived || action.isPending}
           onChange={(e) => setSlotRootPath(e.target.value)}
         />
+        {/* Said under the field, where it wraps: as a placeholder it was cut off. */}
+        <small id={slotRootHelpId} className="muted">
+          Left empty, slots go in <code>.worklog-slots</code> beside the base
+          checkout.
+        </small>
       </label>
       <div className="slot-policy-actions">
         <label className="checkbox-label">
@@ -306,11 +312,14 @@ function SlotCard({
                   Rescue &amp; release
                 </button>
               ) : (
-                <button
-                  type="button"
+                <AskFirst
+                  label="Force release"
                   className="danger"
+                  question={`Take slot ${slot.slotIndex} from ${lease.holderLabel || "its holder"}? Its lease ends now.`}
+                  confirmLabel="Confirm force release"
+                  keepLabel="Keep lease"
                   disabled={action.isPending}
-                  onClick={() =>
+                  onConfirm={() =>
                     action.mutate(() =>
                       commands.releaseLease(lease.id, {
                         revision: lease.revision,
@@ -319,9 +328,7 @@ function SlotCard({
                       }),
                     )
                   }
-                >
-                  Force release
-                </button>
+                />
               )}
             </div>
           )}
@@ -330,6 +337,56 @@ function SlotCard({
         <p className="muted">Available for the next agent or dispatch.</p>
       )}
     </article>
+  );
+}
+
+/** An action that takes a slot or a place in the queue from an agent, which nothing here gives
+ * back: the button asks first, and the answer that keeps things as they are has the focus. */
+function AskFirst({
+  label,
+  className,
+  question,
+  confirmLabel,
+  keepLabel,
+  disabled,
+  onConfirm,
+}: {
+  label: string;
+  className: string;
+  question: string;
+  confirmLabel: string;
+  keepLabel: string;
+  disabled: boolean;
+  onConfirm: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  return asking ? (
+    <span className="ask-first" role="group" aria-label={label}>
+      {question}{" "}
+      <button
+        type="button"
+        className="danger"
+        disabled={disabled}
+        onClick={() => {
+          setAsking(false);
+          onConfirm();
+        }}
+      >
+        {confirmLabel}
+      </button>{" "}
+      <button type="button" autoFocus onClick={() => setAsking(false)}>
+        {keepLabel}
+      </button>
+    </span>
+  ) : (
+    <button
+      type="button"
+      className={className}
+      disabled={disabled}
+      onClick={() => setAsking(true)}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -394,7 +451,7 @@ function WipCapForm({
             type="number"
             min={1}
             max={MAX_WIP_CAP}
-            placeholder="Inherit default"
+            placeholder="Default"
             disabled={repo.archived || action.isPending}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
@@ -593,11 +650,14 @@ export function RepositorySlotsSection({
                   )}
                 </div>
                 {!repo.archived && (
-                  <button
-                    type="button"
+                  <AskFirst
+                    label="Cancel"
                     className="quiet"
+                    question={`Take ${lease.holderLabel || "this waiter"} out of the wait queue?`}
+                    confirmLabel="Confirm cancel"
+                    keepLabel="Keep waiting"
                     disabled={action.isPending}
-                    onClick={() =>
+                    onConfirm={() =>
                       action.mutate(() =>
                         dispatch
                           ? commands.cancelDispatch(dispatch.id, {
@@ -610,9 +670,7 @@ export function RepositorySlotsSection({
                             }),
                       )
                     }
-                  >
-                    Cancel
-                  </button>
+                  />
                 )}
               </li>
             );

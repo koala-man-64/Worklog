@@ -7,11 +7,13 @@ test("sets and inherits the WIP cap alongside checkout-slot settings", async ({
   await page.goto("/#repositories");
   await page.getByRole("textbox", { name: "Repository name" }).fill(repoName);
   await page.getByRole("button", { name: "Add repository" }).click();
-  // Other specs share the database, so the new repository may sit past the list's first page.
+  // Other specs share the database, so the new row may be anywhere in the list: the form names
+  // what it added, with a link.
   await page
-    .getByRole("textbox", { name: "Find repositories", exact: true })
-    .fill(repoName);
-  await page.getByRole("link", { name: repoName, exact: true }).click();
+    .getByRole("status")
+    .filter({ hasText: "Added:" })
+    .getByRole("link", { name: repoName, exact: true })
+    .click();
   // The page opens on the repository's article; running it is a tab away.
   await page.getByRole("tab", { name: "Operations", exact: true }).click();
 
@@ -219,6 +221,13 @@ test("repository checkout slots enforce cap, show queue, and promote on force re
   // Force-release Slot 1 -> Antigravity waiter promotes to Offered in Slot 1!
   const slot1 = slotsSection.locator("article.slot-card").first();
   await slot1.getByRole("button", { name: "Force release", exact: true }).click();
+  // It asks first; nothing is released until the answer.
+  await expect(slot1).toContainText(
+    `Take slot 1 from Claude-${suffix}? Its lease ends now.`,
+  );
+  await slot1
+    .getByRole("button", { name: "Confirm force release", exact: true })
+    .click();
   await expect(slot1).toContainText("Antigravity-" + suffix);
   await expect(slot1).toContainText("Offered");
 

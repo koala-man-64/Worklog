@@ -11,7 +11,7 @@ import { Files } from "./sections/Files";
 import { PeopleLinks } from "./sections/PeopleLinks";
 import { RecoverRecords } from "./sections/RecoverRecords";
 import { DraftField, hasUnsavedDraft } from "./ui/DraftField";
-import { Empty, ErrorMessage } from "./ui/Messages";
+import { AddedLine, Empty, ErrorMessage } from "./ui/Messages";
 import { statusLabel } from "./ui/Status";
 import { Pager } from "./ui/Pager";
 import { Coordination, OpenRuns } from "./Coordination";
@@ -23,6 +23,7 @@ import { RepositorySlotsSection, SlotSummaryPills } from "./RepositorySlots";
 import { repositoryGroups } from "./repositoryGroups";
 import { excerpt } from "./ui/excerpt";
 import { workClassLabel } from "./RoadmapExecution";
+import { canMove, classRuns } from "./queueOrder";
 import type {
   Answer,
   Item,
@@ -55,6 +56,9 @@ function RepositoryList() {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [existing, setExisting] = useState<Repository | null>(null);
+  const [added, setAdded] = useState<{ title: string; href: string } | null>(
+    null,
+  );
   const action = useWrites();
   const list = useData<Answer<"/api/v1/repositories">>(
     `/repositories?archived=${archived}&limit=200&offset=${offset}&q=${encodeURIComponent(q)}`,
@@ -79,8 +83,16 @@ function RepositoryList() {
             {
               onSuccess: (result) => {
                 const registration = result as RepositoryRegistration;
-                setExisting(
-                  registration.created === false ? registration : null,
+                const fresh = registration.created !== false;
+                setExisting(fresh ? null : registration);
+                // The list keeps its order, so the new row may be off screen: name it here.
+                setAdded(
+                  fresh
+                    ? {
+                        title: registration.name,
+                        href: "#repositories/" + registration.id,
+                      }
+                    : null,
                 );
                 setName("");
                 setUrl("");
@@ -107,6 +119,7 @@ function RepositoryList() {
         <button className="primary" disabled={!name.trim() || action.isPending}>
           Add repository
         </button>
+        <AddedLine added={added} />
       </form>
       {existing && (
         <p className="warning" role="status">
@@ -141,9 +154,11 @@ function RepositoryList() {
         <p>Loading repositories…</p>
       ) : !list.error && !list.data?.items.length ? (
         <Empty>
-          {archived
-            ? "No archived repositories."
-            : "No repositories registered. Add one to connect work and reported activity."}
+          {q.trim()
+            ? `No ${archived ? "archived " : ""}repositories match “${q.trim()}”. Find looks in names, addresses, descriptions and articles.`
+            : archived
+              ? "No archived repositories."
+              : "No repositories registered. Add one to connect work and reported activity."}
         </Empty>
       ) : null}
       {/* An index: repositories under where their remote lives, foundations first. Each row says
@@ -817,15 +832,16 @@ function RepositoryQueueSection({
   const action = useWrites();
   if (!queue || !Array.isArray(queue.doing)) return null;
 
-  const reorder = (index: number, delta: number) => {
+  const reorder = (index: number, delta: -1 | 1) => {
+    if (!canMove(queue.queued, index, delta)) return;
     const ids = queue.queued.map((s) => s.id);
     const swap = index + delta;
-    if (swap < 0 || swap >= ids.length) return;
     [ids[index], ids[swap]] = [ids[swap], ids[index]];
     action.mutate(() =>
       commands.reorderRepositoryQueue(repo.id, { stepIds: ids }),
     );
   };
+  const runs = classRuns(queue.queued);
 
   return (
     <section aria-label="Execution queue">
@@ -882,48 +898,75 @@ function RepositoryQueueSection({
               <h3>
                 Queued <span className="count">{queue.queued.length}</span>
               </h3>
-              <ul className="exec-step-list">
-                {queue.queued.map((s, idx) => (
-                  <li className="exec-step-item" key={s.id}>
-                    <div className="exec-step-main">
-                      <span className="status-dot open" aria-hidden="true" />
-                      <div className="exec-step-text">
-                        <a href={`#roadmaps/${s.roadmapId}/${s.id}`}>
-                          {s.title}
-                        </a>
-                        <small className="muted">
-                          {s.roadmapTitle}
-                          {s.workClass ? ` · ${workClassLabel(s.workClass)}` : ""}
-                        </small>
-                      </div>
-                    </div>
-                    {!repo.archived && (
-                      <div className="toolbar">
-                        <button
-                          type="button"
-                          className="quiet"
-                          aria-label={`Move ${s.title} up`}
-                          disabled={idx === 0 || action.isPending}
-                          onClick={() => reorder(idx, -1)}
-                        >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          className="quiet"
-                          aria-label={`Move ${s.title} down`}
-                          disabled={
-                            idx === queue.queued.length - 1 || action.isPending
-                          }
-                          onClick={() => reorder(idx, 1)}
-                        >
-                          ↓
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              {/* The queue runs by work class, then by the order set here: each class is its
+                  own list, and a step moves only within it. */}
+              {runs.length > 1 && (
+                <p className="muted exec-queue-note">
+                  Steps run by work class first. The arrows order the steps
+                  within a class.
+                </p>
+              )}
+              {runs.map((run) => (
+                <div className="exec-queue-class" key={run.steps[0].step.id}>
+                  {runs.length > 1 && (
+                    <h4>
+                      {workClassLabel(run.workClass)}{" "}
+                      <span className="count">{run.steps.length}</span>
+                    </h4>
+                  )}
+                  <ul className="exec-step-list">
+                    {run.steps.map(({ step: s, index: idx }) => (
+                      <li className="exec-step-item" key={s.id}>
+                        <div className="exec-step-main">
+                          <span
+                            className="status-dot open"
+                            aria-hidden="true"
+                          />
+                          <div className="exec-step-text">
+                            <a href={`#roadmaps/${s.roadmapId}/${s.id}`}>
+                              {s.title}
+                            </a>
+                            <small className="muted">
+                              {s.roadmapTitle}
+                              {runs.length === 1 && s.workClass
+                                ? ` · ${workClassLabel(s.workClass)}`
+                                : ""}
+                            </small>
+                          </div>
+                        </div>
+                        {!repo.archived && (
+                          <div className="toolbar">
+                            <button
+                              type="button"
+                              className="quiet"
+                              aria-label={`Move ${s.title} up`}
+                              disabled={
+                                !canMove(queue.queued, idx, -1) ||
+                                action.isPending
+                              }
+                              onClick={() => reorder(idx, -1)}
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              className="quiet"
+                              aria-label={`Move ${s.title} down`}
+                              disabled={
+                                !canMove(queue.queued, idx, 1) ||
+                                action.isPending
+                              }
+                              onClick={() => reorder(idx, 1)}
+                            >
+                              ↓
+                            </button>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </>
           )}
           {queue.blocked.length > 0 && (

@@ -44,6 +44,10 @@ test("repositories connect work, named agent reports, chat badges and human run 
   await page
     .getByRole("textbox", { name: "Repository remote URL" })
     .press("Enter");
+  // The form names what it added, wherever its row landed in the list.
+  await expect(
+    page.getByRole("status").filter({ hasText: "Added:" }),
+  ).toHaveText("Added: " + repoName);
   // Another address of the same remote links to its record instead of adding one.
   await expect(
     page.getByRole("textbox", { name: "Repository name", exact: true }),
@@ -60,6 +64,9 @@ test("repositories connect work, named agent reports, chat badges and human run 
   await expect(
     page.getByRole("status").filter({ hasText: "already registered" }),
   ).toHaveText(`That remote is already registered as ${repoName}.`);
+  await expect(
+    page.getByRole("status").filter({ hasText: "Added:" }),
+  ).toHaveCount(0);
   await page
     .getByRole("textbox", { name: "Find repositories", exact: true })
     .fill(repoName);

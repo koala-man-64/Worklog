@@ -35,6 +35,27 @@ def test_sections_are_saved_read_in_their_fixed_order_and_removed_by_empty_text(
     assert (after["description"], after["revision"]) == ("The summary", again["revision"])
 
 
+def test_the_list_finds_a_repository_by_its_sections_and_puts_those_named_by_the_words_first(client):
+    article = repo(client, "Atlas", url="https://github.com/team/atlas", description="The API.")
+    ok(patch(client, article, sections={"gotchas": "Integration tests share one Storage Emulator."}))
+    repo(client, "Emulator tools", url="https://github.com/team/tools")
+    repo(client, "Zeta", url="https://github.com/team/zeta", description="Unrelated.")
+
+    def names(query):
+        return [r["name"] for r in ok(request(client, "GET", "/repositories" + query))["items"]]
+
+    # The section's text finds Atlas, whose name, address and description do not hold the word;
+    # the repository the word names comes before it, as a pick list needs.
+    assert names("?q=emulator") == ["Emulator tools", "Atlas"]
+    assert names("?q=storage%20emulator") == ["Atlas"]
+    assert names("?q=carburettor") == []
+    # With nothing typed the list runs by name, as before.
+    assert names("") == ["Atlas", "Emulator tools", "Zeta"]
+    # A section's text that is removed stops finding its repository.
+    ok(patch(client, read(client, article["id"]), sections={"gotchas": ""}))
+    assert names("?q=emulator") == ["Emulator tools"]
+
+
 def test_saving_a_sections_text_again_confirms_it_is_still_true(client):
     made = repo(client)
     saved = ok(patch(client, made, sections={"delivery": "CI builds; main deploys."}))

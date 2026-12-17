@@ -473,8 +473,12 @@ class CoordinationService:
         return {"items": [render(row) for row in rows], "total": total, "limit": limit, "offset": offset}
 
     def repositories(self, c, archived=False, limit=50, offset=0, q="") -> dict:
+        """Repositories by name. What is typed is looked for in the name, the address, the description and
+        the article's sections; a pick list asks with the same words, so those named by them come first."""
         q = text(q, "q", limit=500).strip().lower()
-        return self._page(c, "SELECT * FROM repositories WHERE archived=? AND (?='' OR instr(lower(name || ' ' || url || ' ' || description),?)>0) ORDER BY name COLLATE NOCASE,id", [int(archived), q, q], limit, offset,
+        return self._page(c, "SELECT * FROM repositories WHERE archived=? AND (?='' OR instr(lower(name || ' ' || url || ' ' || description),?)>0 "
+                          "OR EXISTS(SELECT 1 FROM repository_sections rs WHERE rs.repository_id=repositories.id AND instr(lower(rs.body),?)>0)) "
+                          "ORDER BY ?<>'' AND instr(lower(name),?)=0,name COLLATE NOCASE,id", [int(archived), q, q, q, q, q], limit, offset,
                           lambda row: with_discussion(c, repository_record(row)))
 
     def context_summaries(self, c, item_id=None, repository_id=None, limit=50, offset=0, *, recent_only: bool = False) -> dict:

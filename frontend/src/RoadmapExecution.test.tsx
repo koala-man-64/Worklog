@@ -276,4 +276,63 @@ describe("RoadmapExecution", () => {
       ["repo-b"],
     ]);
   });
+
+  it("moves a queued step only past one of its own work class", async () => {
+    const lane = dispatchFixture.repoLanes[0];
+    const queued = (id: string, title: string, workClass: string) => ({
+      ...lane.queued[0],
+      id,
+      title,
+      workClass,
+    });
+    const writes: { path: string; body: unknown }[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const path = String(input);
+      if ((init?.method ?? "GET") !== "GET") {
+        writes.push({ path, body: JSON.parse(String(init?.body)) });
+        return json({ ok: true });
+      }
+      if (path.includes("/roadmaps/rm-1/dispatch"))
+        return json({
+          ...dispatchFixture,
+          repoLanes: [
+            {
+              ...lane,
+              queued: [
+                queued("q1", "Fix the flaky build", "stabilization"),
+                queued("q2", "Pin the runner image", "stabilization"),
+                queued("q3", "Next schema change", "standard"),
+              ],
+            },
+          ],
+        });
+      if (path.includes("/repositories"))
+        return json({ items: [REPO_A, REPO_B], total: 2 });
+      return json({});
+    });
+    renderView(<RoadmapExecution roadmapId="rm-1" archived={false} />);
+    const button = (name: string) => screen.getByRole("button", { name });
+    await screen.findByText("Pin the runner image");
+    // The lane runs by work class first: a swap across two classes was saved and changed nothing.
+    expect(
+      button("Move Pin the runner image down in contracts queue"),
+    ).toBeDisabled();
+    expect(
+      button("Move Next schema change up in contracts queue"),
+    ).toBeDisabled();
+    expect(
+      button("Move Fix the flaky build up in contracts queue"),
+    ).toBeDisabled();
+    await userEvent.click(
+      button("Move Pin the runner image up in contracts queue"),
+    );
+    await waitFor(() =>
+      expect(writes).toEqual([
+        {
+          path: "/api/v1/repositories/repo-a/queue/reorder",
+          body: { stepIds: ["q2", "q1", "q3"] },
+        },
+      ]),
+    );
+  });
 });

@@ -120,10 +120,21 @@ it("creates a repository by keyboard, and recovers an archived one at its acknow
     repo.url,
   );
   await userEvent.keyboard("{Enter}");
-  expect(await screen.findByRole("link", { name: "Service" })).toHaveAttribute(
+  // The form names what it added and links to it: the list keeps its order, so the new row
+  // may be off screen.
+  const added = await screen.findByText(/^Added:/);
+  expect(added).toHaveAttribute("role", "status");
+  expect(within(added).getByRole("link", { name: "Service" })).toHaveAttribute(
     "href",
     "#repositories/repo-1",
   );
+  expect(
+    within(
+      (await screen.findByRole("heading", { name: /github\.com\/a/ })).closest(
+        "section",
+      )!,
+    ).getByRole("link", { name: "Service" }),
+  ).toHaveAttribute("href", "#repositories/repo-1");
   // Archive is on the repository's own page; a row in the archive keeps Recover.
   expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
   await userEvent.click(screen.getByRole("checkbox", { name: "Show archive" }));
@@ -177,10 +188,13 @@ it("names the record that already holds a remote instead of adding another", asy
     "https://github.com/A/Service.git",
   );
   await userEvent.keyboard("{Enter}");
-  const notice = await screen.findByRole("status");
+  const notice = await screen.findByText(/That remote is already registered/);
+  expect(notice).toHaveAttribute("role", "status");
   expect(notice).toHaveTextContent(
     "That remote is already registered as Service.",
   );
+  // Nothing was added, so nothing says so.
+  expect(screen.queryByText(/^Added:/)).toBeNull();
   expect(within(notice).getByRole("link", { name: "Service" })).toHaveAttribute(
     "href",
     "#repositories/repo-1",
@@ -1200,8 +1214,25 @@ it("shows repository slot summary badges on the list and manages policy, base lo
   await userEvent.click(
     within(section).getByRole("button", { name: "Lock base read-only" }),
   );
+  // Taking a slot from an agent asks first, and the answer that keeps the lease has the focus.
   await userEvent.click(
     within(section).getByRole("button", { name: "Force release" }),
+  );
+  expect(section).toHaveTextContent(
+    "Take slot 1 from Claude Worker? Its lease ends now.",
+  );
+  const keep = within(section).getByRole("button", { name: "Keep lease" });
+  expect(keep).toHaveFocus();
+  await userEvent.click(keep);
+  expect(
+    within(section).queryByRole("button", { name: "Confirm force release" }),
+  ).toBeNull();
+  await waitFor(() => expect(writes).toHaveLength(1));
+  await userEvent.click(
+    within(section).getByRole("button", { name: "Force release" }),
+  );
+  await userEvent.click(
+    within(section).getByRole("button", { name: "Confirm force release" }),
   );
   await userEvent.click(
     within(section).getByRole("button", { name: "Rescue & release" }),
@@ -1229,6 +1260,117 @@ it("shows repository slot summary badges on the list and manages policy, base lo
       reason: "Rescued from Worklog UI",
     },
   });
+  // So does taking a waiter out of the queue.
+  await userEvent.click(
+    within(section).getByRole("button", { name: "Cancel" }),
+  );
+  expect(section).toHaveTextContent(
+    "Take Antigravity Waiter out of the wait queue?",
+  );
+  expect(writes).toHaveLength(3);
+  await userEvent.click(
+    within(section).getByRole("button", { name: "Confirm cancel" }),
+  );
+  await waitFor(() => expect(writes).toHaveLength(4));
+  expect(writes[3]).toEqual({
+    path: "/api/v1/leases/lease-3/release",
+    method: "POST",
+    body: { revision: 1, force: true, reason: "Cancelled from Worklog UI" },
+  });
+  // A path's example reads as a path, and what an empty slot root means is said under it.
+  expect(
+    within(section).getByRole("textbox", { name: "Base checkout path" }),
+  ).toHaveAttribute("placeholder", "C:\\Projects\\my-repo");
+  expect(
+    within(section).getByRole("textbox", { name: "Slot root path" }),
+  ).toHaveAccessibleDescription(
+    "Left empty, slots go in .worklog-slots beside the base checkout.",
+  );
+});
+
+it("says when Find matches nothing, instead of that nothing is registered", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const q = new URL(String(input), "http://x").searchParams.get("q");
+    return q
+      ? json({ items: [], total: 0 })
+      : json({ items: [repo], total: 1 });
+  });
+  show(<Repositories />);
+  await screen.findByRole("link", { name: "Service" });
+  await userEvent.type(
+    screen.getByRole("textbox", { name: "Find repositories" }),
+    "carburettor",
+  );
+  expect(
+    await screen.findByText(/No repositories match “carburettor”/),
+  ).toBeVisible();
+  expect(screen.queryByText(/No repositories registered/)).toBeNull();
+  await userEvent.click(screen.getByRole("checkbox", { name: "Show archive" }));
+  expect(
+    await screen.findByText(/No archived repositories match “carburettor”/),
+  ).toBeVisible();
+});
+
+it("lists the queue under its work classes and moves a step only within its own", async () => {
+  const step = (id: string, title: string, workClass: string) => ({
+    id,
+    title,
+    workClass,
+    roadmapId: "r1",
+    roadmapTitle: "Decomposition",
+    status: "open",
+    revision: 1,
+    queuePosition: null,
+    multiRepo: false,
+    blockerSummary: null,
+  });
+  const writes: { path: string; body: unknown }[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const path = String(input);
+    if (init?.method === "POST") {
+      writes.push({ path, body: JSON.parse(String(init.body)) });
+      return json({});
+    }
+    if (path.endsWith("/repositories/repo-1"))
+      return json({ ...repo, people: [], sections: [] });
+    if (path.endsWith("/repositories/repo-1/queue"))
+      return json({
+        doing: [],
+        queued: [
+          step("s1", "Fix the flaky build", "stabilization"),
+          step("s2", "Pin the runner image", "stabilization"),
+          step("s3", "Split the facade", "critical_path"),
+        ],
+        blocked: [],
+        activeWriters: 0,
+        effectiveWipCap: null,
+        doingCount: 0,
+        parkedCount: 0,
+      });
+    return json({ items: [], total: 0 });
+  });
+  show(<Repositories selected={repo.id} view="operations" />);
+  const queue = await screen.findByRole("region", { name: "Execution queue" });
+  const button = (name: string) => within(queue).getByRole("button", { name });
+  await within(queue).findByRole("heading", { name: "Stabilization 2" });
+  expect(
+    within(queue).getByRole("heading", { name: "Critical path 1" }),
+  ).toBeVisible();
+  // The server runs the queue by class first, so an arrow that would cross into another class
+  // is off: pressed, it used to save an order the page then showed unchanged.
+  expect(button("Move Fix the flaky build up")).toBeDisabled();
+  expect(button("Move Pin the runner image down")).toBeDisabled();
+  expect(button("Move Split the facade up")).toBeDisabled();
+  expect(button("Move Split the facade down")).toBeDisabled();
+  await userEvent.click(button("Move Fix the flaky build down"));
+  await waitFor(() =>
+    expect(writes).toEqual([
+      {
+        path: "/api/v1/repositories/repo-1/queue/reorder",
+        body: { stepIds: ["s2", "s1", "s3"] },
+      },
+    ]),
+  );
 });
 
 it("opens a repository on its article: summary, sections and facts, with the rest a tab away", async () => {
@@ -1359,6 +1501,11 @@ it("writes a section, and confirms one that is still true, on the repository's r
     expect(writes).toEqual([
       { revision: 1, sections: { delivery: "CI builds; main deploys." } },
     ]),
+  );
+  // The day beside it can stay the same, so the section says the confirmation went through.
+  expect(await screen.findByText(/Confirmed just now/)).toHaveAttribute(
+    "role",
+    "status",
   );
   // An unwritten section opens its editor only when asked.
   expect(screen.queryByRole("textbox", { name: "Gotchas" })).toBeNull();
