@@ -5248,7 +5248,8 @@
                   "discussion_message",
                   "resource",
                   "reminder",
-                  "diagram"
+                  "diagram",
+                  "repository"
                 ],
                 "type": "string"
               },
@@ -37790,7 +37791,8 @@
               "discussion_message",
               "resource",
               "reminder",
-              "diagram"
+              "diagram",
+              "repository"
             ],
             "title": "Type"
           },

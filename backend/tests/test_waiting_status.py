@@ -11,6 +11,7 @@ import pytest
 import sealed
 from fastapi.testclient import TestClient
 from test_ownership_reachability import before_v33
+from test_repo_execution_schema import before_v56
 from test_step_outcomes import without_outcomes
 from worklog import migrations, operations, recovery
 from worklog.app import create_app
@@ -301,7 +302,8 @@ def test_the_v15_upgrade_keeps_every_work_item_and_every_reference_to_one(tmp_pa
         [home] = upgraded.pop("discussion_contexts")
         assert kept.pop("discussion_contexts") == []
         assert (home[1], home[2:5]) == (kept["discussions"][0][1], ("repository", kept["repositories"][0][1], 1))
-        assert upgraded == kept
+        # v56 gives the repository an entry in the search index.
+        assert before_v56(upgraded, rowids=True) == before_v56(kept, rowids=True)
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
         assert conn.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
     snapshots = list((tmp_path / "backups").glob("worklog-pre-migration-*.sqlite3"))
@@ -421,7 +423,8 @@ def test_the_way_back_to_v14_gives_its_exact_shape_and_upgrades_again(tmp_path):
         after = contents(conn)
         after["roadmap_versions"], before["roadmap_versions"] = (without_outcomes(rows["roadmap_versions"])
                                                                  for rows in (after, before))
-        assert after == before
+        # The way back to v55 takes the repository's entry out of the search index.
+        assert before_v56(after, rowids=True) == before_v56(before, rowids=True)
         assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     Database(path).initialize()
     with closing(sqlite3.connect(path)) as conn:

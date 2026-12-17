@@ -660,7 +660,11 @@ def test_the_v34_upgrade_changes_no_record_and_the_way_back_gives_v33s_exact_sha
     assert (version, signature) == (migrations.SCHEMA_VERSION, sealed.current())
     for table in V34_TABLES:
         assert after[table] == []
-    assert before_v34(after) == before
+    from test_repo_execution_schema import before_v56
+
+    # No record but the repository's entry in the search index, which v56 writes.
+    assert before_v56(before_v34(after)) == before_v56(before)
+    assert [row[1] for row in after["search_index"] if row not in before["search_index"]] == ["repository"]
     snapshot, = (data_dir / "backups").glob("worklog-pre-migration-*.sqlite3")
     with closing(sqlite3.connect(snapshot)) as conn:
         assert conn.execute("PRAGMA user_version").fetchone()[0] == 33

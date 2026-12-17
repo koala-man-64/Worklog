@@ -33,6 +33,13 @@ describe("resultHref", () => {
     expect(resultHref({ ...base, id: "i1", type: "item", routeType: "work", routeId: "i1" })).toBe("#work/i1");
     expect(resultHref({ ...base, id: "r9", type: "roadmap", routeType: "roadmaps", routeId: null })).toBe("#roadmaps/r9");
   });
+  it("opens a repository on its own page", () => {
+    expect(
+      resultHref({ ...base, id: "p1", type: "repository", routeType: "repositories", routeId: "p1" }),
+    ).toBe("#repositories/p1");
+    expect(RESULT_KINDS.repository).toBe("Repository");
+    expect(RESULT_GROUPS.find((group) => group.id === "repositories")?.types).toEqual(["repository"]);
+  });
 });
 
 it("names every kind of result in words", () => {

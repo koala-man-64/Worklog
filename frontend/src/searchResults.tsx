@@ -24,6 +24,7 @@ export const RESULT_KINDS: Record<SearchResult["type"], string> = {
   diagram: "Diagram",
   reminder: "Reminder",
   resource: "Resource",
+  repository: "Repository",
 };
 
 /**
@@ -71,6 +72,7 @@ export const RESULT_GROUPS: readonly {
     label: "Files and links",
     types: ["attachment", "link", "github", "diagram", "resource"],
   },
+  { id: "repositories", label: "Repositories", types: ["repository"] },
   { id: "other", label: "People and reminders", types: ["person", "reminder"] },
 ];
 

@@ -6,11 +6,17 @@ own, so each result names the record it came from.
 """
 
 import re
+import sqlite3
 import uuid
+from contextlib import closing
 
 import pytest
 from fastapi.testclient import TestClient
+from test_repo_execution_schema import to_v55
+from worklog import migrations, search
 from worklog.app import create_app
+from worklog.db import Database
+from worklog.doctor import doctor_database
 
 ORIGIN = "http://127.0.0.1:8877"
 WORD = "quillback"
@@ -48,8 +54,9 @@ def seed(c):
     # Work on a step of the roadmap, with a note of its own.
     r["linkeditem"] = write(c, "POST", "/work-items", {"title": f"{WORD} linkeditemtag", "stepId": step_id})
     r["person"] = write(c, "POST", "/people", {"name": f"{WORD} persontag", "team": "Platform"})
-    r["repository"] = write(c, "POST", "/repositories", {"name": f"{WORD} repositoryhometag", "url": "https://github.com/example/quillback"})
-    # A repository isn't in search itself, but the discussion Worklog opens for it (v22) is.
+    r["repository"] = write(c, "POST", "/repositories", {"name": f"{WORD} repositoryhometag", "url": "https://github.com/example/quillback",
+                                                         "description": f"{WORD} repositorytag"})
+    # So is the discussion Worklog opens for it (v22), which takes its name.
     r["repositoryhome"] = {"id": r["repository"]["discussionId"]}
     for owner in ("item", "roadmap", "step", "linkeditem"):
         owner_type = "item" if owner == "linkeditem" else owner
@@ -113,6 +120,7 @@ EVERYTHING = sorted([
     ("stepnote", "note", "roadmaps", "roadmap", "step"),
     ("stepfile", "attachment", "roadmaps", "roadmap", "step"),
     ("person", "person", "people", "person", "person"),
+    ("repository", "repository", "repositories", "repository", "repository"),
     ("repositoryfile", "attachment", "repositories", "repository", "repository"),
     ("repositoryhome", "discussion", "discussions", "repositoryhome", "repositoryhome"),
     ("repositoryhome", "discussion_message", "discussions", "repositoryhome", "repositoryhome"),
@@ -177,7 +185,7 @@ HIDDEN = {
                 "question", "decision", "step", "stepnote", "stepfile"},
     "step": {"step", "stepnote", "stepfile"},
     "person": {"person"},
-    "repository": {"repositoryfile"},
+    "repository": {"repository", "repositoryfile"},
     "resource": {"resource"},
     "discussion": {"discussion", "opening", "reply"},
     "ticket": {"ticket", "comment"},
@@ -194,3 +202,93 @@ def test_an_archived_or_retired_parent_moves_what_hangs_off_it_to_archived_searc
     everything = {row[0] for row in EVERYTHING}
     assert archived == HIDDEN[parent]
     assert active == everything - HIDDEN[parent]
+
+
+def repositories(c, words, archived=False):
+    """The repositories a search finds, each as (title, route type, route ID)."""
+    result = c.get("/api/v1/search", params={"q": words, "archived": archived, "type": "repository"}).json()
+    assert all(item["type"] == "repository" and item["id"] == item["routeId"] for item in result["items"])
+    return [(item["title"], item["routeType"], item["routeId"]) for item in result["items"]]
+
+
+def test_a_repository_is_found_by_its_name_summary_address_and_article_as_they_stand_now(client):
+    made = write(client, "POST", "/repositories", {"name": "Atlas", "url": "https://github.com/example/northwind",
+                                                   "description": "The tenant catalogue."})
+    atlas = [("Atlas", "repositories", made["id"])]
+    for words in ("atlas", "tenant catalogue", "northwind"):
+        assert repositories(client, words) == atlas, words
+    # Its own discussion and the message that opens it carry its name too. The repository leads them.
+    named = client.get("/api/v1/search", params={"q": "atlas"}).json()["items"]
+    assert [item["type"] for item in named][0] == "repository"
+    assert sorted(item["type"] for item in named) == ["discussion", "discussion_message", "repository"]
+    # A result reads as the summary; the article's sections are found with it.
+    saved = write(client, "PATCH", f"/repositories/{made['id']}", {
+        "revision": made["revision"], "sections": {"gotchas": "Tests share one storage emulator.", "contents": "The API."}})
+    hit = client.get("/api/v1/search", params={"q": "emulator"}).json()["items"]
+    assert [(item["type"], item["snippet"][:21]) for item in hit] == [("repository", "The tenant catalogue.")]
+    # A rename, a new summary and a removed section replace what search held.
+    saved = write(client, "PATCH", f"/repositories/{made['id']}", {
+        "revision": saved["revision"], "name": "Borealis", "description": "Billing.", "sections": {"gotchas": ""}})
+    borealis = [("Borealis", "repositories", made["id"])]
+    assert [repositories(client, words) for words in ("atlas", "catalogue", "emulator")] == [[], [], []]
+    assert repositories(client, "borealis") == repositories(client, "billing") == repositories(client, "api") == borealis
+    # Archived, it is found in the archive alone; recovered, it is back.
+    saved = write(client, "POST", f"/repositories/{made['id']}/archive", {"revision": saved["revision"]})
+    assert (repositories(client, "borealis"), repositories(client, "borealis", archived=True)) == ([], borealis)
+    write(client, "POST", f"/repositories/{made['id']}/recover", {"revision": saved["revision"]})
+    assert (repositories(client, "borealis"), repositories(client, "borealis", archived=True)) == (borealis, [])
+
+
+def test_search_finds_a_repository_an_agent_registers_and_a_merged_record_only_in_the_archive(client):
+    token = write(client, "POST", "/credentials", {"label": "Connector"})["token"]
+    ensured = write(client, "POST", "/repositories/ensure", {"url": "https://github.com/example/zephyrine"},
+                    headers={"Authorization": "Bearer " + token})
+    assert repositories(client, "zephyrine") == [("zephyrine", "repositories", ensured["id"])]
+    # Registering it again adds no second result.
+    write(client, "POST", "/repositories", {"name": "Zephyrine again", "url": "git@github.com:Example/Zephyrine.git"})
+    assert repositories(client, "zephyrine") == [("zephyrine", "repositories", ensured["id"])]
+    survivor = write(client, "POST", "/repositories", {"name": "Kept", "url": "https://github.com/example/kept"})
+    current = client.get(f"/api/v1/repositories/{ensured['id']}").json()
+    write(client, "POST", f"/repositories/{ensured['id']}/merge", {
+        "revision": current["revision"], "intoId": survivor["id"], "intoRevision": survivor["revision"]})
+    assert repositories(client, "zephyrine") == []
+    assert repositories(client, "zephyrine", archived=True) == [("zephyrine", "repositories", ensured["id"])]
+    assert repositories(client, "kept") == [("Kept", "repositories", survivor["id"])]
+
+
+def test_the_upgrade_from_v55_indexes_the_repositories_already_there(tmp_path):
+    with TestClient(create_app(tmp_path, testing=True), base_url=ORIGIN) as c:
+        c.headers["Origin"] = ORIGIN
+        c.headers["X-CSRF-Token"] = c.post("/api/v1/session/bootstrap", headers={"X-Worklog-Bootstrap": "1"}, json={}).json()["csrfToken"]
+        live = write(c, "POST", "/repositories", {"name": "Atlas", "url": "https://github.com/example/northwind",
+                                                  "description": "The tenant catalogue."})
+        write(c, "PATCH", f"/repositories/{live['id']}", {"revision": live["revision"],
+                                                          "sections": {"gotchas": "Tests share one storage emulator."}})
+        gone = write(c, "POST", "/repositories", {"name": "Retired tooling", "url": ""})
+        write(c, "POST", f"/repositories/{gone['id']}/archive", {"revision": gone["revision"]})
+    path = tmp_path / "worklog.sqlite3"
+    # As v55 left it: the repositories and their sections, and no row for either in the search index.
+    to_v55(path)
+    with closing(sqlite3.connect(path)) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 55
+        assert conn.execute("SELECT count(*) FROM search_keys WHERE type='repository'").fetchone()[0] == 0
+        rows_before = conn.execute("SELECT count(*) FROM search_keys").fetchone()[0]
+    database = Database(path)
+    database.initialize()
+    with database.read() as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == migrations.SCHEMA_VERSION == 56
+        assert conn.execute("SELECT count(*) FROM search_keys").fetchone()[0] == rows_before + 2
+
+        def hits(words, archived=False):
+            return [(item["type"], item["title"], item["routeId"])
+                    for item in search.global_search(conn, words, archived, types=["repository"])["items"]]
+
+        for words in ("atlas", "catalogue", "northwind", "emulator"):
+            assert hits(words) == [("repository", "Atlas", live["id"])], words
+        assert hits("tooling") == [] and hits("tooling", archived=True) == [("repository", "Retired tooling", gone["id"])]
+    # Starting again indexes nothing twice, and the index and its keys agree.
+    Database(path).initialize()
+    with database.read() as conn:
+        assert conn.execute("SELECT count(*) FROM search_keys").fetchone()[0] == rows_before + 2
+    report = doctor_database(path)
+    assert report["ok"] is True, report
