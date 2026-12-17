@@ -2832,4 +2832,8 @@ section.fold:not(.draft) > h3 {
 .slot-policy-form label > small {
   display: block;
   margin-top: 4px;
+  font-weight: 400;
+}
+.slot-policy-form label > small code {
+  white-space: nowrap;
 }
