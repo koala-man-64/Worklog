@@ -123,6 +123,7 @@ def test_diagram_backup_restore_and_export(tmp_path):
 def test_diagram_visual_styles_and_icons():
     from worklog.diagrams import (
         DIRECTIONS,
+        ICON_CATEGORIES,
         ICONS,
         LINE_STYLES,
         NAMED_COLORS,
@@ -220,7 +221,13 @@ def test_diagram_visual_styles_and_icons():
     patched = changed(
         doc,
         {
-            "components": {"orch": {"shape": "diamond", "icon": "gcp-vertex-ai"}},
+            "components": {
+                "orch": {"shape": "diamond", "icon": "gcp-vertex-ai"},
+                "aks": {"icon": "aws-lambda", "color": "aws"},
+                "bq": {"icon": "data-postgresql"},
+            },
+            "sections": {"sec-azure": {"icon": "provider-cloudflare"}},
+            "annotations": {"note-1": {"icon": "infra-kubernetes"}},
             "edges": {"e1": {"direction": "none", "lineStyle": "dash-dot"}},
         },
     )
@@ -228,6 +235,13 @@ def test_diagram_visual_styles_and_icons():
     assert orch["shape"] == "diamond"
     assert orch["color"] == "purple"
     assert orch["icon"] == "gcp-vertex-ai"
+    aks = next(c for c in patched["components"] if c["id"] == "aks")
+    assert aks["icon"] == "aws-lambda"
+    assert aks["color"] == "aws"
+    bq = next(c for c in patched["components"] if c["id"] == "bq")
+    assert bq["icon"] == "data-postgresql"
+    assert patched["sections"][0]["icon"] == "provider-cloudflare"
+    assert patched["annotations"][0]["icon"] == "infra-kubernetes"
     e1 = next(e for e in patched["edges"] if e["id"] == "e1")
     assert e1["direction"] == "none"
     assert e1["lineStyle"] == "dash-dot"
@@ -261,7 +275,7 @@ def test_diagram_visual_styles_and_icons():
         {"components": {"orch": {"color": "neon"}}},
         {"components": {"orch": {"color": "#123"}}},
         {"components": {"orch": {"color": "red;onclick=alert(1)"}}},
-        {"components": {"orch": {"icon": "aws-lambda"}}},
+        {"components": {"orch": {"icon": "unknown-vendor-icon"}}},
         {"sections": {"sec-azure": {"color": "invalid"}}},
         {"sections": {"sec-azure": {"icon": "missing-icon"}}},
         {"edges": {"e1": {"lineStyle": "wavy"}}},
@@ -272,11 +286,16 @@ def test_diagram_visual_styles_and_icons():
             changed(doc, bad_patch)
 
     assert len(SHAPES) == 12
-    assert len(NAMED_COLORS) == 14
+    assert len(NAMED_COLORS) == 15
     assert len(LINE_STYLES) == 6
     assert len(ROUTINGS) == 3
     assert len(DIRECTIONS) == 4
-    assert len(ICONS) == 80
+    assert len(ICON_CATEGORIES) == 9
+    assert len(ICONS) == 419
+    assert all(
+        any(icon.startswith(f"{category}-") for category in ICON_CATEGORIES)
+        for icon in ICONS
+    )
 
 
 def test_diagram_palette_cli_needs_no_credential_or_server(monkeypatch, capsys):
@@ -295,10 +314,22 @@ def test_diagram_palette_cli_needs_no_credential_or_server(monkeypatch, capsys):
     assert "cylinder" in data["shapes"]
     assert "azure" in data["colors"]
     assert "gcp" in data["colors"]
+    assert "aws" in data["colors"]
     assert "double" in data["lineStyles"]
     assert "curved" in data["routings"]
     assert "both" in data["directions"]
-    assert "ai-agent" in data["icons"]["ai"]
-    assert "azure-aks" in data["icons"]["azure"]
-    assert "gcp-vertex-ai" in data["icons"]["gcp"]
-    assert "dev-api" in data["icons"]["dev"]
+    expected = {
+        "ai": "ai-anthropic",
+        "azure": "azure-blob-storage",
+        "gcp": "gcp-alloydb",
+        "aws": "aws-lambda",
+        "provider": "provider-cloudflare",
+        "data": "data-postgresql",
+        "infra": "infra-kubernetes",
+        "tech": "tech-python",
+        "dev": "dev-api",
+    }
+    assert set(data["icons"]) == set(expected)
+    for category, icon_id in expected.items():
+        assert icon_id in data["icons"][category]
+    assert sum(len(items) for items in data["icons"].values()) == 419
