@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState } from "react";
 import { commands } from "./commands";
 import { useData, useWrites } from "./hooks";
 import { CopyButton } from "./ui/CopyButton";
@@ -14,11 +14,11 @@ import type {
   SlotPolicy,
 } from "./apiTypes";
 
-// The server's bounds for a slot policy (SlotPolicyUpdate).
-const MAX_SLOTS = 32;
-const MIN_TTL_SECONDS = 300;
-const MAX_TTL_SECONDS = 14_400;
-const MAX_WIP_CAP = 100;
+// The server's bounds for a slot policy (SlotPolicyUpdate) and a repository's WIP cap.
+export const MAX_SLOTS = 32;
+export const MIN_TTL_SECONDS = 300;
+export const MAX_TTL_SECONDS = 14_400;
+export const MAX_WIP_CAP = 100;
 
 const PROVIDER_LABELS: Record<string, string> = {
   claude: "Claude",
@@ -92,137 +92,6 @@ export function SlotSummaryPills({
         <span className="badge slot-pill slot-locked">Base locked</span>
       )}
     </span>
-  );
-}
-
-function SlotPolicyForm({
-  repo,
-  policy,
-  action,
-}: {
-  repo: Repository;
-  policy: SlotPolicy;
-  action: ReturnType<typeof useWrites>;
-}) {
-  const [maxActive, setMaxActive] = useState(String(policy.maxActiveLeases));
-  const [ttlSeconds, setTtlSeconds] = useState(
-    String(policy.defaultTtlSeconds),
-  );
-  const [baseCheckoutPath, setBaseCheckoutPath] = useState(
-    policy.baseCheckoutPath,
-  );
-  const [slotRootPath, setSlotRootPath] = useState(policy.slotRootPath);
-  const slotRootHelpId = useId();
-  const [defaultBranch, setDefaultBranch] = useState(policy.defaultBranch);
-  const [autoRescueDirty, setAutoRescueDirty] = useState(
-    policy.autoRescueDirty,
-  );
-
-  function savePolicy(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const parsedMax = Number.parseInt(maxActive, 10);
-    const parsedTtl = Number.parseInt(ttlSeconds, 10);
-    action.mutate(() =>
-      commands.updateSlotPolicy(repo.id, {
-        revision: policy.revision,
-        maxActiveLeases: Number.isFinite(parsedMax)
-          ? parsedMax
-          : policy.maxActiveLeases,
-        defaultTtlSeconds: Number.isFinite(parsedTtl)
-          ? parsedTtl
-          : policy.defaultTtlSeconds,
-        baseCheckoutPath: baseCheckoutPath.trim(),
-        slotRootPath: slotRootPath.trim(),
-        defaultBranch: defaultBranch.trim() || "main",
-        autoRescueDirty,
-      }),
-    );
-  }
-
-  return (
-    <form className="slot-policy-form" onSubmit={savePolicy}>
-      <label>
-        Max active slots
-        <input
-          aria-label="Max active slots"
-          type="number"
-          min={0}
-          max={MAX_SLOTS}
-          required
-          value={maxActive}
-          disabled={repo.archived || action.isPending}
-          onChange={(e) => setMaxActive(e.target.value)}
-        />
-      </label>
-      <label>
-        Default TTL (seconds)
-        <input
-          aria-label="Default TTL (seconds)"
-          type="number"
-          min={MIN_TTL_SECONDS}
-          max={MAX_TTL_SECONDS}
-          required
-          value={ttlSeconds}
-          disabled={repo.archived || action.isPending}
-          onChange={(e) => setTtlSeconds(e.target.value)}
-        />
-      </label>
-      <label>
-        Default branch
-        <input
-          aria-label="Default branch"
-          value={defaultBranch}
-          maxLength={200}
-          disabled={repo.archived || action.isPending}
-          onChange={(e) => setDefaultBranch(e.target.value)}
-        />
-      </label>
-      <label>
-        Base checkout path
-        <input
-          aria-label="Base checkout path"
-          placeholder={"C:\\Projects\\my-repo"}
-          value={baseCheckoutPath}
-          maxLength={2000}
-          disabled={repo.archived || action.isPending}
-          onChange={(e) => setBaseCheckoutPath(e.target.value)}
-        />
-      </label>
-      <label>
-        Slot root path (optional)
-        <input
-          aria-label="Slot root path"
-          aria-describedby={slotRootHelpId}
-          value={slotRootPath}
-          maxLength={2000}
-          disabled={repo.archived || action.isPending}
-          onChange={(e) => setSlotRootPath(e.target.value)}
-        />
-        {/* Said under the field, where it wraps: as a placeholder it was cut off. */}
-        <small id={slotRootHelpId} className="muted">
-          Left empty, slots go in <code>.worklog-slots</code> beside the base
-          checkout.
-        </small>
-      </label>
-      <div className="slot-policy-actions">
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={autoRescueDirty}
-            disabled={repo.archived || action.isPending}
-            onChange={(e) => setAutoRescueDirty(e.target.checked)}
-          />
-          Auto-rescue dirty expired slots to refs/worklog-rescue
-        </label>
-        <button
-          type="submit"
-          className="primary"
-          disabled={repo.archived || action.isPending}
-        >
-          Save slot policy
-        </button>
-      </div>
-    </form>
   );
 }
 
@@ -390,102 +259,57 @@ function AskFirst({
   );
 }
 
-function WipCapForm({
+/** Whether the base checkout is locked read-only, and the button that locks or unlocks it. */
+export function BaseLock({
   repo,
-  effectiveWipCap,
-  readError,
+  policy,
 }: {
   repo: Repository;
-  effectiveWipCap: number | null | undefined;
-  readError: unknown;
+  policy: SlotPolicy;
 }) {
   const action = useWrites();
-  const helpId = useId();
-  const [draft, setDraft] = useState(
-    repo.wipCap === null ? "" : String(repo.wipCap),
-  );
-  const cap = draft === "" ? null : Number(draft);
-  const canSave =
-    !repo.archived &&
-    !action.isPending &&
-    cap !== repo.wipCap &&
-    (cap === null || (Number.isInteger(cap) && cap >= 1 && cap <= MAX_WIP_CAP));
-
   return (
     <>
-      <h3>WIP cap</h3>
-      <p aria-live="polite">
-        Configured WIP cap <strong>{repo.wipCap ?? "Inherits default"}</strong>
-        {" · "}Effective WIP cap{" "}
-        <strong>
-          {effectiveWipCap === undefined
-            ? readError
-              ? "Unavailable"
-              : "Loading…"
-            : (effectiveWipCap ?? "No cap")}
-        </strong>
-      </p>
-      <p id={helpId} className="muted">
-        The WIP cap applies to Doing steps and active writers. A blank cap
-        inherits the configured checkout-slot limit, or no cap if there is no
-        slot policy.
-      </p>
-      <form
-        className="toolbar"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (canSave) {
-            action.mutate(() =>
-              commands.updateRepository(repo.id, {
-                revision: repo.revision,
-                wipCap: cap,
-              }),
-            );
+      <div className="slot-lock-bar">
+        <div>
+          <strong>Base checkout:</strong>{" "}
+          {policy.baseCheckoutPath ? (
+            <code>{policy.baseCheckoutPath}</code>
+          ) : (
+            <span className="muted">Not configured</span>
+          )}{" "}
+          <span
+            className={`badge slot-pill${policy.baseReadonly ? " slot-locked" : ""}`}
+          >
+            {policy.baseReadonly ? "Read-only locked" : "Writable"}
+          </span>
+        </div>
+        <button
+          type="button"
+          disabled={
+            !policy.baseCheckoutPath || repo.archived || action.isPending
           }
-        }}
-      >
-        <label>
-          WIP cap{" "}
-          <input
-            aria-describedby={helpId}
-            type="number"
-            min={1}
-            max={MAX_WIP_CAP}
-            placeholder="Default"
-            disabled={repo.archived || action.isPending}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </label>
-        {!repo.archived && (
-          <>
-            <button
-              type="button"
-              disabled={draft === "" || action.isPending}
-              onClick={() => setDraft("")}
-            >
-              Use default
-            </button>
-            <button type="submit" className="primary" disabled={!canSave}>
-              Save WIP cap
-            </button>
-          </>
-        )}
-      </form>
-      <ErrorMessage error={action.error || readError} />
+          onClick={() =>
+            action.mutate(() =>
+              commands.setRepositoryBaseLock(repo.id, {
+                locked: !policy.baseReadonly,
+              }),
+            )
+          }
+        >
+          {policy.baseReadonly ? "Unlock base" : "Lock base read-only"}
+        </button>
+      </div>
+      <ErrorMessage error={action.error} />
     </>
   );
 }
 
-export function RepositorySlotsSection({
-  repo,
-  effectiveWipCap,
-  wipError,
-}: {
-  repo: Repository;
-  effectiveWipCap: number | null | undefined;
-  wipError: unknown;
-}) {
+/**
+ * Who holds the repository's checkout slots and who waits for one: the part of the Agents tab
+ * that acts on leases. The policy behind the slots is on the Settings tab.
+ */
+export function RepositoryAgentSlots({ repo }: { repo: Repository }) {
   const slotsQuery = useData<RepositorySlots>(
     `/repositories/${repo.id}/slots`,
     5_000,
@@ -530,63 +354,17 @@ export function RepositorySlotsSection({
   };
 
   return (
-    <section className="slots-section" aria-label="Checkout slots and queue">
+    <section className="slots-section" aria-label="Checkout slots">
       <div className="section-heading">
         <h2>
-          Checkout slots &amp; queue <SlotSummaryPills summary={summary} />
+          Checkout slots <SlotSummaryPills summary={summary} />
         </h2>
       </div>
       <ErrorMessage error={action.error || slotsQuery.error} />
-      <div className="slot-lock-bar">
-        <div>
-          <strong>Base checkout:</strong>{" "}
-          {policy.baseCheckoutPath ? (
-            <code>{policy.baseCheckoutPath}</code>
-          ) : (
-            <span className="muted">Not configured</span>
-          )}{" "}
-          <span
-            className={`badge slot-pill${policy.baseReadonly ? " slot-locked" : ""}`}
-          >
-            {policy.baseReadonly ? "Read-only locked" : "Writable"}
-          </span>
-        </div>
-        <button
-          type="button"
-          disabled={
-            !policy.baseCheckoutPath || repo.archived || action.isPending
-          }
-          onClick={() =>
-            action.mutate(() =>
-              commands.setRepositoryBaseLock(repo.id, {
-                locked: !policy.baseReadonly,
-              }),
-            )
-          }
-        >
-          {policy.baseReadonly ? "Unlock base" : "Lock base read-only"}
-        </button>
-      </div>
-
-      <SlotPolicyForm
-        key={`${repo.id}:${policy.revision}`}
-        repo={repo}
-        policy={policy}
-        action={action}
-      />
-
-      <WipCapForm
-        key={repo.wipCap}
-        repo={repo}
-        effectiveWipCap={effectiveWipCap}
-        readError={wipError}
-      />
-
-      <h3>Slots</h3>
       {data.slots.length === 0 ? (
         <p className="muted">
-          Frozen (0 active slots). Increase max active slots above to allow
-          checkouts.
+          Frozen (0 active slots). Raise “Max active slots” on the Settings tab
+          to allow checkouts.
         </p>
       ) : (
         <div className="slot-cards">
@@ -601,9 +379,12 @@ export function RepositorySlotsSection({
         </div>
       )}
 
-      <h3>Wait queue</h3>
+      <h3>
+        Waiting for a slot{" "}
+        <span className="count">{data.queuedLeases.length}</span>
+      </h3>
       {data.queuedLeases.length === 0 ? (
-        <p className="muted">No agents or sessions waiting in queue.</p>
+        <p className="muted">No agent or session is waiting.</p>
       ) : (
         <ol className="slot-queue-list">
           {data.queuedLeases.map((lease) => {

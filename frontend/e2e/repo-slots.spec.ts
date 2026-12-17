@@ -14,69 +14,88 @@ test("sets and inherits the WIP cap alongside checkout-slot settings", async ({
     .filter({ hasText: "Added:" })
     .getByRole("link", { name: repoName, exact: true })
     .click();
-  // The page opens on the repository's article; running it is a tab away.
-  await page.getByRole("tab", { name: "Operations", exact: true }).click();
+  // The page opens on the repository's article; what is set once about it is a tab away, in
+  // one form with one Save.
+  await page.getByRole("tab", { name: "Settings", exact: true }).click();
 
-  const slots = page.getByRole("region", { name: "Checkout slots and queue" });
-  const wipCap = slots.getByRole("spinbutton", {
+  const settings = page.getByRole("region", { name: "Repository settings" });
+  const strip = page.getByRole("navigation", { name: "Repository status" });
+  const wipCap = settings.getByRole("spinbutton", {
     name: "WIP cap",
     exact: true,
   });
-  const saveWipCap = slots.getByRole("button", { name: "Save WIP cap" });
-  const maxSlots = slots.getByRole("spinbutton", { name: "Max active slots" });
-  const executionPolicy = page.getByRole("region", {
-    name: "Execution policy",
+  const save = settings.getByRole("button", {
+    name: "Save settings",
+    exact: true,
   });
-  const tier = executionPolicy.getByRole("combobox", {
-    name: "Dependency tier",
+  const maxSlots = settings.getByRole("spinbutton", {
+    name: "Max active slots",
   });
+  const tier = settings.getByRole("combobox", { name: "Dependency tier" });
+  const saved = settings.getByRole("status").filter({ hasText: "Saved." });
 
-  await expect(slots).toContainText("Configured WIP cap Inherits default");
-  await expect(slots).toContainText("Effective WIP cap No cap");
+  await expect(settings).toContainText("No slot policy yet");
+  await expect(settings).toContainText("In effect now: no cap.");
   await expect(wipCap).toHaveValue("");
-  await expect(saveWipCap).toBeDisabled();
-  await expect(executionPolicy.getByRole("spinbutton")).toHaveCount(0);
+  await expect(maxSlots).toHaveValue("2");
+  await expect(save).toBeDisabled();
+
+  // Saving another setting leaves the slot defaults unsaved: they would cap the repository.
+  await tier.selectOption("2");
+  await save.click();
+  await expect(saved).toBeVisible();
+  await expect(save).toBeDisabled();
+  await expect(settings).toContainText("No slot policy yet");
+  await expect(settings).toContainText("In effect now: no cap.");
+  await expect(strip.getByRole("link", { name: /^Slots/ })).toHaveCount(0);
 
   await maxSlots.fill("4");
-  await slots.getByRole("button", { name: "Save slot policy" }).click();
-  await expect(slots).toContainText("Effective WIP cap 4");
-
-  await wipCap.fill("101");
-  await expect(saveWipCap).toBeDisabled();
-  await wipCap.fill("3");
-  await saveWipCap.click();
-  await expect(slots).toContainText("Configured WIP cap 3");
-  await expect(slots).toContainText("Effective WIP cap 3");
-
-  await tier.selectOption("2");
-  await executionPolicy
-    .getByRole("button", { name: "Save execution policy" })
-    .click();
+  await save.click();
+  await expect(settings).toContainText("In effect now: 4.");
+  await expect(settings).not.toContainText("No slot policy yet");
   await expect(
-    executionPolicy.getByRole("button", { name: "Save execution policy" }),
-  ).toBeDisabled();
+    strip.getByRole("link", { name: "Slots 0/4", exact: true }),
+  ).toBeVisible();
+
+  // The field's bounds are the server's: the browser refuses a cap over them.
+  await wipCap.fill("101");
+  await save.click();
+  await expect(settings).toContainText("In effect now: 4.");
+  await wipCap.fill("3");
+  await save.click();
+  await expect(settings).toContainText("In effect now: 3.");
+  await expect(
+    strip.getByRole("link", { name: "0 agents here · cap 3", exact: true }),
+  ).toBeVisible();
+
+  // The address names the tab, so a reload lands on it.
   await page.reload();
   await expect(wipCap).toHaveValue("3");
-  await expect(slots).toContainText("Effective WIP cap 3");
+  await expect(settings).toContainText("In effect now: 3.");
   await expect(maxSlots).toHaveValue("4");
   await expect(tier).toHaveValue("2");
 
-  await slots.getByRole("button", { name: "Use default", exact: true }).click();
-  await expect(wipCap).toHaveValue("");
-  await saveWipCap.click();
-  await expect(slots).toContainText("Configured WIP cap Inherits default");
-  await expect(slots).toContainText("Effective WIP cap 4");
+  // Emptied, the cap is the number of slots again.
+  await wipCap.fill("");
+  await save.click();
+  await expect(settings).toContainText("In effect now: 4.");
 
   await page.reload();
   await expect(wipCap).toHaveValue("");
-  await expect(slots).toContainText("Effective WIP cap 4");
+  await expect(settings).toContainText("In effect now: 4.");
   await expect(maxSlots).toHaveValue("4");
   await expect(tier).toHaveValue("2");
 
   await maxSlots.fill("0");
-  await slots.getByRole("button", { name: "Save slot policy" }).click();
-  await expect(slots).toContainText("Frozen (0 active slots)");
-  await expect(slots).toContainText("Effective WIP cap 0");
+  await save.click();
+  await expect(settings).toContainText("In effect now: 0.");
+  await expect(
+    strip.getByRole("link", { name: "Slots frozen", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Agents", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Checkout slots" }),
+  ).toContainText("Frozen (0 active slots)");
 });
 
 test("lists a repository in the index under where its remote lives, and sets its slots on its page", async ({
@@ -121,7 +140,7 @@ test("lists a repository in the index under where its remote lives, and sets its
   await expect(group.getByRole("spinbutton")).toHaveCount(0);
 
   await row.getByRole("link", { name: repoName, exact: true }).click();
-  await page.getByRole("tab", { name: "Operations", exact: true }).click();
+  await page.getByRole("tab", { name: "Settings", exact: true }).click();
   await expect(
     page.getByRole("spinbutton", { name: "Max active slots", exact: true }),
   ).toHaveValue("2");
@@ -209,10 +228,20 @@ test("repository checkout slots enforce cap, show queue, and promote on force re
 
   // Open repository detail: see both active slots, queued waiter, and force-release Slot 1.
   await row.getByRole("link", { name: repoName, exact: true }).click();
-  await page.getByRole("tab", { name: "Operations", exact: true }).click();
+  // The strip under the title counts the slots before any tab is opened.
+  await expect(
+    page
+      .getByRole("navigation", { name: "Repository status" })
+      .getByRole("link", { name: "Slots 2/2 · 1 waiting", exact: true }),
+  ).toBeVisible();
+  const agentsTab = page.getByRole("tab", { name: "Agents", exact: true });
+  const settingsTab = page.getByRole("tab", { name: "Settings", exact: true });
+  await agentsTab.click();
   const slotsSection = page.getByRole("region", {
-    name: "Checkout slots and queue",
+    name: "Checkout slots",
+    exact: true,
   });
+  const settings = page.getByRole("region", { name: "Repository settings" });
   await expect(slotsSection).toContainText("Claude-" + suffix);
   await expect(slotsSection).toContainText("Codex-" + suffix);
   await expect(slotsSection).toContainText("#1");
@@ -232,21 +261,21 @@ test("repository checkout slots enforce cap, show queue, and promote on force re
   await expect(slot1).toContainText("Offered");
 
   // Update slot policy cap to 3 -> Slot 3 becomes available.
-  await slotsSection
-    .getByRole("spinbutton", { name: "Max active slots" })
-    .fill("3");
-  await slotsSection
-    .getByRole("button", { name: "Save slot policy", exact: true })
+  await settingsTab.click();
+  await settings.getByRole("spinbutton", { name: "Max active slots" }).fill("3");
+  await settings
+    .getByRole("button", { name: "Save settings", exact: true })
     .click();
+  await agentsTab.click();
   await expect(slotsSection).toContainText("Slot 3");
 
   // Freeze slots (maxActiveLeases = 0) and queue a Work Item session dispatch, then cancel it.
-  await slotsSection
-    .getByRole("spinbutton", { name: "Max active slots" })
-    .fill("0");
-  await slotsSection
-    .getByRole("button", { name: "Save slot policy", exact: true })
+  await settingsTab.click();
+  await settings.getByRole("spinbutton", { name: "Max active slots" }).fill("0");
+  await settings
+    .getByRole("button", { name: "Save settings", exact: true })
     .click();
+  await agentsTab.click();
   await expect(slotsSection).toContainText("Frozen (0/0)");
 
   await page.goto("/#work/" + work.id);
