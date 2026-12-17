@@ -21,6 +21,7 @@ from .coordination import (
     with_discussion,
 )
 from .db import Database
+from .dispatch import _active_writers_by_repo, _doing_counts_by_repo
 from .discussions import communication_actor
 from .models import Expected
 from .records import people_on
@@ -36,9 +37,18 @@ def install_coordination_routes(app: FastAPI, db: Database, mutate: Callable) ->
     def write(request: Request, body, fn: Callable, *, required_key=True, exclude_unset=False) -> dict:
         return mutate(request, body.model_dump(exclude_unset=exclude_unset), fn, required_key=required_key)
 
-    @app.get("/api/v1/repositories", response_model=out.Repositories)
+    @app.get("/api/v1/repositories", response_model=out.ListedRepositories)
     def repositories(archived: bool = False, limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), q: str = "") -> dict:
-        return read(lambda c: service.repositories(c, archived, limit, offset, q))
+        def listed(c) -> dict:
+            # What is happening in each row's repository, counted for the page in two queries.
+            page = service.repositories(c, archived, limit, offset, q)
+            ids = [item["id"] for item in page["items"]]
+            writers, _ = _active_writers_by_repo(c, ids)
+            doing = _doing_counts_by_repo(c, ids)
+            return {**page, "items": [{**item, "activeWriters": writers.get(item["id"], 0),
+                                       "doingCount": doing.get(item["id"], 0)} for item in page["items"]]}
+
+        return read(listed)
 
     # Registered before /repositories/{identity}, which would otherwise take "resolve" as an ID.
     @app.get("/api/v1/repositories/resolve", response_model=out.RepositoryResolution)

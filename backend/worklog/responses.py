@@ -1474,6 +1474,22 @@ class Repositories(Answer):
     offset: int
 
 
+class ListedRepository(DiscussedRepository):
+    """A repository as the catalog list returns it: with what is happening in it now, so a row can say so
+    without a read of its queue. `activeWriters` counts as a WIP cap does (agents with a fresh report or an
+    offered or active lease); `doingCount` is its leaf steps in Doing on roadmaps that are not archived."""
+
+    activeWriters: int
+    doingCount: int
+
+
+class ListedRepositories(Answer):
+    items: list[ListedRepository]
+    total: int
+    limit: int
+    offset: int
+
+
 class RepositoryResolution(Answer):
     """What registering an address would do: link to the record holding its remote, or add one."""
 

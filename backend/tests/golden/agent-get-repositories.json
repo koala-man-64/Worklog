@@ -2,10 +2,12 @@
   "body": {
     "items": [
       {
+        "activeWriters": 1,
         "archived": false,
         "createdAt": "<time.ffffff+hh:mm>",
         "description": "",
         "discussionId": "<id2>",
+        "doingCount": 0,
         "downstreamIds": [
           "<id3>"
         ],
@@ -38,10 +40,12 @@
         "wipCap": 1
       },
       {
+        "activeWriters": 0,
         "archived": false,
         "createdAt": "<time.ffffff+hh:mm>",
         "description": "",
         "discussionId": "<id4>",
+        "doingCount": 0,
         "downstreamIds": [],
         "duplicateOf": null,
         "id": "<id3>",

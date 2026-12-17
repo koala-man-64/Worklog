@@ -5,7 +5,7 @@ import { Avatar } from "./Avatar";
 import { useData } from "./hooks";
 import { Empty, ErrorMessage } from "./ui/Messages";
 import { Pager } from "./ui/Pager";
-import { EndRun } from "./Coordination";
+import { Coordination, EndRun, OpenRuns } from "./Coordination";
 import { AgentProposals } from "./ProposalHistory";
 import {
   exactDiscussionDate,
@@ -79,6 +79,8 @@ function AgentList() {
   const [idleShown, setIdleShown] = useState(start.idleShown);
   const [offset, setOffset] = useState(start.offset);
   const [open, setOpen] = useState(start.open);
+  const [runsShown, setRunsShown] = useState(false);
+  const [activityShown, setActivityShown] = useState(false);
   useEffect(
     () => remember({ words, idleShown, offset, open }),
     [words, idleShown, offset, open],
@@ -192,6 +194,22 @@ function AgentList() {
                   />
                 </section>
               )}
+              {/* Across every agent: the runs still open, to end one left behind, and what they
+                  report. Each is read when opened. */}
+              <details
+                className="agents-more"
+                onToggle={(e) => setRunsShown(e.currentTarget.open)}
+              >
+                <summary>Open agent runs</summary>
+                {runsShown && <OpenRuns />}
+              </details>
+              <details
+                className="agents-more"
+                onToggle={(e) => setActivityShown(e.currentTarget.open)}
+              >
+                <summary>Reported activity across repositories</summary>
+                {activityShown && <Coordination />}
+              </details>
             </div>
           </div>
         </div>

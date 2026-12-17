@@ -2618,17 +2618,89 @@ code {
   margin-bottom: 4px;
   overflow-wrap: anywhere;
 }
+/* One line a repository: its name, its tier, what is happening there now, and what it is. The
+   columns keep their widths from group to group, so the page reads down as a table does. */
+.repository-rows {
+  container-type: inline-size;
+}
 .repository-row {
-  padding: 14px 0;
+  display: grid;
+  grid-template-columns: minmax(12rem, 2.8fr) 4.25rem minmax(7rem, 1.3fr) minmax(0, 4fr) auto;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
 }
-/* Tier sits on the name's line, before the slot use. */
-.repository-row .exec-pills {
-  display: inline-flex;
-  margin: 0 0 0 8px;
-  vertical-align: middle;
+.repository-row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.repository-row p {
-  margin: 5px 0 0;
+.repository-row-now {
+  font-size: 13px;
+  color: var(--muted);
+}
+.repository-row-now a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.repository-row-now a:hover {
+  text-decoration: underline;
+}
+.repository-row-now a.is-warning {
+  color: var(--status-doing-ink);
+}
+.repository-row > p {
+  margin: 0;
+  min-width: 0;
+}
+.repository-row > .repository-row-about {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.repository-row > button {
+  font-size: 12px;
+}
+/* A narrow page keeps the name's line and puts what the repository is under it. */
+@container (max-width: 760px) {
+  .repository-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .repository-row > p {
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+}
+/* What agents registered for themselves, until the person confirms each. */
+.to-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  border: 1px solid var(--status-doing-border);
+  border-radius: 7px;
+  background: var(--status-doing-bg);
+  color: var(--status-doing-ink);
+}
+.to-confirm ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.to-confirm button {
+  font-size: 12px;
+  margin-left: 4px;
 }
 .slots-section {
   padding: 16px;

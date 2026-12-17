@@ -35,6 +35,15 @@ test("repositories connect work, named agent reports, chat badges and human run 
   await expect(
     page.getByRole("heading", { name: "Repositories", exact: true }),
   ).toBeVisible();
+  // Adding is behind a button, and the keyboard lands in the form's first field.
+  const addRepository = page.getByRole("button", {
+    name: "Add repository",
+    exact: true,
+  });
+  await addRepository.click();
+  await expect(
+    page.getByRole("textbox", { name: "Repository name", exact: true }),
+  ).toBeFocused();
   await page
     .getByRole("textbox", { name: "Repository name", exact: true })
     .fill(repoName);
@@ -44,14 +53,16 @@ test("repositories connect work, named agent reports, chat badges and human run 
   await page
     .getByRole("textbox", { name: "Repository remote URL" })
     .press("Enter");
-  // The form names what it added, wherever its row landed in the list.
+  // The page names what it added, wherever its row landed in the list, and puts the form away.
   await expect(
     page.getByRole("status").filter({ hasText: "Added:" }),
   ).toHaveText("Added: " + repoName);
-  // Another address of the same remote links to its record instead of adding one.
   await expect(
     page.getByRole("textbox", { name: "Repository name", exact: true }),
-  ).toHaveValue("");
+  ).toHaveCount(0);
+  await expect(addRepository).toBeFocused();
+  // Another address of the same remote links to its record instead of adding one.
+  await addRepository.click();
   await page
     .getByRole("textbox", { name: "Repository name", exact: true })
     .fill(repoName + " over SSH");
@@ -265,7 +276,8 @@ test("repositories connect work, named agent reports, chat badges and human run 
   ).toBeVisible();
   await expect(group.getByText(reviewerName, { exact: true })).toBeVisible();
 
-  await page.goto("/#repositories");
+  // Every open run, whichever repository it reports in, is under the agents.
+  await page.goto("/#agents");
   await page.getByText("Open agent runs", { exact: true }).click();
   await page
     .getByRole("button", { name: "End run " + unattachedName, exact: true })
@@ -427,10 +439,19 @@ test("an agent registers the repository it reports in, and the person confirms i
   const row = page.locator("article").filter({
     has: page.getByRole("link", { name: suffix, exact: true }),
   });
-  await expect(row).toContainText(`Registered by ${label} · unreviewed`);
-  await row.getByRole("button", { name: "Confirm", exact: true }).click();
-  await expect(row).toContainText(`Registered by ${label}`);
-  await expect(row).not.toContainText("unreviewed");
+  await expect(row).toContainText("Unreviewed");
+  // What waits for the person is at the top of the list.
+  const strip = page.getByRole("region", {
+    name: "Registrations to confirm",
+    exact: true,
+  });
+  await expect(strip).toContainText(`${suffix}, registered by ${label}`);
+  await strip
+    .getByRole("button", { name: "Confirm " + suffix, exact: true })
+    .click();
+  // Nothing else matches the search, so the strip goes with it.
+  await expect(strip).toHaveCount(0);
+  await expect(row).not.toContainText("Unreviewed");
 });
 
 test("a person links work and repositories from either side and from Today", async ({

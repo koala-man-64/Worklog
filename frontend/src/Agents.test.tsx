@@ -607,3 +607,87 @@ it("says which repositories a lease holder holds, and why on its card", async ()
   ).toHaveAttribute("href", "#repositories/repo-lease");
   expect(opened).toHaveTextContent("Checkout lease");
 });
+
+it("lists every open run under the agents once asked: whose it is, when it began, where it reports", async () => {
+  const user = userEvent.setup();
+  const open = {
+    id: "run-1",
+    agentId: "agent-1",
+    credentialId: "credential-1",
+    clientRunKey: "key-1",
+    displayName: "Implementation",
+    provider: "claude",
+    externalChatId: null,
+    revision: 3,
+    createdAt: "2026-11-01T09:00:00Z",
+    updatedAt: "2026-11-01T10:00:00Z",
+    endedAt: null,
+    endReason: null,
+  };
+  const left = {
+    ...open,
+    id: "run-2",
+    displayName: "Left open",
+    provider: "",
+    revision: 1,
+  };
+  const context = { repositoryId: "repo-1", branch: "claude/api" };
+  const writes: { path: string; body: unknown }[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const path = String(input);
+    if (init?.method === "POST") {
+      writes.push({ path, body: JSON.parse(String(init.body)) });
+      return json({ ...left, endedAt: "2026-11-01T11:00:00Z" });
+    }
+    if (path.endsWith("/credentials/inactive")) return json(inactive);
+    if (path.includes("/agent-runs?")) return json(page([open, left]));
+    // Two reports of one run in the same repository name it once.
+    if (path.includes("/participations?runId=run-1"))
+      return json(page([{ contexts: [context] }, { contexts: [context] }]));
+    if (path.includes("/participations?")) return json(page([]));
+    if (path.includes("/coordination-updates?")) return json(page([]));
+    if (path.endsWith("/repositories/repo-1"))
+      return json({ id: "repo-1", name: "Worklog", archived: false });
+    return json({ ...page([summary]), currentTotal: 1, idleTotal: 0 });
+  });
+  show(<Agents />);
+  await screen.findByRole("table", { name: "Active agents" });
+  // The runs are read when asked for.
+  expect(requested().some((path) => path.includes("/agent-runs"))).toBe(false);
+  await user.click(screen.getByText("Open agent runs"));
+  const list = await screen.findByRole("region", { name: "Open agent runs" });
+  const [first, second] = await within(list).findAllByRole("article");
+  expect(
+    within(first).getByRole("link", { name: "Implementation" }),
+  ).toHaveAttribute("href", "#agents/agent-1");
+  expect(first).toHaveTextContent("claude · Started");
+  expect(within(first).getByRole("time")).toHaveAttribute(
+    "datetime",
+    "2026-11-01T09:00:00Z",
+  );
+  const where = await within(first).findAllByRole("link", { name: "Worklog" });
+  expect(where).toHaveLength(1);
+  expect(where[0]).toHaveAttribute("href", "#repositories/repo-1");
+  // A run that reports nowhere says so: the one to end when its agent has stopped.
+  expect(await within(second).findByText("No open report")).toBeVisible();
+  expect(second).toHaveTextContent("Provider unspecified · Started");
+  await user.click(
+    within(second).getByRole("button", { name: "End run Left open" }),
+  );
+  expect(writes).toEqual([]);
+  await user.click(
+    within(second).getByRole("button", { name: "Confirm end run" }),
+  );
+  expect(writes).toEqual([
+    { path: "/api/v1/agent-runs/run-2/end", body: { revision: 1 } },
+  ]);
+  // What the runs report, across every repository, is the next fold, also read when asked for.
+  expect(
+    requested().some((path) => path.includes("/coordination-updates")),
+  ).toBe(false);
+  await user.click(screen.getByText("Reported activity across repositories"));
+  await screen.findByText("Show released reports");
+  expect(
+    requested().some((path) => path.includes("/coordination-updates")),
+  ).toBe(true);
+});

@@ -1,11 +1,13 @@
 import type { DiscussedRepository } from "./apiTypes";
 
-export type RepositoryGroup = {
+export type RepositoryGroup<
+  T extends DiscussedRepository = DiscussedRepository,
+> = {
   /** The remote's host and owner, lowercased: what the group's repositories share. Empty for none. */
   key: string;
   /** The same as the repositories' own addresses write it, or "No remote". */
   label: string;
-  repositories: DiscussedRepository[];
+  repositories: T[];
 };
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -32,10 +34,10 @@ function ownerLabel(key: string, url: string): string {
  * and those with no remote last. Within a group the foundations come first: by dependency tier,
  * untiered ones after, then by name.
  */
-export function repositoryGroups(
-  repositories: DiscussedRepository[],
-): RepositoryGroup[] {
-  const groups = new Map<string, RepositoryGroup>();
+export function repositoryGroups<T extends DiscussedRepository>(
+  repositories: T[],
+): RepositoryGroup<T>[] {
+  const groups = new Map<string, RepositoryGroup<T>>();
   for (const repo of repositories) {
     const key = ownerKey(repo.remoteIdentity ?? "");
     const group = groups.get(key);

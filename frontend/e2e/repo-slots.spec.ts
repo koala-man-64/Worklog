@@ -5,9 +5,11 @@ test("sets and inherits the WIP cap alongside checkout-slot settings", async ({
 }) => {
   const repoName = "WipCap-" + crypto.randomUUID().slice(0, 8);
   await page.goto("/#repositories");
+  // Adding is behind a button; the form's own button then adds.
+  await page.getByRole("button", { name: "Add repository" }).click();
   await page.getByRole("textbox", { name: "Repository name" }).fill(repoName);
   await page.getByRole("button", { name: "Add repository" }).click();
-  // Other specs share the database, so the new row may be anywhere in the list: the form names
+  // Other specs share the database, so the new row may be anywhere in the list: the page names
   // what it added, with a link.
   await page
     .getByRole("status")
@@ -134,7 +136,9 @@ test("lists a repository in the index under where its remote lives, and sets its
   const row = group.locator("article").filter({
     has: page.getByRole("link", { name: repoName, exact: true }),
   });
-  await expect(row).toContainText("Slots 0/2");
+  // Nothing is happening there, so the row says nothing of slots or agents.
+  await expect(row).not.toContainText("Slots");
+  await expect(row.getByRole("link")).toHaveCount(1);
   await expect(row).toContainText("No description yet.");
   // The index sets nothing: the count is on the repository's own page.
   await expect(group.getByRole("spinbutton")).toHaveCount(0);
@@ -215,7 +219,7 @@ test("repository checkout slots enforce cap, show queue, and promote on force re
     "queued",
   ]);
 
-  // Repositories list displays compact 2/2 + +1 queued badges.
+  // The list's row says what is happening now: two agents hold slots and one waits.
   await page.goto("/#repositories");
   await page
     .getByRole("textbox", { name: "Find repositories", exact: true })
@@ -223,8 +227,10 @@ test("repository checkout slots enforce cap, show queue, and promote on force re
   const row = page.locator("article").filter({
     has: page.getByRole("link", { name: repoName, exact: true }),
   });
-  await expect(row).toContainText("Slots 2/2");
-  await expect(row).toContainText("+1 queued");
+  await expect(row).toContainText("2 agents · 1 waiting");
+  await expect(
+    row.getByRole("link", { name: "2 agents", exact: true }),
+  ).toHaveAttribute("href", `#repositories/${repo.id}/agents`);
 
   // Open repository detail: see both active slots, queued waiter, and force-release Slot 1.
   await row.getByRole("link", { name: repoName, exact: true }).click();
