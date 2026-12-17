@@ -276,7 +276,7 @@ def test_the_upgrade_from_v55_indexes_the_repositories_already_there(tmp_path):
     database = Database(path)
     database.initialize()
     with database.read() as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == migrations.SCHEMA_VERSION == 56
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == migrations.SCHEMA_VERSION
         assert conn.execute("SELECT count(*) FROM search_keys").fetchone()[0] == rows_before + 2
 
         def hits(words, archived=False):

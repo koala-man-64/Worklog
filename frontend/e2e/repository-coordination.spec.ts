@@ -618,3 +618,104 @@ test("a person keeps a document with a repository, and search opens the reposito
   await files.getByRole("button", { name: "Recover", exact: true }).click();
   await expect(link).toBeVisible();
 });
+
+test("a person writes and confirms upstream and downstream dependency sections on a repository's article", async ({
+  page,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL!).origin;
+  const suffix = crypto.randomUUID().replaceAll("-", "");
+  const repoName = "Dependencies " + suffix;
+  const upstreamToken = "meridianfeed" + suffix;
+  const downstreamToken = "treasuryportal" + suffix;
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Today", exact: true }),
+  ).toBeVisible();
+  const boot = await page.request.post("/api/v1/session/bootstrap", {
+    headers: { Origin: origin, "X-Worklog-Bootstrap": "1" },
+    data: {},
+  });
+  const { csrfToken } = await boot.json();
+  const created = await page.request.post("/api/v1/repositories", {
+    headers: {
+      "Idempotency-Key": crypto.randomUUID(),
+      Origin: origin,
+      "X-CSRF-Token": csrfToken,
+    },
+    data: { name: repoName, url: `https://github.com/deps-owner/${suffix}` },
+  });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  const repository = await created.json();
+
+  await page.goto("/#repositories/" + repository.id);
+  const upstream = page.getByRole("region", {
+    name: "Upstream dependencies",
+    exact: true,
+  });
+  await upstream
+    .getByRole("button", { name: "Write Upstream dependencies", exact: true })
+    .click();
+  await upstream
+    .getByRole("textbox", { name: "Upstream dependencies", exact: true })
+    .fill(`Reads pricing from ${upstreamToken}.`);
+  await upstream
+    .getByRole("button", { name: "Save now", exact: true })
+    .click();
+  await upstream
+    .getByRole("button", { name: "Done editing Upstream dependencies", exact: true })
+    .click();
+  await expect(
+    upstream.getByText(`Reads pricing from ${upstreamToken}.`),
+  ).toBeVisible();
+  await upstream
+    .getByRole("button", {
+      name: "Upstream dependencies is still true",
+      exact: true,
+    })
+    .click();
+  await expect(upstream.getByText(/Confirmed just now/)).toBeVisible();
+
+  const downstream = page.getByRole("region", {
+    name: "Downstream dependencies",
+    exact: true,
+  });
+  await downstream
+    .getByRole("button", { name: "Write Downstream dependencies", exact: true })
+    .click();
+  await downstream
+    .getByRole("textbox", { name: "Downstream dependencies", exact: true })
+    .fill(`Publishes settlement events to ${downstreamToken}.`);
+  await downstream
+    .getByRole("button", { name: "Save now", exact: true })
+    .click();
+  await downstream
+    .getByRole("button", {
+      name: "Done editing Downstream dependencies",
+      exact: true,
+    })
+    .click();
+  await expect(
+    downstream.getByText(`Publishes settlement events to ${downstreamToken}.`),
+  ).toBeVisible();
+
+  // Reloading keeps both sections in place, and global search finds the repository through them.
+  await page.reload();
+  await expect(
+    page
+      .getByRole("region", { name: "Upstream dependencies", exact: true })
+      .getByText(`Reads pricing from ${upstreamToken}.`),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Downstream dependencies", exact: true })
+      .getByText(`Publishes settlement events to ${downstreamToken}.`),
+  ).toBeVisible();
+  await page
+    .getByRole("searchbox", { name: "Search all work" })
+    .fill(downstreamToken);
+  const hit = page
+    .locator(".search-result")
+    .filter({ has: page.locator("small", { hasText: /^Repository$/ }) });
+  await expect(hit.getByRole("link", { name: repoName, exact: true })).toBeVisible();
+});

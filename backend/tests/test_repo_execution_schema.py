@@ -87,8 +87,28 @@ V47_DROPPED_TABLES = (
 V46_DROPPED_TABLES = V47_DROPPED_TABLES
 
 
+def to_v56(path):
+    """Project v57's expanded repository_sections CHECK back to v56's four-section constraint."""
+    with closing(sqlite3.connect(path)) as conn:
+        if conn.execute("PRAGMA user_version").fetchone()[0] != 57:
+            return
+        if conn.execute("SELECT 1 FROM repository_sections WHERE section IN ('upstream','downstream') LIMIT 1").fetchone():
+            raise ValueError("No upstream/downstream sections may exist for a v56 fixture")
+        conn.executescript("""
+            BEGIN;
+            ALTER TABLE repository_sections RENAME TO repository_sections_v57;
+            CREATE TABLE repository_sections(repository_id TEXT NOT NULL REFERENCES repositories(id),section TEXT NOT NULL CHECK(section IN('contents','delivery','guardrails','gotchas')),body TEXT NOT NULL CHECK(length(trim(body))>0),verified_at TEXT NOT NULL,PRIMARY KEY(repository_id,section));
+            INSERT INTO repository_sections(rowid,repository_id,section,body,verified_at)
+                SELECT rowid,repository_id,section,body,verified_at FROM repository_sections_v57 ORDER BY rowid;
+            DROP TABLE repository_sections_v57;
+            PRAGMA user_version=56;
+            COMMIT;
+        """)
+
+
 def to_v55(path):
     """Take a fixture back a version: v56 only indexed its repositories for search, so out they come."""
+    to_v56(path)
     with closing(sqlite3.connect(path)) as conn:
         if conn.execute("PRAGMA user_version").fetchone()[0] != 56:
             return
@@ -218,8 +238,8 @@ def to_v43(path):
         tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if version == 43 and not set(V44_TABLES) & tables:
             return
-        if version not in {44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56} or not set(V44_TABLES) <= tables:
-            raise ValueError(f"Expected a v43 through v56 schema shape, got version {version}")
+        if version not in {44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57} or not set(V44_TABLES) <= tables:
+            raise ValueError(f"Expected a v43 through v57 schema shape, got version {version}")
         populated = [table for table in V44_TABLES if conn.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone()]
         if populated:
             raise ValueError("The v44 roadmap todo tables must be empty for the v43 fixture: " + ", ".join(populated))
@@ -227,7 +247,7 @@ def to_v43(path):
             raise ValueError("Resource attachments must be absent for the v43 fixture")
         if version >= 46 and conn.execute("SELECT 1 FROM boards_states LIMIT 1").fetchone():
             raise ValueError("The v46 boards_states table must be empty for the v43 fixture")
-    if version in {47, 48, 49, 50, 51, 52, 53, 54, 55, 56}:
+    if version in {47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57}:
         to_v46(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -252,7 +272,7 @@ def to_v42(path):
     """Project a v47..v43 fixture back to v42 when later additive fields are unused."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56}:
+    if version in {44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57}:
         to_v43(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -278,7 +298,7 @@ def to_v41(path):
     """Project a v47..v42 fixture back to v41 when later fields are unused."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56}:
+    if version in {43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57}:
         to_v42(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -336,7 +356,7 @@ def to_v40(path):
     """Project an empty blocker table away to obtain the previous sealed fixture."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56}:
+    if version in {42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57}:
         to_v41(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -356,7 +376,7 @@ def to_v39(path):
     """Drop the v40 step_gates table only when empty to recover the v39 fixture shape."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56}:
+    if version in {41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57}:
         to_v40(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -377,7 +397,7 @@ def to_v38(path):
     """Drop the v39 deliverable tables only when empty to recover the v38 fixture shape."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56}:
+    if version in {40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57}:
         to_v39(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -401,7 +421,7 @@ def to_v37(path):
     """Project a v47..v38 fixture back to v37 only while additions are empty."""
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version in {39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56}:
+    if version in {39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57}:
         to_v38(path)
     with closing(sqlite3.connect(path)) as conn:
         version = conn.execute("PRAGMA user_version").fetchone()[0]

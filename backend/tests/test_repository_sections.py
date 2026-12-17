@@ -1,12 +1,15 @@
-"""A repository's reference sections (v55): the article its page opens on."""
+"""A repository's reference sections (v55, v57): the article its page opens on."""
+
+import sqlite3
+from contextlib import closing
 
 import sealed
 from test_coordination import agent, ok, post, repo, request
 from test_coordination import client as client
 from test_reminder_restoration import worked
-from test_repo_execution_schema import to_v54
+from test_repo_execution_schema import to_v54, to_v56
 from test_sealed_schemas import contents
-from worklog import cli, migrations, recovery, session_context
+from worklog import cli, migrations, recovery, search, session_context
 from worklog.db import Database
 
 
@@ -21,17 +24,32 @@ def patch(c, record, **fields):
 def test_sections_are_saved_read_in_their_fixed_order_and_removed_by_empty_text(client):
     made = repo(client, description="The summary")
     assert read(client, made["id"])["sections"] == []
-    saved = ok(patch(client, made, sections={"gotchas": "Tests need port 8878.", "contents": "The API and its page."}))
+    saved = ok(patch(client, made, sections={
+        "gotchas": "Tests need port 8878.",
+        "downstream": "Billing dashboard consumes webhook events.",
+        "contents": "The API and its page.",
+        "upstream": "Reads tenant records from Identity API.",
+    }))
     # The write answers as every repository write does; the sections come with the record's own read.
     assert "sections" not in saved and saved["revision"] == made["revision"] + 1
     sections = read(client, made["id"])["sections"]
     assert [(s["section"], s["body"]) for s in sections] == [
-        ("contents", "The API and its page."), ("gotchas", "Tests need port 8878.")]
+        ("contents", "The API and its page."),
+        ("upstream", "Reads tenant records from Identity API."),
+        ("downstream", "Billing dashboard consumes webhook events."),
+        ("gotchas", "Tests need port 8878."),
+    ]
     # A section left out of a later write keeps its text and its date.
-    again = ok(patch(client, saved, sections={"gotchas": "   ", "guardrails": "No schema change without a seal."}))
+    again = ok(patch(client, saved, sections={
+        "gotchas": "   ",
+        "downstream": "",
+        "delivery": "CI builds; main deploys.",
+        "guardrails": "No schema change without a seal.",
+    }))
     after = read(client, made["id"])
-    assert [s["section"] for s in after["sections"]] == ["contents", "guardrails"]
+    assert [s["section"] for s in after["sections"]] == ["contents", "upstream", "delivery", "guardrails"]
     assert after["sections"][0] == sections[0]
+    assert after["sections"][1] == sections[1]
     assert (after["description"], after["revision"]) == ("The summary", again["revision"])
 
 
@@ -110,19 +128,42 @@ def test_a_merged_record_keeps_its_sections_and_the_survivor_its_own(client):
     assert [s["body"] for s in read(client, survivor["id"])["sections"]] == ["The kept layout."]
 
 
+def test_the_list_and_search_find_a_repository_by_its_upstream_and_downstream_sections(client):
+    made = repo(client, "Ledger", url="https://github.com/team/ledger", description="Posting service.")
+    saved = ok(patch(client, made, sections={
+        "upstream": "Consumes exchange rates from Meridian feed.",
+        "downstream": "Publishes settlement events to Treasury portal.",
+    }))
+    assert [r["name"] for r in ok(request(client, "GET", "/repositories?q=meridian"))["items"]] == ["Ledger"]
+    assert [r["name"] for r in ok(request(client, "GET", "/repositories?q=treasury"))["items"]] == ["Ledger"]
+    with client.app.state.db.read() as c:
+        for word in ("meridian", "treasury"):
+            hits = search.global_search(c, word, types=["repository"])["items"]
+            assert [(h["type"], h["title"], h["routeId"]) for h in hits] == [("repository", "Ledger", made["id"])]
+    ok(patch(client, saved, sections={"upstream": "", "downstream": ""}))
+    assert ok(request(client, "GET", "/repositories?q=meridian"))["items"] == []
+    assert ok(request(client, "GET", "/repositories?q=treasury"))["items"] == []
+
+
 def test_a_launched_sessions_prompt_carries_the_guardrails_and_gotchas_and_nothing_else(client):
     made = repo(client)
     db = client.app.state.db
     with db.read() as c:
         assert session_context.repository_reference_block(c, made["id"], "Service") == ""
-    ok(patch(client, made, sections={"contents": "The API.", "guardrails": "No business logic here.",
-                                     "gotchas": "x" * (session_context.MAX_REFERENCE_CHARS + 50)}))
+    ok(patch(client, made, sections={
+        "contents": "The API.",
+        "upstream": "Identity service.",
+        "downstream": "Customer portal.",
+        "guardrails": "No business logic here.",
+        "gotchas": "x" * (session_context.MAX_REFERENCE_CHARS + 50),
+    }))
     with db.read() as c:
         block = session_context.repository_reference_block(c, made["id"], "Service")
         checked = c.execute("SELECT verified_at FROM repository_sections WHERE section='guardrails'").fetchone()[0][:10]
     assert block.startswith("Repository reference for Service (from its Worklog article; follow it):")
     assert f"Guardrails (checked {checked}):\nNo business logic here." in block
-    assert "The API." not in block
+    for excluded in ("The API.", "Identity service.", "Customer portal."):
+        assert excluded not in block
     # A long section is cut, and says where the rest is.
     assert "x" * session_context.MAX_REFERENCE_CHARS + "...\n" in block
     assert "x" * (session_context.MAX_REFERENCE_CHARS + 1) not in block
@@ -144,6 +185,8 @@ class Reads:
 
 def test_a_granted_lease_comes_with_the_repositorys_guardrails_and_gotchas():
     sections = [{"section": "contents", "body": "The API.", "verifiedAt": "2026-12-16T00:00:00Z"},
+                {"section": "upstream", "body": "Identity service.", "verifiedAt": "2026-12-16T00:00:00Z"},
+                {"section": "downstream", "body": "Customer portal.", "verifiedAt": "2026-12-16T00:00:00Z"},
                 {"section": "guardrails", "body": "No business logic here.", "verifiedAt": "2026-12-16T00:00:00Z"}]
     lease = {"id": "l1", "state": "active", "repositoryId": "r1"}
     reads = Reads(sections)
@@ -151,7 +194,7 @@ def test_a_granted_lease_comes_with_the_repositorys_guardrails_and_gotchas():
         "guardrails": {"body": "No business logic here.", "verifiedAt": "2026-12-16T00:00:00Z"}}}
     assert reads.asked == [("GET", "/repositories/r1")]
     # Nothing written adds nothing; a lease still waiting asks nothing.
-    assert cli._with_repository_reference(Reads([sections[0]]), lease) == lease
+    assert cli._with_repository_reference(Reads(sections[:3]), lease) == lease
     queued = Reads(sections)
     assert cli._with_repository_reference(queued, {**lease, "state": "queued"}) == {**lease, "state": "queued"}
     assert queued.asked == []
@@ -172,3 +215,40 @@ def test_the_upgrade_from_v54_adds_an_empty_table_and_changes_no_record(tmp_path
     assert (version, signature) == (migrations.SCHEMA_VERSION, sealed.current())
     assert after.pop("repository_sections") == [] and "repository_sections" not in before
     assert after == before
+
+
+def test_the_upgrade_from_v56_keeps_existing_sections_and_allows_upstream_and_downstream(tmp_path):
+    database, _ = worked(tmp_path / "data")
+    to_v56(database)
+    stamp = "2026-12-16T12:00:00+00:00"
+    with closing(sqlite3.connect(database)) as conn:
+        conn.execute(
+            "INSERT INTO repositories(id,name,url,remote_identity,description,archived,revision,created_at,updated_at) "
+            "VALUES(?,?,?,?,?,0,1,?,?)",
+            ("repo-v56", "Ledger", "https://github.com/team/ledger", "github.com/team/ledger", "", stamp, stamp),
+        )
+        conn.execute(
+            "INSERT INTO repository_sections(rowid,repository_id,section,body,verified_at) VALUES(?,?,?,?,?)",
+            (19, "repo-v56", "guardrails", "Keep migrations idempotent.", stamp),
+        )
+        conn.commit()
+    recovery.validate_database(database)
+    version, signature, before = contents(database)
+    assert (version, signature) == (56, sealed.shape(56))
+    Database(database).initialize()
+    version, signature, after = contents(database)
+    assert (version, signature) == (migrations.SCHEMA_VERSION, sealed.current())
+    assert after == before
+    with closing(sqlite3.connect(database)) as conn:
+        assert conn.execute("SELECT rowid,section,body FROM repository_sections").fetchall() == [
+            (19, "guardrails", "Keep migrations idempotent.")
+        ]
+        conn.execute(
+            "INSERT INTO repository_sections(repository_id,section,body,verified_at) VALUES(?,?,?,?)",
+            ("repo-v56", "upstream", "Consumes pricing feed.", stamp),
+        )
+        conn.execute(
+            "INSERT INTO repository_sections(repository_id,section,body,verified_at) VALUES(?,?,?,?)",
+            ("repo-v56", "downstream", "Feeds settlement jobs.", stamp),
+        )
+        conn.commit()

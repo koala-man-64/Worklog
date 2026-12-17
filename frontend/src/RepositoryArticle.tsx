@@ -19,6 +19,16 @@ export const SECTIONS: { key: SectionKey; label: string; hint: string }[] = [
     hint: "The services, packages and entry points someone will find in it.",
   },
   {
+    key: "upstream",
+    label: "Upstream dependencies",
+    hint: "The repositories, services, APIs, packages or data this repository depends on.",
+  },
+  {
+    key: "downstream",
+    label: "Downstream dependencies",
+    hint: "The repositories, services, consumers or workflows that depend on this repository.",
+  },
+  {
     key: "delivery",
     label: "Build and ship",
     hint: "How it builds, what its checks cover and how a change reaches production.",
@@ -256,7 +266,7 @@ function Facts({ repo }: { repo: RepositoryDetail }) {
 }
 
 /**
- * A repository's article: its description as the summary, the four reference sections and the
+ * A repository's article: its description as the summary, the reference sections and the
  * facts beside them. A merged record's article is read only; an archived one can still be
  * corrected, as its description always could.
  */

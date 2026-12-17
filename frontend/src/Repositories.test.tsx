@@ -1585,7 +1585,13 @@ it("opens a repository on its article: summary, sections and facts, with the res
       name: "Done editing Guardrails",
     }),
   );
-  for (const name of ["What lives here", "Build and ship", "Gotchas"])
+  for (const name of [
+    "What lives here",
+    "Upstream dependencies",
+    "Downstream dependencies",
+    "Build and ship",
+    "Gotchas",
+  ])
     expect(
       within(
         screen.getByRole("heading", { name, level: 2 }).closest("section")!,
@@ -1689,6 +1695,41 @@ it("writes a section, and confirms one that is still true, on the repository's r
   await waitFor(() => expect(writes).toHaveLength(2));
   expect(writes[1]).toMatchObject({
     sections: { gotchas: "Tests need a free port." },
+  });
+  // Upstream and downstream dependency sections save independently on the repository's revision.
+  await userEvent.click(
+    screen.getByRole("button", { name: "Write Upstream dependencies" }),
+  );
+  const upstream = screen.getByRole("textbox", {
+    name: "Upstream dependencies",
+  });
+  expect(upstream).toHaveFocus();
+  await userEvent.keyboard("Reads tenant config from Identity API.");
+  await userEvent.click(
+    within(upstream.closest("section")!).getByRole("button", {
+      name: "Save now",
+    }),
+  );
+  await waitFor(() => expect(writes).toHaveLength(3));
+  expect(writes[2]).toMatchObject({
+    sections: { upstream: "Reads tenant config from Identity API." },
+  });
+  await userEvent.click(
+    screen.getByRole("button", { name: "Write Downstream dependencies" }),
+  );
+  const downstream = screen.getByRole("textbox", {
+    name: "Downstream dependencies",
+  });
+  expect(downstream).toHaveFocus();
+  await userEvent.keyboard("Publishes events consumed by Billing.");
+  await userEvent.click(
+    within(downstream.closest("section")!).getByRole("button", {
+      name: "Save now",
+    }),
+  );
+  await waitFor(() => expect(writes).toHaveLength(4));
+  expect(writes[3]).toMatchObject({
+    sections: { downstream: "Publishes events consumed by Billing." },
   });
 });
 
