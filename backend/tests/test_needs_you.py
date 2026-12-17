@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from test_live import agent, days_ago, post, proposes, road, stamp
 from test_live import client as client
+from worklog.discussions import WAITING, waiting_records, waiting_threads
 
 PERSON = [{"kind": "human", "id": "local-user"}]
 COUNTS = ("waitingProposals", "openQuestions", "pendingApprovals", "agentsAwaitingAnswer", "needsYou")
@@ -129,3 +130,59 @@ def test_needs_you_is_the_persons_alone(client):
     asker = agent(client, "Asker")
     response = client.get("/api/v1/needs-you", headers={"Authorization": "Bearer " + asker["token"]})
     assert response.status_code == 403
+
+
+def repeats(c, message, times):
+    """Post an agent's message again `times` times: a row, an event and a change each, as posting writes them."""
+    change = c.execute("SELECT event_id FROM discussion_changes WHERE message_id=?", (message,)).fetchone()
+    for number in range(times):
+        copy, event = f"{message}-{number}", f"{change['event_id']}-{number}"
+        c.execute(
+            "INSERT INTO discussion_messages(id,discussion_id,text,author_id,author_label,author_kind,created_at,"
+            "automatic) SELECT ?,discussion_id,text,author_id,author_label,author_kind,created_at,automatic "
+            "FROM discussion_messages WHERE id=?", (copy, message))
+        c.execute(
+            "INSERT INTO events(id,entity_id,kind,actor_id,actor_label,actor_kind,created_at,local_date,before_json,"
+            "after_json) SELECT ?,?,kind,actor_id,actor_label,actor_kind,created_at,local_date,before_json,after_json "
+            "FROM events WHERE id=?", (event, copy, change["event_id"]))
+        c.execute(
+            "INSERT INTO discussion_changes(event_id,kind,discussion_id,message_id,created_at) "
+            "SELECT ?,kind,discussion_id,?,created_at FROM discussion_changes WHERE message_id=?", (event, copy, message))
+
+
+def test_a_long_thread_is_read_once_not_once_for_each_of_its_messages(client):
+    """Every page asks for these counts twice a minute under SQLite's shared lock, and a write gives
+    up after three seconds of waiting for it. A long thread, read again for each of its messages,
+    once took longer than that to count, and the person's approvals answered "Database is busy".
+    SQLite's own step count is the measure: it does not depend on the machine."""
+    asker = agent(client, "Asker")
+    threads = [opens(client, f"Thread {number}", asker, PERSON) for number in range(40)]
+    long = threads[0]
+    db = client.app.state.db
+    with db.transaction() as c:
+        first = c.execute("SELECT id FROM discussion_messages WHERE discussion_id=?", (long,)).fetchone()["id"]
+        repeats(c, first, 1200)
+        messages = c.execute("SELECT count(*) FROM discussion_messages").fetchone()[0]
+    says(client, threads[1], "Answered")
+
+    def steps(read):
+        ticks = 0
+
+        def tick():
+            nonlocal ticks
+            ticks += 1
+
+        with db.read() as c:
+            c.set_progress_handler(tick, 100)
+            found = read(c)
+        return found, ticks * 100
+
+    counted, counting = steps(waiting_threads)
+    assert counted == {thread: (0, 1) for thread in threads if thread != threads[1]}
+    (approvals, answers), listing = steps(waiting_records)
+    assert (approvals, len(answers)) == ([], 39)
+    (total,), filtering = steps(lambda c: c.execute(f"SELECT count(*) FROM discussions d WHERE {WAITING}").fetchone())
+    assert total == 39
+    # A read of each message, its change and its event is some tens of steps a message. Reading a
+    # thread again for each of its messages was thousands.
+    assert max(counting, listing, filtering) < 400 * messages, (counting, listing, filtering, messages)

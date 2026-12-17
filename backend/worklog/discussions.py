@@ -41,33 +41,44 @@ LISTED = "d.pinned_at IS NULL,d.pinned_at DESC,d.updated_at DESC,d.id"
 # counts and the "waiting" view share: approval requests only the person decides, and the agents
 # whose message notified the person with no reply from the person since. An automatic notice is
 # signed by the person but is not a reply.
-PENDING_APPROVALS = "(SELECT count(*) FROM discussion_approvals a WHERE a.discussion_id=d.id AND a.status='pending')"
+#
+# Every page asks for these counts twice a minute, inside a read that holds SQLite's shared lock, and
+# a write gives up after three seconds of waiting for that lock. So each of these reads the messages
+# once: `replied` holds each thread's latest reply from the person, and a message waits when it comes
+# after it. Asking per message whether a reply follows it reads the whole thread again for each one:
+# on a long thread that took longer than a write waits, and the writes that arrived meanwhile were
+# answered "Database is busy".
+#
 # An agent's message `m` that notified the person, with no reply from the person after it: the
-# joins to its event, and the condition.
-_AWAITING_JOINS = (
+# joins to its event and to its thread's latest reply, and the condition.
+_AWAITING_FROM = (
+    "FROM discussion_messages m "
     "JOIN discussion_changes ch ON ch.message_id=m.id AND ch.kind IN('discussion.create','discussion.message') "
-    "JOIN events e ON e.id=ch.event_id"
+    "JOIN events e ON e.id=ch.event_id "
+    "LEFT JOIN (SELECT discussion_id,max(rowid) AS at FROM discussion_messages "
+    "WHERE author_kind='human' AND automatic=0 GROUP BY discussion_id) replied ON replied.discussion_id=m.discussion_id"
 )
 _AWAITING_ANSWER = (
-    "m.author_kind='agent' "
-    f"AND EXISTS(SELECT 1 FROM json_each(e.after_json,'$.notifiedActorIds') WHERE value='{PERSON['id']}') "
-    "AND NOT EXISTS(SELECT 1 FROM discussion_messages r WHERE r.discussion_id=m.discussion_id "
-    "AND r.author_kind='human' AND r.automatic=0 AND r.rowid>m.rowid)"
+    "m.author_kind='agent' AND m.rowid>COALESCE(replied.at,0) "
+    f"AND EXISTS(SELECT 1 FROM json_each(e.after_json,'$.notifiedActorIds') WHERE value='{PERSON['id']}')"
 )
-AGENTS_AWAITING_ANSWER = (
-    f"(SELECT count(DISTINCT m.author_id) FROM discussion_messages m {_AWAITING_JOINS} "
-    f"WHERE m.discussion_id=d.id AND {_AWAITING_ANSWER})"
+# Each thread that waits, archived or not, with its pending approvals and the agents awaiting an answer.
+_WAITING_THREADS = (
+    "SELECT t.id,COALESCE(p.approvals,0) AS approvals,COALESCE(w.agents,0) AS agents,t.archived FROM discussions t "
+    "LEFT JOIN (SELECT discussion_id,count(*) AS approvals FROM discussion_approvals WHERE status='pending' "
+    "GROUP BY discussion_id) p ON p.discussion_id=t.id "
+    f"LEFT JOIN (SELECT m.discussion_id,count(DISTINCT m.author_id) AS agents {_AWAITING_FROM} "
+    f"WHERE {_AWAITING_ANSWER} GROUP BY m.discussion_id) w ON w.discussion_id=t.id "
+    "WHERE p.approvals>0 OR w.agents>0"
 )
-WAITING = f"({PENDING_APPROVALS}>0 OR {AGENTS_AWAITING_ANSWER}>0)"
+# Whether a thread `d` waits. The threads are found once for the whole statement, not once per thread.
+WAITING = f"d.id IN(SELECT id FROM ({_WAITING_THREADS}))"
 
 
 def waiting_threads(c: sqlite3.Connection) -> dict[str, tuple[int, int]]:
     """The open threads that wait on the person, with their pending approvals and the agents
     waiting on an answer. An archived thread waits on nobody."""
-    rows = c.execute(
-        f"SELECT d.id,{PENDING_APPROVALS} AS approvals,{AGENTS_AWAITING_ANSWER} AS agents "
-        f"FROM discussions d WHERE d.archived=0 AND {WAITING}"
-    )
+    rows = c.execute(f"SELECT id,approvals,agents FROM ({_WAITING_THREADS}) WHERE archived=0")
     return {row["id"]: (int(row["approvals"]), int(row["agents"])) for row in rows}
 
 
@@ -85,7 +96,7 @@ def waiting_records(c: sqlite3.Connection) -> tuple[list[dict], list[dict]]:
     latest: dict[tuple[str, str], dict] = {}
     for row in c.execute(
         "SELECT m.id,m.discussion_id,d.title AS discussion_title,m.author_id,m.author_label AS label,"
-        f"m.created_at AS at FROM discussion_messages m JOIN discussions d ON d.id=m.discussion_id {_AWAITING_JOINS} "
+        f"m.created_at AS at {_AWAITING_FROM} JOIN discussions d ON d.id=m.discussion_id "
         f"WHERE d.archived=0 AND {_AWAITING_ANSWER} ORDER BY m.rowid"
     ):
         latest[(row["discussion_id"], row["author_id"])] = dict(row)
