@@ -1285,6 +1285,10 @@ def retire_command(client: AgentClient, args: argparse.Namespace) -> dict:
 
 
 def agent_command(args: argparse.Namespace, port: int, redact: list[str]) -> Any:
+    if args.agent_action == "diagrams" and args.verb == "palette":
+        from .diagrams import palette
+
+        return palette()
     base = _agent_url(args.url or local_url(port))
     if args.agent_action == "chats" and args.coordination_action == "start" and args.as_name is None:
         raise ValueError("Start a provider chat as a named Worklog agent with: worklog agent --as NAME chats start ...")

@@ -194,3 +194,87 @@ test("start and link diagrams from a repository's page", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(section.getByRole("link")).toHaveText([other, repo]);
 });
+
+test("style shapes, colors, AI and cloud icons, and connection styles", async ({
+  page,
+}) => {
+  await page.goto("/#diagrams");
+  await page.getByLabel("Diagram name").fill("Cloud AI " + Date.now());
+  await page.getByRole("button", { name: "New diagram" }).click();
+  const canvas = page.locator(".diagram-canvas");
+  const click = async (name: string) =>
+    canvas.getByRole("button", { name, exact: true }).click();
+  await click("Edit");
+
+  // First node: Hexagon, Purple, AI Orchestrator icon.
+  await click("+ Card");
+  const titleInput = canvas.getByLabel("Title", { exact: true });
+  await titleInput.fill("Orchestrator");
+  await titleInput.blur();
+  await canvas.getByLabel("Shape", { exact: true }).selectOption("hexagon");
+  await canvas.getByRole("button", { name: "Color: Purple", exact: true }).click();
+  await click("Choose icon");
+  await canvas.getByLabel("Filter icons").fill("orchestrator");
+  await canvas.getByRole("button", { name: "Icon: Orchestrator", exact: true }).click();
+
+  // Second node: Cylinder, GCP blue, BigQuery icon.
+  await click("+ Card");
+  await titleInput.fill("Warehouse");
+  await titleInput.blur();
+  await canvas.getByLabel("X", { exact: true }).fill("720");
+  await canvas.getByLabel("X", { exact: true }).blur();
+  await canvas.getByLabel("Shape", { exact: true }).selectOption("cylinder");
+  await canvas.getByRole("button", { name: "Color: GCP", exact: true }).click();
+  await click("Choose icon");
+  await canvas.getByRole("button", { name: "GCP", exact: true }).click();
+  await canvas.getByRole("button", { name: "Icon: BigQuery", exact: true }).click();
+
+  // Connect second card back to first, then style as curved dashed bidirectional Azure line.
+  await click("Fit");
+  await click("Connect to…");
+  await canvas.locator("g[data-group=placements]").first().click();
+  await canvas.getByLabel("Line style", { exact: true }).selectOption("dashed");
+  await canvas.getByLabel("Line path", { exact: true }).selectOption("curved");
+  await canvas.getByLabel("Direction", { exact: true }).selectOption("both");
+  await canvas.getByRole("button", { name: "Color: Azure", exact: true }).click();
+
+  await click("Save");
+  await expect(canvas).toContainText("Saved revision 2");
+
+  // Verify persisted document and rendered SVG after a full reload.
+  const id = new URL(page.url()).hash.split("/")[1];
+  const saved = await (await page.request.get("/api/v1/diagrams/" + id)).json();
+  const byTitle = Object.fromEntries(
+    saved.document.components.map((c: { title: string }) => [c.title, c]),
+  );
+  expect(byTitle.Orchestrator).toMatchObject({
+    shape: "hexagon",
+    color: "purple",
+    icon: "ai-orchestrator",
+  });
+  expect(byTitle.Warehouse).toMatchObject({
+    shape: "cylinder",
+    color: "gcp",
+    icon: "gcp-bigquery",
+  });
+  expect(saved.document.edges[0]).toMatchObject({
+    color: "azure",
+    lineStyle: "dashed",
+    routing: "curved",
+    direction: "both",
+  });
+
+  await page.reload();
+  await expect(canvas.locator("g[data-group=placements] polygon")).toHaveCount(1);
+  await expect(canvas.locator("g[data-group=placements] ellipse")).toHaveCount(1);
+  await expect(canvas.locator("svg[viewBox='0 0 24 24']")).toHaveCount(2);
+  const edge = canvas.locator("g[data-group=edges] path[marker-end]");
+  await expect(edge).toHaveAttribute("marker-start", /^url\(#arr-start-/);
+  await expect(edge).toHaveAttribute("marker-end", /^url\(#arr-end-/);
+
+  // PNG export succeeds with embedded icons and shapes.
+  const downloading = page.waitForEvent("download");
+  await canvas.getByLabel("Export").selectOption("png");
+  const png = await readFile(await (await downloading).path());
+  expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+});

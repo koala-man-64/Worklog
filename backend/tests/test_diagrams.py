@@ -118,3 +118,187 @@ def test_diagram_backup_restore_and_export(tmp_path):
         assert get(c, receipt["id"])["document"]["title"] == "Service graph"
     with ZipFile(BytesIO(export_database(copy))) as archive:
         assert b"Service graph" in archive.read("records/diagram_versions.json")
+
+
+def test_diagram_visual_styles_and_icons():
+    from worklog.diagrams import (
+        DIRECTIONS,
+        ICONS,
+        LINE_STYLES,
+        NAMED_COLORS,
+        ROUTINGS,
+        SHAPES,
+    )
+
+    doc = Document.model_validate(
+        {
+            "title": "Hybrid Cloud AI",
+            "sections": [
+                {
+                    "id": "sec-azure",
+                    "title": "Azure Production",
+                    "x": 0,
+                    "y": 0,
+                    "w": 1100,
+                    "h": 500,
+                    "color": "azure",
+                    "icon": "azure-cloud",
+                }
+            ],
+            "annotations": [
+                {
+                    "id": "note-1",
+                    "title": "Safety",
+                    "description": "PII filtered",
+                    "x": 40,
+                    "y": 340,
+                    "w": 360,
+                    "h": 120,
+                    "color": "#a1430a",
+                    "icon": "ai-guardrails",
+                }
+            ],
+            "components": [
+                {
+                    "id": "orch",
+                    "title": "Agent Orchestrator",
+                    "shape": "hexagon",
+                    "color": "purple",
+                    "icon": "ai-orchestrator",
+                },
+                {
+                    "id": "aks",
+                    "title": "AKS Cluster",
+                    "shape": "rounded",
+                    "color": "#0078d4",
+                    "icon": "azure-aks",
+                },
+                {
+                    "id": "bq",
+                    "title": "BigQuery",
+                    "shape": "cylinder",
+                    "color": "gcp",
+                    "icon": "gcp-bigquery",
+                },
+            ],
+            "placements": [
+                {"id": "p1", "component": "orch", "section": "sec-azure", "x": 40, "y": 80, "w": 300, "h": 160},
+                {"id": "p2", "component": "aks", "section": "sec-azure", "x": 400, "y": 80, "w": 300, "h": 160},
+                {"id": "p3", "component": "bq", "x": 760, "y": 80, "w": 300, "h": 160},
+            ],
+            "edges": [
+                {
+                    "id": "e1",
+                    "start": "p1",
+                    "end": "p2",
+                    "label": "Dispatch",
+                    "color": "azure",
+                    "lineStyle": "thick",
+                    "routing": "curved",
+                    "direction": "both",
+                },
+                {
+                    "id": "e2",
+                    "start": "p2",
+                    "end": "p3",
+                    "label": "Stream",
+                    "color": "#1a73e8",
+                    "lineStyle": "double",
+                    "routing": "straight",
+                    "direction": "backward",
+                },
+            ],
+        }
+    ).model_dump()
+    assert doc["components"][0]["shape"] == "hexagon"
+    assert doc["components"][0]["icon"] == "ai-orchestrator"
+    assert doc["sections"][0]["color"] == "azure"
+    assert doc["edges"][0]["direction"] == "both"
+    assert doc["edges"][1]["lineStyle"] == "double"
+
+    # Incremental patch preserves untouched visual styling and updates requested fields.
+    patched = changed(
+        doc,
+        {
+            "components": {"orch": {"shape": "diamond", "icon": "gcp-vertex-ai"}},
+            "edges": {"e1": {"direction": "none", "lineStyle": "dash-dot"}},
+        },
+    )
+    orch = next(c for c in patched["components"] if c["id"] == "orch")
+    assert orch["shape"] == "diamond"
+    assert orch["color"] == "purple"
+    assert orch["icon"] == "gcp-vertex-ai"
+    e1 = next(e for e in patched["edges"] if e["id"] == "e1")
+    assert e1["direction"] == "none"
+    assert e1["lineStyle"] == "dash-dot"
+    assert e1["routing"] == "curved"
+
+    # Legacy documents omitting all new visual fields validate with backward-compatible defaults.
+    legacy = Document.model_validate(
+        {
+            "title": "Legacy",
+            "components": [{"id": "a", "title": "API"}, {"id": "b", "title": "DB"}],
+            "placements": [
+                {"id": "p1", "component": "a", "x": 0, "y": 0, "w": 300, "h": 160},
+                {"id": "p2", "component": "b", "x": 400, "y": 0, "w": 300, "h": 160},
+            ],
+            "edges": [{"id": "e1", "start": "p1", "end": "p2"}],
+            "sections": [{"id": "s1", "title": "Core", "x": 0, "y": 0, "w": 900, "h": 400}],
+        }
+    ).model_dump()
+    assert legacy["components"][0]["shape"] == "card"
+    assert legacy["components"][0]["color"] == ""
+    assert legacy["components"][0]["icon"] == ""
+    assert legacy["edges"][0]["direction"] == "forward"
+    assert legacy["edges"][0]["lineStyle"] == ""
+    assert legacy["edges"][0]["routing"] == ""
+    assert legacy["sections"][0]["color"] == ""
+    assert legacy["sections"][0]["icon"] == ""
+
+    # Every invalid visual field is rejected.
+    for bad_patch in (
+        {"components": {"orch": {"shape": "star"}}},
+        {"components": {"orch": {"color": "neon"}}},
+        {"components": {"orch": {"color": "#123"}}},
+        {"components": {"orch": {"color": "red;onclick=alert(1)"}}},
+        {"components": {"orch": {"icon": "aws-lambda"}}},
+        {"sections": {"sec-azure": {"color": "invalid"}}},
+        {"sections": {"sec-azure": {"icon": "missing-icon"}}},
+        {"edges": {"e1": {"lineStyle": "wavy"}}},
+        {"edges": {"e1": {"routing": "zigzag"}}},
+        {"edges": {"e1": {"direction": "sideways"}}},
+    ):
+        with pytest.raises(ValueError):
+            changed(doc, bad_patch)
+
+    assert len(SHAPES) == 12
+    assert len(NAMED_COLORS) == 14
+    assert len(LINE_STYLES) == 6
+    assert len(ROUTINGS) == 3
+    assert len(DIRECTIONS) == 4
+    assert len(ICONS) == 80
+
+
+def test_diagram_palette_cli_needs_no_credential_or_server(monkeypatch, capsys):
+    import json
+
+    from worklog import cli
+
+    monkeypatch.delenv("WORKLOG_AGENT_TOKEN", raising=False)
+
+    def unreachable(*args, **kwargs):
+        raise AssertionError("`worklog agent diagrams palette` must not contact Worklog")
+
+    monkeypatch.setattr(cli, "_open", unreachable)
+    assert cli.main(["agent", "diagrams", "palette"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert "cylinder" in data["shapes"]
+    assert "azure" in data["colors"]
+    assert "gcp" in data["colors"]
+    assert "double" in data["lineStyles"]
+    assert "curved" in data["routings"]
+    assert "both" in data["directions"]
+    assert "ai-agent" in data["icons"]["ai"]
+    assert "azure-aks" in data["icons"]["azure"]
+    assert "gcp-vertex-ai" in data["icons"]["gcp"]
+    assert "dev-api" in data["icons"]["dev"]

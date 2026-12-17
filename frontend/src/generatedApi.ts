@@ -5426,6 +5426,23 @@ export interface components {
              */
             kind: string;
             /**
+             * Shape
+             * @default card
+             * @enum {string}
+             */
+            shape: "card" | "rectangle" | "rounded" | "pill" | "cylinder" | "diamond" | "hexagon" | "parallelogram" | "cloud" | "document" | "circle" | "queue";
+            /**
+             * Color
+             * @default
+             */
+            color: string;
+            /**
+             * Icon
+             * @default
+             * @enum {string}
+             */
+            icon: "" | "ai-llm" | "ai-agent" | "ai-multi-agent" | "ai-orchestrator" | "ai-rag" | "ai-vector-db" | "ai-embeddings" | "ai-prompt" | "ai-mcp" | "ai-tool" | "ai-memory" | "ai-guardrails" | "ai-eval" | "ai-training" | "ai-inference" | "ai-gpu" | "ai-knowledge-graph" | "ai-vision" | "ai-speech" | "ai-gateway" | "azure-cloud" | "azure-openai" | "azure-aks" | "azure-container-apps" | "azure-functions" | "azure-app-service" | "azure-vm" | "azure-storage" | "azure-sql" | "azure-cosmos-db" | "azure-service-bus" | "azure-event-hubs" | "azure-apim" | "azure-key-vault" | "azure-entra-id" | "azure-vnet" | "azure-front-door" | "azure-monitor" | "azure-ai-search" | "azure-devops" | "azure-acr" | "azure-data-explorer" | "gcp-cloud" | "gcp-vertex-ai" | "gcp-gemini" | "gcp-gke" | "gcp-cloud-run" | "gcp-cloud-functions" | "gcp-compute-engine" | "gcp-cloud-storage" | "gcp-bigquery" | "gcp-cloud-sql" | "gcp-spanner" | "gcp-bigtable" | "gcp-firestore" | "gcp-pubsub" | "gcp-dataflow" | "gcp-dataproc" | "gcp-composer" | "gcp-vpc" | "gcp-cloud-armor" | "gcp-api-gateway" | "gcp-secret-manager" | "gcp-cloud-logging" | "dev-api" | "dev-database" | "dev-cache" | "dev-queue" | "dev-container" | "dev-worker" | "dev-cron" | "dev-webhook" | "dev-repo" | "dev-cicd" | "dev-user" | "dev-browser" | "dev-mobile" | "dev-security" | "dev-network" | "dev-observability";
+            /**
              * Description
              * @default
              */
@@ -7325,6 +7342,29 @@ export interface components {
              */
             kind: "flow" | "queue" | "database" | "proposed" | "source-only" | "trace";
             /**
+             * Color
+             * @default
+             */
+            color: string;
+            /**
+             * Linestyle
+             * @default
+             * @enum {string}
+             */
+            lineStyle: "" | "solid" | "dashed" | "dotted" | "dash-dot" | "thick" | "double";
+            /**
+             * Routing
+             * @default
+             * @enum {string}
+             */
+            routing: "" | "orthogonal" | "straight" | "curved";
+            /**
+             * Direction
+             * @default forward
+             * @enum {string}
+             */
+            direction: "forward" | "backward" | "both" | "none";
+            /**
              * Outport
              * @default right
              * @enum {string}
@@ -7458,6 +7498,17 @@ export interface components {
              * @default
              */
             description: string;
+            /**
+             * Color
+             * @default
+             */
+            color: string;
+            /**
+             * Icon
+             * @default
+             * @enum {string}
+             */
+            icon: "" | "ai-llm" | "ai-agent" | "ai-multi-agent" | "ai-orchestrator" | "ai-rag" | "ai-vector-db" | "ai-embeddings" | "ai-prompt" | "ai-mcp" | "ai-tool" | "ai-memory" | "ai-guardrails" | "ai-eval" | "ai-training" | "ai-inference" | "ai-gpu" | "ai-knowledge-graph" | "ai-vision" | "ai-speech" | "ai-gateway" | "azure-cloud" | "azure-openai" | "azure-aks" | "azure-container-apps" | "azure-functions" | "azure-app-service" | "azure-vm" | "azure-storage" | "azure-sql" | "azure-cosmos-db" | "azure-service-bus" | "azure-event-hubs" | "azure-apim" | "azure-key-vault" | "azure-entra-id" | "azure-vnet" | "azure-front-door" | "azure-monitor" | "azure-ai-search" | "azure-devops" | "azure-acr" | "azure-data-explorer" | "gcp-cloud" | "gcp-vertex-ai" | "gcp-gemini" | "gcp-gke" | "gcp-cloud-run" | "gcp-cloud-functions" | "gcp-compute-engine" | "gcp-cloud-storage" | "gcp-bigquery" | "gcp-cloud-sql" | "gcp-spanner" | "gcp-bigtable" | "gcp-firestore" | "gcp-pubsub" | "gcp-dataflow" | "gcp-dataproc" | "gcp-composer" | "gcp-vpc" | "gcp-cloud-armor" | "gcp-api-gateway" | "gcp-secret-manager" | "gcp-cloud-logging" | "dev-api" | "dev-database" | "dev-cache" | "dev-queue" | "dev-container" | "dev-worker" | "dev-cron" | "dev-webhook" | "dev-repo" | "dev-cicd" | "dev-user" | "dev-browser" | "dev-mobile" | "dev-security" | "dev-network" | "dev-observability";
         };
         /** GithubRefCreate */
         GithubRefCreate: {

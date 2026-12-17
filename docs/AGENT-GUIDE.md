@@ -189,4 +189,4 @@ worklog agent --as NAME diagrams apply ID --file edits.json --revision 1 --reque
 worklog agent --as NAME diagrams list --target repositories/REPO_ID
 ```
 
-Diagram writes are direct and versioned. See `docs/AGENT-REFERENCE.md` for layout checks, history and exports.
+Diagram writes are direct and versioned. Run `worklog agent diagrams palette` to list available shapes, colors, line styles, routings, directions, and AI/Azure/GCP icons. See `docs/AGENT-REFERENCE.md` for layout checks, history and exports.
