@@ -53,6 +53,1237 @@ function scheme() {
     : "light";
 }
 const kinds = ["flow", "database", "queue", "proposed", "source-only", "trace"];
+const shapeList = [
+  ["card", "Card"],
+  ["rectangle", "Rectangle"],
+  ["rounded", "Rounded box"],
+  ["pill", "Pill"],
+  ["cylinder", "Cylinder (Database)"],
+  ["diamond", "Diamond (Decision)"],
+  ["hexagon", "Hexagon (Service)"],
+  ["parallelogram", "Parallelogram (Data)"],
+  ["cloud", "Cloud"],
+  ["document", "Document"],
+  ["circle", "Circle / Oval"],
+  ["queue", "Queue (Pipe)"],
+];
+const lineStyleList = [
+  ["", "Default (from kind)"],
+  ["solid", "Solid"],
+  ["dashed", "Dashed"],
+  ["dotted", "Dotted"],
+  ["dash-dot", "Dash-dot"],
+  ["thick", "Thick"],
+  ["double", "Double rail"],
+];
+const routingList = [
+  ["orthogonal", "Orthogonal"],
+  ["straight", "Straight"],
+  ["curved", "Curved"],
+];
+const directionList = [
+  ["forward", "Forward (→)"],
+  ["backward", "Backward (←)"],
+  ["both", "Bidirectional (↔)"],
+  ["none", "Undirected (—)"],
+];
+const colorList = [
+  ["slate", "Slate"],
+  ["teal", "Teal"],
+  ["blue", "Blue"],
+  ["azure", "Azure"],
+  ["gcp", "GCP"],
+  ["cyan", "Cyan"],
+  ["green", "Green"],
+  ["emerald", "Emerald"],
+  ["amber", "Amber"],
+  ["orange", "Orange"],
+  ["red", "Red"],
+  ["rose", "Rose"],
+  ["purple", "Purple"],
+  ["indigo", "Indigo"],
+];
+export const palette = {
+  light: {
+    slate: {
+      fill: "#f1f3f5",
+      stroke: "#64748b",
+      ink: "#334155",
+      badge: "#e2e8f0",
+    },
+    teal: {
+      fill: "#eaf3f0",
+      stroke: "#27675d",
+      ink: "#194d45",
+      badge: "#d6ede5",
+    },
+    blue: {
+      fill: "#edf4fd",
+      stroke: "#2563eb",
+      ink: "#1d4ed8",
+      badge: "#dbeafe",
+    },
+    azure: {
+      fill: "#e8f4fd",
+      stroke: "#0078d4",
+      ink: "#005a9e",
+      badge: "#cfe8fc",
+    },
+    gcp: {
+      fill: "#ebf2fe",
+      stroke: "#1a73e8",
+      ink: "#1558b0",
+      badge: "#d2e3fc",
+    },
+    cyan: {
+      fill: "#e8f7fa",
+      stroke: "#0891b2",
+      ink: "#0e7490",
+      badge: "#cffafe",
+    },
+    green: {
+      fill: "#ebf7ee",
+      stroke: "#1e8e3e",
+      ink: "#137333",
+      badge: "#d4f0dc",
+    },
+    emerald: {
+      fill: "#e8f7f1",
+      stroke: "#059669",
+      ink: "#047857",
+      badge: "#d1fae5",
+    },
+    amber: {
+      fill: "#fef6e4",
+      stroke: "#d97706",
+      ink: "#92400e",
+      badge: "#fde6b0",
+    },
+    orange: {
+      fill: "#fff1e6",
+      stroke: "#ea580c",
+      ink: "#9a3412",
+      badge: "#fed7aa",
+    },
+    red: {
+      fill: "#fdeceb",
+      stroke: "#c0392b",
+      ink: "#8c2318",
+      badge: "#fad4d0",
+    },
+    rose: {
+      fill: "#fdf0f3",
+      stroke: "#e11d48",
+      ink: "#9f1239",
+      badge: "#ffe4e6",
+    },
+    purple: {
+      fill: "#f4f0fe",
+      stroke: "#7c3aed",
+      ink: "#5b21b6",
+      badge: "#ede9fe",
+    },
+    indigo: {
+      fill: "#eef1fe",
+      stroke: "#4f46e5",
+      ink: "#3730a3",
+      badge: "#e0e7ff",
+    },
+  },
+  dark: {
+    slate: {
+      fill: "#282e34",
+      stroke: "#94a3b8",
+      ink: "#cbd5e1",
+      badge: "#334155",
+    },
+    teal: {
+      fill: "#1d352e",
+      stroke: "#52a38c",
+      ink: "#9bcbb8",
+      badge: "#24473c",
+    },
+    blue: {
+      fill: "#1b2944",
+      stroke: "#60a5fa",
+      ink: "#bfdbfe",
+      badge: "#1e3a5f",
+    },
+    azure: {
+      fill: "#142b42",
+      stroke: "#4da6ff",
+      ink: "#a8d4ff",
+      badge: "#193c5c",
+    },
+    gcp: {
+      fill: "#172a46",
+      stroke: "#669df6",
+      ink: "#aecbfa",
+      badge: "#1f3a60",
+    },
+    cyan: {
+      fill: "#14323b",
+      stroke: "#22d3ee",
+      ink: "#a5f3fc",
+      badge: "#164e63",
+    },
+    green: {
+      fill: "#183422",
+      stroke: "#5bb974",
+      ink: "#a8dab5",
+      badge: "#1f472d",
+    },
+    emerald: {
+      fill: "#15352b",
+      stroke: "#34d399",
+      ink: "#a7f3d0",
+      badge: "#1b4a3b",
+    },
+    amber: {
+      fill: "#3b2a12",
+      stroke: "#f59e0b",
+      ink: "#fde68a",
+      badge: "#523814",
+    },
+    orange: {
+      fill: "#3e2314",
+      stroke: "#fb923c",
+      ink: "#fed7aa",
+      badge: "#593019",
+    },
+    red: {
+      fill: "#3f1d1a",
+      stroke: "#e56b5b",
+      ink: "#ffb4a6",
+      badge: "#582420",
+    },
+    rose: {
+      fill: "#3e1a27",
+      stroke: "#fb7185",
+      ink: "#fecdd3",
+      badge: "#572136",
+    },
+    purple: {
+      fill: "#2b2049",
+      stroke: "#a78bfa",
+      ink: "#ddd6fe",
+      badge: "#3c2a66",
+    },
+    indigo: {
+      fill: "#1f244b",
+      stroke: "#818cf8",
+      ink: "#c7d2fe",
+      badge: "#2b3266",
+    },
+  },
+};
+const categoryAccent = { ai: "purple", azure: "azure", gcp: "gcp", dev: "teal" };
+// 24x24 vector icon suite for AI, Microsoft Azure, Google Cloud (GCP), and core dev architecture.
+// Primitives: "M..." = stroked path, ["f", d] = filled path, ["c", cx, cy, r] = circle,
+// ["cf", cx, cy, r] = filled dot, ["r", x, y, w, h, rx] = rect.
+const iconDefs = [
+  // AI & LLM development
+  [
+    "ai-llm",
+    "LLM / Model",
+    "ai",
+    "foundation genai gpt claude gemini language model",
+    [
+      "M12 2.5L14.2 9.8L21.5 12L14.2 14.2L12 21.5L9.8 14.2L2.5 12L9.8 9.8Z",
+      ["cf", 18.5, 5.5, 1.3],
+      ["cf", 5.5, 18.5, 1],
+    ],
+  ],
+  [
+    "ai-agent",
+    "AI Agent",
+    "ai",
+    "bot autonomous assistant copilot",
+    [
+      ["r", 4.5, 8, 15, 11.5, 3],
+      "M12 8V4.5",
+      ["c", 12, 3.5, 1.2],
+      ["cf", 9.2, 13.2, 1.3],
+      ["cf", 14.8, 13.2, 1.3],
+      "M9.5 16.5h5",
+    ],
+  ],
+  [
+    "ai-multi-agent",
+    "Multi-Agent",
+    "ai",
+    "swarm team crew agents collaboration",
+    [
+      ["c", 12, 5.5, 2.5],
+      ["c", 6, 17.5, 2.5],
+      ["c", 18, 17.5, 2.5],
+      "M10.8 7.8L7.2 15.2M13.2 7.8L16.8 15.2M8.5 17.5h7",
+    ],
+  ],
+  [
+    "ai-orchestrator",
+    "Orchestrator",
+    "ai",
+    "coordinator planner router workflow",
+    [
+      "M12 8.5L15.5 12L12 15.5L8.5 12Z",
+      "M12 8.5V4M12 15.5V20M8.5 12H4M15.5 12H20",
+      ["cf", 12, 3.5, 1.4],
+      ["cf", 12, 20.5, 1.4],
+      ["cf", 3.5, 12, 1.4],
+      ["cf", 20.5, 12, 1.4],
+    ],
+  ],
+  [
+    "ai-rag",
+    "RAG / Retrieval",
+    "ai",
+    "retrieval augmented search context documents",
+    [
+      "M13 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h4.5M8 8.5h4M8 12h2.5",
+      ["c", 15, 14.5, 3.5],
+      "M17.6 17.1L20.5 20",
+      "M17.5 4.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z",
+    ],
+  ],
+  [
+    "ai-vector-db",
+    "Vector DB",
+    "ai",
+    "pinecone qdrant pgvector milvus weaviate embeddings",
+    [
+      "M5 6.5c0 1.7 3.1 3 7 3s7-1.3 7-3-3.1-3-7-3-7 1.3-7 3Z",
+      "M5 6.5v11c0 1.7 3.1 3 7 3s7-1.3 7-3v-11",
+      "M8.5 16l3-3.5 2.5 2 2.5-3",
+      ["cf", 8.5, 16, 1],
+      ["cf", 11.5, 12.5, 1],
+      ["cf", 16.5, 11.5, 1],
+    ],
+  ],
+  [
+    "ai-embeddings",
+    "Embeddings",
+    "ai",
+    "vector space semantic latent clusters",
+    [
+      "M4.5 19.5V5M4.5 19.5H19.5M4.5 19.5L10 14",
+      ["cf", 11, 8, 1.5],
+      ["cf", 15.5, 7, 1.5],
+      ["cf", 17.5, 11.5, 1.5],
+      ["cf", 13.5, 13, 1.5],
+      "M11 8l4.5-1 2 4.5-4 1.5z",
+    ],
+  ],
+  [
+    "ai-prompt",
+    "Prompt",
+    "ai",
+    "system prompt instructions template",
+    [
+      ["r", 3.5, 5, 17, 14, 2.5],
+      "M7.5 10l2.8 2.2-2.8 2.2M11.8 14.4h3.2",
+      "M16.8 7.2l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z",
+    ],
+  ],
+  [
+    "ai-mcp",
+    "MCP Server",
+    "ai",
+    "model context protocol tool server connector",
+    [
+      "M4 12h4.5M8.5 9v6M8.5 10.5h3a2 2 0 0 1 0 3h-3",
+      "M13.5 12h2.5M16 12l2.5-4M16 12l2.5 4",
+      ["c", 19.5, 7, 1.5],
+      ["c", 19.5, 17, 1.5],
+    ],
+  ],
+  [
+    "ai-tool",
+    "Tool / Function",
+    "ai",
+    "function calling plugin wrench api",
+    [
+      "M6 6.5C4.5 6.5 4.5 8 4.5 10c0 1.2-1 2-1.5 2 .5 0 1.5.8 1.5 2 0 2 0 3.5 1.5 3.5",
+      "M18 6.5c1.5 0 1.5 1.5 1.5 3.5 0 1.2 1 2 1.5 2-.5 0-1.5.8-1.5 2 0 2 0 3.5-1.5 3.5",
+      "M14.7 8.8a2.7 2.7 0 0 0-3.5 3.5l-2.7 2.7 1.5 1.5 2.7-2.7a2.7 2.7 0 0 0 3.5-3.5l-1.5 1.5-1.5-1.5z",
+    ],
+  ],
+  [
+    "ai-memory",
+    "Memory / Context",
+    "ai",
+    "state history context window episodic",
+    [
+      "M12 4L3.5 8.5 12 13l8.5-4.5L12 4Z",
+      "M3.5 12.5L12 17l8.5-4.5",
+      "M3.5 16.5L12 21l8.5-4.5",
+    ],
+  ],
+  [
+    "ai-guardrails",
+    "Guardrails",
+    "ai",
+    "safety moderation policy filter alignment",
+    [
+      "M12 3.5l7 3v5.5c0 4.6-3 7.8-7 9-4-1.2-7-4.4-7-9V6.5l7-3Z",
+      "M9 12.2l2.2 2.3 4.3-4.5",
+    ],
+  ],
+  [
+    "ai-eval",
+    "Eval / Benchmark",
+    "ai",
+    "evaluation testing rubric judge metrics",
+    [
+      ["r", 5, 4.5, 14, 16, 2],
+      "M9 4.5V3.5h6v1",
+      "M8.5 16v-3M12 16v-5.5M15.5 16v-4",
+      "M9 9.5l1.5 1.5 3-3",
+    ],
+  ],
+  [
+    "ai-training",
+    "Fine-Tuning",
+    "ai",
+    "training rlhf lora dataset epochs",
+    [
+      "M4 19.5h16M4 4.5v15",
+      "M6.5 16.5C9 16 10.5 10 13 9.5s4-1 6-4",
+      ["cf", 13, 9.5, 1.4],
+      ["cf", 19, 5.5, 1.4],
+    ],
+  ],
+  [
+    "ai-inference",
+    "Inference",
+    "ai",
+    "serving endpoint vllm tgi streaming",
+    ["M13 3.5L6.5 13h5l-1 7.5L17.5 11h-5l.5-7.5Z"],
+  ],
+  [
+    "ai-gpu",
+    "GPU / TPU",
+    "ai",
+    "cuda nvidia tensor tpu hardware accelerator",
+    [
+      ["r", 7, 7, 10, 10, 1.8],
+      "M12 7v10M7 12h10",
+      "M9.5 4v3M14.5 4v3M9.5 17v3M14.5 17v3M4 9.5h3M4 14.5h3M17 9.5h3M17 14.5h3",
+    ],
+  ],
+  [
+    "ai-knowledge-graph",
+    "Knowledge Graph",
+    "ai",
+    "ontology neo4j entities relations semantic",
+    [
+      ["c", 12, 12, 2.4],
+      ["c", 5.5, 6.5, 1.8],
+      ["c", 18.5, 6.5, 1.8],
+      ["c", 6, 18, 1.8],
+      ["c", 18, 18, 1.8],
+      "M10.2 10.2L7 7.8M13.8 10.2L17 7.8M10.3 13.8L7.3 16.6M13.7 13.8L16.7 16.6",
+    ],
+  ],
+  [
+    "ai-vision",
+    "Vision / Multimodal",
+    "ai",
+    "image ocr camera video multimodal",
+    [
+      "M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5A1.5 1.5 0 0 1 18.5 20H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16",
+      "M5.5 12s2.8-4 6.5-4 6.5 4 6.5 4-2.8 4-6.5 4-6.5-4-6.5-4Z",
+      ["c", 12, 12, 1.8],
+    ],
+  ],
+  [
+    "ai-speech",
+    "Speech / Audio",
+    "ai",
+    "tts stt voice transcription realtime",
+    ["M4.5 10v4M8 7.5v9M12 4.5v15M16 7.5v9M19.5 10v4"],
+  ],
+  [
+    "ai-gateway",
+    "AI Gateway",
+    "ai",
+    "router proxy rate limit fallback litellm",
+    [
+      "M3.5 12h4.5M13.5 12h6.5M17.5 9.5L20 12l-2.5 2.5",
+      "M12 9.5L15 6h4.5M12 14.5L15 18h4.5",
+      "M10.8 8.5L14 12l-3.2 3.5L7.6 12Z",
+    ],
+  ],
+  // Microsoft Azure
+  [
+    "azure-cloud",
+    "Azure Cloud",
+    "azure",
+    "microsoft subscription resource group region",
+    [
+      "M6.5 18.5h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.7 9.2 3.8 3.8 0 0 0 6.5 18.5Z",
+      "M9.5 15.5l2.5-5.5 2.8 5.5M10.7 13.8h3.1",
+    ],
+  ],
+  [
+    "azure-openai",
+    "Azure OpenAI",
+    "azure",
+    "foundry ai models cognitive chatgpt",
+    [
+      "M12 3L19.5 7.3v9.4L12 21l-7.5-4.3V7.3Z",
+      "M12 7.5l1.3 3.2 3.2 1.3-3.2 1.3L12 16.5l-1.3-3.2-3.2-1.3 3.2-1.3Z",
+    ],
+  ],
+  [
+    "azure-aks",
+    "Azure AKS",
+    "azure",
+    "kubernetes k8s cluster pods helm",
+    [
+      "M12 3.5l7 3.4 1.7 7.6-4.8 6h-7.8l-4.8-6 1.7-7.6Z",
+      ["c", 12, 12, 2.6],
+      "M12 3.5v5.9M19 6.9l-4.7 3.6M15.9 20.5l-2.4-6M8.1 20.5l2.4-6M5 6.9l4.7 3.6",
+    ],
+  ],
+  [
+    "azure-container-apps",
+    "Container Apps",
+    "azure",
+    "aca serverless containers revision dapr",
+    [
+      "M12 3.5L16 5.8v4.4L12 12.5 8 10.2V5.8Z",
+      "M7.5 11.5L11.5 13.8v4.4L7.5 20.5 3.5 18.2v-4.4Z",
+      "M16.5 11.5L20.5 13.8v4.4L16.5 20.5 12.5 18.2v-4.4Z",
+    ],
+  ],
+  [
+    "azure-functions",
+    "Azure Functions",
+    "azure",
+    "serverless faas flex consumption trigger",
+    [
+      "M6.5 7.5L3 12l3.5 4.5M17.5 7.5L21 12l-3.5 4.5",
+      "M13 5L8.5 13h4l-1.5 6 4.5-8h-4L13 5Z",
+    ],
+  ],
+  [
+    "azure-app-service",
+    "App Service",
+    "azure",
+    "webapp hosting web api site",
+    [
+      ["c", 12, 12, 7.5],
+      "M4.5 12h15M12 4.5c2.4 2.2 3.4 4.8 3.4 7.5s-1 5.3-3.4 7.5c-2.4-2.2-3.4-4.8-3.4-7.5S9.6 6.7 12 4.5Z",
+    ],
+  ],
+  [
+    "azure-vm",
+    "Azure VM",
+    "azure",
+    "virtual machine vmss compute server",
+    [
+      ["r", 3.5, 4.5, 17, 12, 2],
+      "M8.5 20h7M12 16.5V20",
+      "M12 7.5l3 1.7v3.4l-3 1.7-3-1.7V9.2Z",
+      "M12 10.9l3-1.7M12 10.9l-3-1.7M12 10.9v3.4",
+    ],
+  ],
+  [
+    "azure-storage",
+    "Azure Storage",
+    "azure",
+    "blob files queue table datalake adls",
+    [
+      ["r", 4, 4.5, 16, 15, 2],
+      "M4 8.5h16",
+      ["r", 7, 11, 10, 2.5, 0.8],
+      ["r", 7, 15, 10, 2.5, 0.8],
+    ],
+  ],
+  [
+    "azure-sql",
+    "Azure SQL",
+    "azure",
+    "sql postgres relational database rdbms",
+    [
+      "M5 6.5c0 1.7 3.1 3 7 3s7-1.3 7-3-3.1-3-7-3-7 1.3-7 3Z",
+      "M5 6.5v11c0 1.7 3.1 3 7 3s7-1.3 7-3v-11",
+      "M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3",
+    ],
+  ],
+  [
+    "azure-cosmos-db",
+    "Cosmos DB",
+    "azure",
+    "nosql document global distributed database",
+    [
+      ["c", 12, 12, 4.8],
+      "M3.5 15.2c1.2 2.2 5.9 1.6 10.6-1.2 4.7-2.8 7.5-6.8 6.4-9-1.2-2.2-5.9-1.6-10.6 1.2-4.7 2.8-7.5 6.8-6.4 9Z",
+      ["cf", 18.5, 7, 1.3],
+      ["cf", 5.5, 17, 1.2],
+    ],
+  ],
+  [
+    "azure-service-bus",
+    "Service Bus",
+    "azure",
+    "messaging queue topic broker pubsub",
+    [
+      "M3.5 5.5h17M3.5 18.5h17",
+      ["r", 6.5, 8.5, 11, 7, 1.2],
+      "M6.5 9.5l5.5 3.5 5.5-3.5",
+    ],
+  ],
+  [
+    "azure-event-hubs",
+    "Event Hubs",
+    "azure",
+    "streaming kafka telemetry ingestion",
+    [
+      "M4 7.5h10M4 12h12M4 16.5h10",
+      "M16 8.5L20 12l-4 3.5",
+      ["cf", 14.5, 7.5, 1.1],
+      ["cf", 14.5, 16.5, 1.1],
+    ],
+  ],
+  [
+    "azure-apim",
+    "API Management",
+    "azure",
+    "apim api gateway proxy ai gateway",
+    [
+      "M6.5 13h11a3.2 3.2 0 0 0 .5-6.4 4.6 4.6 0 0 0-8.8-1A3.1 3.1 0 0 0 6.5 13Z",
+      "M12 13v3.5M7.5 17.5h9",
+      ["c", 6.5, 18.5, 1.6],
+      ["c", 12, 18.5, 1.6],
+      ["c", 17.5, 18.5, 1.6],
+    ],
+  ],
+  [
+    "azure-key-vault",
+    "Key Vault",
+    "azure",
+    "secrets certificates keys kms hsm",
+    [
+      ["c", 12, 12, 8.5],
+      ["c", 10, 10, 2.5],
+      "M11.8 11.8L16.5 16.5M14.5 14.5l1.8-1.8M13 16l1.5-1.5",
+    ],
+  ],
+  [
+    "azure-entra-id",
+    "Entra ID",
+    "azure",
+    "aad identity oauth rbac auth sso",
+    [
+      "M12 3.5L20.5 15.5 12 20.5 3.5 15.5Z",
+      "M12 3.5v17M3.5 15.5L12 12l8.5 3.5",
+    ],
+  ],
+  [
+    "azure-vnet",
+    "Virtual Network",
+    "azure",
+    "vnet subnet private endpoint firewall nsg",
+    [
+      "M8 7L3.5 12 8 17M16 7l4.5 5-4.5 5",
+      ["cf", 9.2, 12, 1.3],
+      ["cf", 12, 12, 1.3],
+      ["cf", 14.8, 12, 1.3],
+    ],
+  ],
+  [
+    "azure-front-door",
+    "Front Door / LB",
+    "azure",
+    "cdn waf load balancer edge routing",
+    [
+      "M5 19.5V10a7 7 0 0 1 14 0v9.5",
+      "M3.5 19.5h17",
+      "M12 19.5V11M9.5 13.5L12 11l2.5 2.5",
+    ],
+  ],
+  [
+    "azure-monitor",
+    "Azure Monitor",
+    "azure",
+    "app insights observability logs metrics alerts",
+    [
+      "M4.5 16a7.5 7.5 0 1 1 15 0",
+      "M12 16l3.5-5",
+      ["cf", 12, 16, 1.5],
+      "M5 19.5h4l1.5-2.5 2 4 1.5-1.5h5",
+    ],
+  ],
+  [
+    "azure-ai-search",
+    "AI Search",
+    "azure",
+    "cognitive search vector hybrid index",
+    [["c", 10.5, 10.5, 5.5], "M14.6 14.6L20 20", "M8 9.2h5M8 12h3.5"],
+  ],
+  [
+    "azure-devops",
+    "Azure DevOps",
+    "azure",
+    "ado boards repos pipelines ci cd",
+    ["M5.5 15.5L3.5 13.5V9.5l5-3.5L15 11.5l5.5-2v5l-5 3.5L9 12.5l-3.5 3Z"],
+  ],
+  [
+    "azure-acr",
+    "Container Registry",
+    "azure",
+    "acr docker image registry artifacts",
+    [
+      "M4 7.5L12 4l8 3.5v9L12 20l-8-3.5Z",
+      "M4 7.5L12 11l8-3.5M12 11v9M8 9.2v8.8M16 9.2v8.8",
+    ],
+  ],
+  [
+    "azure-data-explorer",
+    "Data Explorer",
+    "azure",
+    "adx kusto kql analytics timeseries",
+    ["M4.5 12L12 4.5 19.5 12 12 19.5Z", "M8.5 12h7M12 8.5v7"],
+  ],
+  // Google Cloud (GCP)
+  [
+    "gcp-cloud",
+    "Google Cloud",
+    "gcp",
+    "gcp google project region cloud",
+    [
+      "M7 18.5h10.5a4 4 0 0 0 .6-7.9A5.5 5.5 0 0 0 7.8 9.2 3.8 3.8 0 0 0 7 18.5Z",
+      ["c", 12, 13.5, 2.3],
+    ],
+  ],
+  [
+    "gcp-vertex-ai",
+    "Vertex AI",
+    "gcp",
+    "ml platform models endpoints training genai",
+    [
+      "M12 4L4.5 17.5h15L12 4Z",
+      "M12 4v8.5M12 12.5L4.5 17.5M12 12.5l7.5 5",
+      ["cf", 12, 4, 1.7],
+      ["cf", 4.5, 17.5, 1.4],
+      ["cf", 19.5, 17.5, 1.4],
+    ],
+  ],
+  [
+    "gcp-gemini",
+    "Gemini",
+    "gcp",
+    "google ai llm multimodal flash pro",
+    [
+      "M11 3C11.5 8 14 10.5 19 11c-5 .5-7.5 3-8 8-.5-5-3-7.5-8-8 5-.5 7.5-3 8-8Z",
+      "M18.5 3.5c.2 1.4 1 2.2 2.4 2.4-1.4.2-2.2 1-2.4 2.4-.2-1.4-1-2.2-2.4-2.4 1.4-.2 2.2-1 2.4-2.4Z",
+    ],
+  ],
+  [
+    "gcp-gke",
+    "GKE",
+    "gcp",
+    "google kubernetes engine k8s autopilot cluster",
+    [
+      "M12 3l8 4.5v9L12 21l-8-4.5v-9Z",
+      "M12 8.2l3.8 2.2v4.4L12 17l-3.8-2.2v-4.4Z",
+      "M12 12.6l3.8-2.2M12 12.6l-3.8-2.2M12 12.6V17",
+    ],
+  ],
+  [
+    "gcp-cloud-run",
+    "Cloud Run",
+    "gcp",
+    "serverless containers http jobs",
+    ["M7 4.5l11.5 7.5L7 19.5l3.2-7.5Z", "M4 8.5L7.5 12 4 15.5"],
+  ],
+  [
+    "gcp-cloud-functions",
+    "Cloud Functions",
+    "gcp",
+    "serverless faas eventarc trigger",
+    [
+      "M7.5 7L3.5 12l4 5M16.5 7l4 5-4 5",
+      "M13.5 7.5l-3 9",
+      ["cf", 12, 5, 1.1],
+    ],
+  ],
+  [
+    "gcp-compute-engine",
+    "Compute Engine",
+    "gcp",
+    "gce vm instance cpu server",
+    [
+      ["r", 6.5, 6.5, 11, 11, 1.5],
+      ["r", 9.8, 9.8, 4.4, 4.4, 0.5],
+      "M9 3.5v3M12 3.5v3M15 3.5v3M9 17.5v3M12 17.5v3M15 17.5v3M3.5 9h3M3.5 12h3M3.5 15h3M17.5 9h3M17.5 12h3M17.5 15h3",
+    ],
+  ],
+  [
+    "gcp-cloud-storage",
+    "Cloud Storage",
+    "gcp",
+    "gcs bucket object storage files",
+    [
+      ["r", 4, 5, 16, 6, 1.5],
+      ["r", 4, 13, 16, 6, 1.5],
+      "M7.5 8h6M7.5 16h6",
+      ["cf", 16.8, 8, 1.3],
+      ["cf", 16.8, 16, 1.3],
+    ],
+  ],
+  [
+    "gcp-bigquery",
+    "BigQuery",
+    "gcp",
+    "bq data warehouse sql analytics bi",
+    [
+      ["c", 10.5, 10.5, 6],
+      "M15 15l5 5",
+      "M8 13v-2.5M10.5 13V8M13 13v-3.5",
+    ],
+  ],
+  [
+    "gcp-cloud-sql",
+    "Cloud SQL",
+    "gcp",
+    "postgres mysql sqlserver database",
+    [
+      "M5 6.5l7-2.5 7 2.5v3L12 12 5 9.5Z",
+      "M5 12.2l7 2.5 7-2.5",
+      "M5 15.8l7 2.5 7-2.5",
+    ],
+  ],
+  [
+    "gcp-spanner",
+    "Cloud Spanner",
+    "gcp",
+    "global sql distributed database",
+    [
+      ["c", 12, 12, 8],
+      ["cf", 12, 7.5, 1.6],
+      ["cf", 8.2, 14.8, 1.6],
+      ["cf", 15.8, 14.8, 1.6],
+      "M12 7.5L8.2 14.8h7.6Z",
+    ],
+  ],
+  [
+    "gcp-bigtable",
+    "Bigtable",
+    "gcp",
+    "nosql wide column timeseries hbase",
+    [
+      ["r", 4, 5, 16, 14, 1.8],
+      "M4 9.5h16M4 14.5h16M9.5 5v14M14.5 5v14",
+    ],
+  ],
+  [
+    "gcp-firestore",
+    "Firestore",
+    "gcp",
+    "datastore nosql document realtime firebase",
+    [
+      "M5 8.5L12 4.5l7 4-7 4Z",
+      "M5 13l7 4 7-4",
+      "M8 17.5l4 2.3 4-2.3",
+    ],
+  ],
+  [
+    "gcp-pubsub",
+    "Pub/Sub",
+    "gcp",
+    "messaging events broker topics subscriptions",
+    [
+      ["c", 12, 12, 2.5],
+      ["c", 12, 4.5, 1.6],
+      ["c", 5.5, 16.5, 1.6],
+      ["c", 18.5, 16.5, 1.6],
+      "M12 9.5V6.1M9.8 13.3L6.9 15.5M14.2 13.3l2.9 2.2",
+    ],
+  ],
+  [
+    "gcp-dataflow",
+    "Dataflow",
+    "gcp",
+    "apache beam streaming etl batch pipeline",
+    [
+      ["c", 5, 12, 2],
+      ["c", 12, 6, 2],
+      ["c", 12, 18, 2],
+      ["c", 19, 12, 2],
+      "M6.8 10.7L10.3 7.4M6.8 13.3l3.5 3.3M13.7 7.4l3.5 3.3M13.7 16.6l3.5-3.3",
+    ],
+  ],
+  [
+    "gcp-dataproc",
+    "Dataproc",
+    "gcp",
+    "spark hadoop cluster big data",
+    [
+      "M12 4v6M9 7h6M9.9 4.9l4.2 4.2M14.1 4.9L9.9 9.1",
+      "M5 14h14M5 17.5h14M8.5 14v3.5M15.5 14v3.5",
+    ],
+  ],
+  [
+    "gcp-composer",
+    "Cloud Composer",
+    "gcp",
+    "airflow dag orchestration pipeline msaa",
+    [
+      ["r", 4, 4.5, 5.5, 4.5, 1],
+      ["r", 14.5, 4.5, 5.5, 4.5, 1],
+      ["r", 9.2, 15, 5.6, 4.5, 1],
+      "M9.5 6.8h5M6.8 9v3.2h5.2v2.8M17.2 9v3.2H12",
+    ],
+  ],
+  [
+    "gcp-vpc",
+    "VPC Network",
+    "gcp",
+    "network subnet cloud nat private service connect",
+    [
+      ["r", 4.5, 4.5, 4.5, 4.5, 1],
+      ["r", 15, 4.5, 4.5, 4.5, 1],
+      ["r", 4.5, 15, 4.5, 4.5, 1],
+      ["r", 15, 15, 4.5, 4.5, 1],
+      "M9 6.8h6M9 17.2h6M6.8 9v6M17.2 9v6",
+    ],
+  ],
+  [
+    "gcp-cloud-armor",
+    "Cloud Armor",
+    "gcp",
+    "waf ddos security iam policy",
+    [
+      "M12 3.5l7.5 2.8V12c0 4.5-3.2 7.5-7.5 8.8C7.7 19.5 4.5 16.5 4.5 12V6.3Z",
+      ["r", 9.5, 11.2, 5, 4.2, 1],
+      "M10.5 11.2V9.8a1.5 1.5 0 0 1 3 0v1.4",
+    ],
+  ],
+  [
+    "gcp-api-gateway",
+    "API Gateway",
+    "gcp",
+    "apigee endpoints proxy api management",
+    [
+      "M5.5 5v14M18.5 5v14M8.5 10h7m-2-2 2 2-2 2M15.5 14h-7m2-2-2 2 2 2",
+    ],
+  ],
+  [
+    "gcp-secret-manager",
+    "Secret Manager",
+    "gcp",
+    "secrets vault kms encryption keys",
+    [
+      "M12 3l8 4.5v9L12 21l-8-4.5v-9Z",
+      ["c", 12, 10.5, 2],
+      "M12 12.5v3.5",
+    ],
+  ],
+  [
+    "gcp-cloud-logging",
+    "Cloud Logging",
+    "gcp",
+    "monitoring observability stackdriver logs traces",
+    [
+      ["r", 4, 4.5, 16, 15, 2],
+      "M7 9h6M7 12.5h4",
+      "M7 16h2.5l1.5-2.5 2 4 1.5-1.5H17",
+    ],
+  ],
+  // Core development & infrastructure
+  [
+    "dev-api",
+    "API / Service",
+    "dev",
+    "rest graphql grpc endpoint microservice",
+    [
+      "M8.5 5C6.5 5 6.5 6.5 6.5 9c0 1.5-1.2 3-2.5 3 1.3 0 2.5 1.5 2.5 3 0 2.5 0 4 2 4",
+      "M15.5 5c2 0 2 1.5 2 4 0 1.5 1.2 3 2.5 3-1.3 0-2.5 1.5-2.5 3 0 2.5 0 4-2 4",
+      ["cf", 12, 12, 1.5],
+    ],
+  ],
+  [
+    "dev-database",
+    "Database",
+    "dev",
+    "sql postgres sqlite storage persistence",
+    [
+      "M5 6.5c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8-3.1-2.8-7-2.8-7 1.2-7 2.8Z",
+      "M5 6.5v11c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-11",
+      "M5 12c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8",
+    ],
+  ],
+  [
+    "dev-cache",
+    "Cache / Redis",
+    "dev",
+    "memory redis memcached fast store",
+    [
+      "M12 4L4 8.5 12 13l8-4.5Z",
+      "M4 13l8 4.5 8-4.5",
+      "M13 6.5l-2.5 3.5h2.2l-.7 2.5 2.5-3.5h-2.2z",
+    ],
+  ],
+  [
+    "dev-queue",
+    "Queue / Broker",
+    "dev",
+    "kafka rabbitmq sqs topic message",
+    [
+      "M4 7.5h11.5M4 16.5h11.5M6.5 10v4M10 10v4M13.5 10v4",
+      "M16.5 12h4M18 9.5L20.5 12 18 14.5",
+    ],
+  ],
+  [
+    "dev-container",
+    "Container",
+    "dev",
+    "docker oci pod image runtime",
+    [["r", 3.5, 6.5, 17, 11, 2], "M8 6.5v11M12 6.5v11M16 6.5v11"],
+  ],
+  [
+    "dev-worker",
+    "Worker / Job",
+    "dev",
+    "daemon processor batch consumer background",
+    [
+      ["c", 12, 12, 3],
+      ["c", 12, 12, 6],
+      "M12 4.5v1.5M12 18v1.5M4.5 12H6M18 12h1.5M6.7 6.7l1.1 1.1M16.2 16.2l1.1 1.1M17.3 6.7l-1.1 1.1M7.8 16.2l-1.1 1.1",
+    ],
+  ],
+  [
+    "dev-cron",
+    "Scheduler / Cron",
+    "dev",
+    "timer schedule periodic job",
+    [["c", 12, 12, 8], "M12 7.5V12l3.2 2"],
+  ],
+  [
+    "dev-webhook",
+    "Webhook / Event",
+    "dev",
+    "callback trigger hook push signal",
+    [
+      ["c", 6.5, 16.5, 2.2],
+      ["c", 17.5, 16.5, 2.2],
+      ["c", 12, 6.5, 2.2],
+      "M10.7 8.4L7.7 14.6M13.3 8.4l3 6.2M8.7 16.5h6.6",
+    ],
+  ],
+  [
+    "dev-repo",
+    "Git Repository",
+    "dev",
+    "github git source code branch",
+    [
+      ["c", 7, 6, 2],
+      ["c", 7, 18, 2],
+      ["c", 17, 9, 2],
+      "M7 8v8M17 11c0 3.5-3 4.5-10 4.5",
+    ],
+  ],
+  [
+    "dev-cicd",
+    "CI/CD Pipeline",
+    "dev",
+    "build deploy actions release workflow",
+    [
+      "M19.5 11a7.5 7.5 0 0 0-14-3.5M4.5 4.5v3.5H8",
+      "M4.5 13a7.5 7.5 0 0 0 14 3.5M19.5 19.5V16H16",
+      "M9.5 12.2l1.8 1.8 3.5-3.8",
+    ],
+  ],
+  [
+    "dev-user",
+    "User / Actor",
+    "dev",
+    "person operator customer human",
+    [["c", 12, 8, 3.5], "M5 19.5a7 7 0 0 1 14 0"],
+  ],
+  [
+    "dev-browser",
+    "Web App",
+    "dev",
+    "frontend browser spa ui client",
+    [
+      ["r", 3.5, 4.5, 17, 15, 2],
+      "M3.5 9h17",
+      ["cf", 6.5, 6.8, 0.9],
+      ["cf", 9.2, 6.8, 0.9],
+    ],
+  ],
+  [
+    "dev-mobile",
+    "Mobile App",
+    "dev",
+    "ios android phone client",
+    [["r", 7, 3.5, 10, 17, 2], "M10.5 17.5h3"],
+  ],
+  [
+    "dev-security",
+    "Auth / Security",
+    "dev",
+    "lock jwt oauth firewall tls",
+    [
+      ["r", 5.5, 11, 13, 9, 2],
+      "M8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+      ["cf", 12, 15.5, 1.3],
+    ],
+  ],
+  [
+    "dev-network",
+    "Load Balancer",
+    "dev",
+    "ingress dns proxy router network cdn",
+    [
+      "M4 12h5.5M14.5 6.5L9.5 12l5 5.5M14.5 6.5H19M14.5 12H19M14.5 17.5H19",
+      ["cf", 19, 6.5, 1.3],
+      ["cf", 19, 12, 1.3],
+      ["cf", 19, 17.5, 1.3],
+    ],
+  ],
+  [
+    "dev-observability",
+    "Observability",
+    "dev",
+    "telemetry metrics prometheus grafana tracing",
+    ["M3.5 12h3.5l2.2-6 3.6 12 2.4-6H20.5"],
+  ],
+];
+const iconMap = new Map(
+  iconDefs.map(([id, label, category, tags, shapes]) => [
+    id,
+    { id, label, category, tags, shapes },
+  ]),
+);
+export const catalog = {
+  shapes: shapeList.map(([id]) => id),
+  colors: colorList.map(([id]) => id),
+  lineStyles: lineStyleList.map(([id]) => id).filter(Boolean),
+  routings: ["orthogonal", "straight", "curved"],
+  directions: directionList.map(([id]) => id),
+  icons: iconDefs.map(([id, label, category, tags]) => ({
+    id,
+    label,
+    category,
+    tags,
+  })),
+};
+function parseHex(hex) {
+  return [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ];
+}
+function toHex(rgb) {
+  return (
+    "#" +
+    rgb
+      .map((n) =>
+        Math.max(0, Math.min(255, Math.round(n)))
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
+  );
+}
+function mixHex(a, b, ratio) {
+  const c1 = parseHex(a),
+    c2 = parseHex(b);
+  return toHex(c1.map((v, i) => v * (1 - ratio) + c2[i] * ratio));
+}
+function resolveColor(color, mode, t) {
+  if (!color) return null;
+  const named = palette[mode][color];
+  if (named) return named;
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return null;
+  const [r, g, b] = parseHex(color);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const dark = mode === "dark";
+  const stroke = dark && lum < 0.28 ? mixHex(color, "#ffffff", 0.42) : color;
+  const ink = dark
+    ? lum < 0.35
+      ? mixHex(color, "#ffffff", 0.5)
+      : mixHex(color, "#ffffff", 0.2)
+    : lum > 0.5
+      ? mixHex(color, "#111111", 0.42)
+      : mixHex(color, "#111111", 0.18);
+  return {
+    fill: mixHex(t.paper, color, dark ? 0.22 : 0.11),
+    badge: mixHex(t.paper, color, dark ? 0.32 : 0.18),
+    stroke,
+    ink,
+  };
+}
+function drawIconSvg(parent, id, attrs, color) {
+  const def = iconMap.get(id);
+  if (!def) return null;
+  const svg = element(parent, "svg", {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: color,
+    "stroke-width": 1.8,
+    "stroke-linecap": "round",
+    "stroke-linejoin": "round",
+    ...attrs,
+  });
+  for (const item of def.shapes) {
+    if (typeof item === "string") element(svg, "path", { d: item });
+    else if (item[0] === "f")
+      element(svg, "path", { d: item[1], fill: color, stroke: "none" });
+    else if (item[0] === "c")
+      element(svg, "circle", { cx: item[1], cy: item[2], r: item[3] });
+    else if (item[0] === "cf")
+      element(svg, "circle", {
+        cx: item[1],
+        cy: item[2],
+        r: item[3],
+        fill: color,
+        stroke: "none",
+      });
+    else if (item[0] === "r")
+      element(svg, "rect", {
+        x: item[1],
+        y: item[2],
+        width: item[3],
+        height: item[4],
+        rx: item[5] ?? 0,
+      });
+  }
+  return svg;
+}
+function drawIconBadge(g, id, x, y, boxSize, colorSpec) {
+  if (!id || !iconMap.has(id)) return false;
+  element(g, "rect", {
+    x,
+    y,
+    width: boxSize,
+    height: boxSize,
+    rx: Math.max(5, Math.round(boxSize * 0.24)),
+    fill: colorSpec.badge,
+    stroke: colorSpec.stroke,
+    "stroke-opacity": 0.3,
+    "stroke-width": 1,
+  });
+  const pad = Math.round(boxSize * 0.18);
+  drawIconSvg(
+    g,
+    id,
+    {
+      x: x + pad,
+      y: y + pad,
+      width: boxSize - pad * 2,
+      height: boxSize - pad * 2,
+    },
+    colorSpec.ink,
+  );
+  return true;
+}
 // A connection's line, and its label in a colour that stays readable as small text.
 const strokes = (t) => ({
   flow: t.edge,
@@ -98,27 +1329,355 @@ function intersects(a, b, gap = 0) {
     b.y < a.y + a.h + gap
   );
 }
-function port(p, side) {
+function port(p, side, shape = "card") {
+  if (shape === "parallelogram") {
+    const s = Math.min(Math.round(p.w * 0.14), 34);
+    if (side === "left") return [p.x + s / 2, p.y + p.h / 2];
+    if (side === "right") return [p.x + p.w - s / 2, p.y + p.h / 2];
+    if (side === "top") return [p.x + (p.w + s) / 2, p.y];
+    return [p.x + (p.w - s) / 2, p.y + p.h];
+  }
+  if (shape === "document" && side === "bottom") {
+    const wave = Math.min(p.h * 0.14, 22);
+    return [p.x + p.w / 2, p.y + p.h - wave];
+  }
+  if (shape === "cloud") {
+    if (side === "top") return [p.x + p.w * 0.5, p.y + p.h * 0.04];
+    if (side === "bottom") return [p.x + p.w * 0.5, p.y + p.h * 0.96];
+    if (side === "left") return [p.x + p.w * 0.03, p.y + p.h * 0.58];
+    return [p.x + p.w * 0.97, p.y + p.h * 0.58];
+  }
   return [
     p.x + (side === "left" ? 0 : side === "right" ? p.w : p.w / 2),
     p.y + (side === "top" ? 0 : side === "bottom" ? p.h : p.h / 2),
   ];
 }
-function points(e, places) {
-  const a = port(places.get(e.start), e.outPort),
-    b = port(places.get(e.end), e.inPort);
-  if (e.via.length) return [a, ...e.via, b];
+function portNormal(side) {
+  return side === "left"
+    ? [-1, 0]
+    : side === "right"
+      ? [1, 0]
+      : side === "top"
+        ? [0, -1]
+        : [0, 1];
+}
+function cubicPoint(p0, p1, p2, p3, u) {
+  const m = 1 - u;
+  return [
+    m * m * m * p0[0] +
+      3 * m * m * u * p1[0] +
+      3 * m * u * u * p2[0] +
+      u * u * u * p3[0],
+    m * m * m * p0[1] +
+      3 * m * m * u * p1[1] +
+      3 * m * u * u * p2[1] +
+      u * u * u * p3[1],
+  ];
+}
+function points(e, places, components) {
+  const pa = places.get(e.start),
+    pb = places.get(e.end);
+  const sa = components?.get(pa.component)?.shape || "card",
+    sb = components?.get(pb.component)?.shape || "card";
+  const a = port(pa, e.outPort, sa),
+    b = port(pb, e.inPort, sb);
+  const routing = e.routing || "orthogonal";
+  if (routing === "straight" || e.via.length) return [a, ...e.via, b];
   const horizontal = (side) => ["left", "right"].includes(side);
   if (horizontal(e.outPort) !== horizontal(e.inPort))
     return [a, horizontal(e.outPort) ? [b[0], a[1]] : [a[0], b[1]], b];
-  const axis = horizontal(e.outPort) ? 0 : 1,
-    mid = (a[axis] + b[axis]) / 2;
+  const axis = horizontal(e.outPort) ? 0 : 1;
+  if (a[1 - axis] === b[1 - axis]) return [a, b];
+  const mid = (a[axis] + b[axis]) / 2;
   return [
     a,
     a.map((v, i) => (i === axis ? mid : v)),
     b.map((v, i) => (i === axis ? mid : v)),
     b,
   ];
+}
+function edgePath(e, places, components) {
+  const pa = places.get(e.start),
+    pb = places.get(e.end);
+  const sa = components?.get(pa.component)?.shape || "card",
+    sb = components?.get(pb.component)?.shape || "card";
+  const a = port(pa, e.outPort, sa),
+    b = port(pb, e.inPort, sb);
+  const routing = e.routing || "orthogonal";
+  if (routing !== "curved") {
+    const pts = points(e, places, components);
+    return {
+      d: "M" + pts.map(([u, v]) => u + " " + v).join("L"),
+      pts,
+      mid: null,
+    };
+  }
+  if (!e.via.length) {
+    const n1 = portNormal(e.outPort),
+      n2 = portNormal(e.inPort);
+    const bend = Math.max(
+      40,
+      Math.min(220, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.45),
+    );
+    const c1 = [a[0] + n1[0] * bend, a[1] + n1[1] * bend],
+      c2 = [b[0] + n2[0] * bend, b[1] + n2[1] * bend];
+    const pts = [];
+    for (let i = 0; i <= 16; i++) pts.push(cubicPoint(a, c1, c2, b, i / 16));
+    return {
+      d: `M${a[0]} ${a[1]}C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${b[0]} ${b[1]}`,
+      pts,
+      mid: cubicPoint(a, c1, c2, b, 0.5),
+    };
+  }
+  const raw = [a, ...e.via, b];
+  let d = `M${raw[0][0]} ${raw[0][1]}`;
+  const pts = [raw[0]];
+  for (let i = 0; i < raw.length - 1; i++) {
+    const p0 = raw[Math.max(0, i - 1)],
+      p1 = raw[i],
+      p2 = raw[i + 1],
+      p3 = raw[Math.min(raw.length - 1, i + 2)];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6],
+      c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${p2[0]} ${p2[1]}`;
+    for (let j = 1; j <= 8; j++) pts.push(cubicPoint(p1, c1, c2, p2, j / 8));
+  }
+  return { d, pts, mid: pts[Math.floor(pts.length / 2)] };
+}
+function shapeBox(p, shape) {
+  const { x, y, w, h } = p;
+  if (shape === "cylinder") {
+    const ry = Math.min(Math.round(h * 0.12), 24);
+    return {
+      x: x + 18,
+      y: y + ry * 2 + 2,
+      w: Math.max(40, w - 36),
+      h: Math.max(30, h - ry * 3 - 4),
+      align: "left",
+    };
+  }
+  if (shape === "queue") {
+    const rx = Math.min(Math.round(w * 0.1), 24);
+    return {
+      x: x + rx + 12,
+      y: y + 4,
+      w: Math.max(40, w - rx * 3 - 18),
+      h: Math.max(30, h - 8),
+      align: "left",
+    };
+  }
+  if (shape === "diamond")
+    return {
+      x: x + w * 0.2,
+      y: y + h * 0.15,
+      w: Math.max(40, w * 0.6),
+      h: Math.max(30, h * 0.7),
+      align: "center",
+    };
+  if (shape === "circle")
+    return {
+      x: x + w * 0.14,
+      y: y + h * 0.12,
+      w: Math.max(40, w * 0.72),
+      h: Math.max(30, h * 0.76),
+      align: "center",
+    };
+  if (shape === "pill") {
+    const pad = Math.max(22, Math.min(w, h) * 0.26);
+    return {
+      x: x + pad,
+      y: y + 4,
+      w: Math.max(40, w - pad * 2),
+      h: Math.max(30, h - 8),
+      align: "center",
+    };
+  }
+  if (shape === "hexagon") {
+    const cut = Math.min(Math.round(w * 0.14), 36);
+    return {
+      x: x + cut + 10,
+      y: y + 4,
+      w: Math.max(40, w - (cut + 10) * 2),
+      h: Math.max(30, h - 8),
+      align: "left",
+    };
+  }
+  if (shape === "parallelogram") {
+    const s = Math.min(Math.round(w * 0.14), 34);
+    return {
+      x: x + s + 10,
+      y: y + 4,
+      w: Math.max(40, w - (s + 10) * 2),
+      h: Math.max(30, h - 8),
+      align: "left",
+    };
+  }
+  if (shape === "cloud")
+    return {
+      x: x + w * 0.14,
+      y: y + h * 0.18,
+      w: Math.max(40, w * 0.72),
+      h: Math.max(30, h * 0.72),
+      align: "center",
+    };
+  if (shape === "document") {
+    const wave = Math.min(h * 0.14, 22);
+    return {
+      x: x + 18,
+      y: y + 4,
+      w: Math.max(40, w - 36),
+      h: Math.max(30, h - wave * 1.6 - 6),
+      align: "left",
+    };
+  }
+  if (shape === "rectangle")
+    return {
+      x: x + 18,
+      y: y + 6,
+      w: Math.max(40, w - 36),
+      h: Math.max(30, h - 10),
+      align: "left",
+    };
+  return { x: x + 20, y, w: Math.max(40, w - 40), h, align: "left" };
+}
+function drawShape(g, shape, p, fill, stroke, accentBar, capFill) {
+  const { x, y, w, h } = p;
+  if (shape === "rectangle") {
+    rect(g, p, fill, stroke, 2);
+    element(g, "rect", {
+      x: x + 1,
+      y: y + 1,
+      width: Math.max(2, w - 2),
+      height: 5,
+      fill: accentBar,
+      rx: 1,
+    });
+    return;
+  }
+  if (shape === "rounded") {
+    rect(g, p, fill, stroke, Math.min(24, w / 4, h / 4));
+    return;
+  }
+  if (shape === "pill") {
+    rect(g, p, fill, stroke, Math.min(w, h) / 2);
+    return;
+  }
+  if (shape === "circle") {
+    element(g, "ellipse", {
+      cx: x + w / 2,
+      cy: y + h / 2,
+      rx: w / 2,
+      ry: h / 2,
+      fill,
+      stroke,
+      "stroke-width": 2,
+    });
+    return;
+  }
+  if (shape === "diamond") {
+    element(g, "polygon", {
+      points: `${x + w / 2},${y} ${x + w},${y + h / 2} ${x + w / 2},${y + h} ${x},${y + h / 2}`,
+      fill,
+      stroke,
+      "stroke-width": 2,
+      "stroke-linejoin": "round",
+    });
+    return;
+  }
+  if (shape === "hexagon") {
+    const c = Math.min(Math.round(w * 0.14), 36);
+    element(g, "polygon", {
+      points: `${x + c},${y} ${x + w - c},${y} ${x + w},${y + h / 2} ${x + w - c},${y + h} ${x + c},${y + h} ${x},${y + h / 2}`,
+      fill,
+      stroke,
+      "stroke-width": 2,
+      "stroke-linejoin": "round",
+    });
+    return;
+  }
+  if (shape === "parallelogram") {
+    const s = Math.min(Math.round(w * 0.14), 34);
+    element(g, "polygon", {
+      points: `${x + s},${y} ${x + w},${y} ${x + w - s},${y + h} ${x},${y + h}`,
+      fill,
+      stroke,
+      "stroke-width": 2,
+      "stroke-linejoin": "round",
+    });
+    return;
+  }
+  if (shape === "cylinder") {
+    const rx = w / 2,
+      ry = Math.min(Math.round(h * 0.12), 24);
+    element(g, "path", {
+      d: `M${x} ${y + ry}L${x} ${y + h - ry}A${rx} ${ry} 0 0 0 ${x + w} ${y + h - ry}L${x + w} ${y + ry}Z`,
+      fill,
+      stroke,
+      "stroke-width": 2,
+    });
+    element(g, "ellipse", {
+      cx: x + rx,
+      cy: y + ry,
+      rx,
+      ry,
+      fill: capFill,
+      stroke,
+      "stroke-width": 2,
+    });
+    return;
+  }
+  if (shape === "queue") {
+    const rx = Math.min(Math.round(w * 0.1), 24),
+      ry = h / 2;
+    element(g, "path", {
+      d: `M${x + rx} ${y}L${x + w - rx} ${y}A${rx} ${ry} 0 0 1 ${x + w - rx} ${y + h}L${x + rx} ${y + h}A${rx} ${ry} 0 0 1 ${x + rx} ${y}Z`,
+      fill,
+      stroke,
+      "stroke-width": 2,
+    });
+    element(g, "ellipse", {
+      cx: x + w - rx,
+      cy: y + ry,
+      rx,
+      ry,
+      fill: capFill,
+      stroke,
+      "stroke-width": 2,
+    });
+    return;
+  }
+  if (shape === "document") {
+    const wave = Math.min(h * 0.14, 22),
+      r = 6;
+    element(g, "path", {
+      d: `M${x + r} ${y}L${x + w - r} ${y}Q${x + w} ${y} ${x + w} ${y + r}L${x + w} ${y + h - wave}Q${x + w * 0.75} ${y + h - wave * 2} ${x + w / 2} ${y + h - wave}Q${x + w * 0.25} ${y + h} ${x} ${y + h - wave}L${x} ${y + r}Q${x} ${y} ${x + r} ${y}Z`,
+      fill,
+      stroke,
+      "stroke-width": 2,
+    });
+    return;
+  }
+  if (shape === "cloud") {
+    const sx = (v) => x + (v / 100) * w,
+      sy = (v) => y + (v / 100) * h;
+    element(g, "path", {
+      d: `M${sx(22)} ${sy(96)}L${sx(78)} ${sy(96)}C${sx(92)} ${sy(96)} ${sx(100)} ${sy(84)} ${sx(100)} ${sy(66)}C${sx(100)} ${sy(48)} ${sx(92)} ${sy(36)} ${sx(78)} ${sy(35)}C${sx(78)} ${sy(16)} ${sx(66)} ${sy(4)} ${sx(50)} ${sy(4)}C${sx(34)} ${sy(4)} ${sx(22)} ${sy(16)} ${sx(22)} ${sy(35)}C${sx(8)} ${sy(36)} ${sx(0)} ${sy(48)} ${sx(0)} ${sy(66)}C${sx(0)} ${sy(84)} ${sx(8)} ${sy(96)} ${sx(22)} ${sy(96)}Z`,
+      fill,
+      stroke,
+      "stroke-width": 2,
+      "stroke-linejoin": "round",
+    });
+    return;
+  }
+  // Default: Worklog card
+  rect(g, p, fill, stroke, 7);
+  const barH = Math.max(8, h - 32),
+    barY = y + Math.round((h - barH) / 2);
+  element(g, "path", {
+    d: "M" + (x + 1) + " " + barY + "v" + barH,
+    stroke: accentBar,
+    "stroke-width": 4,
+  });
 }
 function rect(parent, p, fill, stroke = "none", rx = 12) {
   return element(parent, "rect", {
@@ -158,7 +1717,17 @@ function lines(s, width, size, bold = false, serif = false) {
   }
   return out;
 }
-function text(g, x, y, s, size, color, bold = false, serif = false) {
+function text(
+  g,
+  x,
+  y,
+  s,
+  size,
+  color,
+  bold = false,
+  serif = false,
+  anchor = "",
+) {
   return element(
     g,
     "text",
@@ -169,6 +1738,7 @@ function text(g, x, y, s, size, color, bold = false, serif = false) {
       fill: color,
       "font-weight": bold ? 600 : 400,
       ...(serif ? { "font-family": display } : {}),
+      ...(anchor ? { "text-anchor": anchor } : {}),
     },
     s,
   );
@@ -183,7 +1753,8 @@ function picture(doc, options = {}) {
     simple = false,
     edit = false,
   } = options;
-  const t = themes[scheme()],
+  const mode = scheme(),
+    t = themes[mode],
     { ink, muted, bg } = t,
     accent = t.teal,
     stroke = strokes(t),
@@ -200,16 +1771,26 @@ function picture(doc, options = {}) {
     height: box.h,
   });
   const defs = element(svg, "defs");
-  for (const [kind, color] of Object.entries(stroke)) {
+  const markerCache = new Map();
+  function arrowMarker(color, side) {
+    const key = side + ":" + color;
+    if (markerCache.has(key)) return markerCache.get(key);
+    const id = "arr-" + side + "-" + markerCache.size;
+    markerCache.set(key, id);
     const marker = element(defs, "marker", {
-      id: "arr-" + kind,
-      markerWidth: 8,
-      markerHeight: 8,
-      refX: 7,
-      refY: 4,
+      id,
+      markerUnits: "userSpaceOnUse",
+      markerWidth: 16,
+      markerHeight: 12,
+      refX: side === "end" ? 14 : 2,
+      refY: 6,
       orient: "auto",
     });
-    element(marker, "path", { d: "M0 0L8 4L0 8Z", fill: color });
+    element(marker, "path", {
+      d: side === "end" ? "M0 1L14 6L0 11L3 6Z" : "M16 1L2 6L16 11L13 6Z",
+      fill: color,
+    });
+    return id;
   }
   rect(svg, { x: -200000, y: -200000, w: 400000, h: 400000 }, bg, "none", 0);
   const components = new Map(doc.components.map((c) => [c.id, c])),
@@ -224,25 +1805,74 @@ function picture(doc, options = {}) {
     if (!options.box || intersects(area, box))
       issues.push({ kind, id, other, x: area.x, y: area.y });
   };
-  function block(g, p, s, top, size, color, bold, limit, serif = false) {
+  function block(
+    g,
+    p,
+    s,
+    top,
+    size,
+    color,
+    bold,
+    limit,
+    serif = false,
+    region = null,
+  ) {
     let y = top;
     if (!s) return y;
-    for (const line of lines(s, p.w - 40, size, bold, serif)) {
+    const rx = region ? region.x : p.x + 20,
+      rw = region ? region.w : p.w - 40,
+      ry = region ? region.y : p.y,
+      align = region?.align || "left";
+    const tx = align === "center" ? rx + rw / 2 : rx;
+    const anchor = align === "center" ? "middle" : "";
+    for (const line of lines(s, Math.max(24, rw), size, bold, serif)) {
       y += size + 5;
       if (y > limit) {
         report("clipped text", p.id, line.slice(0, 50), p);
         break;
       }
-      text(g, p.x + 20, p.y + y, line, size, color, bold, serif);
+      text(g, tx, ry + y, line, size, color, bold, serif, anchor);
     }
     return y;
   }
   for (const p of doc.sections) {
     if (hidden.has(p.id)) continue;
     const g = group("sections", p);
-    rect(g, p, t.paper2, t.line, 14);
+    const col = resolveColor(p.color, mode, t);
+    rect(g, p, col ? col.fill : t.paper2, col ? col.stroke : t.line, 14);
+    const hasIcon = p.icon && iconMap.has(p.icon);
+    const iconCol =
+      col ||
+      (hasIcon
+        ? resolveColor(
+            categoryAccent[iconMap.get(p.icon).category] || "teal",
+            mode,
+            t,
+          )
+        : null);
+    let titleRegion = null;
+    if (hasIcon && iconCol) {
+      drawIconBadge(g, p.icon, p.x + 18, p.y + 14, 30, iconCol);
+      titleRegion = {
+        x: p.x + 56,
+        y: p.y,
+        w: Math.max(40, p.w - 76),
+        align: "left",
+      };
+    }
     // A section is headed as a Worklog page is: in the display face, at regular weight.
-    block(g, p, p.title, 14, 26, ink, false, p.h - 8, true);
+    block(
+      g,
+      p,
+      p.title,
+      14,
+      26,
+      col ? col.ink : ink,
+      false,
+      p.h - 8,
+      true,
+      titleRegion,
+    );
     if (!simple) block(g, p, p.description, 54, 15, muted, false, p.h - 8);
   }
   const visible = (p) =>
@@ -259,31 +1889,85 @@ function picture(doc, options = {}) {
     const active = trace && (trace === a.component || trace === b.component);
     if (e.kind === "trace" && !active && !edit) continue;
     const g = group("edges", e),
-      pts = points(e, places);
-    const color = active ? accent : stroke[e.kind];
+      geom = edgePath(e, places, components),
+      pts = geom.pts;
+    const edgeCol = resolveColor(e.color, mode, t);
+    const color = active ? accent : edgeCol ? edgeCol.stroke : stroke[e.kind];
+    const lblColor = active
+      ? accent
+      : edgeCol
+        ? edgeCol.ink
+        : labelInk[e.kind];
     if (trace && !active) g.setAttribute("opacity", ".18");
-    const path = pts.map((pair) => pair.join(",")).join(" ");
-    element(g, "polyline", {
-      points: path,
+    const ls =
+      e.lineStyle ||
+      (e.kind === "queue"
+        ? "dotted"
+        : ["source-only", "database", "trace"].includes(e.kind)
+          ? "dashed"
+          : "solid");
+    const dir = e.direction || "forward";
+    const mStart =
+      dir === "backward" || dir === "both"
+        ? "url(#" + arrowMarker(color, "start") + ")"
+        : "";
+    const mEnd =
+      dir === "forward" || dir === "both"
+        ? "url(#" + arrowMarker(color, "end") + ")"
+        : "";
+    element(g, "path", {
+      d: geom.d,
       fill: "none",
       stroke: "transparent",
       "stroke-width": 16,
     });
-    element(g, "polyline", {
-      points: path,
-      fill: "none",
-      stroke: color,
-      "stroke-width": active ? 4 : 2.5,
-      "marker-end": "url(#arr-" + e.kind + ")",
-      "stroke-dasharray":
-        e.kind === "queue"
+    if (ls === "double") {
+      element(g, "path", {
+        d: geom.d,
+        fill: "none",
+        stroke: color,
+        "stroke-width": active ? 7.5 : 6,
+      });
+      element(g, "path", {
+        d: geom.d,
+        fill: "none",
+        stroke: bg,
+        "stroke-width": active ? 2.5 : 2,
+      });
+      if (mStart || mEnd)
+        element(g, "path", {
+          d: geom.d,
+          fill: "none",
+          stroke: "transparent",
+          "stroke-width": 2,
+          ...(mStart ? { "marker-start": mStart } : {}),
+          ...(mEnd ? { "marker-end": mEnd } : {}),
+        });
+    } else {
+      const dash =
+        ls === "dotted"
           ? "3 6"
-          : ["source-only", "database", "trace"].includes(e.kind)
+          : ls === "dashed"
             ? "10 6"
-            : "none",
-    });
+            : ls === "dash-dot"
+              ? "12 5 3 5"
+              : "none";
+      const sw = ls === "thick" ? (active ? 6 : 4.5) : active ? 4 : 2.5;
+      element(g, "path", {
+        d: geom.d,
+        fill: "none",
+        stroke: color,
+        "stroke-width": sw,
+        "stroke-dasharray": dash,
+        ...(ls === "dotted" || ls === "dash-dot"
+          ? { "stroke-linecap": "round" }
+          : {}),
+        ...(mStart ? { "marker-start": mStart } : {}),
+        ...(mEnd ? { "marker-end": mEnd } : {}),
+      });
+    }
     let longest = 0,
-      mid;
+      mid = geom.mid;
     for (let i = 1; i < pts.length; i++) {
       const [x, y] = pts[i - 1],
         [u, v] = pts[i];
@@ -295,7 +1979,7 @@ function picture(doc, options = {}) {
       };
       if (r.w + r.h > longest) {
         longest = r.w + r.h;
-        mid = [(x + u) / 2, (y + v) / 2];
+        if (!geom.mid) mid = [(x + u) / 2, (y + v) / 2];
       }
       if (e.kind !== "trace")
         for (const p of doc.placements) {
@@ -326,14 +2010,7 @@ function picture(doc, options = {}) {
         if (intersects(p, r)) report("label overlap", e.id, p.id, r);
       labels.push(r);
       rect(g, r, bg);
-      text(
-        g,
-        r.x + 8,
-        r.y + 18,
-        e.label,
-        14,
-        active ? accent : labelInk[e.kind],
-      );
+      text(g, r.x + 8, r.y + 18, e.label, 14, lblColor);
     }
   }
   const cards = [...doc.placements, ...doc.annotations];
@@ -354,9 +2031,12 @@ function picture(doc, options = {}) {
     )
       report("outside section", p.id, p.section, p);
     const state = c?.status || "";
-    // The card's edge takes its state's colour, and the state's line of text the readable one.
-    const [color, tone] =
-      state === "Proposed"
+    const shape = c?.shape || "card";
+    const customCol = resolveColor(c ? c.color : p.color, mode, t);
+    // The card's edge takes its chosen colour or its state's colour, and text takes the readable one.
+    const [color, tone] = customCol
+      ? [customCol.stroke, customCol.ink]
+      : state === "Proposed"
         ? [t.doing, t.amber]
         : state === "Built only"
           ? [t.active, t.activeInk]
@@ -379,19 +2059,73 @@ function picture(doc, options = {}) {
           ? t.waiting
           : direction === "down"
             ? t.done
-            : t.line;
-    rect(g, p, c ? t.paper : t.wash, border, 7);
+            : direction === "both"
+              ? t.active
+              : direction === "peer"
+                ? accent
+                : customCol
+                  ? customCol.stroke
+                  : c && shape !== "card"
+                    ? color
+                    : t.line;
     if (c) {
-      element(g, "path", {
-        d: "M" + (p.x + 1) + " " + (p.y + 16) + "v" + (p.h - 32),
-        stroke: color,
-        "stroke-width": 4,
-      });
+      const fill = customCol ? customCol.fill : t.paper;
+      const capFill = customCol
+        ? customCol.badge
+        : mixHex(t.paper, color, mode === "dark" ? 0.2 : 0.1);
+      drawShape(g, shape, p, fill, border, color, capFill);
+      const inner = shapeBox(p, shape);
+      const hasIcon = !!(c.icon && iconMap.has(c.icon));
+      const iconCol =
+        customCol ||
+        (hasIcon
+          ? resolveColor(
+              categoryAccent[iconMap.get(c.icon).category] || "teal",
+              mode,
+              t,
+            )
+          : null);
       const meta = [c.repo || c.kind, c.trigger, c.cron, state]
         .filter(Boolean)
         .join("   /   ");
-      let y = block(g, p, c.title, 10, simple ? 32 : 19, ink, true, p.h - 12);
-      if (simple && p.h - y > 52) {
+      let y = 10;
+      let titleRegion = inner;
+      if (hasIcon && iconCol) {
+        const badgeSize = simple ? 34 : 30;
+        if (inner.align === "center" || inner.w < 130) {
+          drawIconBadge(
+            g,
+            c.icon,
+            inner.x + (inner.w - badgeSize) / 2,
+            inner.y + 4,
+            badgeSize,
+            iconCol,
+          );
+          y = badgeSize + 6;
+        } else {
+          drawIconBadge(g, c.icon, inner.x, inner.y + 10, badgeSize, iconCol);
+          titleRegion = {
+            ...inner,
+            x: inner.x + badgeSize + 10,
+            w: Math.max(40, inner.w - badgeSize - 10),
+          };
+        }
+      }
+      y = block(
+        g,
+        p,
+        c.title,
+        y,
+        simple ? 32 : 19,
+        ink,
+        true,
+        inner.h - 12,
+        false,
+        titleRegion,
+      );
+      if (hasIcon && inner.align !== "center" && inner.w >= 130)
+        y = Math.max(y, (simple ? 34 : 30) + 12);
+      if (simple && inner.h - y > 52) {
         y = block(
           g,
           p,
@@ -402,30 +2136,60 @@ function picture(doc, options = {}) {
           23,
           tone,
           true,
-          p.h - 10,
+          inner.h - 10,
+          false,
+          inner,
         );
-        if (!options.tiny && p.h - y > 44) {
-          const rows = lines(c.description, p.w - 40, 21);
-          const count = Math.floor((p.h - y - 14) / 26);
+        if (!options.tiny && inner.h - y > 44) {
+          const rows = lines(c.description, inner.w, 21);
+          const count = Math.floor((inner.h - y - 14) / 26);
+          const tx =
+            inner.align === "center" ? inner.x + inner.w / 2 : inner.x;
+          const anchor = inner.align === "center" ? "middle" : "";
           rows
             .slice(0, count)
             .forEach((line, i) =>
               text(
                 g,
-                p.x + 20,
-                p.y + y + 30 + i * 26,
+                tx,
+                inner.y + y + 30 + i * 26,
                 i === count - 1 && rows.length > count
                   ? line.slice(0, -2) + "…"
                   : line,
                 21,
                 muted,
+                false,
+                false,
+                anchor,
               ),
             );
         }
       }
       if (!simple) {
-        y = block(g, p, meta, y + 3, 13, tone, true, p.h - 10);
-        y = block(g, p, c.description, y + 6, 15, muted, false, p.h - 10);
+        y = block(
+          g,
+          p,
+          meta,
+          y + 3,
+          13,
+          tone,
+          true,
+          inner.h - 10,
+          false,
+          inner,
+        );
+        y = block(
+          g,
+          p,
+          c.description,
+          y + 6,
+          15,
+          muted,
+          false,
+          inner.h - 10,
+          false,
+          inner,
+        );
         y = block(
           g,
           p,
@@ -434,7 +2198,9 @@ function picture(doc, options = {}) {
           14,
           ink,
           false,
-          p.h - 10,
+          inner.h - 10,
+          false,
+          inner,
         );
         block(
           g,
@@ -444,26 +2210,57 @@ function picture(doc, options = {}) {
           13,
           c.event.includes("Retry") ? t.danger : muted,
           false,
-          p.h - 10,
+          inner.h - 10,
+          false,
+          inner,
         );
       }
     } else {
+      rect(
+        g,
+        p,
+        customCol ? customCol.fill : t.wash,
+        customCol ? customCol.stroke : t.line,
+        7,
+      );
+      const hasIcon = !!(p.icon && iconMap.has(p.icon));
+      const iconCol =
+        customCol ||
+        (hasIcon
+          ? resolveColor(
+              categoryAccent[iconMap.get(p.icon).category] || "teal",
+              mode,
+              t,
+            )
+          : null);
+      let noteRegion = null;
+      if (hasIcon && iconCol) {
+        drawIconBadge(g, p.icon, p.x + 16, p.y + 10, 24, iconCol);
+        noteRegion = {
+          x: p.x + 48,
+          y: p.y,
+          w: Math.max(40, p.w - 64),
+          align: "left",
+        };
+      }
       const y = block(
         g,
         p,
         p.title,
         8,
         simple ? 23 : 18,
-        t.teal,
+        customCol ? customCol.ink : t.teal,
         true,
         p.h - 10,
+        false,
+        noteRegion,
       );
       if (!simple || !options.tiny)
         block(
           g,
           p,
           p.description,
-          y + 3,
+          Math.max(y + 3, hasIcon ? 38 : 0),
           simple ? 17 : 15,
           muted,
           false,
@@ -577,6 +2374,9 @@ export function thumbnail(host, doc) {
 const words = {
   title: "Title",
   kind: "Kind",
+  shape: "Shape",
+  color: "Color",
+  icon: "Icon",
   description: "Description",
   section: "Section",
   x: "X",
@@ -594,6 +2394,9 @@ const words = {
   url: "Source link",
   manifest: "Manifest link",
   label: "Label",
+  lineStyle: "Line style",
+  routing: "Line path",
+  direction: "Direction",
   start: "Starts at",
   end: "Ends at",
   outPort: "Leaves from",
@@ -622,7 +2425,7 @@ export function mount(host, initial, config = {}) {
         "}",
       ".bar{display:flex;gap:6px;align-items:center;padding:8px 10px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--paper)}",
       ".main{display:flex;flex:1;min-height:0;position:relative}",
-      "aside{width:280px;padding:14px;overflow:auto;flex-shrink:0;background:var(--paper);border-right:1px solid var(--line);scrollbar-color:var(--edge) var(--paper)}",
+      "aside{width:296px;padding:14px;overflow:auto;flex-shrink:0;background:var(--paper);border-right:1px solid var(--line);scrollbar-color:var(--edge) var(--paper)}",
       "button,input,textarea,select{font:inherit;color:var(--ink);border-radius:5px;max-width:100%}",
       "button{padding:4px 11px;min-height:30px;background:var(--paper);border:1px solid var(--line);cursor:pointer}",
       "input,textarea,select{padding:5px 9px;background:var(--paper);border:1px solid var(--edge)}",
@@ -631,7 +2434,7 @@ export function mount(host, initial, config = {}) {
       "button.primary{background:var(--teal);border-color:var(--teal);color:var(--bg)}",
       "button:disabled{opacity:.45;cursor:not-allowed}",
       ":focus-visible{outline:2px solid var(--teal);outline-offset:1px}",
-      "aside button,aside select,aside input:not([type=checkbox]),textarea{width:100%;margin:3px 0;text-align:left}",
+      "aside button,aside select,aside input:not([type=checkbox]):not([type=color]),textarea{width:100%;margin:3px 0;text-align:left}",
       "input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;margin:0 6px;vertical-align:middle}",
       "textarea{min-height:74px;resize:vertical}",
       "label,small,summary{display:block;margin:8px 0 3px;color:var(--muted);font-size:12px}",
@@ -640,6 +2443,30 @@ export function mount(host, initial, config = {}) {
         display +
         ";letter-spacing:-.03em;margin:4px 0 10px;overflow-wrap:anywhere}",
       "p{margin:0 0 10px;overflow-wrap:anywhere}",
+      ".trace-head{display:flex;align-items:center;gap:10px;margin:4px 0 10px}",
+      ".trace-head h3{margin:0;flex:1;min-width:0}",
+      ".trace-icon{width:32px;height:32px;border-radius:7px;display:grid;place-items:center;flex-shrink:0;border:1px solid var(--line)}",
+      ".swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:4px 0 6px}",
+      "aside .swatches button{width:100%;min-height:26px;height:26px;padding:0;margin:0;border-radius:5px;display:grid;place-items:center;border:2px solid transparent;position:relative}",
+      "aside .swatches button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--paper) inset}",
+      "aside .swatches button.swatch-default{background:linear-gradient(135deg,var(--paper) 45%,var(--edge) 46%,var(--edge) 54%,var(--paper) 55%);border:1px solid var(--edge)}",
+      "aside .swatches button.swatch-default[aria-pressed=true]{border:2px solid var(--ink)}",
+      ".color-custom{display:flex;align-items:center;gap:6px;margin:2px 0 6px}",
+      ".color-custom input[type=color]{width:34px;height:28px;padding:2px;cursor:pointer;flex-shrink:0;border:1px solid var(--edge);background:var(--paper)}",
+      ".color-custom span{flex:1;min-width:0;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      "aside .color-custom button{width:auto;margin:0;padding:2px 8px;min-height:26px;font-size:12px}",
+      ".icon-row{display:flex;align-items:center;gap:6px;margin:4px 0}",
+      ".icon-preview{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);display:grid;place-items:center;flex-shrink:0;background:var(--bg)}",
+      ".icon-name{flex:1;min-width:0;font-size:12px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+      "aside .icon-row button{width:auto;margin:0;padding:3px 8px;min-height:28px;font-size:12px;flex-shrink:0}",
+      ".icon-drawer{border:1px solid var(--line);border-radius:6px;padding:8px;margin:4px 0 8px;background:var(--bg)}",
+      ".icon-cats{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 6px}",
+      "aside .icon-cats button{width:auto;margin:0;padding:2px 7px;min-height:24px;font-size:11px;text-align:center}",
+      "aside .icon-cats button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:var(--bg)}",
+      ".icon-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-height:220px;overflow:auto;padding-right:2px}",
+      "aside .icon-grid button{width:100%;margin:0;padding:6px 3px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;font-size:10px;line-height:1.15}",
+      "aside .icon-grid button[aria-pressed=true]{border-color:var(--teal);background:var(--wash)}",
+      ".icon-grid button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}",
       ".link{display:flex;align-items:center;gap:8px}",
       ".link a{flex:1;min-width:0;margin:4px 0}",
       "aside .link button{width:auto;flex-shrink:0}",
@@ -651,7 +2478,7 @@ export function mount(host, initial, config = {}) {
       ".mini{position:absolute;right:14px;bottom:14px;width:144px;height:92px;background:var(--paper);border:1px solid var(--edge);border-radius:5px;cursor:crosshair}",
       ".note{padding:5px 12px;color:var(--muted);font-size:12px;background:var(--paper);border-top:1px solid var(--line)}",
       ".note.error{color:var(--danger)}",
-      "@media(max-width:700px){aside{position:absolute;inset:0 auto 0 0;z-index:2;width:min(88%,290px)}.mini{width:90px;height:60px}.bar{padding:5px;gap:4px}.bar button{padding:4px 6px}}",
+      "@media(max-width:700px){aside{position:absolute;inset:0 auto 0 0;z-index:2;width:min(88%,300px)}.mini{width:90px;height:60px}.bar{padding:5px;gap:4px}.bar button{padding:4px 6px}}",
     ].join(""),
   );
   const wrap = html(root, "div", null, { className: "wrap" }),
@@ -683,7 +2510,11 @@ export function mount(host, initial, config = {}) {
     connect = "",
     multi = new Set(),
     dirty = !!config.draft,
-    saving = false;
+    saving = false,
+    iconOpen = false,
+    iconCat = "all",
+    iconSearch = "",
+    iconTarget = "";
   const undo = [],
     redo = [];
   const note = (msg, error = false) => {
@@ -698,11 +2529,15 @@ export function mount(host, initial, config = {}) {
   const snap = (n) => Math.round(n / 10) * 10;
   const key = () => crypto.randomUUID();
   function match(c) {
+    const iconInfo = c.icon ? iconMap.get(c.icon) : null;
+    const extra = iconInfo ? " " + iconInfo.label + " " + iconInfo.tags : "";
     return Object.entries(filter).every(
       ([k, v]) =>
         !v ||
         (k === "q"
-          ? Object.values(c).join(" ").toLowerCase().includes(v.toLowerCase())
+          ? (Object.values(c).join(" ") + extra)
+              .toLowerCase()
+              .includes(v.toLowerCase())
           : c[k] === v),
     );
   }
@@ -723,11 +2558,29 @@ export function mount(host, initial, config = {}) {
   }
   function links() {
     const result = new Map();
+    const mark = (id, dir) => {
+      if (!id || id === trace) return;
+      const prev = result.get(id);
+      if (!prev) result.set(id, dir);
+      else if (prev !== dir) result.set(id, "both");
+    };
     for (const e of doc.edges) {
       const a = find("placements", e.start)?.component,
         b = find("placements", e.end)?.component;
-      if (a === trace) result.set(b, "down");
-      if (b === trace) result.set(a, "up");
+      const dir = e.direction || "forward";
+      if (dir === "forward") {
+        if (a === trace) mark(b, "down");
+        if (b === trace) mark(a, "up");
+      } else if (dir === "backward") {
+        if (a === trace) mark(b, "up");
+        if (b === trace) mark(a, "down");
+      } else if (dir === "both") {
+        if (a === trace) mark(b, "both");
+        if (b === trace) mark(a, "both");
+      } else {
+        if (a === trace) mark(b, "peer");
+        if (b === trace) mark(a, "peer");
+      }
     }
     return result;
   }
@@ -923,6 +2776,9 @@ export function mount(host, initial, config = {}) {
           id,
           title: "New service",
           kind: "Service",
+          shape: "card",
+          color: "",
+          icon: "",
           description: "",
           source: "",
           output: "",
@@ -953,6 +2809,8 @@ export function mount(host, initial, config = {}) {
           ...p,
           title: type === "sections" ? "New section" : "Note",
           description: "",
+          color: "",
+          icon: "",
           ...(type === "sections" ? { w: 940, h: 540 } : {}),
         });
       sel = [type, id];
@@ -1050,11 +2908,23 @@ export function mount(host, initial, config = {}) {
           change(() => (obj.refs = [...obj.refs, ref]));
       });
   }
-  function field(obj, k, values) {
+  function field(obj, k, values, direct = false) {
     if (k === "refs") return linked(obj);
     const label = html(side, "label", words[k]);
     const v = obj[k];
     if (values) {
+      if (direct) {
+        const list = html(label, "select", null, {
+          title: words[k],
+          ariaLabel: words[k],
+        });
+        for (const [value, text] of values)
+          html(list, "option", text, { value });
+        list.value =
+          v && values.some(([val]) => val === v) ? v : values[0][0];
+        list.onchange = () => change(() => (obj[k] = list.value));
+        return;
+      }
       select(
         label,
         "Choose " + words[k].toLowerCase(),
@@ -1110,6 +2980,138 @@ export function mount(host, initial, config = {}) {
       toolbar();
     };
   }
+  function colorField(obj) {
+    const mode = scheme(),
+      cur = obj.color || "";
+    html(side, "small", words.color);
+    const grid = html(side, "div", null, {
+      className: "swatches",
+      role: "group",
+      ariaLabel: "Color palette",
+    });
+    const defBtn = button(
+      grid,
+      "",
+      () => change(() => (obj.color = "")),
+      "swatch-default",
+    );
+    defBtn.title = "Default";
+    defBtn.ariaLabel = "Color: Default";
+    defBtn.setAttribute("aria-pressed", String(!cur));
+    for (const [id, name] of colorList) {
+      const b = button(grid, "", () => change(() => (obj.color = id)));
+      b.style.background = palette[mode][id].stroke;
+      b.title = name;
+      b.ariaLabel = "Color: " + name;
+      b.setAttribute("aria-pressed", String(cur === id));
+    }
+    const row = html(side, "div", null, { className: "color-custom" });
+    const resolved = resolveColor(cur, mode, t);
+    const picker = html(row, "input", null, {
+      type: "color",
+      ariaLabel: "Custom color",
+      title: "Custom color",
+      value: /^#[0-9a-fA-F]{6}$/.test(cur)
+        ? cur.toLowerCase()
+        : resolved
+          ? resolved.stroke
+          : t.teal,
+    });
+    picker.onchange = () =>
+      change(() => (obj.color = picker.value.toLowerCase()));
+    const namedLabel = colorList.find(([id]) => id === cur)?.[1];
+    html(row, "span", namedLabel || cur || "Default");
+    const clear = button(row, "Reset", () => change(() => (obj.color = "")));
+    clear.disabled = !cur;
+  }
+  function iconField(obj, targetId) {
+    if (iconTarget !== targetId) {
+      iconTarget = targetId;
+      iconOpen = false;
+      iconSearch = "";
+      iconCat = "all";
+    }
+    const mode = scheme(),
+      cur = obj.icon || "",
+      def = cur ? iconMap.get(cur) : null;
+    html(side, "small", words.icon);
+    const row = html(side, "div", null, { className: "icon-row" });
+    const preview = html(row, "div", null, { className: "icon-preview" });
+    if (def) {
+      const col =
+        resolveColor(obj.color, mode, t) ||
+        resolveColor(categoryAccent[def.category] || "teal", mode, t);
+      preview.style.background = col.badge;
+      preview.style.borderColor = col.stroke;
+      drawIconSvg(preview, def.id, { width: 20, height: 20 }, col.ink);
+    }
+    html(row, "span", def ? def.label : "No icon", { className: "icon-name" });
+    const toggle = button(row, iconOpen ? "Hide icons" : "Choose icon", () => {
+      iconOpen = !iconOpen;
+      panel();
+    });
+    toggle.setAttribute("aria-expanded", String(iconOpen));
+    if (cur)
+      button(row, "Clear", () => change(() => (obj.icon = ""))).ariaLabel =
+        "Clear icon";
+    if (!iconOpen) return;
+    const drawer = html(side, "div", null, { className: "icon-drawer" });
+    const search = html(drawer, "input", null, {
+      type: "search",
+      ariaLabel: "Filter icons",
+      placeholder: "Filter AI, Azure, GCP icons…",
+      value: iconSearch,
+    });
+    const cats = html(drawer, "div", null, { className: "icon-cats" });
+    const grid = html(drawer, "div", null, { className: "icon-grid" });
+    const catDefs = [
+      ["all", "All"],
+      ["ai", "AI"],
+      ["azure", "Azure"],
+      ["gcp", "GCP"],
+      ["dev", "Core"],
+    ];
+    const catButtons = [];
+    function renderIcons() {
+      grid.replaceChildren();
+      const q = iconSearch.trim().toLowerCase();
+      const matches = iconDefs.filter(([id, label, category, tags]) => {
+        if (iconCat !== "all" && category !== iconCat) return false;
+        if (!q) return true;
+        return (id + " " + label + " " + category + " " + tags)
+          .toLowerCase()
+          .includes(q);
+      });
+      if (!matches.length) {
+        html(grid, "small", "No matching icons.");
+        return;
+      }
+      for (const [id, label, category] of matches) {
+        const tile = button(grid, "", () => change(() => (obj.icon = id)));
+        tile.title = label + " (" + id + ")";
+        tile.ariaLabel = "Icon: " + label;
+        tile.setAttribute("aria-pressed", String(cur === id));
+        const col = resolveColor(categoryAccent[category] || "teal", mode, t);
+        drawIconSvg(tile, id, { width: 20, height: 20 }, col.ink);
+        html(tile, "span", label);
+      }
+    }
+    for (const [cid, cname] of catDefs) {
+      const b = button(cats, cname, () => {
+        iconCat = cid;
+        for (const [id, btn] of catButtons)
+          btn.setAttribute("aria-pressed", String(id === iconCat));
+        renderIcons();
+      });
+      b.setAttribute("aria-pressed", String(cid === iconCat));
+      catButtons.push([cid, b]);
+    }
+    search.oninput = () => {
+      iconSearch = search.value;
+      renderIcons();
+    };
+    renderIcons();
+  }
   function properties() {
     const p = selected();
     if (!p) {
@@ -1162,6 +3164,9 @@ export function mount(host, initial, config = {}) {
         }),
       );
       field(c, "title");
+      field(c, "shape", shapeList, true);
+      colorField(c);
+      iconField(c, "component:" + c.id);
       field(c, "kind");
       field(c, "description");
       field(
@@ -1187,6 +3192,17 @@ export function mount(host, initial, config = {}) {
     } else if (type === "edges") {
       field(p, "label");
       field(p, "kind", options(kinds));
+      field(p, "lineStyle", lineStyleList, true);
+      field(p, "routing", routingList, true);
+      field(p, "direction", directionList, true);
+      colorField(p);
+      button(side, "Swap ends", () =>
+        change(() => {
+          [p.start, p.end] = [p.end, p.start];
+          [p.outPort, p.inPort] = [p.inPort, p.outPort];
+          p.via = [...p.via].reverse();
+        }),
+      );
       for (const k of ["start", "end"])
         field(
           p,
@@ -1199,8 +3215,15 @@ export function mount(host, initial, config = {}) {
       button(side, "Add waypoint", () =>
         change(() => p.via.push([snap(x), snap(y)])),
       );
-    } else
-      for (const k of ["title", "description", "x", "y", "w", "h"]) field(p, k);
+    } else {
+      field(p, "title");
+      field(p, "description");
+      if (type === "sections" || type === "annotations") {
+        colorField(p);
+        iconField(p, type + ":" + p.id);
+      }
+      for (const k of ["x", "y", "w", "h"]) field(p, k);
+    }
     if (type === "views") {
       html(side, "small", "Visible layers");
       for (const [id, name] of layerOptions()) {
@@ -1244,7 +3267,19 @@ export function mount(host, initial, config = {}) {
     if (trace) {
       const c = find("components", trace);
       button(side, "← All components", reset);
-      html(side, "h3", c.title);
+      const def = c.icon ? iconMap.get(c.icon) : null;
+      if (def) {
+        const mode = scheme();
+        const col =
+          resolveColor(c.color, mode, t) ||
+          resolveColor(categoryAccent[def.category] || "teal", mode, t);
+        const head = html(side, "div", null, { className: "trace-head" });
+        const badge = html(head, "div", null, { className: "trace-icon" });
+        badge.style.background = col.badge;
+        badge.style.borderColor = col.stroke;
+        drawIconSvg(badge, def.id, { width: 20, height: 20 }, col.ink);
+        html(head, "h3", c.title);
+      } else html(side, "h3", c.title);
       for (const line of [
         c.description,
         [c.repo, c.status, c.trigger, c.cron].filter(Boolean).join(" · "),
@@ -1261,14 +3296,21 @@ export function mount(host, initial, config = {}) {
             rel: "noopener noreferrer",
           });
       refs(c);
+      const rel = links();
       for (const [dir, label] of [
         ["up", "Upstream"],
         ["down", "Downstream"],
       ]) {
         html(side, "small", label);
-        for (const [id, d] of links())
-          if (dir === d)
+        for (const [id, d] of rel)
+          if (dir === d || d === "both")
             button(side, find("components", id).title, () => focus(id));
+      }
+      const peers = [...rel].filter(([, d]) => d === "peer");
+      if (peers.length) {
+        html(side, "small", "Connected");
+        for (const [id] of peers)
+          button(side, find("components", id).title, () => focus(id));
       }
       return;
     }
@@ -1456,6 +3498,10 @@ export function mount(host, initial, config = {}) {
           end: p.id,
           label: "",
           kind: "flow",
+          color: "",
+          lineStyle: "",
+          routing: "",
+          direction: "forward",
           outPort: "right",
           inPort: "left",
           via: [],
@@ -1556,6 +3602,11 @@ export function mount(host, initial, config = {}) {
   const restyle = () => {
     skin();
     draw(true);
+    if (
+      !root.activeElement ||
+      !["INPUT", "TEXTAREA"].includes(root.activeElement.tagName)
+    )
+      panel();
   };
   const system = matchMedia("(prefers-color-scheme: dark)");
   system.addEventListener("change", restyle);

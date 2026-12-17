@@ -3,7 +3,7 @@
 import json
 import sqlite3
 from collections.abc import Callable
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from fastapi import FastAPI, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -16,10 +16,162 @@ Key = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$")]
 Coord = Annotated[int, Field(ge=-100000, le=100000)]
 Size = Annotated[int, Field(ge=40, le=50000)]
 Port = Literal["left", "right", "top", "bottom"]
+Shape = Literal[
+    "card",
+    "rectangle",
+    "rounded",
+    "pill",
+    "cylinder",
+    "diamond",
+    "hexagon",
+    "parallelogram",
+    "cloud",
+    "document",
+    "circle",
+    "queue",
+]
+NAMED_COLORS: tuple[str, ...] = (
+    "slate",
+    "teal",
+    "blue",
+    "azure",
+    "gcp",
+    "cyan",
+    "green",
+    "emerald",
+    "amber",
+    "orange",
+    "red",
+    "rose",
+    "purple",
+    "indigo",
+)
+Color = Annotated[
+    str,
+    Field(
+        pattern=(
+            r"^(|slate|teal|blue|azure|gcp|cyan|green|emerald|amber|orange|red|rose|purple|indigo"
+            r"|#[0-9a-fA-F]{6})$"
+        )
+    ),
+]
+LineStyle = Literal["", "solid", "dashed", "dotted", "dash-dot", "thick", "double"]
+Routing = Literal["", "orthogonal", "straight", "curved"]
+Direction = Literal["forward", "backward", "both", "none"]
+IconId = Literal[
+    "",
+    # AI & LLM development
+    "ai-llm",
+    "ai-agent",
+    "ai-multi-agent",
+    "ai-orchestrator",
+    "ai-rag",
+    "ai-vector-db",
+    "ai-embeddings",
+    "ai-prompt",
+    "ai-mcp",
+    "ai-tool",
+    "ai-memory",
+    "ai-guardrails",
+    "ai-eval",
+    "ai-training",
+    "ai-inference",
+    "ai-gpu",
+    "ai-knowledge-graph",
+    "ai-vision",
+    "ai-speech",
+    "ai-gateway",
+    # Microsoft Azure
+    "azure-cloud",
+    "azure-openai",
+    "azure-aks",
+    "azure-container-apps",
+    "azure-functions",
+    "azure-app-service",
+    "azure-vm",
+    "azure-storage",
+    "azure-sql",
+    "azure-cosmos-db",
+    "azure-service-bus",
+    "azure-event-hubs",
+    "azure-apim",
+    "azure-key-vault",
+    "azure-entra-id",
+    "azure-vnet",
+    "azure-front-door",
+    "azure-monitor",
+    "azure-ai-search",
+    "azure-devops",
+    "azure-acr",
+    "azure-data-explorer",
+    # Google Cloud (GCP)
+    "gcp-cloud",
+    "gcp-vertex-ai",
+    "gcp-gemini",
+    "gcp-gke",
+    "gcp-cloud-run",
+    "gcp-cloud-functions",
+    "gcp-compute-engine",
+    "gcp-cloud-storage",
+    "gcp-bigquery",
+    "gcp-cloud-sql",
+    "gcp-spanner",
+    "gcp-bigtable",
+    "gcp-firestore",
+    "gcp-pubsub",
+    "gcp-dataflow",
+    "gcp-dataproc",
+    "gcp-composer",
+    "gcp-vpc",
+    "gcp-cloud-armor",
+    "gcp-api-gateway",
+    "gcp-secret-manager",
+    "gcp-cloud-logging",
+    # Core development & infrastructure
+    "dev-api",
+    "dev-database",
+    "dev-cache",
+    "dev-queue",
+    "dev-container",
+    "dev-worker",
+    "dev-cron",
+    "dev-webhook",
+    "dev-repo",
+    "dev-cicd",
+    "dev-user",
+    "dev-browser",
+    "dev-mobile",
+    "dev-security",
+    "dev-network",
+    "dev-observability",
+]
+SHAPES: tuple[str, ...] = get_args(Shape)
+LINE_STYLES: tuple[str, ...] = tuple(s for s in get_args(LineStyle) if s)
+ROUTINGS: tuple[str, ...] = tuple(r for r in get_args(Routing) if r)
+DIRECTIONS: tuple[str, ...] = get_args(Direction)
+ICONS: tuple[str, ...] = tuple(i for i in get_args(IconId) if i)
 Url = Annotated[str, Field(pattern=r"^https?://[^\s]+$")]
 Ref = Annotated[
     str, Field(pattern=r"^(roadmaps|tickets|repositories)/[a-f0-9-]{36}(/[a-f0-9-]{36})?$")
 ]
+
+
+def palette() -> dict[str, object]:
+    """Visual styling options accepted on diagram components, frames, and edges."""
+    return {
+        "shapes": list(SHAPES),
+        "colors": list(NAMED_COLORS),
+        "customColorFormat": "#RRGGBB",
+        "lineStyles": list(LINE_STYLES),
+        "routings": list(ROUTINGS),
+        "directions": list(DIRECTIONS),
+        "icons": {
+            "ai": [i for i in ICONS if i.startswith("ai-")],
+            "azure": [i for i in ICONS if i.startswith("azure-")],
+            "gcp": [i for i in ICONS if i.startswith("gcp-")],
+            "dev": [i for i in ICONS if i.startswith("dev-")],
+        },
+    }
 
 
 class Model(BaseModel):
@@ -30,6 +182,9 @@ class Component(Model):
     id: Key
     title: str = Field(min_length=1)
     kind: str = "Service"
+    shape: Shape = "card"
+    color: Color = ""
+    icon: IconId = ""
     description: str = ""
     source: str = ""
     output: str = ""
@@ -55,9 +210,13 @@ class Box(Model):
 class Frame(Box):
     title: str
     description: str = ""
+    color: Color = ""
+    icon: IconId = ""
 
 
-class View(Frame):
+class View(Box):
+    title: str
+    description: str = ""
     hidden: list[str] = []
 
 
@@ -72,6 +231,10 @@ class Edge(Model):
     end: Key
     label: str = ""
     kind: Literal["flow", "queue", "database", "proposed", "source-only", "trace"] = "flow"
+    color: Color = ""
+    lineStyle: LineStyle = ""
+    routing: Routing = ""
+    direction: Direction = "forward"
     outPort: Port = "right"
     inPort: Port = "left"
     via: list[list[Coord]] = Field(default_factory=list, max_length=100)
