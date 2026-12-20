@@ -266,6 +266,7 @@ ROUTES: dict[str, dict[str, str | Only]] = {
     "/diagrams/{identity}": {"GET": READ, "PATCH": DIAGRAM},
     "/diagrams/{identity}/history": {"GET": READ},
     "/diagrams/{identity}/restore": {"POST": DIAGRAM},
+    "/diagrams/{identity}/evidence/preview": {"POST": HUMAN},
     "/diagrams/{identity}/{verb}": {"POST": HUMAN},
     "/reminders": {"GET": READ, "POST": REMIND},
     "/reminders/{identity}": {"GET": READ, "PATCH": REMIND},

@@ -173,6 +173,7 @@
   "POST /api/v1/dependencies/{identity}/archive": "reaches handler",
   "POST /api/v1/dependencies/{identity}/confirm": "reaches handler",
   "POST /api/v1/diagrams": "reaches handler",
+  "POST /api/v1/diagrams/{identity}/evidence/preview": "refused",
   "POST /api/v1/diagrams/{identity}/restore": "reaches handler",
   "POST /api/v1/diagrams/{identity}/{verb}": "refused",
   "POST /api/v1/discussions": "reaches handler",

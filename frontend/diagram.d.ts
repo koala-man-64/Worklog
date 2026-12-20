@@ -11,7 +11,8 @@ export function mount(
     refLabel?: (ref: string) => string;
     /** Asks for a record to link, given those linked already; answers its path, or null for none. */
     pickRef?: (linked: string[]) => Promise<string | null>;
-    save?: (document: unknown) => Promise<number>;
+    refresh?: (document: unknown) => Promise<unknown>;
+    save?: (document: unknown, summary?: string) => Promise<number>;
   },
 ): () => void;
 export function thumbnail(host: HTMLElement, doc: unknown): void;

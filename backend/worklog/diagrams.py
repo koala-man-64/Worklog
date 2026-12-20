@@ -579,7 +579,12 @@ class Placement(Box):
     section: Key | None = None
 
 
+def absent(value: object) -> bool:
+    return not value
+
+
 class Edge(Model):
+    evidence: str = Field(default="", exclude_if=absent)
     id: Key
     start: Key
     end: Key
@@ -674,6 +679,7 @@ class Receipt(Model):
 
 
 class Record(Receipt):
+    refreshAvailable: bool = Field(default=False, exclude_if=absent)
     document: Document
     # What each Worklog path in the document names, so a page shows a link by its record's title.
     refTitles: dict[str, str] = {}
@@ -843,7 +849,33 @@ def install_diagram_routes(app: FastAPI, db: Database, mutate: Callable) -> None
 
     @app.get("/api/v1/diagrams/{identity}")
     def diagram(identity: str) -> Record:
-        return db.snapshot(lambda c: read(c, fetch(c, identity)))
+        from .diagram_refresh import profile_path
+
+        result = db.snapshot(lambda c: read(c, fetch(c, identity)))
+        result.refreshAvailable = not result.archived and profile_path(db.path, identity).is_file()
+        return result
+
+    @app.post("/api/v1/diagrams/{identity}/evidence/preview")
+    def preview_evidence(identity: str, body: Write) -> Document:
+        from .diagram_refresh import preview, profile_path
+
+        current = diagram(identity)
+        if not current.refreshAvailable or not body.document:
+            raise AppError(422, "validation", "No local evidence profile or diagram")
+        require_revision(current.model_dump(), body.revision)
+        draft = body.document.model_dump()
+        result = Document.model_validate(preview(body.document.model_dump(), profile_path(db.path, identity)))
+        if draft != current.document.model_dump():
+            # Keep the draft intact if reconciliation would overwrite a manual edit.
+            for group in GROUPS:
+                original = {item.id: item.model_dump() for item in getattr(current.document, group)}
+                refreshed = {item.id: item.model_dump() for item in getattr(result, group)}
+                local = {item["id"]:item for item in draft[group]}
+                for key in original.keys() | local.keys():
+                    a, b, c = original.get(key,{}),local.get(key,{}),refreshed.get(key,{})
+                    if any(a.get(k)!=b.get(k) and b.get(k)!=c.get(k) for k in a.keys()|b.keys()|c.keys()):
+                        raise AppError(409,"conflict","Refresh overlaps a draft edit. Review your draft before refreshing.")
+        return result
 
     @app.get("/api/v1/diagrams/{identity}/history")
     def versions(identity: str) -> list[Version]:

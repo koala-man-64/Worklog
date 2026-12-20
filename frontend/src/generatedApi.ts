@@ -3079,6 +3079,23 @@ export interface paths {
         patch: operations["edit_diagram_api_v1_diagrams__identity__patch"];
         trace?: never;
     };
+    "/api/v1/diagrams/{identity}/evidence/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Evidence */
+        post: operations["preview_evidence_api_v1_diagrams__identity__evidence_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/diagrams/{identity}/history": {
         parameters: {
             query?: never;
@@ -7324,6 +7341,11 @@ export interface components {
         };
         /** Edge */
         Edge: {
+            /**
+             * Evidence
+             * @default
+             */
+            evidence: string;
             /** Id */
             id: string;
             /** Start */
@@ -10498,6 +10520,11 @@ export interface components {
             archived: boolean;
             /** Updatedat */
             updatedAt: string;
+            /**
+             * Refreshavailable
+             * @default false
+             */
+            refreshAvailable: boolean;
             document: components["schemas"]["Document"];
             /**
              * Reftitles
@@ -21253,6 +21280,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Receipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_evidence_api_v1_diagrams__identity__evidence_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identity: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Write"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
                 };
             };
             /** @description Validation Error */

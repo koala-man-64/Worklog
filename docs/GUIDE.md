@@ -571,6 +571,30 @@ Open **Directory → Diagrams** to see every diagram as a card with a preview, a
 - Select a card to see its details and immediate connections. Blue outlines mark upstream components and green outlines mark downstream ones. Some connections appear only when you select a related card.
 - Drag the background to pan, scroll to zoom and choose **Fit** to see the whole map. **Reset** clears filters and brings the map back into view.
 
+**Navigate and refresh an architecture map**
+
+A saved view with the ID `overview` opens first. Give a component the same ID as another view to make its card open that view. Choose any breadcrumb to return. Select a connection or its entry in a card’s details to see the evidence. A successful HTTP dependency in the last 48 hours is green. A configured destination is blue. Gray marks a source relationship or logical workflow, purple a proposal and amber a check that needs attention. A job result describes only that job.
+
+**Refresh architecture** appears on editable diagrams with a local evidence profile. It checks out no files and makes no changes in Azure. A clean refresh saves one revision. With unsaved edits it updates the draft for review. A conflicting edit leaves the draft intact. Check the `deployment` view for missing sources, ambiguous names and unrecognized images. Unavailable evidence stays stale. A missing resource alone cannot retire a component.
+
+For local setup create `diagram-sources/<diagram UUID>.json` beside the Worklog database. Keep this file private. Worklog uses the local Azure CLI sign-in for resource and log reads and the service process’s `AZURE_DEVOPS_EXT_PAT` for Azure Repos. Keep credentials out of the profile. Use your subscription and Log Analytics workspace IDs, resource group, primary region, Azure DevOps organization, project and repository names.
+
+```json
+{
+  "subscription": "subscription-id", "workspace": "workspace-id",
+  "group": "example", "region": "westus", "organization": "example",
+  "project": "Example", "repositories": ["catalog"],
+  "roles": {"catalog-api": "catalog-west"},
+  "owners": {"catalog/service": "catalog"},
+  "sections": {"catalog": "services"},
+  "managed": ["services", "deployment"],
+  "aliases": {"catalog-west": "catalog-api"},
+  "placements": {}, "retired": []
+}
+```
+
+Create a `deployment` view and section plus each named destination section. Reserve space for cards in managed sections. Map image paths to owners in `owners`, owners to section IDs in `sections`, and any individual component overrides in `placements`. Map telemetry roles to Azure app names in `roles`. Use `aliases` for confirmed resource renames, prefixing names outside the primary region with `other-`. List only confirmed retired component IDs in `retired`. Refresh removes their placements and connections while earlier revisions remain available. The collector checks default-branch file paths, Container Apps and jobs, and HTTP destinations from the first container’s base URL, origin and upstream settings. Source paths alone cannot establish that a call ran.
+
 **Organize and link the diagram**
 
 - In **Edit**, use **+ Section** to group cards and **+ Note** to explain a decision. Shift-click cards to use **Align / distribute**. Use **Place same component again** when one service belongs in two places. Both cards share its details.

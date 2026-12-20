@@ -250,13 +250,21 @@ function Canvas({
       focus,
       refLabel: (ref) => refLabel(ref, titles.current),
       pickRef,
+      refresh:
+        record.archived || !record.refreshAvailable
+          ? undefined
+          : (document: unknown) =>
+              request("/diagrams/" + record.id + "/evidence/preview", "POST", {
+                document,
+                revision: rev,
+              }),
       save: record.archived
         ? undefined
-        : async (document: unknown) => {
+        : async (document: unknown, summary = "Canvas edit") => {
             const saved = await request<Receipt>(
               "/diagrams/" + record.id,
               "PATCH",
-              { document, revision: rev, summary: "Canvas edit" },
+              { document, revision: rev, summary },
             );
             sessionStore.remove(draftKey);
             rev = saved.revision;
