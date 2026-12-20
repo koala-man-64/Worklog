@@ -1499,7 +1499,19 @@ function picture(doc, options = {}) {
     );
     if (!simple) block(g, p, p.description, 54, 15, muted, false, p.h - 8);
   }
+  const parked = new Set(
+    doc.views.some((v) => v.id === "overview")
+      ? doc.placements
+          .filter(
+            (p) =>
+              p.section === "deployment" &&
+              components.get(p.component).workload,
+          )
+          .map((p) => p.component)
+      : [],
+  );
   const visible = (p) =>
+    (edit || !parked.has(p.component) || p.section === "deployment") &&
     !hidden.has(p.section) &&
     !(
       hidden.has(":proposed") &&
@@ -1511,17 +1523,24 @@ function picture(doc, options = {}) {
     if (!a || !b || !visible(a) || !visible(b) || hidden.has(":" + e.kind))
       continue;
     const active = trace && (trace === a.component || trace === b.component);
-    if (e.kind === "trace" && !active && !edit) continue;
+    if (
+      e.kind === "trace" &&
+      !active &&
+      !edit &&
+      !(selected?.[0] === "edges" && selected[1] === e.id)
+    )
+      continue;
     const g = group("edges", e),
       geom = edgePath(e, places, components),
       pts = geom.pts;
     const edgeCol = resolveColor(e.color, mode, t);
-    const color = active ? accent : edgeCol ? edgeCol.stroke : stroke[e.kind];
-    const lblColor = active
-      ? accent
-      : edgeCol
-        ? edgeCol.ink
-        : labelInk[e.kind];
+    const color =
+      active && !e.evidence
+        ? accent
+        : edgeCol
+          ? edgeCol.stroke
+          : stroke[e.kind];
+    const lblColor = active ? accent : edgeCol ? edgeCol.ink : labelInk[e.kind];
     if (trace && !active) g.setAttribute("opacity", ".18");
     const ls =
       e.lineStyle ||
@@ -2101,6 +2120,7 @@ export function mount(host, initial, config = {}) {
   const wrap = html(root, "div", null, { className: "wrap" }),
     bar = html(wrap, "div", null, { className: "bar" }),
     tools = html(wrap, "div", null, { className: "bar" }),
+    crumbs = html(wrap, "nav", null, { className: "bar" }),
     main = html(wrap, "div", null, { className: "main" }),
     side = html(main, "aside"),
     stage = html(main, "div", null, { className: "stage", tabIndex: 0 }),
@@ -2159,6 +2179,24 @@ export function mount(host, initial, config = {}) {
     );
   }
   let activeView = null;
+  const trail = [];
+  const home = () => find("views", "overview");
+  function navigation() {
+    crumbs.replaceChildren();
+    crumbs.style.display = !edit && trail.length ? "flex" : "none";
+    for (const id of trail) {
+      const view = find("views", id);
+      if (!view) continue;
+      if (crumbs.childElementCount) html(crumbs, "span", "›");
+      button(crumbs, view.title, () => openView(view));
+    }
+    if (!edit && trail.length && doc.edges.some((e) => e.evidence))
+      html(
+        crumbs,
+        "small",
+        "Green · observed    /    Blue · configured    /    Gray · source    /    Amber · check    /    Purple · proposed",
+      );
+  }
   function fit(b = all(), cap = 2) {
     activeView = doc.views.includes(b) ? b : null;
     zoom = Math.max(
@@ -2369,8 +2407,8 @@ export function mount(host, initial, config = {}) {
     dirty = true;
     reset();
   }
-  function focus(id) {
-    const p = doc.placements.find((p) => p.component === id);
+  function focus(id, clicked) {
+    const p = clicked || doc.placements.find((p) => p.component === id);
     if (!p) return;
     hidden.delete(p.section);
     hidden.delete(":proposed");
@@ -2871,6 +2909,16 @@ export function mount(host, initial, config = {}) {
       });
   }
   function openView(v) {
+    if (home()) {
+      const index = trail.indexOf(v.id);
+      if (index >= 0) trail.splice(index);
+      else if (!trail.length && v !== home()) trail.push(home().id);
+      trail.push(v.id);
+    }
+    trace = "";
+    sel = null;
+    filter = {};
+    navigation();
     hidden = new Set(v.hidden);
     if (stage.clientWidth < 600) side.hidden = true;
     fit(v);
@@ -2882,12 +2930,35 @@ export function mount(host, initial, config = {}) {
       ...kinds.filter((k) => k !== "trace").map((k) => [":" + k, k]),
     ];
   }
+  function returnToView() {
+    const v = find("views", trail.at(-1));
+    if (v) openView(v);
+    else reset();
+  }
   function panel() {
     side.replaceChildren();
+    navigation();
     if (edit) return properties();
+    if (sel?.[0] === "edges" && selected()?.evidence) {
+      const edge = selected();
+      const title = (id) => component(find("placements", id)).title;
+      button(side, "Back to view", returnToView);
+      html(side, "h3", title(edge.start) + " → " + title(edge.end));
+      html(side, "p", edge.label || edge.kind);
+      for (const part of edge.evidence.split(/(https:\/\/[^\s]+)/)) {
+        if (part.startsWith("https://"))
+          html(side, "a", "Inspect source ↗", {
+            href: part,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          });
+        else if (part.trim()) html(side, "p", part);
+      }
+      return;
+    }
     if (trace) {
       const c = find("components", trace);
-      button(side, "← All components", reset);
+      button(side, "← All components", returnToView);
       const def = c.icon ? iconMap.get(c.icon) : null;
       if (def) {
         const mode = scheme();
@@ -2917,6 +2988,24 @@ export function mount(host, initial, config = {}) {
             rel: "noopener noreferrer",
           });
       refs(c);
+      for (const e of doc.edges) {
+        if (!e.evidence) continue;
+        const ids = [e.start, e.end].map(
+          (id) => find("placements", id).component,
+        );
+        if (!ids.includes(trace)) continue;
+        button(
+          side,
+          e.evidence.split(" · ")[0] +
+            " · " +
+            ids.map((id) => find("components", id).title).join(" → "),
+          () => {
+            sel = ["edges", e.id];
+            trace = "";
+            refresh();
+          },
+        );
+      }
       const rel = links();
       for (const [dir, label] of [
         ["up", "Upstream"],
@@ -2939,7 +3028,13 @@ export function mount(host, initial, config = {}) {
     if (config.offline) html(side, "h3", doc.title);
     if (doc.description) html(side, "p", doc.description);
     if (config.offline) refs(doc);
-    for (const v of doc.views) button(side, v.title, () => openView(v));
+    if (activeView?.description && activeView !== home())
+      html(side, "p", activeView.description);
+    for (const v of doc.views)
+      button(side, v.title, () => {
+        trail.length = 0;
+        openView(v);
+      });
     const layers = html(side, "details");
     html(layers, "summary", "Layers and sections");
     for (const [id, title] of layerOptions()) {
@@ -3024,10 +3119,11 @@ export function mount(host, initial, config = {}) {
   button(bar, "−", () => zoomBy(0.8));
   const pct = button(bar, "100%", () => zoomBy(1 / zoom));
   button(bar, "+", () => zoomBy(1.25));
-  button(bar, "Fit", () => fit());
+  button(bar, "Fit", () => fit(activeView || all()));
   button(bar, "Reset", () => {
     reset();
-    fit();
+    if (home() && !edit) openView(home());
+    else fit();
   });
   button(bar, "Full screen", () =>
     document.fullscreenElement
@@ -3073,6 +3169,61 @@ export function mount(host, initial, config = {}) {
         dirty = false;
         config.discard();
       });
+  }
+  if (config.refresh && config.save) {
+    const collect = button(bar, "Refresh architecture", async () => {
+      if (saving) return;
+      const before = JSON.stringify(doc);
+      const draft = dirty;
+      saving = true;
+      collect.disabled = true;
+      wrap.inert = true;
+      note("Checking source, deployment and runtime evidence…");
+      try {
+        const next = await config.refresh(structuredClone(doc));
+        if (JSON.stringify(doc) !== before || !wrap.isConnected)
+          throw Error(
+            "Diagram changed during refresh. Edits kept. Refresh again.",
+          );
+        if (draft) {
+          change(() => {
+            doc = next;
+          });
+          config.stash?.(doc);
+        } else {
+          const revision = await config.save(
+            next,
+            "Refresh architecture evidence",
+          );
+          if (JSON.stringify(doc) !== before) {
+            config.stash?.(doc);
+            throw Error(
+              "Evidence saved in revision " +
+                revision +
+                ". Local changes retained. Review before saving.",
+            );
+          }
+          doc = next;
+          undo.length = redo.length = 0;
+        }
+        sel = null;
+        trace = "";
+        const view = find("views", trail.at(-1)) || home();
+        if (view && !edit) openView(view);
+        refresh();
+        note(
+          draft
+            ? "Evidence refreshed in draft. Review before saving."
+            : "Refreshed. See Deployment checks for exceptions.",
+        );
+      } catch (e) {
+        note(e.message, true);
+      } finally {
+        saving = false;
+        wrap.inert = false;
+        collect.disabled = false;
+      }
+    });
   }
   if (config.source) {
     const menu = select(
@@ -3183,8 +3334,15 @@ export function mount(host, initial, config = {}) {
     const t = pointer;
     pointer = null;
     if (t.drag && t.move) checkpoint(t.old);
-    if (!t.drag && !edit && t.p?.component) focus(t.p.component);
-    else if (edit) {
+    if (!t.drag && !edit && t.p?.component) {
+      const next = find("views", t.p.component);
+      if (home() && next && next !== activeView) openView(next);
+      else focus(t.p.component, t.p);
+    } else if (!t.drag && !edit && t.p?.evidence) {
+      trace = "";
+      side.hidden = false;
+      refresh();
+    } else if (edit) {
       side.hidden = false;
       refresh();
     }
@@ -3217,7 +3375,10 @@ export function mount(host, initial, config = {}) {
     }
   };
   window.addEventListener("beforeunload", warn);
-  const observer = new ResizeObserver(() => draw(true));
+  const observer = new ResizeObserver(() => {
+    if (activeView && !edit) fit(activeView);
+    else draw(true);
+  });
   observer.observe(stage);
   // The canvas follows the theme when Settings or the system changes it.
   const restyle = () => {
@@ -3239,7 +3400,8 @@ export function mount(host, initial, config = {}) {
   side.hidden = host.clientWidth < 700;
   toolbar();
   panel();
-  fit(config.box || all());
+  if (!config.box && home()) openView(home());
+  else fit(config.box || all());
   if (config.focus) focus(config.focus);
   return () => {
     if (dirty) config.stash?.(doc);

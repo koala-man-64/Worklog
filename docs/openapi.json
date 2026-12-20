@@ -11068,6 +11068,55 @@
         }
       }
     },
+    "/api/v1/diagrams/{identity}/evidence/preview": {
+      "post": {
+        "summary": "Preview Evidence",
+        "operationId": "preview_evidence_api_v1_diagrams__identity__evidence_preview_post",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Write"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/diagrams/{identity}/history": {
       "get": {
         "summary": "Versions",
@@ -24388,6 +24437,12 @@
       },
       "Edge": {
         "properties": {
+          "evidence": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Evidence",
+            "default": ""
+          },
           "id": {
             "type": "string",
             "maxLength": 10000,
@@ -34130,6 +34185,11 @@
             "type": "string",
             "maxLength": 10000,
             "title": "Updatedat"
+          },
+          "refreshAvailable": {
+            "type": "boolean",
+            "title": "Refreshavailable",
+            "default": false
           },
           "document": {
             "$ref": "#/components/schemas/Document"
