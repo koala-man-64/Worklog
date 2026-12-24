@@ -225,7 +225,7 @@ Shared links between non-agent records and a step, work item or ticket prerequis
 
 ### Plan a larger effort as a roadmap
 
-In the sidebar, a dot marks roadmaps with steps in progress. The shaded part of each row shows the share of completed steps. Hover for exact counts. Each roadmap counts its own leaf steps and skips parked steps.
+In the sidebar, a dot marks roadmaps with steps in progress. The shaded part of each row shows the share of completed steps. Hover for exact counts. Parent rows include their own leaf steps and those of all sub-roadmaps, even when collapsed. Each step counts equally. Parked steps are excluded.
 
 1. Open **Roadmaps**, type into "Roadmap title" and press "Create roadmap".
 2. Press "Edit structure". The editor takes the page under the header, one row a step. "Title and overview" holds the roadmap's "Title" and "Overview (Markdown)". "Add step" adds a row with its name ready to type over. For each step you can:

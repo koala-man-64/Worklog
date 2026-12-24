@@ -56,18 +56,26 @@ it("links each roadmap and marks only the selected one as current", async () => 
   expect(untitled).toHaveAttribute("aria-current", "page");
 });
 
-it("distinguishes doing from completion and excludes parked steps", async () => {
+it("rolls up leaf counts and activity even through collapsed branches", async () => {
+  const user = userEvent.setup();
   mockRoadmaps([
     {
       id: A,
       title: "Platform",
-      stepCounts: { done: 1, total: 5, parked: 1, doing: 0 },
+      stepCounts: { done: 1, total: 3, parked: 1, doing: 0 },
+    },
+    { id: B, parentId: A, title: "Storage" },
+    {
+      id: "nested",
+      parentId: B,
+      title: "Indexing",
+      stepCounts: { done: 2, total: 6, parked: 1, doing: 1 },
     },
     {
-      id: B,
+      id: "sibling",
       parentId: A,
-      title: "Storage",
-      stepCounts: { done: 0, total: 2, parked: 0, doing: 1 },
+      title: "Reports",
+      stepCounts: { done: 0, total: 1, parked: 0, doing: 0 },
     },
     {
       id: "parked",
@@ -75,16 +83,25 @@ it("distinguishes doing from completion and excludes parked steps", async () => 
       stepCounts: { done: 0, total: 2, parked: 2, doing: 0 },
     },
   ]);
-  render(view(B));
+  render(view());
   const parent = await screen.findByRole("link", { name: "Platform" });
-  expect(parent).not.toHaveClass("roadmap-working");
-  expect(parent.querySelector(".roadmap-nav-progress")).toHaveStyle("width: 25%");
-  const active = screen.getByRole("link", { name: "Storage" });
-  expect(active).toHaveClass("roadmap-working");
-  expect(active).toHaveAccessibleDescription(
-    "0 of 2 steps done · 2 left · 1 in progress",
+  const storage = screen.getByRole("link", { name: "Storage" });
+  expect(screen.getByRole("link", { name: "Reports" })).not.toHaveClass(
+    "roadmap-working",
   );
   expect(screen.getByRole("link", { name: "Later" }).querySelector("span")).toBeNull();
+  const summary = "3 of 8 steps done · 5 left · 1 in progress";
+  expect(parent).toHaveAccessibleDescription(summary);
+  await user.click(screen.getByRole("button", { name: "Collapse Storage" }));
+  expect(storage).toHaveClass("roadmap-working");
+  expect(storage).toHaveAccessibleDescription(
+    "2 of 5 steps done · 3 left · 1 in progress",
+  );
+  await user.click(screen.getByRole("button", { name: "Collapse Platform" }));
+  expect(storage).not.toBeInTheDocument();
+  expect(parent).toHaveClass("roadmap-working");
+  expect(parent).toHaveAccessibleDescription(summary);
+  expect(parent.querySelector(".roadmap-nav-progress")).toHaveStyle("width: 37.5%");
 });
 
 it("nests sub-roadmaps under their parents and lifts orphans to the top", async () => {
