@@ -30,7 +30,7 @@ from pydantic import Field, StrictInt
 
 from . import record_kinds
 from . import responses as out
-from .common import AppError, event, now, setting, shows_as_written, text, today, uid
+from .common import AppError, event, now, shows_as_written, text, uid
 from .coordination import close_credential_runs
 from .db import Database
 from .discussions import (
@@ -43,10 +43,6 @@ from .discussions import (
 from .leases import transfer_continued_leases
 from .models import Command
 
-# Stop a registration loop. Credentials issued in Settings neither count nor are refused. A
-# continuation counts toward the daily limit too: each one adds a credential. Nothing caps how
-# many identities are active at once: each registration retires the inactive ones first.
-DAILY_LIMIT = 200
 INACTIVE_DAYS = 7
 MAX_INACTIVE_DAYS = 36500
 # A random token of the minimum length shows dozens; this only refuses a constant or a pattern.
@@ -131,7 +127,7 @@ def inactive_credentials(c: sqlite3.Connection, days: int, *, automatic: bool = 
     """Active self-registrations without recent activity or work to protect.
 
     Activity follows the identity across credentials, but a replacement token issued in
-    Settings is protected in its own right, just as it does not count toward the daily limit.
+    Settings is protected in its own right.
     Only a person reviewing the list may close a stale run. Automation also gives a run
     that just ended the full inactivity window.
     """
@@ -256,12 +252,6 @@ def _chat(value: object) -> str:
     return chat
 
 
-def _added_today(c: sqlite3.Connection) -> int:
-    """Credentials agents added today, by registering or continuing identities."""
-    return c.execute("SELECT count(*) FROM events WHERE local_date=? AND kind IN ('credential.register','credential.continue')",
-                     (today(setting(c, "timezone", "America/Chicago")),)).fetchone()[0]
-
-
 def register(c: sqlite3.Connection, actor: dict, p: dict) -> dict:
     if actor["kind"] != "agent":
         raise AppError(403, "agent_scope", "Agents register themselves; issue a credential for an agent in Settings")
@@ -288,8 +278,6 @@ def register(c: sqlite3.Connection, actor: dict, p: dict) -> dict:
     if label.casefold() == "you":
         raise AppError(422, "validation", "Choose another label; You names the person in discussions", {"label": "invalid"})
     _retire_inactive(c, sponsor["id"])
-    if _added_today(c) >= DAILY_LIMIT:
-        raise AppError(429, "agent_limit", f"Agents registered {DAILY_LIMIT} identities today; registering resumes tomorrow")
     identity = uid()
     c.execute("INSERT INTO credentials(id,label,token_hash,created_at,revoked) VALUES(?,?,?,?,0)", (identity, label, digest, now()))
     agent = bind_credential(c, identity, label, avatar=p["avatar"])
@@ -351,8 +339,6 @@ def continue_identity(c: sqlite3.Connection, actor: dict, p: dict, move_chats: C
         raise AppError(409, "same_chat", "Your identity works in this chat already; carry on as you are")
     if c.execute("SELECT 1 FROM credentials WHERE token_hash=?", (digest,)).fetchone():
         raise AppError(409, "token_in_use", "This token belongs to another credential; generate a new one")
-    if _added_today(c) >= DAILY_LIMIT:
-        raise AppError(429, "agent_limit", f"Agents registered or continued {DAILY_LIMIT} identities today; continuing resumes tomorrow")
     label = actor["label"]
     identity = uid()
     c.execute("INSERT INTO credentials(id,label,token_hash,created_at,revoked) VALUES(?,?,?,?,0)", (identity, label, digest, now()))

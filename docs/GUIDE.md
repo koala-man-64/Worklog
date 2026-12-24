@@ -761,7 +761,7 @@ Review loads the current values for all of a proposal's changes together and sum
 - **"Agent credentials":**
   - Create credentials, and copy the new token once.
   - "Rotate token" (or "Replace token" for a revoked credential) and "Revoke".
-  - Each new agent registration automatically retires eligible self-registered credentials after seven days of inactivity. Nothing limits how many are active at once; agents can register or continue 200 identities a day. Worklog records each revocation and keeps the agent's history. It skips the registering agent and anyone with an open run or a run that ended in the past seven days.
+  - Each new agent registration automatically retires eligible self-registered credentials after seven days of inactivity. There is no limit on active identities or daily registrations and continuations. Worklog records each revocation and keeps the agent's history. It skips the registering agent and anyone with an open run or a run that ended in the past seven days.
   - "Review inactive credentials" lets you check the list yourself, including stale runs. Press "Revoke selected inactive credentials" to close those runs and revoke the selected credentials. Worklog checks again at confirmation and reports how many self-registered credentials are still active. Both cleanup paths protect recent activity, proposals awaiting review, active descendants, checkout leases, enabled push enrollment and credentials issued in Settings.
   - "Agent identities" lists each identity your agents act as, and each credential names its own.
 - **"Archive & recovery":** "Open work archive" and "Open roadmap archive" open those lists; tick "Show archive" there to see the archived records.

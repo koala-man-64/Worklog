@@ -7,7 +7,6 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from worklog import registration
 from worklog.app import create_app
 
 ORIGIN = "http://127.0.0.1:8877"
@@ -412,14 +411,13 @@ def test_review_names_the_directory_of_the_chat_that_made_each_proposal(client, 
     assert shown == {before: "C:\\Projects\\parser", after: "C:\\Projects\\parser-2"}
 
 
-def test_continuing_counts_toward_the_daily_limit(client, agent_http, monkeypatch):
-    _, _, old = enroll(client, agent_http)
-    monkeypatch.setattr(registration, "DAILY_LIMIT", 2)
-    response, new = carry_on(agent_http, old)
-    ok(response)
-    error = refused(carry_on(agent_http, new, chat="third-chat")[0], 429, "agent_limit")
-    assert "continuing resumes tomorrow" in error["message"]
-    assert ok(agent_http.get("/api/v1/agent-registrations/self", headers=bearer(new)))["chatId"] == NEW_CHAT
+def test_registration_and_continuation_after_200_registrations(client, agent_http):
+    sponsor, identity, token = enroll(client, agent_http)
+    for _ in range(200):
+        payload = {"label": LABEL, "token": secrets.token_urlsafe(32), "chatId": str(uuid.uuid4())}
+        ok(write(agent_http, "POST", "/agent-registrations", payload, sponsor["token"]))
+    response, _ = carry_on(agent_http, token)
+    assert ok(response)["agentId"] == identity["agentId"]
 
 
 def test_an_agent_reads_its_own_registration(client, agent_http):
