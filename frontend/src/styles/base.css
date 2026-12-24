@@ -447,12 +447,34 @@ small {
   gap: 1px;
 }
 .sidebar nav .subnav a {
+  position: relative;
   display: block;
   padding: 4px 10px;
   font-size: 13px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.roadmap-nav-progress {
+  position: absolute;
+  inset: 0 auto 0 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--teal) 14%, transparent);
+  border-bottom: 2px solid var(--teal);
+}
+.sidebar nav .subnav a.roadmap-working {
+  padding-left: 18px;
+}
+.roadmap-working::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--status-doing-ink);
 }
 /* A title cut short shows in full on hover (its title) and on keyboard focus, wrapped. */
 .sidebar nav .subnav a:focus-visible {

@@ -19,6 +19,7 @@ function mockRoadmaps(
     title: string;
     parentId?: string | null;
     openQuestions?: number;
+    stepCounts?: { done: number; total: number; parked: number; doing: number };
   }[],
 ) {
   vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
@@ -53,6 +54,37 @@ it("links each roadmap and marks only the selected one as current", async () => 
   const untitled = screen.getByRole("link", { name: "Untitled" });
   expect(untitled).toHaveAttribute("href", "#roadmaps/" + B);
   expect(untitled).toHaveAttribute("aria-current", "page");
+});
+
+it("distinguishes doing from completion and excludes parked steps", async () => {
+  mockRoadmaps([
+    {
+      id: A,
+      title: "Platform",
+      stepCounts: { done: 1, total: 5, parked: 1, doing: 0 },
+    },
+    {
+      id: B,
+      parentId: A,
+      title: "Storage",
+      stepCounts: { done: 0, total: 2, parked: 0, doing: 1 },
+    },
+    {
+      id: "parked",
+      title: "Later",
+      stepCounts: { done: 0, total: 2, parked: 2, doing: 0 },
+    },
+  ]);
+  render(view(B));
+  const parent = await screen.findByRole("link", { name: "Platform" });
+  expect(parent).not.toHaveClass("roadmap-working");
+  expect(parent.querySelector(".roadmap-nav-progress")).toHaveStyle("width: 25%");
+  const active = screen.getByRole("link", { name: "Storage" });
+  expect(active).toHaveClass("roadmap-working");
+  expect(active).toHaveAccessibleDescription(
+    "0 of 2 steps done · 2 left · 1 in progress",
+  );
+  expect(screen.getByRole("link", { name: "Later" }).querySelector("span")).toBeNull();
 });
 
 it("nests sub-roadmaps under their parents and lifts orphans to the top", async () => {
