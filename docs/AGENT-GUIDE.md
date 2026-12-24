@@ -25,13 +25,13 @@ worklog [--port N] [--data-dir DIR] agent [--as NAME] [--url URL] GROUP COMMAND 
 $env:WORKLOG_AGENT_TOKEN = [Environment]::GetEnvironmentVariable('WORKLOG_AGENT_TOKEN', 'User'); worklog agent register --chat CHAT_ID --label 'Parser fix (Claude)'
 ```
 
-2. **Register once per chat (or continue an ended chat).** Pass your provider session/thread ID (`CHAT_ID`) and a descriptive `--label`, from your working directory. Use `--name NAME` if `CHAT_ID` is not a valid 1-64 char slug. Always pass `--as NAME` on every later command. To carry on an ended chat's identity, roles, leases, and tracked steps, run `register --chat NEW_CHAT_ID --continue EARLIER_NAME` instead of registering fresh.
+2. **Register once per chat.** From your working directory pass the thread ID (`CHAT_ID`) and `--label`. Add `--name NAME` if the ID is not a 1-64 character slug. Reuse `--as NAME` for later batches. To inherit an ended chat's identity and work, use `register --chat NEW_CHAT_ID --continue EARLIER_NAME`.
 3. **Acquire a checkout slot lease before editing code.** For any Worklog-coordinated repository, run `leases acquire --repo REPO_ID --branch BRANCH --wait` before editing files. Edit strictly inside the returned `worktreePath` (never modify a read-only base checkout). A granted lease's `repositoryReference` holds the repository's Guardrails and Gotchas: follow them, and read the whole article with `repositories show REPO_ID`. Hold at most one active repository lease at a time (`409 agent_lease_limit`), renew before TTL expiry, and release cleanly after pushing or stopping.
 4. **Write routine bookkeeping directly; propose only structural changes.** Step progress/parking, step text/repo updates, notes, open questions, blockers (report/resolve/reopen), PR/commit links, web links, work-item updates, tickets, discussions, runs, and participations apply directly with `--as NAME` and write an audit trail. Use proposals on Review only for structural or scope changes (new/revised roadmaps, creating/splitting/moving steps, decisions, risks, deliverables, to-do lists, people, resources, file attachments, repository edits, shared dependencies).
 5. **Keep reads bounded.** `roadmap outline ID` and `roadmap show ID` return active steps only by default (`done`, `parked`, `retired`, and step descriptions/outcomes omitted). Read full text for the specific step you work on with `step show STEP_ID`, or pass `--include-done`, `--include-parked`, `--include-text` only when you truly need them.
 6. **Use idempotent request IDs and current revisions.** Pass a unique `--request-id` (8-200 printable ASCII chars, no spaces) on every write that accepts one; replay the exact same `--request-id` and payload after a 5xx or timeout. Always send the `revision` from your latest read; on `409 conflict`, reload and decide afresh.
 7. **Check overlaps and search tickets first.** Before investigating a bug, search `tickets list --status all --q 'WORDS'`. Before editing a repo, run `overlaps --checkout PATH` and announce your branch/scope in the repo's `discussionId`.
-8. **Respect refusals and leave nothing open.** Never work around `401 authentication` (revoked), `403 agent_scope`, or `429 agent_limit`. Never run `start`, `stop`, `backup`, `restore`, `export`, or `serve` unless asked (`worklog check` is read-only and safe). When finished, release your lease, release participation, end your run, and `retire` (skip `retire` only if another chat will `--continue` your identity).
+8. **Respect refusals and leave nothing open.** Never work around `401 authentication` (revoked), `403 agent_scope`, or `429 agent_limit`. Never run `start`, `stop`, `backup`, `restore`, `export`, or `serve` unless asked (`worklog check` is read-only and safe). Release leases and participation and end each run. Retire only when the chat is done and no successor will use `--continue`.
 
 ## 2. Authority at a glance
 
@@ -44,12 +44,14 @@ $env:WORKLOG_AGENT_TOKEN = [Environment]::GetEnvironmentVariable('WORKLOG_AGENT_
 
 ## 3. Standard workflow
 
-### Step 1: Register and start a run
+### Step 1: Register once and start a run for each batch
+
+Skip registration on later batches. Give each run a unique BATCH_ID. Reuse its run key and request ID only to retry the same operation.
 
 ```powershell
 worklog agent guide
 worklog agent register --chat CHAT_ID --label 'Parser fix (Claude)'
-worklog agent --as NAME runs start --client-run-key CHAT_ID --display-name 'Parser fix' --provider claude --request-id run-start-CHAT_ID
+worklog agent --as NAME runs start --client-run-key BATCH_ID --display-name 'Parser fix' --provider claude --request-id run-start-BATCH_ID
 ```
 
 Continuing an ended chat's identity instead:
@@ -79,16 +81,16 @@ worklog agent --as NAME overlaps --checkout C:/Projects/repo --step STEP_ID
 Wait for an active slot lease before modifying repository files. Edit strictly inside the returned `worktreePath`:
 
 ```powershell
-worklog agent --as NAME leases acquire --repo REPOSITORY_ID --branch claude/parser-fix --provider claude --wait --timeout 600 --request-id lease-acquire-CHAT_ID-1
-worklog agent --as NAME participation start --run RUN_ID --checkout C:/Worktrees/slot1 --step STEP_ID --description 'Fixing parser edge case' --request-id participation-CHAT_ID
-worklog agent --as NAME discussions reply REPOSITORY_DISCUSSION_ID --text 'Working on claude/parser-fix in src/parser/ for STEP_ID.' --request-id announce-CHAT_ID
+worklog agent --as NAME leases acquire --repo REPOSITORY_ID --branch claude/parser-fix --provider claude --wait --timeout 600 --request-id lease-acquire-BATCH_ID-1
+worklog agent --as NAME participation start --run RUN_ID --checkout C:/Worktrees/slot1 --step STEP_ID --description 'Fixing parser edge case' --request-id participation-BATCH_ID
+worklog agent --as NAME discussions reply REPOSITORY_DISCUSSION_ID --text 'Working on claude/parser-fix in src/parser/ for STEP_ID.' --request-id announce-BATCH_ID
 ```
 
 Report PRs/commits produced on your participation so `owners` finds you, renew long-running leases before expiry, and check `inbox` at checkpoints:
 
 ```powershell
-worklog agent --as NAME participation output PARTICIPATION_ID --pr https://github.com/team/repo/pull/51 --commit 43b69ae9 --request-id output-CHAT_ID-1
-worklog agent --as NAME leases renew LEASE_ID --revision 2 --ttl 30m --request-id lease-renew-CHAT_ID-1
+worklog agent --as NAME participation output PARTICIPATION_ID --pr https://github.com/team/repo/pull/51 --commit 43b69ae9 --request-id output-BATCH_ID-1
+worklog agent --as NAME leases renew LEASE_ID --revision 2 --ttl 30m --request-id lease-renew-BATCH_ID-1
 worklog agent --as NAME inbox
 ```
 
@@ -97,19 +99,19 @@ worklog agent --as NAME inbox
 Update step progress, park/unpark subtrees, add notes, ask questions, report/resolve blockers, attach PRs/links, and update work items directly:
 
 ```powershell
-worklog agent --as NAME step progress STEP_ID --status doing --revision 1 --request-id prog-CHAT_ID-1
-worklog agent --as NAME step progress PARENT_STEP_ID --status parked --revision 1 --cascade --request-id park-CHAT_ID-1
-worklog agent --as NAME step update STEP_ID --revision 2 --outcome 'Parser handles truncated EOF cleanly' --request-id step-upd-CHAT_ID-1
-worklog agent --as NAME note add --owner-type step --owner-id STEP_ID --title 'Verification' --kind reference --text 'All 42 parser tests green.' --request-id note-CHAT_ID-1
-worklog agent --as NAME note update NOTE_ID --revision 1 --pinned --request-id note-pin-CHAT_ID-1
-worklog agent --as NAME question ask --roadmap ROADMAP_ID --title 'Keep legacy fallback flag?' --details 'Only used by v1 fixtures.' --request-id question-CHAT_ID-1
-worklog agent --as NAME blocker report --step STEP_ID --title 'CI runner offline' --request-id blocker-CHAT_ID-1
-worklog agent --as NAME blocker resolve BLOCKER_ID --revision 1 --note 'Runner restored.' --request-id blocker-res-CHAT_ID-1
-worklog agent --as NAME blocker reopen BLOCKER_ID --revision 2 --note 'Flaked again.' --request-id blocker-reop-CHAT_ID-1
-worklog agent --as NAME github add --owner-type item --owner-id ITEM_ID --kind pr --url https://github.com/team/repo/pull/51 --request-id gh-CHAT_ID-1
-worklog agent --as NAME link add --owner-type item --owner-id ITEM_ID --url https://example.com/runbook --title 'Runbook' --request-id link-CHAT_ID-1
+worklog agent --as NAME step progress STEP_ID --status doing --revision 1 --request-id prog-BATCH_ID-1
+worklog agent --as NAME step progress PARENT_STEP_ID --status parked --revision 1 --cascade --request-id park-BATCH_ID-1
+worklog agent --as NAME step update STEP_ID --revision 2 --outcome 'Parser handles truncated EOF cleanly' --request-id step-upd-BATCH_ID-1
+worklog agent --as NAME note add --owner-type step --owner-id STEP_ID --title 'Verification' --kind reference --text 'All 42 parser tests green.' --request-id note-BATCH_ID-1
+worklog agent --as NAME note update NOTE_ID --revision 1 --pinned --request-id note-pin-BATCH_ID-1
+worklog agent --as NAME question ask --roadmap ROADMAP_ID --title 'Keep legacy fallback flag?' --details 'Only used by v1 fixtures.' --request-id question-BATCH_ID-1
+worklog agent --as NAME blocker report --step STEP_ID --title 'CI runner offline' --request-id blocker-BATCH_ID-1
+worklog agent --as NAME blocker resolve BLOCKER_ID --revision 1 --note 'Runner restored.' --request-id blocker-res-BATCH_ID-1
+worklog agent --as NAME blocker reopen BLOCKER_ID --revision 2 --note 'Flaked again.' --request-id blocker-reop-BATCH_ID-1
+worklog agent --as NAME github add --owner-type item --owner-id ITEM_ID --kind pr --url https://github.com/team/repo/pull/51 --request-id gh-BATCH_ID-1
+worklog agent --as NAME link add --owner-type item --owner-id ITEM_ID --url https://example.com/runbook --title 'Runbook' --request-id link-BATCH_ID-1
 worklog agent --as NAME item show ITEM_ID
-worklog agent --as NAME item update ITEM_ID --revision 1 --status doing --request-id item-upd-CHAT_ID-1
+worklog agent --as NAME item update ITEM_ID --revision 1 --status doing --request-id item-upd-BATCH_ID-1
 ```
 
 ### Step 5: Structural proposals (when changing scope or structure)
@@ -128,9 +130,14 @@ When approval is off in Settings, `proposal submit` applies atomically on submit
 ### Step 6: Finish cleanly
 
 ```powershell
-worklog agent --as NAME leases release LEASE_ID --revision 3 --reason 'PR pushed' --request-id lease-release-CHAT_ID-1
-worklog agent --as NAME participation release PARTICIPATION_ID --revision 2 --request-id release-CHAT_ID
-worklog agent --as NAME runs end RUN_ID --revision 1 --request-id run-end-CHAT_ID
+worklog agent --as NAME leases release LEASE_ID --revision 3 --reason 'PR pushed' --request-id lease-release-BATCH_ID-1
+worklog agent --as NAME participation release PARTICIPATION_ID --revision 2 --request-id release-BATCH_ID
+worklog agent --as NAME runs end RUN_ID --revision 1 --request-id run-end-BATCH_ID
+```
+
+At chat completion only, unless handing off:
+
+```powershell
 worklog agent --as NAME retire
 ```
 
@@ -172,7 +179,7 @@ See `docs/AGENT-REFERENCE.md` for:
 
 ```powershell
 worklog agent --as NAME diagrams preview --file map.json --output map.png
-worklog agent --as NAME diagrams create --file map.json --request-id diagram-new-CHAT_ID
+worklog agent --as NAME diagrams create --file map.json --request-id diagram-new-BATCH_ID
 ```
 
 **Edit and link a card.** Run `worklog agent --as NAME diagrams show ID` to read the latest revision, stable IDs and links. Find the repository ID with `worklog agent --as NAME repositories list --q orders`. This `edits.json` links the API card to its repository and leaves the map links intact.
@@ -185,7 +192,7 @@ Each supplied `refs` list replaces that object's links. Include every path you w
 
 ```powershell
 worklog agent --as NAME diagrams preview ID --file edits.json --output edited.png
-worklog agent --as NAME diagrams apply ID --file edits.json --revision 1 --request-id diagram-link-CHAT_ID
+worklog agent --as NAME diagrams apply ID --file edits.json --revision 1 --request-id diagram-link-BATCH_ID
 worklog agent --as NAME diagrams list --target repositories/REPO_ID
 ```
 
