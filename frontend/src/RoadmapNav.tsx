@@ -192,28 +192,48 @@ export function RoadmapNav({
   }
   if (items.length === 0) return null;
   const children = roadmapChildren(items);
+  // Count every branch before rendering so collapsing it never changes its totals.
+  type Progress = { total: number; done: number; doing: number };
+  const progressById = new Map<string, Progress>();
+  function collect(road: (typeof items)[number]): Progress {
+    const counts = road.stepCounts;
+    const progress = {
+      total: counts ? counts.total - counts.parked : 0,
+      done: counts?.done ?? 0,
+      doing: counts?.doing ?? 0,
+    };
+    for (const child of children.get(road.id) ?? []) {
+      const nested = collect(child);
+      progress.total += nested.total;
+      progress.done += nested.done;
+      progress.doing += nested.doing;
+    }
+    progressById.set(road.id, progress);
+    return progress;
+  }
+  for (const root of children.get(null) ?? []) collect(root);
+
   const render = (parent: string | null): React.ReactNode =>
     children.get(parent)?.map((r) => {
       const title = r.title || "Untitled";
       const closed = collapsed.has(r.id);
-      const counts = r.stepCounts;
-      const total = counts ? counts.total - counts.parked : 0;
+      const { total, done, doing } = progressById.get(r.id)!;
       const progress = total
-        ? `${counts.done} of ${total} steps done · ${total - counts.done} left · ${counts.doing} in progress`
+        ? `${done} of ${total} steps done · ${total - done} left · ${doing} in progress`
         : undefined;
       const link = (
         <a
           href={"#roadmaps/" + r.id}
           title={progress ? `${title} — ${progress}` : title}
           aria-description={progress}
-          className={counts?.doing ? "roadmap-working" : undefined}
+          className={doing ? "roadmap-working" : undefined}
           aria-current={selected === r.id ? "page" : undefined}
         >
           {total > 0 && (
             <span
               aria-hidden="true"
               className="roadmap-nav-progress"
-              style={{ width: `${(100 * counts.done) / total}%` }}
+              style={{ width: `${(100 * done) / total}%` }}
             />
           )}
           {title}
