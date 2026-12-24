@@ -196,12 +196,26 @@ export function RoadmapNav({
     children.get(parent)?.map((r) => {
       const title = r.title || "Untitled";
       const closed = collapsed.has(r.id);
+      const counts = r.stepCounts;
+      const total = counts ? counts.total - counts.parked : 0;
+      const progress = total
+        ? `${counts.done} of ${total} steps done · ${total - counts.done} left · ${counts.doing} in progress`
+        : undefined;
       const link = (
         <a
           href={"#roadmaps/" + r.id}
-          title={title}
+          title={progress ? `${title} — ${progress}` : title}
+          aria-description={progress}
+          className={counts?.doing ? "roadmap-working" : undefined}
           aria-current={selected === r.id ? "page" : undefined}
         >
+          {total > 0 && (
+            <span
+              aria-hidden="true"
+              className="roadmap-nav-progress"
+              style={{ width: `${(100 * counts.done) / total}%` }}
+            />
+          )}
           {title}
         </a>
       );
