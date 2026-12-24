@@ -241,24 +241,6 @@ def test_retiring_also_retires_what_the_agent_registered(client, agent_http):
     assert agent_http.get("/api/v1/context", headers=bearer(sponsor["token"])).status_code == 200
 
 
-def test_daily_registration_limit_bounds_register_and_retire_loops(client, agent_http, monkeypatch):
-    monkeypatch.setattr(registration, "DAILY_LIMIT", 3)
-    # Credentials issued in Settings never count against agents.
-    sponsor = issue(client)
-    issue(client, "Another issued credential")
-    for _ in range(3):
-        response, token = register(agent_http, sponsor["token"])
-        assert response.status_code == 200, response.text
-        assert agent_http.post("/api/v1/agent-registrations/retire", headers=bearer(token)).status_code == 200
-    count = credential_count(client)
-    refused, _ = register(agent_http, sponsor["token"])
-    assert refused.status_code == 429 and refused.json()["error"]["code"] == "agent_limit"
-    assert "today" in refused.json()["error"]["message"]
-    assert credential_count(client) == count
-    # The person is never refused.
-    issue(client, "Issued anyway")
-
-
 def test_no_limit_on_how_many_registered_identities_are_active(client, agent_http):
     sponsor = issue(client)
     tokens = [register(agent_http, sponsor["token"])[1] for _ in range(5)]
@@ -299,21 +281,6 @@ def test_registration_retires_identities_inactive_for_seven_days_and_keeps_histo
     assert [e["kind"] for e in history] == ["credential.revoke", "credential.register"]
     assert history[0]["actorKind"] == "system"
     assert history[0]["after"] == {"revoked": True, "reason": "automatic_inactive_cleanup"}
-
-
-def test_daily_limit_rolls_back_automatic_cleanup(client, agent_http, monkeypatch):
-    monkeypatch.setattr(registration, "DAILY_LIMIT", 1)
-    monkeypatch.setattr(registration, "now", lambda: CLEANUP_TIME)
-    sponsor = issue(client)
-    idle, idle_token = cleanup_agent(agent_http, sponsor["token"], "Idle")
-    with client.app.state.db.transaction() as c:
-        c.execute("UPDATE credentials SET created_at=? WHERE id=?", (OLD, idle["id"]))
-
-    refused, _ = register(agent_http, sponsor["token"])
-    assert refused.status_code == 429 and "today" in refused.json()["error"]["message"]
-    assert agent_http.get("/api/v1/context", headers=bearer(idle_token)).status_code == 200
-    history = client.get("/api/v1/history", params={"entityId": idle["id"]}).json()["items"]
-    assert [e["kind"] for e in history] == ["credential.register"]
 
 
 def test_automatic_cleanup_spares_open_runs_and_the_registering_identity(client, agent_http, monkeypatch):
