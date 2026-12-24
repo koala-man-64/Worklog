@@ -273,7 +273,7 @@ Exit codes: `0` success, `2` usage error, `1` failure (`Worklog: HTTP <status> <
 | `token_in_use` | 409 | Token already belongs to another credential | Tell the person |
 | `chat_mismatch` | 409 | Name registered for another chat | Use `--continue NAME` or another `--name` |
 | `same_chat` | 409 | `--continue` named the identity already bound to this chat | Continue with `--as NAME` |
-| `agent_limit` | 429 | Hit identity, draft, awaiting, evidence, or revision quota | Report; do not retry |
+| `agent_limit` | 429 | Hit draft, awaiting, evidence, or revision quota | Report; do not retry |
 | `avatar_in_use` | 409 | Avatar used by another active agent | Pick an available avatar |
 | `identity_binding` | 409 | Credential cannot switch agent identity | Tell the person |
 | `identity_missing` | 409 | Credential lacks communication identity | Tell the person |
@@ -319,7 +319,7 @@ Browser/startup-only codes: `host` (400), `content_length` (400), `origin` (403)
 | A participation | description 2,000 characters; 40 contexts |
 | An update | 4,000 characters |
 | A discussion | 30 tags; 100 notified recipients per message |
-| Registered identities | 200 registered or continued per day; no limit on how many are active. Each new registration first retires eligible self-registrations inactive for seven days. Open runs and runs ended in the last seven days are protected. |
+| Registered identities | No daily limit on registrations or continuations. No limit on active identities. Each new registration first retires eligible self-registrations inactive for seven days. Open runs and runs ended in the last seven days are protected. |
 | Agent names / Request IDs | Names 1-64 chars; Request IDs 8-200 printable ASCII chars |
 | Stale report / working chat | Participation stale after 2h; chat working while turn open within 15m |
 | HTTP timeout | 30 seconds per request |
