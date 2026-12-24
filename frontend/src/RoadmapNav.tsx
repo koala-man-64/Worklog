@@ -213,6 +213,17 @@ export function RoadmapNav({
   }
   for (const root of children.get(null) ?? []) collect(root);
 
+  function activePaths(parent: string, prefix = ""): string[] {
+    const paths: string[] = [];
+    for (const child of children.get(parent) ?? []) {
+      if (!progressById.get(child.id)?.doing) continue;
+      const path = prefix + (child.title || "Untitled");
+      if (child.stepCounts?.doing) paths.push("• " + path);
+      paths.push(...activePaths(child.id, path + " › "));
+    }
+    return paths;
+  }
+
   const render = (parent: string | null): React.ReactNode =>
     children.get(parent)?.map((r) => {
       const title = r.title || "Untitled";
@@ -221,11 +232,16 @@ export function RoadmapNav({
       const progress = total
         ? `${done} of ${total} steps done · ${total - done} left · ${doing} in progress`
         : undefined;
+      const paths = closed && doing ? activePaths(r.id) : [];
+      const details = paths.length
+        ? [progress, "Active sub-roadmaps", ...paths].join("\n")
+        : progress;
+      const tooltip = details ? `${title} — ${details}` : title;
       const link = (
         <a
           href={"#roadmaps/" + r.id}
-          title={progress ? `${title} — ${progress}` : title}
-          aria-description={progress}
+          title={tooltip}
+          aria-description={details}
           className={doing ? "roadmap-working" : undefined}
           aria-current={selected === r.id ? "page" : undefined}
         >
@@ -248,6 +264,7 @@ export function RoadmapNav({
                 <button
                   type="button"
                   className="nav-toggle"
+                  title={closed ? tooltip : undefined}
                   aria-expanded={!closed}
                   aria-label={(closed ? "Expand " : "Collapse ") + title}
                   onClick={() => toggle(r.id)}
