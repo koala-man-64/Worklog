@@ -95,13 +95,37 @@ it("rolls up leaf counts and activity even through collapsed branches", async ()
   await user.click(screen.getByRole("button", { name: "Collapse Storage" }));
   expect(storage).toHaveClass("roadmap-working");
   expect(storage).toHaveAccessibleDescription(
-    "2 of 5 steps done · 3 left · 1 in progress",
+    "2 of 5 steps done · 3 left · 1 in progress\nActive sub-roadmaps\n• Indexing",
   );
   await user.click(screen.getByRole("button", { name: "Collapse Platform" }));
   expect(storage).not.toBeInTheDocument();
   expect(parent).toHaveClass("roadmap-working");
-  expect(parent).toHaveAccessibleDescription(summary);
+  const details = summary + "\nActive sub-roadmaps\n• Storage › Indexing";
+  expect(parent).toHaveAccessibleDescription(details);
+  expect(parent).toHaveAttribute("title", "Platform — " + details);
   expect(parent.querySelector(".roadmap-nav-progress")).toHaveStyle("width: 37.5%");
+});
+
+it("lists only active descendants on collapsed rows and clears them on expand", async () => {
+  const user = userEvent.setup();
+  const stepCounts = { done: 0, total: 1, parked: 0, doing: 1 };
+  mockRoadmaps([
+    { id: A, title: "Platform", stepCounts },
+    { id: B, title: "Storage", parentId: A, stepCounts },
+    { id: "nested", title: "Indexing", parentId: B, stepCounts },
+    { id: "idle", title: "Reports", parentId: A },
+  ]);
+  render(view());
+  const link = await screen.findByRole("link", { name: "Platform" });
+  const title = link.title;
+  await user.click(screen.getByRole("button", { name: "Collapse Platform" }));
+  const hoverTitle = title + "\nActive sub-roadmaps\n• Storage\n• Storage › Indexing";
+  expect(link.title).toBe(hoverTitle);
+  const toggle = screen.getByRole("button", { name: "Expand Platform" });
+  expect(toggle.title).toBe(hoverTitle);
+  await user.click(toggle);
+  expect(link.title).toBe(title);
+  expect(toggle).not.toHaveAttribute("title");
 });
 
 it("nests sub-roadmaps under their parents and lifts orphans to the top", async () => {
